@@ -140,8 +140,10 @@ different profiles they slide with the page.
 While the pager moves, by a swipe, a Space switch or the Library coming or
 going, nothing in the pages, the Favorites or the Library's cards takes a
 hover: a row under the pointer loses its highlight as the move starts and the
-row there when the pages rest gets it then. Ody's own, by the author's
-decision: Arc lights whatever passes under the pointer mid-slide.
+row there when the pages rest gets it 0.25 s after the pager settles, about
+0.3 s after the pages look still. Ody's own, by the author's decision: the
+wait is about what Arc's Library leaves before a card's row lights, and Arc's
+Space pages light whatever passes under the pointer mid-slide.
 
 The dock shows a dot for each Space, 8 pt and 26 pt apart, closer once they
 don't fit and 4 pt for the others below an 18 pt pitch (Arc's are 4 pt at ten
