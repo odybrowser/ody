@@ -2016,15 +2016,23 @@ final class WindowModel {
     }
 
     func moveItem(_ itemID: UUID, into parentID: UUID, at index: Int? = nil) {
-        confirmingProfileChange(of: [itemID], into: parentID) { [store] in
+        confirmingProfileChange(of: [itemID], into: parentID) { [self] in
             store.edit { $0.moveItem(itemID, into: parentID, at: index) }
+            showSpace(droppedIn: parentID)
         }
     }
 
     func moveItems(_ itemIDs: [UUID], into parentID: UUID, after anchorID: UUID?) {
-        confirmingProfileChange(of: itemIDs, into: parentID) { [store] in
+        confirmingProfileChange(of: itemIDs, into: parentID) { [self] in
             store.edit { $0.moveItems(itemIDs, into: parentID, after: anchorID) }
+            showSpace(droppedIn: parentID)
         }
+    }
+
+    /// As Arc's `acceptTabListDrop`, which focuses the Space dropped in: a release on a Space's icon gets there
+    /// before the hover has switched to it.
+    private func showSpace(droppedIn parentID: UUID) {
+        if library == nil, let space = state.space(containingItem: parentID) { selectSpace(space.id) }
     }
 
     /// Arc's `maybeMove` before a drop: items a drag takes into a Space of another profile ask first, and as a page
