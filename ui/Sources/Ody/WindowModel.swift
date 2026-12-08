@@ -2039,7 +2039,9 @@ final class WindowModel {
     /// can't change profile their pages close, to load again in that one. As Arc's
     /// `deleteAndReloadWindowContentsFor`, the last of them is then selected, which a drop within a profile never is.
     private func confirmingProfileChange(of itemIDs: [UUID], into parentID: UUID, _ move: @escaping () -> Void) {
-        let tabIDs = itemIDs.flatMap { id in state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id) }
+        let tabIDs = state.topLevelItemIDs(in: itemIDs).flatMap { id in
+            state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id)
+        }
         guard let space = state.space(containingItem: parentID), let first = tabIDs.first,
             let profileID = profile(containing: first)?.id, profileID != space.profileID
         else { return move() }
@@ -2260,8 +2262,9 @@ final class WindowModel {
     /// Favorites from the slot. Ody's own: in the sidebar's order.
     func favorite(_ tabIDs: [UUID], at index: Int) {
         guard let space else { return }
-        let itemIDs = Set(tabIDs.map { state.splitViewID(containing: $0) ?? $0 })
-        confirmingProfileChange(of: Array(itemIDs), into: space.unpinnedRootID) { [store] in
+        var seen = Set<UUID>()
+        let itemIDs = tabIDs.map { state.splitViewID(containing: $0) ?? $0 }.filter { seen.insert($0).inserted }
+        confirmingProfileChange(of: itemIDs, into: space.unpinnedRootID) { [store] in
             store.edit { state in
                 for (offset, tabID) in tabIDs.enumerated() {
                     state.favoriteTab(tabID, at: index + offset, in: space.profileID)
