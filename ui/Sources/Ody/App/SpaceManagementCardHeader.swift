@@ -84,7 +84,7 @@ struct SpaceManagementCardHeader: View {
         }
         .buttonStyle(.plain)
         .focused($isIconFocused)
-        .onHover { isIconHovered = $0 }
+        .onPagedHover { isIconHovered = $0 }
         .odyToolTip("Edit Space icon")
         .accessibilityLabel("Edit Space icon")
         .popover(isPresented: $isPickingIcon, arrowEdge: .bottom) {
@@ -148,7 +148,7 @@ struct SpaceManagementCardHeader: View {
         .buttonStyle(SpaceProfileChipStyle(isHovered: isProfileHovered, isMenuOpen: isProfileMenuOpen))
         .menuIndicator(.hidden)
         .fixedSize()
-        .onHover { isProfileHovered = $0 }
+        .onPagedHover { isProfileHovered = $0 }
         // The native menu starts tracking on mouse-down, before SwiftUI reports a press.
         .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
             if isProfileHovered, model.window?.isKeyWindow == true { isProfileMenuOpen = true }

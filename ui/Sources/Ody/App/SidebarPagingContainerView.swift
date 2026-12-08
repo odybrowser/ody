@@ -288,6 +288,7 @@ private struct SpaceNameRow: View {
     @State private var renaming = false
     @Environment(\.sidebarDrag) private var drag
     @Environment(\.theme) private var theme
+    @Environment(\.holdsHover) private var holdsHover
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -379,8 +380,9 @@ private struct SpaceNameRow: View {
         .onChange(of: pickingIcon.wrappedValue) { layout.setHold(.popover, $1) }
         .onPagedHover { over = $0 }
         // As measured on Arc: the hover shows ≈ 135 ms after the pointer arrives, and goes at once.
-        .task(id: over) {
+        .task(id: [over, holdsHover]) {
             guard over else { return hovering = false }
+            guard hovering || !holdsHover else { return }
             try? await Task.sleep(for: .milliseconds(135))
             if !Task.isCancelled { hovering = true }
         }
