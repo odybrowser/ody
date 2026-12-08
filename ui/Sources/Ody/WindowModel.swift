@@ -2028,15 +2028,17 @@ final class WindowModel {
     }
 
     /// Arc's `maybeMove` before a drop: items a drag takes into a Space of another profile ask first, and as a page
-    /// can't change profile their pages close, to load again in that one.
+    /// can't change profile their pages close, to load again in that one. As Arc's
+    /// `deleteAndReloadWindowContentsFor`, the last of them is then selected, which a drop within a profile never is.
     private func confirmingProfileChange(of itemIDs: [UUID], into parentID: UUID, _ move: @escaping () -> Void) {
         let tabIDs = itemIDs.flatMap { id in state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id) }
         guard let space = state.space(containingItem: parentID), let first = tabIDs.first,
             let profileID = profile(containing: first)?.id, profileID != space.profileID
         else { return move() }
-        ProfileDialogUtils.confirmMove(tabCount: tabIDs.count, to: space.name, in: self) { [store] in
+        ProfileDialogUtils.confirmMove(tabCount: tabIDs.count, to: space.name, in: self) { [self] in
             for window in store.windows { window.dropPages(of: tabIDs) }
             move()
+            if library == nil, let last = tabIDs.last { select(last) }
         }
     }
 
