@@ -66,7 +66,9 @@ order, and each pane is an ordinary tab with its own page.
   "Move tab to…?" first.
 - **The Space switcher.** An item held within 2 pt on a Space's icon for 0.1 s
   switches to that Space, and a drop on an icon puts the item at the top of
-  that Space's list, selected only when the Space is of another profile.
+  that Space's list, selected only when the Space is of another profile. A
+  release before the switch takes the window there with the drop, and the
+  Space left shows what it showed before the press.
 - **Add Split View.** View ▸ Add Split View ⌃⇧=, New Split in the dock's "+", Add
   Split View in the selected row's menu and Add Tab… in a split's open an empty
   pane at the end with the command bar. Return opens the row in a new tab in
