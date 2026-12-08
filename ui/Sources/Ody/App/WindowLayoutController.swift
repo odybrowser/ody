@@ -38,6 +38,11 @@ final class WindowLayoutController: NSViewController {
     @ObservationIgnored let peekSwipe = PeekDismissSwipe()
     private var pagerPosition = homeWidth
     private(set) var isPaging = false
+    /// Ody's own, by the author's decision: nothing the pager carries takes a hover while it moves or for 0.25 s after,
+    /// about what Arc's Library leaves before a card's row lights; Arc's Space pages light whatever passes under the
+    /// pointer.
+    private(set) var holdsHover = false
+    @ObservationIgnored private var hoverRelease: Task<Void, Never>?
     /// The Space whose page is beside the Library's, as Arc's pager starts its Space pages from one: the window's
     /// Space on the way into the Library and out of it, so neither passes through the Spaces before it, and the first
     /// Space otherwise.
@@ -132,7 +137,18 @@ final class WindowLayoutController: NSViewController {
             guard let self else { return }
             let paging = pager.isTracking || pager.isAnimating
             if paging { toolTipController.dismiss() }
-            if isPaging != paging { isPaging = paging }
+            if isPaging != paging {
+                isPaging = paging
+                hoverRelease?.cancel()
+                if paging {
+                    holdsHover = true
+                } else {
+                    hoverRelease = Task {
+                        try? await Task.sleep(for: .milliseconds(250))
+                        if !Task.isCancelled { holdsHover = false }
+                    }
+                }
+            }
             if pager.isTracking, model.spaceCreation != nil { spaceCreationSwiped = true }
             if !pager.isTracking, !pager.isAnimating, let id = pendingSpaceSelection {
                 pendingSpaceSelection = nil
