@@ -260,7 +260,8 @@ Ody's own:
   two panels beside the sidebar. A link dragged from a page pages nothing, and
   a folder has no drop on a Space's icon; Arc's weren't tried. A pinned tab
   dropped on the page of another Space follows the copy rule. Over the middle
-  of its own page a tab keeps the card, LIKELY as Arc's.
+  of its own page a tab keeps the card, LIKELY as Arc's. The part of the page
+  a floating sidebar covers takes no drop, LIKELY as Arc's; it wasn't tried.
 
 A permission prompt shows once its pane is the focused one, as Arc's waits for
 that. Arc's then closes by itself, unanswered; Ody's stays until it is answered.
