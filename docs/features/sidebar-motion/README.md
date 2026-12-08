@@ -137,6 +137,12 @@ floating, at the panel's. Favorites belong to a profile: between two
 neighbouring Spaces of one profile they stay put, and between Spaces of
 different profiles they slide with the page.
 
+While the pager moves, by a swipe, a Space switch or the Library coming or
+going, nothing in the pages, the Favorites or the Library's cards takes a
+hover: a row under the pointer loses its highlight as the move starts and the
+row there when the pages rest gets it then. Ody's own, by the author's
+decision: Arc lights whatever passes under the pointer mid-slide.
+
 The dock shows a dot for each Space, 8 pt and 26 pt apart, closer once they
 don't fit and 4 pt for the others below an 18 pt pitch (Arc's are 4 pt at ten
 Spaces; where exactly they shrink is Ody's own). The current Space's dot is
