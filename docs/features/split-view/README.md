@@ -54,8 +54,10 @@ order, and each pane is an ordinary tab with its own page.
   comes 0.45 s after the pointer stops and the next ones 1.06 s apart, and it
   stops at the first and the last Space. The Space left shows what it showed
   before the press. On the strips outside the sidebar there is no line and no
-  drop. A drop in the list of the Space paged to moves the item there without
-  selecting it, and the window stays on that Space. Over its page the edges and
+  drop. A drop in the list of the Space paged to moves the item there, and the
+  window stays on that Space. Within a profile the item isn't selected, and
+  that Space keeps its own selection; in a Space of another profile it is, the
+  last tab of several, loading again there. Over its page the edges and
   the middle work on that Space's selected tab, and the tab leaves its own
   Space for the split; with nothing selected there the whole card is outlined.
   A drop on that card, or on the middle of a lone page there, moves the tab to
@@ -64,7 +66,7 @@ order, and each pane is an ordinary tab with its own page.
   "Move tab to…?" first.
 - **The Space switcher.** An item held within 2 pt on a Space's icon for 0.1 s
   switches to that Space, and a drop on an icon puts the item at the top of
-  that Space's list, not selected.
+  that Space's list, selected only when the Space is of another profile.
 - **Add Split View.** View ▸ Add Split View ⌃⇧=, New Split in the dock's "+", Add
   Split View in the selected row's menu and Add Tab… in a split's open an empty
   pane at the end with the command bar. Return opens the row in a new tab in
