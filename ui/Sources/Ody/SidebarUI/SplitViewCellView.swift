@@ -141,7 +141,7 @@ struct SplitViewCellView: View {
             SpaceIconPicker(selection: icon) { model.setSplitViewIcon(splitID, to: $0) }
         }
         .frame(height: 40)
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
         .sidebarDragFrame { drag?.rows[splitID] = SidebarDrag.RowFrame(rect: $0, spaceID: spaceID) }
         .onDisappear { drag?.rows[splitID] = nil }
         .sidebarMenuExclusion()

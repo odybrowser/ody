@@ -45,7 +45,7 @@ struct SpaceManagementCardHeader: View {
         .padding(.bottom, 2)
         .background(highlighted ? rowFill : .clear, in: row)
         .contentShape(row)
-        .onHover { isHovered = $0 }
+        .onPagedHover { isHovered = $0 }
     }
 
     private var themeButton: some View {

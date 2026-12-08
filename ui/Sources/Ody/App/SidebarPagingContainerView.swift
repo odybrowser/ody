@@ -377,7 +377,7 @@ private struct SpaceNameRow: View {
             }
         }
         .onChange(of: pickingIcon.wrappedValue) { layout.setHold(.popover, $1) }
-        .onHover { over = $0 }
+        .onPagedHover { over = $0 }
         // As measured on Arc: the hover shows ≈ 135 ms after the pointer arrives, and goes at once.
         .task(id: over) {
             guard over else { return hovering = false }
@@ -440,7 +440,7 @@ struct ProfileIndicatorView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .onHover { hoveringClear = $0 }
+                .onPagedHover { hoveringClear = $0 }
             } else if model.sidebarContext == .standalone, hovering, !model.state.tabs(in: space.id).isEmpty {
                 // Arc's `moveToMainWindow` accessory, in Clear's slot while there are tabs; shown on hover, as seen.
                 MoveToMainWindowButton(model: model)
@@ -451,7 +451,7 @@ struct ProfileIndicatorView: View {
         .frame(maxWidth: .infinity, minHeight: 36)
         .frame(height: 38, alignment: .top)
         .contentShape(Rectangle())
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
     }
 }
 
@@ -514,7 +514,7 @@ struct ClearDivider: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .onHover { hovering = $0 }
+                .onPagedHover { hovering = $0 }
                 .odyToolTip(
                     clearsAll ? "Clear Today tabs" : "Clear unselected Today tabs",
                     shortcut: model.keyBindings.state.shortcut(for: "clearExplore"))
@@ -558,7 +558,31 @@ private struct NewTabRow: View {
             .contentShape(card)
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
         .frame(height: 40)
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var isPaging = false
+}
+
+extension View {
+    /// Ody's own, by the author's decision: no hover while the pager moves, where Arc lights whatever passes under
+    /// the pointer.
+    func onPagedHover(perform action: @escaping (Bool) -> Void) -> some View {
+        modifier(PagedHover(action: action))
+    }
+}
+
+private struct PagedHover: ViewModifier {
+    let action: (Bool) -> Void
+    @Environment(\.isPaging) private var isPaging
+    @State private var inside = false
+
+    func body(content: Content) -> some View {
+        content
+            .onHover { inside = $0 }
+            .onChange(of: inside && !isPaging) { action($1) }
     }
 }

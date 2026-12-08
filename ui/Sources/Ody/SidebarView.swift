@@ -430,7 +430,7 @@ private struct PinnedExtensionTile: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
         .animation(.easeOut(duration: hovering ? 0.14 : 0.1), value: hovering)
         .overlay { SecondaryClick { model.showExtensionMenu(for: action.id) } }
         .odyToolTip(action.tooltip.isEmpty ? action.name : action.tooltip)
@@ -704,7 +704,7 @@ private struct FavoriteTile: View {
         .popover(isPresented: $pickingIcon, arrowEdge: .bottom) {
             SpaceIconPicker(selection: tab.icon) { model.setTabIcon(tab.id, to: $0) }
         }
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
         .tabPreviewAnchor(
             model: model, layout: layout, tab: tab, hovering: hovering,
             eligible: isShown && !pressed && !pickingIcon
@@ -803,7 +803,7 @@ private struct FavoriteSplitTile: View {
         .popover(isPresented: $pickingIcon, arrowEdge: .bottom) {
             SpaceIconPicker(selection: data?.icon) { model.setSplitViewIcon(splitID, to: $0) }
         }
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
         .sidebarDragFrame { drag?.tiles[splitID] = $0 }
         .contextMenu {
             // As seen in Arc's tile menu: no Rename… and no Remove Favorite; Archive Item archives its tabs.
@@ -1134,7 +1134,7 @@ struct TabRow: View {
             SpaceIconPicker(selection: tab.icon) { model.setTabIcon(tab.id, to: $0) }
         }
         .frame(height: 40)
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
         .tabPreviewAnchor(
             model: model, layout: layout, tab: tab, hovering: hovering,
             eligible: pinned && !inCard && spaceID == model.selectedSpaceID && !pressed && !renaming && !pickingIcon
