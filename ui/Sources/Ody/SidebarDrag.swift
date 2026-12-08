@@ -221,7 +221,10 @@ final class SidebarDrag {
         }
         // Ody's own: a tab dropped anywhere else is the selected one, as before it was dragged over the page. As seen
         // in Arc, not once the drag has paged to another Space, which stays shown as it is.
-        if showsPrevious, model.selectedSpaceID == originSpaceID, let tab = entry.tabs.first {
+        if let spaceID = target?.dockSpaceID, spaceID != model.selectedSpaceID {
+            // A release on an icon before its hover fires leaves the Space as the hover would.
+            showPrevious(model: model)
+        } else if showsPrevious, model.selectedSpaceID == originSpaceID, let tab = entry.tabs.first {
             if case .splitView(let id, _) = entry { model.selectSplitView(id) } else { model.select(tab.id) }
         }
         showsPrevious = false
