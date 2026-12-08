@@ -564,12 +564,10 @@ private struct NewTabRow: View {
 }
 
 extension EnvironmentValues {
-    @Entry var isPaging = false
+    @Entry var holdsHover = false
 }
 
 extension View {
-    /// Ody's own, by the author's decision: no hover while the pager moves, where Arc lights whatever passes under
-    /// the pointer.
     func onPagedHover(perform action: @escaping (Bool) -> Void) -> some View {
         modifier(PagedHover(action: action))
     }
@@ -577,12 +575,12 @@ extension View {
 
 private struct PagedHover: ViewModifier {
     let action: (Bool) -> Void
-    @Environment(\.isPaging) private var isPaging
+    @Environment(\.holdsHover) private var holdsHover
     @State private var inside = false
 
     func body(content: Content) -> some View {
         content
             .onHover { inside = $0 }
-            .onChange(of: inside && !isPaging) { action($1) }
+            .onChange(of: inside && !holdsHover) { action($1) }
     }
 }
