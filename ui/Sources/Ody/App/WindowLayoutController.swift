@@ -40,7 +40,7 @@ final class WindowLayoutController: NSViewController {
     private(set) var isPaging = false
     /// Ody's own, by the author's decision: nothing the pager carries takes a hover while it moves or for 0.25 s after,
     /// about what Arc's Library leaves before a card's row lights; Arc's Space pages light whatever passes under the
-    /// pointer.
+    /// pointer. A row lit before the move keeps it until then, as Arc's does while it slides.
     private(set) var holdsHover = false
     @ObservationIgnored private var hoverRelease: Task<Void, Never>?
     /// The Space whose page is beside the Library's, as Arc's pager starts its Space pages from one: the window's
@@ -145,7 +145,9 @@ final class WindowLayoutController: NSViewController {
                 } else {
                     hoverRelease = Task {
                         try? await Task.sleep(for: .milliseconds(250))
-                        if !Task.isCancelled { holdsHover = false }
+                        guard !Task.isCancelled else { return }
+                        rereadPointer()
+                        holdsHover = false
                     }
                 }
             }
@@ -852,6 +854,17 @@ final class WindowLayoutController: NSViewController {
             return .floating
         }
         return floating && !holds.isEmpty ? .floating : .hidden
+    }
+
+    /// SwiftUI reads hover on a pointer event, and what the pager moved under a resting pointer has had none.
+    private func rereadPointer() {
+        guard let window = view.window,
+            let moved = NSEvent.mouseEvent(
+                with: .mouseMoved, location: window.mouseLocationOutsideOfEventStream, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                eventNumber: 0, clickCount: 0, pressure: 0)
+        else { return }
+        window.sendEvent(moved)
     }
 
     private func updatePresentation() {

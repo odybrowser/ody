@@ -577,10 +577,14 @@ private struct PagedHover: ViewModifier {
     let action: (Bool) -> Void
     @Environment(\.holdsHover) private var holdsHover
     @State private var inside = false
+    @State private var lit = false
 
     func body(content: Content) -> some View {
         content
             .onHover { inside = $0 }
-            .onChange(of: inside && !holdsHover) { action($1) }
+            .onChange(of: holdsHover ? lit : inside) {
+                lit = $1
+                action($1)
+            }
     }
 }
