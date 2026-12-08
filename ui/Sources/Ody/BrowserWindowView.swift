@@ -181,6 +181,7 @@ struct BrowserWindowView: View {
         .environment(\.windowColorScheme, colorScheme)
         .environment(\.windowTheme, theme)
         .environment(\.sidebarDrag, sidebarDrag)
+        .environment(\.isPaging, layout.isPaging)
         .environment(\.odyToolTipPalette, .space(theme.semanticColorPalette[colorScheme]))
         .ignoresSafeArea()
         .animation(WindowLayoutController.lockAnimation, value: locked)

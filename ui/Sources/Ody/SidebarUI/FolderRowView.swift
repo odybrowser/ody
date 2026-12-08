@@ -82,7 +82,7 @@ struct FolderRowView: View {
                 .frame(width: FolderIcon.size.width, height: FolderIcon.size.height)
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
-                .onHover { leadingHovered = $0 }
+                .onPagedHover { leadingHovered = $0 }
             Group {
                 if renaming {
                     renameField
@@ -171,7 +171,7 @@ struct FolderRowView: View {
         }
         .onChange(of: pickingIcon) { _, open in layout.setHold(.popover, open) }
         .frame(height: 40)
-        .onHover { hovering = $0 }
+        .onPagedHover { hovering = $0 }
         .modifier(SidebarPreviewAnchor(layout: layout, id: folder.id, hovering: hovering, enabled: canPreview))
         .sidebarDragFrame { rect in
             if !inCard { drag?.rows[folder.id] = SidebarDrag.RowFrame(rect: rect, spaceID: spaceID) }
