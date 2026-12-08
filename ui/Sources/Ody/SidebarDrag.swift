@@ -351,8 +351,9 @@ final class SidebarDrag {
     private func splitViewDropTarget(at point: CGPoint, model: WindowModel) -> SplitViewDropTarget? {
         overOwnPage = false
         // As seen in Arc: several rows over the page show no drop, and nothing does on the strip beside the sidebar.
-        guard let entry, memberIDs.isEmpty, pageArea.contains(point), pagingOffset(at: point) == nil,
-            model.library == nil, !model.coversWindow
+        // LIKELY as Arc's, whose sidebar is above the page: nor does the part of the page a floating sidebar covers.
+        guard let entry, memberIDs.isEmpty, pageArea.contains(point), !sidebarArea.contains(point),
+            pagingOffset(at: point) == nil, model.library == nil, !model.coversWindow
         else {
             heldInsert = nil
             return nil
