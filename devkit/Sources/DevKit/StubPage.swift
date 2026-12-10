@@ -466,6 +466,10 @@ final class StubPage: Page, MediaSession {
         continuation?.yield(.extensionRequest(request))
     }
 
+    func signIn(changingPassword: Bool = false) {
+        continuation?.yield(.passwordSaveRequest(PagePasswordSaveRequest(isUpdate: changingPassword) { _ in }))
+    }
+
     static func active(in windowID: UUID) -> StubPage? { activePages[windowID]?.page }
 
     func crashRenderer() {
@@ -839,6 +843,8 @@ private struct StubPageView: View {
                             Button("Download a file") { page.download() }
                             Button("Download a file that fails") { page.download(failing: true) }
                             Button("Add an extension") { page.addExtension() }
+                            Button("Sign in") { page.signIn() }
+                            Button("Sign in with a new password") { page.signIn(changingPassword: true) }
                             Button(page.isPlayingVideo ? "Pause the video" : "Play a video") { page.toggleVideo() }
                             Button("Ask for picture-in-picture") { _ = page.requestPictureInPicture() }
                             Button("Pinch to zoom") { page.pinch() }

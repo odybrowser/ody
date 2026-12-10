@@ -340,6 +340,13 @@ import AppKit
     @objc(respond:) func respond(_ accepted: Bool)
 }
 
+@MainActor @objc protocol CorePagePasswordSaveRequest: NSObjectProtocol {
+    var isUpdate: Bool { get }
+    func save()
+    func cancel()
+    func neverAskAgain()
+}
+
 @MainActor @objc protocol CorePageDelegate: NSObjectProtocol {
     @objc(pageDidChangeState:) func pageDidChangeState(_ page: CorePage)
     @objc(page:didChangeStatusText:)
@@ -362,6 +369,8 @@ import AppKit
     func page(_ page: CorePage, didRequestExtension request: CorePageExtensionRequest)
     @objc(page:didCloseExtensionRequest:)
     func page(_ page: CorePage, didCloseExtensionRequest request: CorePageExtensionRequest)
+    @objc(page:didSubmitCredentials:)
+    func page(_ page: CorePage, didSubmitCredentials request: CorePagePasswordSaveRequest)
     @objc(page:pictureInPicture:view:rect:value:)
     func page(_ page: CorePage, pictureInPicture event: Int, view: NSView?, rect: NSRect, value: Int)
     @objc(page:didShowWebDialog:) func page(_ page: CorePage, didShowWebDialog dialog: CorePageWebDialog)

@@ -277,6 +277,17 @@ final class ChromiumPage: Page, MediaSession {
         }
     }
 
+    fileprivate func credentialsSubmitted(_ core: CorePagePasswordSaveRequest) {
+        let request = PagePasswordSaveRequest(isUpdate: core.isUpdate) { response in
+            switch response {
+            case .save: core.save()
+            case .cancel: core.cancel()
+            case .neverAskAgain: core.neverAskAgain()
+            }
+        }
+        continuation.yield(.passwordSaveRequest(request))
+    }
+
     fileprivate func pictureInPicture(_ event: Int, view: NSView?, rect: NSRect, value: Int) {
         guard page != nil, let event = PictureInPictureEvent(core: event, view: view, rect: rect, value: value)
         else { return }
@@ -404,6 +415,10 @@ final class PageDelegate: NSObject, CorePageDelegate {
 
     func page(_ page: CorePage, didCloseExtensionRequest request: CorePageExtensionRequest) {
         content?.extensionRequestClosed(request)
+    }
+
+    func page(_ page: CorePage, didSubmitCredentials request: CorePagePasswordSaveRequest) {
+        content?.credentialsSubmitted(request)
     }
 
     func page(_ page: CorePage, pictureInPicture event: Int, view: NSView?, rect: NSRect, value: Int) {
