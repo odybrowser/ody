@@ -34,6 +34,8 @@
 - (void)pageExtensionRequest:(const ody::ExtensionRequest&)request
                        reply:(ody::Page::ExtensionReply)reply;
 - (void)pageExtensionRequestClosed:(const ody::ExtensionRequest&)request;
+- (void)pagePasswordSaveRequest:(const ody::PasswordSaveRequest&)request
+                          reply:(ody::Page::PasswordSaveReply)reply;
 - (void)pagePictureInPicture:(const ody::PictureInPictureEvent&)event
                         view:(nullable NSView*)view;
 - (void)pageWebDialog:(const ody::WebDialog&)dialog view:(NSView*)view;
@@ -274,6 +276,10 @@ class PageObserverBridge : public ody::Page::Observer {
       const ody::ExtensionRequest& request) override {
     [page_ pageExtensionRequestClosed:request];
   }
+  void OnPagePasswordSaveRequest(const ody::PasswordSaveRequest& request,
+                                 ody::Page::PasswordSaveReply reply) override {
+    [page_ pagePasswordSaveRequest:request reply:std::move(reply)];
+  }
   void OnPagePictureInPicture(const ody::PictureInPictureEvent& event,
                               void* ns_view) override {
     [page_ pagePictureInPicture:event view:(__bridge NSView*)ns_view];
@@ -512,6 +518,46 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   if (ody::Page::ExtensionReply reply = std::exchange(_reply, nullptr)) {
     reply(accepted);
   }
+}
+
+@end
+
+@interface ODYPagePasswordSaveRequest ()
+- (instancetype)initWithRequest:(const ody::PasswordSaveRequest&)request
+                          reply:(ody::Page::PasswordSaveReply)reply;
+@end
+
+@implementation ODYPagePasswordSaveRequest {
+  ody::Page::PasswordSaveReply _reply;
+}
+
+@synthesize isUpdate = _isUpdate;
+
+- (instancetype)initWithRequest:(const ody::PasswordSaveRequest&)request
+                          reply:(ody::Page::PasswordSaveReply)reply {
+  if ((self = [super init])) {
+    _isUpdate = request.is_update;
+    _reply = std::move(reply);
+  }
+  return self;
+}
+
+- (void)respond:(ody::PasswordSaveResponse)response {
+  if (ody::Page::PasswordSaveReply reply = std::exchange(_reply, nullptr)) {
+    reply(response);
+  }
+}
+
+- (void)save {
+  [self respond:ody::PasswordSaveResponse::kSave];
+}
+
+- (void)cancel {
+  [self respond:ody::PasswordSaveResponse::kCancel];
+}
+
+- (void)neverAskAgain {
+  [self respond:ody::PasswordSaveResponse::kNeverAskAgain];
 }
 
 @end
@@ -1251,6 +1297,14 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
           [_extensionRequests objectForKey:@(request.id)]) {
     [self.delegate page:self didCloseExtensionRequest:shown];
   }
+}
+
+- (void)pagePasswordSaveRequest:(const ody::PasswordSaveRequest&)request
+                          reply:(ody::Page::PasswordSaveReply)reply {
+  [self.delegate page:self
+      didSubmitCredentials:[[ODYPagePasswordSaveRequest alloc]
+                               initWithRequest:request
+                                         reply:std::move(reply)]];
 }
 
 - (void)pagePictureInPicture:(const ody::PictureInPictureEvent&)event

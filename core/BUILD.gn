@@ -56,6 +56,8 @@ source_set("ody") {
     "browser/ui/sad_tab_impl.h",
     "browser/ui/side_panel_ui_impl.cc",
     "browser/ui/side_panel_ui_impl.h",
+    "browser/ui/tab_dialogs_impl.cc",
+    "browser/ui/tab_dialogs_impl.h",
     "browser/ui/video_overlay_window_impl.h",
     "browser/ui/video_overlay_window_impl.mm",
     "browser/ui/web_dialog_impl.h",

@@ -142,6 +142,20 @@ struct ExtensionRequest {
   std::vector<std::string> permissions;
 };
 
+// Chrome asks whether to keep the password of a sign-in, as ArcCore's login
+// credentials save request does.
+struct PasswordSaveRequest {
+  // The site has a password for this user name already. Never ask again is
+  // then a cancel.
+  bool is_update = false;
+};
+
+enum class PasswordSaveResponse {
+  kSave,
+  kCancel,
+  kNeverAskAgain,
+};
+
 // Chromium's media session for the page, as ADK's media session state and
 // content type report it.
 struct MediaSessionState {
@@ -249,6 +263,10 @@ class Page {
   using PermissionReply = std::function<void(PermissionResponse response)>;
   // Call once; dropping it unanswered declines.
   using ExtensionReply = std::function<void(bool accepted)>;
+  // Only the first call counts, and none once the engine has taken the request
+  // down, which it does without telling. Dropping it unanswered is Chrome's
+  // bubble closed without a click.
+  using PasswordSaveReply = std::function<void(PasswordSaveResponse response)>;
 
   class Observer {
    public:
@@ -292,6 +310,9 @@ class Page {
     // away meanwhile.
     virtual void OnPageExtensionRequestClosed(
         const ExtensionRequest& request) = 0;
+    // Chrome holds a background tab's until the tab is the active one.
+    virtual void OnPagePasswordSaveRequest(const PasswordSaveRequest& request,
+                                           PasswordSaveReply reply) = 0;
     // `ns_view` comes with kCreated: an NSView that draws the video, the
     // engine's until kDestroyed. The app hosts it in a window of its own and
     // sizes it.
