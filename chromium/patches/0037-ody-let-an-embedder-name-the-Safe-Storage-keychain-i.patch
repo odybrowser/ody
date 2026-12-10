@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Thu, 10 Dec 2026 14:30:57 -0700
+Subject: [PATCH] ody: let an embedder name the Safe Storage keychain item, as
+ ArcCore does
+
+Defines ALLOW_RUNTIME_CONFIGURABLE_KEY_STORAGE for keychain_password_mac and its dependents, which makes KeychainPassword::GetServiceName() and GetAccountName() writable. ArcCore names its item after Arc ("Arc Safe Storage", account "Arc"); upstream's are a fixed "Chromium Safe Storage" no embedder can reach.
+---
+ components/os_crypt/common/BUILD.gn | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/components/os_crypt/common/BUILD.gn b/components/os_crypt/common/BUILD.gn
+index 10db0687101b69542f9dd33592d0655c7343e3c8..e2d811c51e8b01b606a78b680b4047d42b10d55a 100644
+--- a/components/os_crypt/common/BUILD.gn
++++ b/components/os_crypt/common/BUILD.gn
+@@ -17,7 +17,14 @@ group("crypto_lib") {
+ }
+ 
+ if (is_apple) {
++  # Lets an embedder name the Safe Storage keychain item after itself, as
++  # ArcCore names its own after Arc.
++  config("runtime_configurable_key_storage") {
++    defines = [ "ALLOW_RUNTIME_CONFIGURABLE_KEY_STORAGE" ]
++  }
++
+   source_set("keychain_password_mac") {
++    public_configs = [ ":runtime_configurable_key_storage" ]
+     sources = [
+       "keychain_password_mac.h",
+       "keychain_password_mac.mm",
