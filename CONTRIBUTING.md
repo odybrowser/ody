@@ -63,6 +63,12 @@ newer. The image is ad-hoc signed and not notarized, so macOS blocks its first
 launch on another Mac. After trying to open Ody once, choose **Open Anyway**
 under System Settings ▸ Privacy & Security.
 
+Ody keeps the key for cookies and saved passwords in the login keychain as
+`Ody Safe Storage`. An ad-hoc signed build is new to that item each time, so
+the first launch of each build asks for your login keychain password. Builds
+before this one used a fixed key and no keychain item. Their cookies and saved
+passwords can't be read, so sites sign you out once.
+
 ## Upgrading from Oa
 
 Quit Oa before opening Ody with the same data directory. A fresh install uses
