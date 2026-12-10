@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// Arc's `Dialogs.DialogButtonView` with its key hint: "ESC" on cancel, the return symbol on the primary button.
+/// The auxiliary button is the cancel button with no key.
 struct DialogButtonView: View {
-    enum Kind { case cancel, primary, destructive }
+    enum Kind { case cancel, auxiliary, primary, destructive }
 
     let title: String
     let kind: Kind
@@ -15,11 +16,13 @@ struct DialogButtonView: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Text(title).font(.system(size: 13, weight: .medium))
-                hint
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(minHeight: 18)
-                    .padding(.horizontal, 6)
-                    .background(kind == .cancel ? DialogColor.hint : text.opacity(0.2), in: shape(5))
+                if kind != .auxiliary {
+                    hint
+                        .font(.system(size: 11, weight: .bold))
+                        .frame(minHeight: 18)
+                        .padding(.horizontal, 6)
+                        .background(kind == .cancel ? DialogColor.hint : text.opacity(0.2), in: shape(5))
+                }
             }
             .padding(.horizontal, 12)
             .frame(height: 39)
@@ -28,13 +31,15 @@ struct DialogButtonView: View {
                 (fillColor ?? fill).shadow(.drop(color: .black.opacity(isEnabled ? 0.18 : 0.05), radius: 0, y: 1.5)),
                 in: shape(8)
             )
-            .overlay(shape(8).strokeBorder(borderColor ?? (kind == .cancel ? DialogColor.secondaryBorder : .clear)))
+            .overlay(shape(8).strokeBorder(borderColor ?? (isSecondary ? DialogColor.secondaryBorder : .clear)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .keyboardShortcut(kind == .cancel ? .cancelAction : .defaultAction)
+        .keyboardShortcut(kind == .auxiliary ? nil : kind == .cancel ? .cancelAction : .defaultAction)
     }
+
+    private var isSecondary: Bool { kind == .cancel || kind == .auxiliary }
 
     @ViewBuilder private var hint: some View {
         if kind == .cancel {
@@ -47,7 +52,7 @@ struct DialogButtonView: View {
     /// Arc's disabled buttons keep their hue: a pale fill, and on the primary one text in its own tint.
     private var fill: Color {
         switch kind {
-        case .cancel: DialogColor.secondary
+        case .cancel, .auxiliary: DialogColor.secondary
         case .primary: DialogColor.primary.opacity(isEnabled ? 1 : 0.1)
         case .destructive: DialogColor.destructive.opacity(isEnabled ? 1 : 0.27)
         }
@@ -55,7 +60,7 @@ struct DialogButtonView: View {
 
     private var text: Color {
         switch kind {
-        case .cancel: DialogColor.secondaryText
+        case .cancel, .auxiliary: DialogColor.secondaryText
         case .primary: isEnabled ? .white : DialogColor.primary.opacity(0.45)
         case .destructive: .white
         }
@@ -68,9 +73,10 @@ struct DialogButtonView: View {
 struct DialogText: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
+    var spacing: CGFloat = 13
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
+        VStack(alignment: .leading, spacing: spacing) {
             Text(title).font(.system(size: 17, weight: .bold)).foregroundStyle(DialogColor.title)
             Text(message)
                 .font(.system(size: 14))
