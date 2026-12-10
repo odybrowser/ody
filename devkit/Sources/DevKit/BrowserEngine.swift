@@ -804,6 +804,9 @@ public enum PageEvent {
     case extensionRequest(PageExtensionRequest)
     /// The engine took the request down unanswered, as when the extension went away meanwhile.
     case extensionRequestClosed(PageExtensionRequest)
+    /// The engine asks whether to keep the password of a sign-in, as ADK's `didSubmitCredentials`; the app answers
+    /// it once. The engine takes a request down without telling, and an answer after that does nothing.
+    case passwordSaveRequest(PagePasswordSaveRequest)
     /// What the engine asks of the app's window for the page's picture-in-picture video.
     case pictureInPicture(PictureInPictureEvent)
     /// The engine shows a dialog of its own over the page, as ADK's `onShowWebUIDialog`: print preview, for one,
@@ -1131,6 +1134,30 @@ public final class PageExtensionRequest {
 
     public func respond(_ accepted: Bool) {
         reply?(accepted)
+        reply = nil
+    }
+}
+
+/// As ADK's `ArcLoginCredentialsSaveRequest`.
+@MainActor
+public final class PagePasswordSaveRequest {
+    public enum Response: Sendable {
+        case save
+        case cancel
+        case neverAskAgain
+    }
+
+    /// The site has a password for this user name already, so there is no "never" to offer.
+    public let isUpdate: Bool
+    private var reply: ((Response) -> Void)?
+
+    public init(isUpdate: Bool = false, reply: @escaping (Response) -> Void) {
+        self.isUpdate = isUpdate
+        self.reply = reply
+    }
+
+    public func respond(_ response: Response) {
+        reply?(response)
         reply = nil
     }
 }
