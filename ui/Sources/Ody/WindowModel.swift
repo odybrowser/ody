@@ -3302,11 +3302,25 @@ final class WindowModel {
                     window.handle(event, for: pageID)
                 } else if case .dialog(let dialog) = event, case .beforeUnload = dialog.kind {
                     dialog.accept()
+                } else if case .passwordSaveRequest(let request) = event {
+                    request.respond(.cancel)
                 }
             }
             DevToolsWindowController.pageClosed(pageID)
             WebContentReadiness.pageClosed(pageID)
             pictureInPicture.pageClosed(pageID)
+        }
+    }
+
+    /// As Arc's `showSavePasswordPrompt`: a sheet on the page's window, named after the page's address, and a
+    /// cancel when the page has no window. The sheet outlives its tab, as Arc's.
+    private func showSavePasswordPrompt(_ request: PagePasswordSaveRequest, url: URL?) {
+        guard let window else { return request.respond(.cancel) }
+        DialogSheet.present(on: window) { dismiss in
+            SavePasswordDialog(host: url?.host(), offersNever: !request.isUpdate) { response in
+                request.respond(response)
+                dismiss()
+            }
         }
     }
 
@@ -3365,6 +3379,8 @@ final class WindowModel {
             return
         case .extensionRequestClosed(let request):
             return forget(request)
+        case .passwordSaveRequest(let request):
+            return showSavePasswordPrompt(request, url: page(id: pageID)?.url)
         case .webDialog(let dialog):
             if webDialog == nil { webDialog = dialog }
             return
