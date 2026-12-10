@@ -48,6 +48,7 @@
 #include "components/lens/lens_features.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/common/omnibox_features.h"
+#include "components/os_crypt/common/keychain_password_mac.h"
 #include "components/prefs/pref_service.h"
 #include "components/security_interstitials/core/features.h"
 #include "content/public/app/content_main.h"
@@ -217,6 +218,10 @@ int RunEngine(int argc, const char** argv, ReadyCallback ready, void* context) {
     command_line.AppendSwitchASCII(switches::kProfileDirectory,
                                    chrome::kInitialProfile);
   }
+  // As Arc's is "Arc Safe Storage", account "Arc".
+  KeychainPassword::GetServiceName() = "Ody Safe Storage";
+  KeychainPassword::GetAccountName() = "Ody";
+
   // Arc disables FedCM so sites can offer their own sign-in prompt.
   DisableFeature(command_line, features::kFedCm);
 

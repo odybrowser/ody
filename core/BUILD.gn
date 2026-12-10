@@ -111,6 +111,7 @@ source_set("ody") {
     "//components/keep_alive_registry",
     "//components/omnibox/browser",
     "//components/omnibox/common",
+    "//components/os_crypt/common:keychain_password_mac",
     "//components/permissions",
     "//components/search_engines",
     "//components/security_interstitials/core",
