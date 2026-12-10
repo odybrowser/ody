@@ -48,7 +48,7 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     private init(main: CoreMain, userDataDirectory: URL) {
         self.main = main
         dataDirectory = userDataDirectory.deletingLastPathComponent()
-        arguments = CommandLine.arguments + ["--user-data-dir=\(userDataDirectory.path)", "--use-mock-keychain"]
+        arguments = CommandLine.arguments + ["--user-data-dir=\(userDataDirectory.path)"]
     }
 
     public func run(ready: @escaping @MainActor () -> Void) -> Int32 {
