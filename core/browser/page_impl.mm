@@ -1026,6 +1026,13 @@ void PageImpl::CloseExtensionRequest(const ExtensionRequest& request) {
   }
 }
 
+void PageImpl::RequestPasswordSave(const PasswordSaveRequest& request,
+                                   PasswordSaveReply reply) {
+  if (observer_) {
+    observer_->OnPagePasswordSaveRequest(request, std::move(reply));
+  }
+}
+
 void PageImpl::NotifyPictureInPicture(const PictureInPictureEvent& event,
                                       void* ns_view) {
   if (observer_) {

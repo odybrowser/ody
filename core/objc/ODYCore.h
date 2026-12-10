@@ -123,6 +123,16 @@ typedef NS_ENUM(NSInteger, ODYPageExtensionRequestKind) {
 - (void)respond:(BOOL)accepted;
 @end
 
+// Chrome asking whether to keep the password of a sign-in, as ArcCore's login
+// credentials save request. Only the first answer counts.
+@interface ODYPagePasswordSaveRequest : NSObject
+@property(nonatomic, readonly) BOOL isUpdate;
+- (instancetype)init NS_UNAVAILABLE;
+- (void)save;
+- (void)cancel;
+- (void)neverAskAgain;
+@end
+
 // A WebUI dialog Chrome shows over the page, such as print preview, as
 // ArcCore's ArcWebDialog. `view` is the engine's until the dialog closes.
 // As ArcCore's ArcMediaPosition, in seconds, read when it was asked for.
@@ -206,6 +216,8 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
     didRequestExtension:(ODYPageExtensionRequest*)request;
 - (void)page:(ODYPage*)page
     didCloseExtensionRequest:(ODYPageExtensionRequest*)request;
+- (void)page:(ODYPage*)page
+    didSubmitCredentials:(ODYPagePasswordSaveRequest*)request;
 // `view` comes with Created and draws the page's picture-in-picture video,
 // the engine's until Destroyed. `rect` is the video element's bounds in the
 // page for Created and holds the video's natural size for ResolutionChanged.
