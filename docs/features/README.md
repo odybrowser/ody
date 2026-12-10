@@ -45,6 +45,7 @@ that every online integration still works.
 - [Ad blocker](ad-blocker/README.md)
 - [Split View](split-view/README.md)
 - [Protected media and codecs](protected-media/README.md)
+- [Saved passwords](passwords/README.md)
 
 ## Browse the checklist
 
@@ -301,7 +302,7 @@ Sources: Arc [2021][arc21], [2022][arc22], [2023][arc23],
 | Connection-security indicator | ✅ | ✅ |
 | JavaScript alert, confirm and prompt dialogs | ✅ | ✅ |
 | Clear browsing data / privacy settings UI | ✅ | ✅ |
-| Password manager | ✅ | Password manager page verified |
+| [Password manager](passwords/README.md) | ✅ | Save prompt, fill and the password manager page verified |
 | Address and payment autofill UI | ✅ | Payment settings page verified |
 | Per-profile notifications settings | ✅ | ✅ |
 
