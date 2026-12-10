@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "base/barrier_closure.h"
 #include "base/base_switches.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -30,7 +32,9 @@
 #include "chrome/browser/chrome_browser_application_mac.h"
 #include "chrome/browser/chrome_browser_main_mac.h"
 #include "chrome/browser/chrome_content_browser_client.h"
+#include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
+#include "chrome/browser/mac/code_sign_clone_manager.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -41,21 +45,30 @@
 #include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/chrome_constants.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/profiler/main_thread_stack_sampling_profiler.h"
+#include "components/autofill/core/common/autofill_debug_features.h"
+#include "components/contextual_tasks/public/features.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/lens/lens_features.h"
+#include "components/network_time/network_time_tracker.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/os_crypt/common/keychain_password_mac.h"
+#include "components/page_content_annotations/core/page_content_annotations_features.h"
+#include "components/page_info/core/features.h"
 #include "components/prefs/pref_service.h"
+#include "components/privacy_sandbox/privacy_sandbox_features.h"
+#include "components/safe_browsing/core/common/features.h"
 #include "components/security_interstitials/core/features.h"
 #include "content/public/app/content_main.h"
 #include "content/public/browser/browser_main_runner.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/main_function_params.h"
+#include "media/base/media_switches.h"
 #include "ody/browser/ad_blocker_service.h"
 #include "ody/browser/page_impl.h"
 #include "ody/browser/profile_services.h"
@@ -69,7 +82,10 @@
 #include "ody/browser/ui/video_overlay_window_impl.h"
 #include "ody/browser/window_browser.h"
 #include "ody/public/ad_blocker.h"
+#include "services/device/public/cpp/device_features.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "ui/views/views_features.h"
 
 // The app's NSApplication: Chrome's event handling without its AppController.
 @interface ODYApplication : BrowserCrApplication
@@ -103,13 +119,36 @@ EngineState& State() {
   return *state;
 }
 
+// Arc's switches are field-trial overrides, registered after the command line,
+// so a feature the user names there keeps the user's choice.
+bool NamedByUser(const base::CommandLine& command_line, std::string_view name) {
+  for (const char* list :
+       {switches::kEnableFeatures, switches::kDisableFeatures}) {
+    std::string value = command_line.GetSwitchValueASCII(list);
+    for (std::string_view entry :
+         base::FeatureList::SplitFeatureListString(value)) {
+      if (entry.starts_with('*')) {
+        entry.remove_prefix(1);
+      }
+      if (entry.substr(0, entry.find_first_of("<:")) == name) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 void DisableFeature(base::CommandLine& command_line,
                     const base::Feature& feature) {
+  if (NamedByUser(command_line, feature.name)) {
+    return;
+  }
   std::string disabled =
       command_line.GetSwitchValueASCII(switches::kDisableFeatures);
   if (!disabled.empty()) {
     disabled += ",";
   }
+  command_line.RemoveSwitch(switches::kDisableFeatures);
   command_line.AppendSwitchASCII(switches::kDisableFeatures,
                                  disabled + feature.name);
 }
@@ -117,11 +156,15 @@ void DisableFeature(base::CommandLine& command_line,
 // `feature` is a name, with its params as --enable-features takes them.
 void EnableFeature(base::CommandLine& command_line,
                    const std::string& feature) {
+  if (NamedByUser(command_line, feature.substr(0, feature.find(':')))) {
+    return;
+  }
   std::string enabled =
       command_line.GetSwitchValueASCII(switches::kEnableFeatures);
   if (!enabled.empty()) {
     enabled += ",";
   }
+  command_line.RemoveSwitch(switches::kEnableFeatures);
   command_line.AppendSwitchASCII(switches::kEnableFeatures, enabled + feature);
 }
 
@@ -222,8 +265,42 @@ int RunEngine(int argc, const char** argv, ReadyCallback ready, void* context) {
   KeychainPassword::GetServiceName() = "Ody Safe Storage";
   KeychainPassword::GetAccountName() = "Ody";
 
-  // Arc disables FedCM so sites can offer their own sign-in prompt.
-  DisableFeature(command_line, features::kFedCm);
+  // ArcCore's compiled overrides on 157 (arc-startup-features.md). Arc adds
+  // the occluded-window auto picture-in-picture one unless its remote config
+  // names it.
+  for (const base::Feature* feature : {
+           &autofill::features::debug::kAutofillServerCommunication,
+           &code_sign_clone_manager::kMacAppCodeSignClone,
+           &code_sign_clone_manager::kMacAppCodeSignCloneRenameAsBundle,
+           &features::kFedCm,
+           &features::kServiceWorkerAutoPreload,
+           &contextual_cueing::kContextualCueingV2,
+           &contextual_tasks::kContextualTasks,
+           &features::kGlic,
+           &features::kHttpsFirstBalancedModeAutoEnable,
+           &features::kIndigo,
+           &lens::features::kLensOverlay,
+           &media::kLiveCaption,
+           &media::kPreloadMediaEngagementData,
+           &network::features::kBrowsingTopics,
+           &network_time::kNetworkTimeServiceQuerying,
+           &page_content_annotations::features::kPageContentCache,
+           &page_info::kMerchantTrust,
+           &page_info::kPageInfoAboutThisSite,
+           &page_info::kPageInfoAboutThisSiteMoreLangs,
+           &privacy_sandbox::kEnforcePrivacySandboxAttestations,
+           &safe_browsing::kTailoredSecurityIntegration,
+           &views::features::kMacActivateWidgetOnFocusRequest,
+       }) {
+    DisableFeature(command_line, *feature);
+  }
+  for (const base::Feature* feature : {
+           &features::kLocationProviderManager,
+           &page_content_annotations::features::kAnnotatedPageContentExtraction,
+           &media::kAutoPictureInPictureOnWindowOccluded,
+       }) {
+    EnableFeature(command_line, feature->name);
+  }
 
   // Chrome UI that CHECKs without a BrowserView.
   DisableFeature(command_line,
@@ -236,7 +313,6 @@ int RunEngine(int argc, const char** argv, ReadyCallback ready, void* context) {
     DisableFeature(command_line, *toast);
   }
   DisableFeature(command_line, lens::features::kLensStandalone);
-  DisableFeature(command_line, lens::features::kLensOverlay);
   // Chromium's testing field trials turn this on. Its background mode holds a
   // keep-alive that only Chrome's own quit path lets go, so Ody never exits.
   DisableFeature(command_line, omnibox::kOmniboxEverywhere);
