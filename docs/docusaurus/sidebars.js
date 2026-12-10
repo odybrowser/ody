@@ -40,6 +40,7 @@ const sidebars = {
         { type: "doc", id: "features/tab-switcher/README", label: "Recent-tab switcher" },
         { type: "doc", id: "features/split-view/README", label: "Split View" },
         { type: "doc", id: "features/protected-media/README", label: "Protected media and codecs" },
+        { type: "doc", id: "features/passwords/README", label: "Saved passwords" },
       ],
     },
   ],
