@@ -1157,8 +1157,9 @@ public final class PagePasswordSaveRequest {
     }
 
     public func respond(_ response: Response) {
+        let reply = reply
+        self.reply = nil
         reply?(response)
-        reply = nil
     }
 }
 
