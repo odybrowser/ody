@@ -31,6 +31,7 @@ assemble_live_bundle() {
   plutil -replace CFBundleIdentifier -string org.odybrowser.Ody "$plist"
   plutil -replace CFBundleName -string Ody "$plist"
   plutil -replace CFBundleDisplayName -string Ody "$plist"
+  plutil -remove CFBundleIconName "$plist"
   plutil -replace LSMinimumSystemVersion -string 14.0 "$plist"
   for key in NSLocationUsageDescription NSLocationWhenInUseUsageDescription NSLocationAlwaysUsageDescription \
     NSLocationAlwaysAndWhenInUseUsageDescription; do
@@ -44,6 +45,8 @@ assemble_live_bundle() {
 # finish_bundle <executable> <bundle>: what the live and stub bundles share.
 finish_bundle() {
   local executable="$1" bundle="$2"
+  cp "$repo_root/ui/AppIcon.icns" "$bundle/Contents/Resources/app.icns"
+  plutil -replace CFBundleIconFile -string app.icns "$bundle/Contents/Info.plist"
   plutil -replace OdyOutlookClientID -string \
     "${ODY_OUTLOOK_CLIENT_ID-${OA_OUTLOOK_CLIENT_ID-c5787d3e-5f9c-49af-aace-4f653aed9a5b}}" "$bundle/Contents/Info.plist"
   ditto "$(dirname "$executable")/Ody_Ody.bundle" "$bundle/Contents/Resources/Ody_Ody.bundle"
