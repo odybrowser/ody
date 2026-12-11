@@ -30,6 +30,7 @@
 #include "content/public/browser/eye_dropper.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/web_contents.h"
+#include "ody/browser/ui/autofill_bubble_handler_impl.h"
 #include "ody/browser/ui/side_panel_ui_impl.h"
 #include "ody/browser/window_browser.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
@@ -230,6 +231,8 @@ BrowserWindowImpl::BrowserWindowImpl(BrowserWindowInterface* browser)
       window_browser_(std::make_unique<WindowBrowser>(browser)),
       location_bar_(std::make_unique<LocationBarImpl>(browser)),
       side_panel_ui_(std::make_unique<SidePanelUIImpl>(browser)),
+      autofill_bubble_handler_(
+          std::make_unique<AutofillBubbleHandlerImpl>(browser)),
       modal_dialog_host_(
           std::make_unique<ModalDialogHost>(window_browser_.get())) {}
 
@@ -458,7 +461,7 @@ PinnedToolbarActions* BrowserWindowImpl::GetPinnedToolbarActions() {
 }
 
 autofill::AutofillBubbleHandler* BrowserWindowImpl::GetAutofillBubbleHandler() {
-  return nullptr;
+  return autofill_bubble_handler_.get();
 }
 
 void BrowserWindowImpl::SetFocusToLocationBar(bool is_user_initiated) {}

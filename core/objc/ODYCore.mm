@@ -36,6 +36,8 @@
 - (void)pageExtensionRequestClosed:(const ody::ExtensionRequest&)request;
 - (void)pagePasswordSaveRequest:(const ody::PasswordSaveRequest&)request
                           reply:(ody::Page::PasswordSaveReply)reply;
+- (void)pageCreditCardInfoSaveRequest:(ody::Page::AutofillSaveReply)reply;
+- (void)pageAddressEntrySaveRequest:(ody::Page::AutofillSaveReply)reply;
 - (void)pagePictureInPicture:(const ody::PictureInPictureEvent&)event
                         view:(nullable NSView*)view;
 - (void)pageWebDialog:(const ody::WebDialog&)dialog view:(NSView*)view;
@@ -279,6 +281,14 @@ class PageObserverBridge : public ody::Page::Observer {
   void OnPagePasswordSaveRequest(const ody::PasswordSaveRequest& request,
                                  ody::Page::PasswordSaveReply reply) override {
     [page_ pagePasswordSaveRequest:request reply:std::move(reply)];
+  }
+  void OnPageCreditCardInfoSaveRequest(
+      ody::Page::AutofillSaveReply reply) override {
+    [page_ pageCreditCardInfoSaveRequest:std::move(reply)];
+  }
+  void OnPageAddressEntrySaveRequest(
+      ody::Page::AutofillSaveReply reply) override {
+    [page_ pageAddressEntrySaveRequest:std::move(reply)];
   }
   void OnPagePictureInPicture(const ody::PictureInPictureEvent& event,
                               void* ns_view) override {
@@ -558,6 +568,37 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 - (void)neverAskAgain {
   [self respond:ody::PasswordSaveResponse::kNeverAskAgain];
+}
+
+@end
+
+@interface ODYPageAutofillSaveRequest ()
+- (instancetype)initWithReply:(ody::Page::AutofillSaveReply)reply;
+@end
+
+@implementation ODYPageAutofillSaveRequest {
+  ody::Page::AutofillSaveReply _reply;
+}
+
+- (instancetype)initWithReply:(ody::Page::AutofillSaveReply)reply {
+  if ((self = [super init])) {
+    _reply = std::move(reply);
+  }
+  return self;
+}
+
+- (void)respond:(BOOL)save {
+  if (ody::Page::AutofillSaveReply reply = std::exchange(_reply, nullptr)) {
+    reply(save);
+  }
+}
+
+- (void)save {
+  [self respond:YES];
+}
+
+- (void)cancel {
+  [self respond:NO];
 }
 
 @end
@@ -1305,6 +1346,18 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       didSubmitCredentials:[[ODYPagePasswordSaveRequest alloc]
                                initWithRequest:request
                                          reply:std::move(reply)]];
+}
+
+- (void)pageCreditCardInfoSaveRequest:(ody::Page::AutofillSaveReply)reply {
+  [self.delegate page:self
+      didSubmitCreditCardInfo:[[ODYPageAutofillSaveRequest alloc]
+                                  initWithReply:std::move(reply)]];
+}
+
+- (void)pageAddressEntrySaveRequest:(ody::Page::AutofillSaveReply)reply {
+  [self.delegate page:self
+      didSubmitAddressEntry:[[ODYPageAutofillSaveRequest alloc]
+                                initWithReply:std::move(reply)]];
 }
 
 - (void)pagePictureInPicture:(const ody::PictureInPictureEvent&)event
