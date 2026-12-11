@@ -37,6 +37,16 @@
 #include "ui/gfx/range/range.h"
 #include "ui/native_theme/native_theme.h"
 
+// static
+BrowserWindow* BrowserWindow::FindBrowserWindowWithWebContents(
+    content::WebContents* web_contents) {
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(web_contents);
+  BrowserWindowInterface* browser =
+      tab ? tab->GetBrowserWindowInterface() : nullptr;
+  return browser ? BrowserWindow::FromBrowser(browser) : nullptr;
+}
+
 namespace ody {
 
 // The location bar Chrome expects every window to have. The app draws its own
