@@ -33,7 +33,9 @@ address answer, which in Chrome goes on to an iOS promo, and patch 0041 for
 the way Chrome's address code finds the page's window.
 
 The sheet belongs to the window. It stays up if its tab closes, and its
-buttons then only close it.
+buttons then only close it. If the window closes with the sheet up, the offer
+is refused, as Not Now would. That is Ody's own: Arc's behaviour there wasn't
+checked.
 
 As in Arc, there is no sheet for a changed address. When a form holds a
 variant of a saved address, Chrome would offer to update it, and that offer

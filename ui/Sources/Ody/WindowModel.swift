@@ -108,6 +108,9 @@ final class WindowModel {
     private var answeredPermissionRequest: (pageID: UUID, request: PagePermissionRequest)?
     /// By page, as Arc's ADK queues an install consent on its page.
     private(set) var extensionRequests: [UUID: [PageExtensionRequest]] = [:]
+    /// Ody's own, as Arc's is unknown: a save sheet still up when its window closes is declined, so the engine isn't
+    /// left waiting on a tab that moved to another window.
+    private var openSaveDeclines: [ObjectIdentifier: () -> Void] = [:]
     /// The engine's dialog shown over this window, as Arc's `currentWebDialog`: one that comes while another is shown
     /// is never shown, and its page waits until it closes some other way.
     private(set) var webDialog: WebDialog?
@@ -2918,6 +2921,8 @@ final class WindowModel {
         dialogs = [:]
         permissionRequests = [:]
         extensionRequests = [:]
+        openSaveDeclines.values.forEach { $0() }
+        openSaveDeclines = [:]
         closeExtensionPopup()
         browserListeners.values.forEach { $0.cancel() }
         browserListeners = [:]
@@ -3320,8 +3325,11 @@ final class WindowModel {
     /// cancel when the page has no window. The sheet outlives its tab, as Arc's.
     private func showSavePasswordPrompt(_ request: PagePasswordSaveRequest, url: URL?) {
         guard let window else { return request.respond(.cancel) }
-        DialogSheet.present(on: window) { dismiss in
+        let key = ObjectIdentifier(request)
+        openSaveDeclines[key] = { request.respond(.cancel) }
+        DialogSheet.present(on: window) { [weak self] dismiss in
             SavePasswordDialog(host: url?.host(), offersNever: !request.isUpdate) { response in
+                self?.openSaveDeclines[key] = nil
                 request.respond(response)
                 dismiss()
             }
@@ -3332,7 +3340,9 @@ final class WindowModel {
     /// text, naming no site, and a cancel when the page has no window.
     private func showSavePrompt(_ request: PageAutofillSaveRequest, address: Bool) {
         guard let window else { return request.respond(save: false) }
-        DialogSheet.present(on: window) { dismiss in
+        let key = ObjectIdentifier(request)
+        openSaveDeclines[key] = { request.respond(save: false) }
+        DialogSheet.present(on: window) { [weak self] dismiss in
             SaveDialog(
                 symbol: address ? "house.fill" : "creditcard.fill", symbolLabel: address ? "Home" : "Card",
                 title: address ? "Save Address?" : "Save this card?",
@@ -3341,6 +3351,7 @@ final class WindowModel {
                     : "That way, it can be auto-filled next time",
                 cancelTitle: address ? "No Thanks" : "Not Now"
             ) { save in
+                self?.openSaveDeclines[key] = nil
                 request.respond(save: save)
                 dismiss()
             }
