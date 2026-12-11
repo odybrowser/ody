@@ -470,6 +470,14 @@ final class StubPage: Page, MediaSession {
         continuation?.yield(.passwordSaveRequest(PagePasswordSaveRequest(isUpdate: changingPassword) { _ in }))
     }
 
+    func payByCard() {
+        continuation?.yield(.creditCardInfoSaveRequest(PageAutofillSaveRequest { _ in }))
+    }
+
+    func sendAddress() {
+        continuation?.yield(.addressEntrySaveRequest(PageAutofillSaveRequest { _ in }))
+    }
+
     static func active(in windowID: UUID) -> StubPage? { activePages[windowID]?.page }
 
     func crashRenderer() {
@@ -845,6 +853,8 @@ private struct StubPageView: View {
                             Button("Add an extension") { page.addExtension() }
                             Button("Sign in") { page.signIn() }
                             Button("Sign in with a new password") { page.signIn(changingPassword: true) }
+                            Button("Pay by card") { page.payByCard() }
+                            Button("Send an address") { page.sendAddress() }
                             Button(page.isPlayingVideo ? "Pause the video" : "Play a video") { page.toggleVideo() }
                             Button("Ask for picture-in-picture") { _ = page.requestPictureInPicture() }
                             Button("Pinch to zoom") { page.pinch() }

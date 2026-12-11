@@ -288,6 +288,18 @@ final class ChromiumPage: Page, MediaSession {
         continuation.yield(.passwordSaveRequest(request))
     }
 
+    fileprivate func autofillSaveRequest(_ core: CorePageAutofillSaveRequest) -> PageAutofillSaveRequest {
+        PageAutofillSaveRequest { save in save ? core.save() : core.cancel() }
+    }
+
+    fileprivate func creditCardInfoSubmitted(_ core: CorePageAutofillSaveRequest) {
+        continuation.yield(.creditCardInfoSaveRequest(autofillSaveRequest(core)))
+    }
+
+    fileprivate func addressEntrySubmitted(_ core: CorePageAutofillSaveRequest) {
+        continuation.yield(.addressEntrySaveRequest(autofillSaveRequest(core)))
+    }
+
     fileprivate func pictureInPicture(_ event: Int, view: NSView?, rect: NSRect, value: Int) {
         guard page != nil, let event = PictureInPictureEvent(core: event, view: view, rect: rect, value: value)
         else { return }
@@ -419,6 +431,14 @@ final class PageDelegate: NSObject, CorePageDelegate {
 
     func page(_ page: CorePage, didSubmitCredentials request: CorePagePasswordSaveRequest) {
         content?.credentialsSubmitted(request)
+    }
+
+    func page(_ page: CorePage, didSubmitCreditCardInfo request: CorePageAutofillSaveRequest) {
+        content?.creditCardInfoSubmitted(request)
+    }
+
+    func page(_ page: CorePage, didSubmitAddressEntry request: CorePageAutofillSaveRequest) {
+        content?.addressEntrySubmitted(request)
     }
 
     func page(_ page: CorePage, pictureInPicture event: Int, view: NSView?, rect: NSRect, value: Int) {
