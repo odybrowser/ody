@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Fri, 11 Dec 2026 00:57:08 -0700
+Subject: [PATCH] ody: leave h.264 and aac to macos as ArcCore's ffmpeg does
+
+---
+ BUILD.gn | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/BUILD.gn b/BUILD.gn
+index a00ce51d43a5c3353fd3cebee6bc9d06a37ab0cc..8099bbd6bc4c859b988e5cf138fd5f799f84846d 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -275,6 +275,25 @@ target(link_target_type, "ffmpeg_internal") {
+     "//third_party/opus",
+   ]
+ 
++  # As ArcCore's FFmpeg: on macOS, AudioToolbox decodes AAC through Vivaldi's
++  # fork of FFmpeg's wrapper, and FFmpeg's own H.264 and AAC decoders are left
++  # out of the codec list Ody generates, which is found before the
++  # configuration's.
++  if (is_mac && ffmpeg_branding == "Chrome") {
++    _platform_media = "//ody/third_party/platform_media/ffmpeg"
++    sources += [
++      "$_platform_media/audiotoolboxdec.c",
++      "$_platform_media/ffviv_audio_kit.c",
++      "$_platform_media/ffviv_audio_kit.h",
++    ]
++    _config_dirs = include_dirs
++    include_dirs = []
++    include_dirs = [ get_label_info("$_platform_media:codec_list",
++                                    "target_gen_dir") ] + _config_dirs
++    deps += [ "$_platform_media:codec_list" ]
++    frameworks = [ "AudioToolbox.framework" ]
++  }
++
+   configs -= [ "//build/config/compiler:chromium_code" ]
+   configs += [
+     "//build/config/compiler:no_chromium_code",

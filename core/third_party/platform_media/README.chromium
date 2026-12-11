@@ -1,0 +1,19 @@
+Name: Vivaldi platform_media
+Short Name: platform_media
+URL: https://source.vivaldi.com/vivaldi-source_8.3.4191.tar.xz
+Version: 8.3.4191
+License: BSD-3-Clause, LGPL-2.1
+License File: LICENSE
+Security Critical: yes
+Shipped: yes
+
+Description:
+The macOS AAC decoder of Vivaldi's platform_media, as ArcCore ships it in
+arc/third_party/platform_media: a fork of FFmpeg's AudioToolbox decoder,
+registered as aac_at, and the helper that turns ADTS headers into the
+AudioSpecificConfig AudioToolbox needs.
+
+Local Modifications:
+ffmpeg/audiotoolboxdec.c and ffmpeg/ffviv_audio_kit.c include
+ffviv_audio_kit.h from //ody and allow unsafe buffers for Chromium's
+compiler plugin. ffmpeg/BUILD.gn is Ody's.
