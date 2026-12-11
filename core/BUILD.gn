@@ -54,6 +54,8 @@ source_set("ody") {
     "browser/ui/fedcm_account_selection_view.cc",
     "browser/ui/javascript_dialog_impl.cc",
     "browser/ui/javascript_dialog_impl.h",
+    "browser/ui/password_cross_domain_confirmation_popup_view.cc",
+    "browser/ui/password_dialog_prompts.cc",
     "browser/ui/permission_prompt_impl.cc",
     "browser/ui/permission_prompt_impl.h",
     "browser/ui/sad_tab_impl.cc",
