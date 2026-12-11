@@ -46,6 +46,7 @@ that every online integration still works.
 - [Split View](split-view/README.md)
 - [Protected media and codecs](protected-media/README.md)
 - [Saved passwords](passwords/README.md)
+- [Saved cards and addresses](autofill/README.md)
 
 ## Browse the checklist
 
@@ -303,7 +304,7 @@ Sources: Arc [2021][arc21], [2022][arc22], [2023][arc23],
 | JavaScript alert, confirm and prompt dialogs | ✅ | ✅ |
 | Clear browsing data / privacy settings UI | ✅ | ✅ |
 | [Password manager](passwords/README.md) | ✅ | Save prompt, fill and the password manager page verified |
-| Address and payment autofill UI | ✅ | Payment settings page verified |
+| [Address and payment autofill UI](autofill/README.md) | ✅ | Save prompts and the payment settings page verified |
 | Per-profile notifications settings | ✅ | ✅ |
 
 Sources: Arc [2022][arc22], [2023][arc23], [2024–2026][arc24],
