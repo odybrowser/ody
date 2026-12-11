@@ -1,0 +1,20 @@
+import("//third_party/ffmpeg/ffmpeg_options.gni")
+
+assert(is_mac && ffmpeg_branding == "Chrome")
+
+# FFmpeg's codec list without its H.264 decoder and with AudioToolbox's AAC
+# decoder for its own, as ArcCore's and Vivaldi's: macOS decodes both, and the
+# linker drops FFmpeg's decoders since nothing refers to them. FFmpeg finds this
+# list before its configuration's.
+generated_file("codec_list") {
+  _list = read_file("//third_party/ffmpeg/chromium/config/$ffmpeg_branding/" +
+                        "$os_config/$ffmpeg_arch/libavcodec/codec_list.c",
+                    "list lines")
+  assert(_list[1] == "&ff_h264_decoder," && _list[2] == "&ff_aac_decoder,",
+         "FFmpeg's codec list changed; update this edit")
+  _list[1] = "//" + _list[1]
+  _list[2] = "&ff_aac_at_decoder,"
+  outputs = [ "$target_gen_dir/libavcodec/codec_list.c" ]
+  contents = _list
+  output_conversion = "list lines"
+}

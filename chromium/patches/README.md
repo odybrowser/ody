@@ -37,6 +37,7 @@ can't live in `//ody` (`core/`). Every patch is rebased at each Chromium update,
 | 0036 | Tells `//ody` when a page's view has its first frame, where ArcCore's patched view sets its page's `isReadyToDisplay`: `RenderWidgetHostViewMac` calls an embedder hook when the first frame of its renderer activates. The app covers a page until then, as Arc's does, so a new page never shows what its recycled compositor last drew for another |
 | 0037 | Lets `//ody` name the Safe Storage keychain item, which holds the key for cookies and saved passwords, as ArcCore names its own `Arc Safe Storage`: upstream's `ALLOW_RUNTIME_CONFIGURABLE_KEY_STORAGE` is defined for `keychain_password_mac` and its dependents, which makes the names writable. Upstream defines it nowhere, so the item is a fixed `Chromium Safe Storage` |
 | 0038 | Lets `//ody` take what Chrome's tab dialogs are asked to show, as ArcCore's own `TabDialogs` does: the one definition of `TabDialogs::Create` is removed from the Views file, so the embedder defines it. Core's class keeps the Views dialogs and replaces the password bubble, which needs a toolbar button to hang from, with a request to the app |
+| 0039 | Lets AudioToolbox decode AAC in the renderer, as ArcCore does: FFmpeg's allow-list names `aac_at`, the AudioToolbox codec the FFmpeg series puts in FFmpeg's own place, and the renderer's sandbox gains the CoreAudio rules Vivaldi's `vivaldi_renderer.sb` adds for it, as ArcCore's does |
 
 `devtools-frontend/` holds the series for the DevTools frontend, a repository of its own at
 `third_party/devtools-frontend/src`, applied the same way on its own `ody-patches` branch on the revision Chromium's DEPS
@@ -46,5 +47,11 @@ pins:
 | --- | --- |
 | 0001 | As ArcCore's frontend: the dock side is asked of the embedder before it changes, and once as `undocked` when the frontend can't dock; DevTools fills its own view on every side, with no inspected-page placeholder, since the embedder lays out the page; inspect mode changes are reported, and `DevToolsAPI.currentPanel()` answers with the shown panel. The added lines are those of Arc's bundled frontend, its comments included |
 
-Don't edit these files by hand. Commit on the `ody-patches` branch in `.local/chromium/src`, then run
+`ffmpeg/` holds the series for FFmpeg, `third_party/ffmpeg`, applied the same way on the revision Chromium's DEPS pins:
+
+| Patch | Why |
+| --- | --- |
+| 0001 | As ArcCore's FFmpeg, from Vivaldi's `platform_media`: on macOS, FFmpeg's build compiles Vivaldi's AudioToolbox AAC decoder from `//ody/third_party/platform_media` and finds the codec list Ody generates there before its configuration's. That list leaves out FFmpeg's H.264 decoder and puts `aac_at` in place of FFmpeg's AAC decoder, so macOS decodes both and the linker drops FFmpeg's |
+
+Don't edit these files by hand. Commit on the `ody-patches` branch of the series' repository, then run
 `scripts/patches.sh export`. `scripts/build.sh` applies the series before building.

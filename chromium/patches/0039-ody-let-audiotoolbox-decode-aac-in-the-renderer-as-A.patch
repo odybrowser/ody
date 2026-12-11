@@ -1,0 +1,76 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Fri, 11 Dec 2026 00:57:11 -0700
+Subject: [PATCH] ody: let audiotoolbox decode aac in the renderer as ArcCore
+ does
+
+---
+ media/ffmpeg/ffmpeg_common.cc  |  6 ++++-
+ sandbox/policy/mac/renderer.sb | 40 ++++++++++++++++++++++++++++++++++
+ 2 files changed, 45 insertions(+), 1 deletion(-)
+
+diff --git a/media/ffmpeg/ffmpeg_common.cc b/media/ffmpeg/ffmpeg_common.cc
+index e4c443001dba3beafeb64d88a492ea52bf39679c..437225ed1fd582781832e3f8be25b905515005d1 100644
+--- a/media/ffmpeg/ffmpeg_common.cc
++++ b/media/ffmpeg/ffmpeg_common.cc
+@@ -1110,7 +1110,11 @@ int32_t HashCodecName(const char* codec_name) {
+ }
+ 
+ const char* GetAllowedAudioDecoders() {
+-#if BUILDFLAG(USE_PROPRIETARY_CODECS)
++#if BUILDFLAG(USE_PROPRIETARY_CODECS) && BUILDFLAG(IS_MAC)
++// As ArcCore's: AudioToolbox decodes AAC, through the aac_at codec Ody's FFmpeg
++// lists in place of FFmpeg's own.
++#define EXTRA_CODECS ",aac_at"
++#elif BUILDFLAG(USE_PROPRIETARY_CODECS)
+ #define EXTRA_CODECS ",aac"
+ #else
+ #define EXTRA_CODECS
+diff --git a/sandbox/policy/mac/renderer.sb b/sandbox/policy/mac/renderer.sb
+index f67307c763e190e009540b2eaa330b0ee07fd6d6..9fb1f27728692fa8f5c837c7d9d7423438339aac 100644
+--- a/sandbox/policy/mac/renderer.sb
++++ b/sandbox/policy/mac/renderer.sb
+@@ -102,3 +102,43 @@
+ (allow sysctl-read (sysctl-name "kern.tcsm_enable"))
+ (allow sysctl-write (sysctl-name "kern.tcsm_enable"))
+ (allow sysctl-read (sysctl-name "kern.tcsm_available"))
++
++; As ArcCore's renderer: what AudioToolbox needs to decode AAC in FFmpeg here,
++; Vivaldi's platform_media/sandbox/mac/vivaldi_renderer.sb.
++; Copyright (c) 2019 Vivaldi Technologies AS. All rights reserved.
++; Use of this source code is governed by a BSD-style license that can be found
++; in //ody/third_party/platform_media/LICENSE.
++(allow file-read*
++  (path (user-homedir-path "/Library/Caches/com.apple.coreaudio.components.plist"))
++  (regex (user-homedir-path #"/Library/Preferences/com.apple.coreaudio.*"))
++  (subpath (user-homedir-path "/Library/Audio/Plug-Ins"))
++  (subpath "/Library/Audio/Plug-Ins")
++  (subpath "/Library/QuickTime")
++  (subpath "/System/Library/Components")
++  (subpath "/System/Library/Extensions"))
++
++(allow iokit-open
++  (iokit-user-client-class "IOAudioControlUserClient")
++  (iokit-user-client-class "IOAudioEngineUserClient"))
++
++(allow ipc-posix-shm-read* ipc-posix-shm-write-data
++  (ipc-posix-name-regex #"^AudioIO"))
++
++(allow mach-lookup
++  (global-name "com.apple.audio.SystemSoundServer-OSX")
++  (global-name "com.apple.audio.VDCAssistant")
++  (global-name "com.apple.audio.coreaudiod")
++  (global-name "com.apple.audio.audiohald"))
++
++(if (>= os-version 1013)
++  (allow mach-lookup
++    (global-name "com.apple.audio.AudioComponentRegistrar")
++    (xpc-service-name "com.apple.audio.SandboxHelper")))
++
++(allow sysctl-read
++  (sysctl-name "hw.optional.avx2_0")
++  (sysctl-name "hw.optional.avx1_0")
++  (sysctl-name "hw.optional.sse4_2")
++  (sysctl-name "hw.optional.sse4_1")
++  (sysctl-name "hw.optional.sse3")
++  (sysctl-name "hw.optional.sse2"))
