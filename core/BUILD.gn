@@ -39,6 +39,7 @@ source_set("ody") {
     "browser/session_restoration.h",
     "browser/session_restoration.mm",
     "browser/site_settings_impl.cc",
+    "browser/ui/address_bubbles_controller.cc",
     "browser/ui/browser_window_impl.h",
     "browser/ui/browser_window_impl.mm",
     "browser/ui/context_menu_impl.cc",
