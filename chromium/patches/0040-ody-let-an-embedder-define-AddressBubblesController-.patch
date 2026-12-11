@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Fri, 11 Dec 2026 12:10:06 -0700
+Subject: [PATCH] ody: let an embedder define
+ AddressBubblesController::OnUserDecision, as ArcCore does
+
+---
+ .../ui/autofill/address_bubbles_controller.cc | 28 -------------------
+ .../ui/autofill/address_bubbles_controller.h  |  2 ++
+ 2 files changed, 2 insertions(+), 28 deletions(-)
+
+diff --git a/chrome/browser/ui/autofill/address_bubbles_controller.cc b/chrome/browser/ui/autofill/address_bubbles_controller.cc
+index 86828b91de9b7e618330ded3038565ab3ff1614b..47f2f98051bdd6a5aa292de866db655452a8981b 100644
+--- a/chrome/browser/ui/autofill/address_bubbles_controller.cc
++++ b/chrome/browser/ui/autofill/address_bubbles_controller.cc
+@@ -158,34 +158,6 @@ void AddressBubblesController::ShowEditor(
+   HideBubble(/*initiated_by_bubble_manager=*/false);
+ }
+ 
+-void AddressBubblesController::OnUserDecision(
+-    AutofillClient::AddressPromptUserDecision decision,
+-    base::optional_ref<const AutofillProfile> profile) {
+-  if (decision == AutofillClient::AddressPromptUserDecision::kEditDeclined) {
+-    // Reopen this bubble if the user canceled editing.
+-    shown_by_user_gesture_ = false;
+-    QueueOrShowBubble(/*force_show=*/true);
+-    return;
+-  }
+-  if (address_profile_save_prompt_callback_) {
+-    std::move(address_profile_save_prompt_callback_).Run(decision, profile);
+-    MaybeShowSignInPromo(profile);
+-  }
+-
+-  if (decision == AutofillClient::AddressPromptUserDecision::kAccepted ||
+-      decision == AutofillClient::AddressPromptUserDecision::kEditAccepted) {
+-    MaybeShowIOSDektopAddressPromo();
+-  } else if (decision == AutofillClient::AddressPromptUserDecision::kDeclined &&
+-             !user_has_any_profile_saved_ &&
+-             base::FeatureList::IsEnabled(
+-                 features::kAutofillAddressUserDeclinedSaveSurvey)) {
+-    if (auto* autofill_client =
+-            ChromeAutofillClient::FromWebContents(web_contents())) {
+-      autofill_client->TriggerDeclinedSaveAddressReasonSurvey();
+-    }
+-  }
+-}
+-
+ void AddressBubblesController::OnBubbleClosed() {
+   ResetBubbleViewAndInformBubbleManager();
+   is_showing_sign_in_promo_ = false;
+diff --git a/chrome/browser/ui/autofill/address_bubbles_controller.h b/chrome/browser/ui/autofill/address_bubbles_controller.h
+index 3c0297d4d0ee973996cb6a8add9dbacb79b651bf..06ca78564c9643ec5e86b8373b7d107db82aa10e 100644
+--- a/chrome/browser/ui/autofill/address_bubbles_controller.h
++++ b/chrome/browser/ui/autofill/address_bubbles_controller.h
+@@ -56,6 +56,8 @@ class AddressBubblesController
+                   const std::u16string& title_override,
+                   const std::u16string& editor_footer_message,
+                   bool is_editing_existing_address) override;
++  // The embedder defines it without the iOS promo, as ArcCore does; the promo
++  // needs Chrome's window.
+   void OnUserDecision(
+       AutofillClient::AddressPromptUserDecision decision,
+       base::optional_ref<const AutofillProfile> profile) override;
