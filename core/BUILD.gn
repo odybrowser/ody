@@ -42,6 +42,7 @@ source_set("ody") {
     "browser/ui/address_bubbles_controller.cc",
     "browser/ui/autofill_bubble_handler_impl.cc",
     "browser/ui/autofill_bubble_handler_impl.h",
+    "browser/ui/browser_dialogs.cc",
     "browser/ui/browser_window_impl.h",
     "browser/ui/browser_window_impl.mm",
     "browser/ui/context_menu_impl.cc",
