@@ -55,5 +55,10 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-ffmpeg/audiotoolboxdec.c is a fork of FFmpeg's libavcodec/audiotoolboxdec.c and is licensed, as FFmpeg is, under the
+ffmpeg/ffviv_audio_kit.c and ffmpeg/ffviv_audio_kit.h carry the notice
+"Copyright (c) 2022 Vivaldi Technologies AS. All rights reserved" and are
+licensed under the Vivaldi terms above.
+
+ffmpeg/audiotoolboxdec.c is a fork of FFmpeg's libavcodec/audiotoolboxdec.c,
+"copyright (c) 2016 rcombs", and is licensed, as FFmpeg is, under the
 GNU Lesser General Public License version 2.1 or later; see //third_party/ffmpeg/COPYING.LGPLv2.1.
