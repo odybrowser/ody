@@ -27,7 +27,9 @@ clicks of Chrome's bubble. Chrome's saved confirmation, key icon and manage
 bubble are dropped, as in Arc.
 
 The sheet belongs to the window. It stays up if its tab closes, as Arc's does,
-and its buttons then only close it.
+and its buttons then only close it. If the window closes with the sheet up,
+the offer is cancelled, as No would. That is Ody's own: Arc's behaviour
+there wasn't checked.
 
 Differences from Arc:
 
