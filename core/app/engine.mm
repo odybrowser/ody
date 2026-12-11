@@ -122,17 +122,29 @@ EngineState& State() {
 // Arc's switches are field-trial overrides, registered after the command line,
 // so a feature the user names there keeps the user's choice.
 bool NamedByUser(const base::CommandLine& command_line, std::string_view name) {
-  for (const char* list :
-       {switches::kEnableFeatures, switches::kDisableFeatures}) {
-    std::string value = command_line.GetSwitchValueASCII(list);
-    for (std::string_view entry :
-         base::FeatureList::SplitFeatureListString(value)) {
-      if (entry.starts_with('*')) {
-        entry.remove_prefix(1);
-      }
-      if (entry.substr(0, entry.find_first_of("<:")) == name) {
-        return true;
-      }
+  std::string enabled =
+      command_line.GetSwitchValueASCII(switches::kEnableFeatures);
+  for (std::string_view entry :
+       base::FeatureList::SplitFeatureListString(enabled)) {
+    if (entry.starts_with('*')) {
+      entry.remove_prefix(1);
+    }
+    std::string feature, study, group, params;
+    if (base::FeatureList::ParseEnableFeatureString(entry, &feature, &study,
+                                                    &group, &params) &&
+        feature == name) {
+      return true;
+    }
+  }
+  std::string disabled =
+      command_line.GetSwitchValueASCII(switches::kDisableFeatures);
+  for (std::string_view entry :
+       base::FeatureList::SplitFeatureListString(disabled)) {
+    if (entry.starts_with('*')) {
+      entry.remove_prefix(1);
+    }
+    if (entry.substr(0, entry.find('<')) == name) {
+      return true;
     }
   }
   return false;
