@@ -12,6 +12,8 @@
 #include "base/observer_list.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/themes/theme_service.h"
+#include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_active_state_manager/browser_active_state_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -31,8 +33,6 @@
 #include "ody/browser/ui/side_panel_ui_impl.h"
 #include "ody/browser/window_browser.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
-#include "ui/color/color_provider_key.h"
-#include "ui/color/color_provider_manager.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
 #include "ui/gfx/range/range.h"
 #include "ui/native_theme/native_theme.h"
@@ -387,8 +387,8 @@ const ui::ThemeProvider* BrowserWindowImpl::GetThemeProvider() const {
 }
 
 const ui::ColorProvider* BrowserWindowImpl::GetColorProvider() const {
-  return ui::ColorProviderManager::Get().GetColorProviderFor(
-      ui::ColorProviderKey());
+  return ThemeServiceFactory::GetForProfile(browser_->GetProfile())
+      ->GetColorProvider();
 }
 
 int BrowserWindowImpl::GetTopControlsHeight() const {
