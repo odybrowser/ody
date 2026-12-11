@@ -160,27 +160,32 @@ static AudioChannelLayout *ffat_convert_layout(AudioChannelLayout *layout, UInt3
 {
     AudioChannelLayoutTag tag = layout->mChannelLayoutTag;
     AudioChannelLayout *new_layout;
+    OSStatus status;
     if (tag == kAudioChannelLayoutTag_UseChannelDescriptions)
         return layout;
     else if (tag == kAudioChannelLayoutTag_UseChannelBitmap)
-        AudioFormatGetPropertyInfo(kAudioFormatProperty_ChannelLayoutForBitmap,
-                                   sizeof(UInt32), &layout->mChannelBitmap, size);
+        status = AudioFormatGetPropertyInfo(kAudioFormatProperty_ChannelLayoutForBitmap,
+                                            sizeof(UInt32), &layout->mChannelBitmap, size);
     else
-        AudioFormatGetPropertyInfo(kAudioFormatProperty_ChannelLayoutForTag,
-                                   sizeof(AudioChannelLayoutTag), &tag, size);
-    new_layout = av_malloc(*size);
+        status = AudioFormatGetPropertyInfo(kAudioFormatProperty_ChannelLayoutForTag,
+                                            sizeof(AudioChannelLayoutTag), &tag, size);
+    new_layout = status != noErr || !*size ? NULL : av_malloc(*size);
     if (!new_layout) {
         av_free(layout);
         return NULL;
     }
     if (tag == kAudioChannelLayoutTag_UseChannelBitmap)
-        AudioFormatGetProperty(kAudioFormatProperty_ChannelLayoutForBitmap,
-                               sizeof(UInt32), &layout->mChannelBitmap, size, new_layout);
+        status = AudioFormatGetProperty(kAudioFormatProperty_ChannelLayoutForBitmap,
+                                        sizeof(UInt32), &layout->mChannelBitmap, size, new_layout);
     else
-        AudioFormatGetProperty(kAudioFormatProperty_ChannelLayoutForTag,
-                               sizeof(AudioChannelLayoutTag), &tag, size, new_layout);
-    new_layout->mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelDescriptions;
+        status = AudioFormatGetProperty(kAudioFormatProperty_ChannelLayoutForTag,
+                                        sizeof(AudioChannelLayoutTag), &tag, size, new_layout);
     av_free(layout);
+    if (status != noErr) {
+        av_free(new_layout);
+        return NULL;
+    }
+    new_layout->mChannelLayoutTag = kAudioChannelLayoutTag_UseChannelDescriptions;
     return new_layout;
 }
 
@@ -216,17 +221,20 @@ static int ffat_update_ctx(AVCodecContext *avctx)
         int i;
         if (!layout)
             return AVERROR(ENOMEM);
-        AudioConverterGetProperty(at->converter, kAudioConverterOutputChannelLayout,
-                                  &size, layout);
+        if (AudioConverterGetProperty(at->converter, kAudioConverterOutputChannelLayout,
+                                      &size, layout))
+            goto done;
+        // Without a layout AudioToolbox can describe, the default layout and
+        // identity map stay.
         if (!(layout = ffat_convert_layout(layout, &size)))
-            return AVERROR(ENOMEM);
+            goto done;
         for (i = 0; i < layout->mNumberChannelDescriptions; i++) {
             int id = ffat_get_channel_id(layout->mChannelDescriptions[i].mChannelLabel);
             if (id < 0)
                 goto done;
-            if (layout_mask & (1 << id))
+            if (layout_mask & (UINT64_C(1) << id))
                 goto done;
-            layout_mask |= 1 << id;
+            layout_mask |= UINT64_C(1) << id;
             layout->mChannelDescriptions[i].mChannelFlags = i; // Abusing flags as index
         }
         av_channel_layout_uninit(&avctx->ch_layout);
@@ -462,7 +470,8 @@ static av_cold int ffat_create_decoder(AVCodecContext *avctx,
     for (i = 0; i < (sizeof(at->channel_map) / sizeof(at->channel_map[0])); i++)
         at->channel_map[i] = i;
 
-    ffat_update_ctx(avctx);
+    if ((ret = ffat_update_ctx(avctx)) < 0)
+        goto cleanup;
 
     if(!(at->decoded_data = av_malloc(av_get_bytes_per_sample(avctx->sample_fmt)
                                       * avctx->frame_size * avctx->ch_layout.nb_channels))) {
@@ -473,6 +482,9 @@ static av_cold int ffat_create_decoder(AVCodecContext *avctx,
     at->last_pts = AV_NOPTS_VALUE;
 
 cleanup:
+    // A later packet retries the whole setup.
+    if (ret < 0)
+        ffat_finish_converter(avctx, &at->converter);
     if (cookie && cookie != at->extradata) {
         av_free(cookie);
     }
@@ -574,7 +586,7 @@ void ffat_on_audio_property(void* inClientData,
     OSStatus status = AudioFileStreamGetPropertyInfo(
         streamId, kAudioFileStreamProperty_FormatList, &format_list_size, NULL);
     if (status != noErr) {
-        av_log(detection->avctx, AV_LOG_WARNING, "error: %d\n", status);
+        av_log(avctx, AV_LOG_WARNING, "error: %d\n", status);
         goto cleanup;
     }
     if (format_list_size == 0 ||
@@ -588,7 +600,7 @@ void ffat_on_audio_property(void* inClientData,
         goto cleanup;
     }
     UInt32 saved_format_list_size = format_list_size;
-    status = AudioFileStreamGetPropertyInfo(
+    status = AudioFileStreamGetProperty(
         streamId, kAudioFileStreamProperty_FormatList, &format_list_size,
         format_list);
     if (status != noErr) {

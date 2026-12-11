@@ -79,8 +79,6 @@ int ffviv_check_adts_header(AVCodecContext* avctx,
   GetBitContext gbc;
   PutBitContext pbc;
 
-  av_assert1(*header_size == 0);
-
   memset(&converter->header, 0, sizeof converter->header);
   converter->header_size = 0;
   converter->channel_pce_size = 0;
@@ -98,6 +96,7 @@ int ffviv_check_adts_header(AVCodecContext* avctx,
     // Bad ADTS packet.
     goto cleanup;
   }
+  status = 0;
   if (!converter->header.crc_absent && converter->header.num_aac_frames > 1)
     goto invalid_data;
   int header_size = AV_AAC_ADTS_HEADER_SIZE;
@@ -127,7 +126,8 @@ int ffviv_check_adts_header(AVCodecContext* avctx,
     flush_put_bits(&pbc);
     header_size += get_bits_count(&gbc) / 8;
   }
-  if (header_size == size) {
+  // The bit reader may run past a truncated PCE into the padding.
+  if (header_size >= size) {
     // Packet without any raw data
     goto invalid_data;
   }

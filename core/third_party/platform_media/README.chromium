@@ -17,3 +17,12 @@ Local Modifications:
 ffmpeg/audiotoolboxdec.c and ffmpeg/ffviv_audio_kit.c include
 ffviv_audio_kit.h from //ody and allow unsafe buffers for Chromium's
 compiler plugin. ffmpeg/BUILD.gn is Ody's.
+
+Fixes on Vivaldi's code:
+- ffviv_check_adts_header() rejects a PCE that runs to or past the end of
+  the packet, returns 0 on success as its header says, and drops an
+  assertion on an undeclared name.
+- audiotoolboxdec.c checks AudioToolbox's channel layout reads and keeps
+  the default layout when one fails, shifts the channel mask in 64 bits as
+  upstream FFmpeg does, disposes of the converter when its setup fails, and
+  compiles with FFAT_USE_FILE_STREAM_PARSE set.
