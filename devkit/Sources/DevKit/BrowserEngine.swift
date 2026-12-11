@@ -807,6 +807,11 @@ public enum PageEvent {
     /// The engine asks whether to keep the password of a sign-in, as ADK's `didSubmitCredentials`; the app answers
     /// it once. The engine takes a request down without telling, and an answer after that does nothing.
     case passwordSaveRequest(PagePasswordSaveRequest)
+    /// The engine asks whether to keep the card a form was sent with, as ADK's `didSubmitCreditCardInfo`; the app
+    /// answers it once.
+    case creditCardInfoSaveRequest(PageAutofillSaveRequest)
+    /// The same for an address, as ADK's `didSubmitAddressEntry`.
+    case addressEntrySaveRequest(PageAutofillSaveRequest)
     /// What the engine asks of the app's window for the page's picture-in-picture video.
     case pictureInPicture(PictureInPictureEvent)
     /// The engine shows a dialog of its own over the page, as ADK's `onShowWebUIDialog`: print preview, for one,
@@ -1160,6 +1165,23 @@ public final class PagePasswordSaveRequest {
         let reply = reply
         self.reply = nil
         reply?(response)
+    }
+}
+
+/// As ADK's `ArcCreditCardInfoSaveRequest` and `ArcAddressEntrySaveRequest`: a save and a cancel, and nothing about
+/// the card or the address.
+@MainActor
+public final class PageAutofillSaveRequest {
+    private var reply: ((_ save: Bool) -> Void)?
+
+    public init(reply: @escaping (_ save: Bool) -> Void) {
+        self.reply = reply
+    }
+
+    public func respond(save: Bool) {
+        let reply = reply
+        self.reply = nil
+        reply?(save)
     }
 }
 

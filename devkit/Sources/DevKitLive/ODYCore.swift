@@ -347,6 +347,11 @@ import AppKit
     func neverAskAgain()
 }
 
+@MainActor @objc protocol CorePageAutofillSaveRequest: NSObjectProtocol {
+    func save()
+    func cancel()
+}
+
 @MainActor @objc protocol CorePageDelegate: NSObjectProtocol {
     @objc(pageDidChangeState:) func pageDidChangeState(_ page: CorePage)
     @objc(page:didChangeStatusText:)
@@ -371,6 +376,10 @@ import AppKit
     func page(_ page: CorePage, didCloseExtensionRequest request: CorePageExtensionRequest)
     @objc(page:didSubmitCredentials:)
     func page(_ page: CorePage, didSubmitCredentials request: CorePagePasswordSaveRequest)
+    @objc(page:didSubmitCreditCardInfo:)
+    func page(_ page: CorePage, didSubmitCreditCardInfo request: CorePageAutofillSaveRequest)
+    @objc(page:didSubmitAddressEntry:)
+    func page(_ page: CorePage, didSubmitAddressEntry request: CorePageAutofillSaveRequest)
     @objc(page:pictureInPicture:view:rect:value:)
     func page(_ page: CorePage, pictureInPicture event: Int, view: NSView?, rect: NSRect, value: Int)
     @objc(page:didShowWebDialog:) func page(_ page: CorePage, didShowWebDialog dialog: CorePageWebDialog)
