@@ -1,0 +1,238 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Fri, 11 Dec 2026 12:50:36 -0700
+Subject: [PATCH] ody: let an embedder define the device chooser and the
+ prompts ArcCore stands in for
+
+---
+ chrome/browser/lookalikes/safety_tip_ui.h     |  3 +-
+ .../suspicious_site_ui.h                      |  3 +-
+ chrome/browser/ui/dialogs/browser_dialogs.h   |  3 +-
+ ...ord_cross_domain_confirmation_popup_view.h |  3 +-
+ .../ui/passwords/password_dialog_prompts.h    |  3 ++
+ .../safety_tip_page_info_bubble_view.cc       | 32 -------------------
+ .../page_info/suspicious_site_bubble_view.cc  |  6 ----
+ .../passwords/account_chooser_dialog_view.cc  | 11 -------
+ .../auto_signin_first_run_dialog_view.cc      |  7 ----
+ .../passwords/credential_leak_dialog_view.cc  |  6 ----
+ ...ss_domain_confirmation_popup_view_views.cc | 19 -----------
+ chrome/browser/ui/views/permissions/BUILD.gn  |  1 -
+ 12 files changed, 11 insertions(+), 86 deletions(-)
+
+diff --git a/chrome/browser/lookalikes/safety_tip_ui.h b/chrome/browser/lookalikes/safety_tip_ui.h
+index fb5d566fb5f7aff53f7527bcb60b415248266142..07fa91dc6f2062db73917c9f23a151b304c2e6fb 100644
+--- a/chrome/browser/lookalikes/safety_tip_ui.h
++++ b/chrome/browser/lookalikes/safety_tip_ui.h
+@@ -52,7 +52,8 @@ enum class SafetyTipInteraction {
+ // showing. |suggested_url| is the URL that Chrome thinks the user may have
+ // wanted to navigate to (if applicable). |close_callback| will be called when
+ // the dialog is closed; the argument indicates the action that the user took
+-// (if any) to close the dialog. Implemented in platform-specific files.
++// (if any) to close the dialog. Implemented in platform-specific files. The
++// embedder defines it, as ArcCore does; Chrome's bubble needs a location bar.
+ void ShowSafetyTipDialog(
+     content::WebContents* web_contents,
+     security_state::SafetyTipStatus type,
+diff --git a/chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_ui.h b/chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_ui.h
+index 3b298e946dfc6c77dc46db526bb4f57202ec180e..86f9023b40838dde893ab3a002e09b0ade1cccd6 100644
+--- a/chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_ui.h
++++ b/chrome/browser/safe_browsing/suspicious_site_warnings/suspicious_site_ui.h
+@@ -20,7 +20,8 @@ void ShowSuspiciousSiteWarning(
+     const security_interstitials::UnsafeResource& resource);
+ 
+ // Shows the suspicious site warning bubble for |web_contents|. Implemented in
+-// platform-specific UI files.
++// platform-specific UI files. The embedder defines it, as ArcCore does;
++// Chrome's bubble needs a location bar.
+ void ShowSuspiciousSiteBubble(content::WebContents* web_contents);
+ 
+ }  // namespace safe_browsing
+diff --git a/chrome/browser/ui/dialogs/browser_dialogs.h b/chrome/browser/ui/dialogs/browser_dialogs.h
+index 37710070612b75a4066982a68506393dd3d3b3d1..05b1d185fa97b51e9d1edf16945334ae15b76df2 100644
+--- a/chrome/browser/ui/dialogs/browser_dialogs.h
++++ b/chrome/browser/ui/dialogs/browser_dialogs.h
+@@ -135,7 +135,8 @@ void HideTaskManagerViews();
+ 
+ // Returns a OnceClosure that client code can call to close the device chooser.
+ // This OnceClosure references the actual dialog as a WeakPtr, so it's safe to
+-// call at any point.
++// call at any point. The embedder defines it and shows the chooser dialog, as
++// ArcCore does; Chrome's bubble, which hangs from the toolbar, is not built.
+ #if defined(TOOLKIT_VIEWS)
+ base::OnceClosure ShowDeviceChooserDialog(
+     content::RenderFrameHost* owner,
+diff --git a/chrome/browser/ui/passwords/password_cross_domain_confirmation_popup_view.h b/chrome/browser/ui/passwords/password_cross_domain_confirmation_popup_view.h
+index 5e5789389db1528c1258e78adec0f088e3af09a9..47443b123581a792f2f1965cfcde67169210a575 100644
+--- a/chrome/browser/ui/passwords/password_cross_domain_confirmation_popup_view.h
++++ b/chrome/browser/ui/passwords/password_cross_domain_confirmation_popup_view.h
+@@ -27,7 +27,8 @@ class PasswordCrossDomainConfirmationPopupView {
+   // `password_hostname` is the name of the place where the password was
+   // originally created, it can be the domain of the web site or the name of
+   // the Android application. In general, it should give the user a good
+-  // understanding of where the password comes from.
++  // understanding of where the password comes from. The embedder defines it
++  // and shows nothing, as ArcCore does.
+   static base::WeakPtr<PasswordCrossDomainConfirmationPopupView> Show(
+       base::WeakPtr<PasswordCrossDomainConfirmationPopupControllerInterface>
+           controller,
+diff --git a/chrome/browser/ui/passwords/password_dialog_prompts.h b/chrome/browser/ui/passwords/password_dialog_prompts.h
+index 8259a670d1dff8a8f63bbfaa84e2d8a94e93453c..f4b44fb6865459f5448842434953eb4989b837e8 100644
+--- a/chrome/browser/ui/passwords/password_dialog_prompts.h
++++ b/chrome/browser/ui/passwords/password_dialog_prompts.h
+@@ -60,6 +60,9 @@ class CredentialLeakPrompt {
+   virtual views::Widget* GetWidgetForTesting() = 0;
+ };
+ 
++// The embedder defines the account chooser, auto sign-in and leak factories
++// below with prompts that show nothing, as ArcCore does.
++
+ // Factory function for AccountChooserPrompt on desktop platforms.
+ std::unique_ptr<AccountChooserPrompt> CreateAccountChooserPromptView(
+     CredentialManagerDialogController* controller,
+diff --git a/chrome/browser/ui/views/page_info/safety_tip_page_info_bubble_view.cc b/chrome/browser/ui/views/page_info/safety_tip_page_info_bubble_view.cc
+index edd7dc31837dbd384a01060fed248f9df29d5d16..3fcf5332b049c06a348d155cddd537f9b40018e3 100644
+--- a/chrome/browser/ui/views/page_info/safety_tip_page_info_bubble_view.cc
++++ b/chrome/browser/ui/views/page_info/safety_tip_page_info_bubble_view.cc
+@@ -221,38 +221,6 @@ void SafetyTipPageInfoBubbleView::DidChangeVisibleSecurityState() {
+   // Do nothing. (Base class closes the bubble.)
+ }
+ 
+-void ShowSafetyTipDialog(
+-    content::WebContents* web_contents,
+-    security_state::SafetyTipStatus safety_tip_status,
+-    const GURL& suggested_url,
+-    base::OnceCallback<void(SafetyTipInteraction)> close_callback) {
+-  BrowserWindowInterface* browser =
+-      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents);
+-  if (!browser) {
+-    return;
+-  }
+-
+-  bubble_anchor_util::AnchorConfiguration configuration =
+-      bubble_anchor_util::GetPageInfoAnchorConfiguration(
+-          browser, bubble_anchor_util::Anchor::kLocationBar);
+-  gfx::Rect anchor_rect =
+-      configuration.anchor.IsNull()
+-          ? bubble_anchor_util::GetPageInfoAnchorRect(browser)
+-          : gfx::Rect();
+-  gfx::NativeWindow parent_window = browser->GetWindow()->GetNativeWindow();
+-  gfx::NativeView parent_view = platform_util::GetViewForWindow(parent_window);
+-
+-  views::BubbleDialogDelegateView* bubble = new SafetyTipPageInfoBubbleView(
+-      configuration.anchor, anchor_rect, parent_view, web_contents,
+-      safety_tip_status, suggested_url, std::move(close_callback));
+-
+-  if (configuration.highlighted_element) {
+-    bubble->SetHighlightedElement(*configuration.highlighted_element);
+-  }
+-  bubble->SetArrow(configuration.bubble_arrow);
+-  bubble->GetWidget()->Show();
+-}
+-
+ PageInfoBubbleViewBase* CreateSafetyTipBubbleForTesting(
+     gfx::NativeView parent_view,
+     content::WebContents* web_contents,
+diff --git a/chrome/browser/ui/views/page_info/suspicious_site_bubble_view.cc b/chrome/browser/ui/views/page_info/suspicious_site_bubble_view.cc
+index 712da3e84f65daf718be902e0a6edb7220a9e19b..8d102b32f232b831a76ceac0bdb07bd4194856f3 100644
+--- a/chrome/browser/ui/views/page_info/suspicious_site_bubble_view.cc
++++ b/chrome/browser/ui/views/page_info/suspicious_site_bubble_view.cc
+@@ -345,12 +345,6 @@ void ShowSuspiciousSiteBubble(content::WebContents* web_contents) {
+   ShowSuspiciousSiteBubble(browser, web_contents);
+ }
+ 
+-namespace safe_browsing {
+-void ShowSuspiciousSiteBubble(content::WebContents* web_contents) {
+-  ::ShowSuspiciousSiteBubble(web_contents);
+-}
+-}  // namespace safe_browsing
+-
+ // IN-TEST
+ PageInfoBubbleViewBase* CreateSuspiciousSiteBubbleForTesting(
+     gfx::NativeView parent_view,
+diff --git a/chrome/browser/ui/views/passwords/account_chooser_dialog_view.cc b/chrome/browser/ui/views/passwords/account_chooser_dialog_view.cc
+index acef835d9c3b1eaaadcc7d0357b356cd74f35c16..f8c64d64b7ecd0c657ed28a0d38b64e160e9f16c 100644
+--- a/chrome/browser/ui/views/passwords/account_chooser_dialog_view.cc
++++ b/chrome/browser/ui/views/passwords/account_chooser_dialog_view.cc
+@@ -166,14 +166,3 @@ void AccountChooserDialogView::CredentialsItemPressed(
+         *form, password_manager::CredentialType::CREDENTIAL_TYPE_PASSWORD);
+   }
+ }
+-
+-std::unique_ptr<AccountChooserPrompt> CreateAccountChooserPromptView(
+-    CredentialManagerDialogController* controller,
+-    content::WebContents* web_contents) {
+-  if (base::FeatureList::IsEnabled(
+-          password_manager::features::kCredentialManagementUnifiedUi)) {
+-    return std::make_unique<PasswordCombinedSelectorView>(controller,
+-                                                          web_contents);
+-  }
+-  return std::make_unique<AccountChooserDialogView>(controller, web_contents);
+-}
+diff --git a/chrome/browser/ui/views/passwords/auto_signin_first_run_dialog_view.cc b/chrome/browser/ui/views/passwords/auto_signin_first_run_dialog_view.cc
+index be71bd87ec26c48ce02343616f2d631eac15a439..af587a8c5cba1d1b1d7ca0c7d8cd462ab6737fc3 100644
+--- a/chrome/browser/ui/views/passwords/auto_signin_first_run_dialog_view.cc
++++ b/chrome/browser/ui/views/passwords/auto_signin_first_run_dialog_view.cc
+@@ -98,10 +98,3 @@ void AutoSigninFirstRunDialogView::InitWindow() {
+   contents_view->AddChildView(std::move(label));
+   SetContentsView(std::move(contents_view));
+ }
+-
+-std::unique_ptr<AutoSigninFirstRunPrompt> CreateAutoSigninPromptView(
+-    CredentialManagerDialogController* controller,
+-    content::WebContents* web_contents) {
+-  return std::make_unique<AutoSigninFirstRunDialogView>(controller,
+-                                                        web_contents);
+-}
+diff --git a/chrome/browser/ui/views/passwords/credential_leak_dialog_view.cc b/chrome/browser/ui/views/passwords/credential_leak_dialog_view.cc
+index 6cd11f4f47aeac8be28fe83e0285f86f113aacd2..19e65e3f24a9185a1a8c88146ef34f91c0baa176 100644
+--- a/chrome/browser/ui/views/passwords/credential_leak_dialog_view.cc
++++ b/chrome/browser/ui/views/passwords/credential_leak_dialog_view.cc
+@@ -217,9 +217,3 @@ void CredentialLeakDialogView::InitWindow() {
+ 
+ BEGIN_METADATA(CredentialLeakDialogView)
+ END_METADATA
+-
+-std::unique_ptr<CredentialLeakPrompt> CreateCredentialLeakPromptView(
+-    CredentialLeakDialogController* controller,
+-    content::WebContents* web_contents) {
+-  return std::make_unique<CredentialLeakPromptImpl>(controller, web_contents);
+-}
+diff --git a/chrome/browser/ui/views/passwords/password_cross_domain_confirmation_popup_view_views.cc b/chrome/browser/ui/views/passwords/password_cross_domain_confirmation_popup_view_views.cc
+index ebe47a75b7806e14b9573689ebed0f1171f9f242..d4d57837bb876b13afc32c82a06c54bc2983ef0c 100644
+--- a/chrome/browser/ui/views/passwords/password_cross_domain_confirmation_popup_view_views.cc
++++ b/chrome/browser/ui/views/passwords/password_cross_domain_confirmation_popup_view_views.cc
+@@ -169,22 +169,3 @@ void PasswordCrossDomainConfirmationPopupViewViews::Show() {
+ 
+ BEGIN_METADATA(PasswordCrossDomainConfirmationPopupViewViews)
+ END_METADATA
+-
+-// static
+-base::WeakPtr<PasswordCrossDomainConfirmationPopupView>
+-PasswordCrossDomainConfirmationPopupView::Show(
+-    base::WeakPtr<PasswordCrossDomainConfirmationPopupControllerInterface>
+-        controller,
+-    const GURL& domain,
+-    const std::u16string& password_hostname,
+-    base::OnceClosure confirmation_callback,
+-    base::OnceClosure cancel_callback) {
+-  auto* view = new PasswordCrossDomainConfirmationPopupViewViews(
+-      controller, /*parent_widget=*/
+-      views::Widget::GetTopLevelWidgetForNativeView(
+-          controller->container_view()),
+-      domain, password_hostname, std::move(confirmation_callback),
+-      std::move(cancel_callback));
+-  view->Show();
+-  return view->GetWeakPtr();
+-}
+diff --git a/chrome/browser/ui/views/permissions/BUILD.gn b/chrome/browser/ui/views/permissions/BUILD.gn
+index d563f06279b62edddb92b007ad0d5779d5dddf6f..09d033176a4862a59c4ee05b9e9f700e27f6c033 100644
+--- a/chrome/browser/ui/views/permissions/BUILD.gn
++++ b/chrome/browser/ui/views/permissions/BUILD.gn
+@@ -93,7 +93,6 @@ if (toolkit_views) {
+   source_set("impl") {
+     sources = [
+       "ambient_login_permission_bubble_view.cc",
+-      "chooser_bubble_ui.cc",
+       "embedded_permission_prompt.cc",
+       "embedded_permission_prompt_ask_view.cc",
+       "embedded_permission_prompt_base_view.cc",
