@@ -3304,6 +3304,10 @@ final class WindowModel {
                     dialog.accept()
                 } else if case .passwordSaveRequest(let request) = event {
                     request.respond(.cancel)
+                } else if case .creditCardInfoSaveRequest(let request) = event {
+                    request.respond(save: false)
+                } else if case .addressEntrySaveRequest(let request) = event {
+                    request.respond(save: false)
                 }
             }
             DevToolsWindowController.pageClosed(pageID)
@@ -3319,6 +3323,25 @@ final class WindowModel {
         DialogSheet.present(on: window) { dismiss in
             SavePasswordDialog(host: url?.host(), offersNever: !request.isUpdate) { response in
                 request.respond(response)
+                dismiss()
+            }
+        }
+    }
+
+    /// As Arc's `showSaveCreditCardPrompt` and `showSaveAddressEntryPrompt`: a sheet on the page's window with Arc's
+    /// text, naming no site, and a cancel when the page has no window.
+    private func showSavePrompt(_ request: PageAutofillSaveRequest, address: Bool) {
+        guard let window else { return request.respond(save: false) }
+        DialogSheet.present(on: window) { dismiss in
+            SaveDialog(
+                symbol: address ? "house.fill" : "creditcard.fill", symbolLabel: address ? "Home" : "Card",
+                title: address ? "Save Address?" : "Save this card?",
+                message: address
+                    ? "Saved addresses will appear in auto-fill next time you order something."
+                    : "That way, it can be auto-filled next time",
+                cancelTitle: address ? "No Thanks" : "Not Now"
+            ) { save in
+                request.respond(save: save)
                 dismiss()
             }
         }
@@ -3381,6 +3404,10 @@ final class WindowModel {
             return forget(request)
         case .passwordSaveRequest(let request):
             return showSavePasswordPrompt(request, url: page(id: pageID)?.url)
+        case .creditCardInfoSaveRequest(let request):
+            return showSavePrompt(request, address: false)
+        case .addressEntrySaveRequest(let request):
+            return showSavePrompt(request, address: true)
         case .webDialog(let dialog):
             if webDialog == nil { webDialog = dialog }
             return
