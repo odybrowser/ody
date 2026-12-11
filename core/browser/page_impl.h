@@ -91,6 +91,10 @@ class PageImpl : public Page,
   // From Chrome's password controller, through TabDialogsImpl.
   void RequestPasswordSave(const PasswordSaveRequest& request,
                            PasswordSaveReply reply);
+  // From Chrome's card and address controllers, through
+  // AutofillBubbleHandlerImpl.
+  void RequestCreditCardInfoSave(AutofillSaveReply reply);
+  void RequestAddressEntrySave(AutofillSaveReply reply);
   // From the window Chromium shows this page's picture-in-picture video in.
   void NotifyPictureInPicture(const PictureInPictureEvent& event,
                               void* ns_view = nullptr);

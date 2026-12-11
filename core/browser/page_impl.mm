@@ -1033,6 +1033,18 @@ void PageImpl::RequestPasswordSave(const PasswordSaveRequest& request,
   }
 }
 
+void PageImpl::RequestCreditCardInfoSave(AutofillSaveReply reply) {
+  if (observer_) {
+    observer_->OnPageCreditCardInfoSaveRequest(std::move(reply));
+  }
+}
+
+void PageImpl::RequestAddressEntrySave(AutofillSaveReply reply) {
+  if (observer_) {
+    observer_->OnPageAddressEntrySaveRequest(std::move(reply));
+  }
+}
+
 void PageImpl::NotifyPictureInPicture(const PictureInPictureEvent& event,
                                       void* ns_view) {
   if (observer_) {

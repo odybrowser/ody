@@ -17,6 +17,7 @@ class BrowserWindowInterface;
 
 namespace ody {
 
+class AutofillBubbleHandlerImpl;
 class SidePanelUIImpl;
 class WindowBrowser;
 
@@ -211,6 +212,7 @@ class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
   std::unique_ptr<WindowBrowser> window_browser_;
   std::unique_ptr<LocationBarImpl> location_bar_;
   std::unique_ptr<SidePanelUIImpl> side_panel_ui_;
+  std::unique_ptr<AutofillBubbleHandlerImpl> autofill_bubble_handler_;
   // Where Chrome's dialogs over a page, such as print preview, go.
   std::unique_ptr<ModalDialogHost> modal_dialog_host_;
 };

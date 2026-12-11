@@ -133,6 +133,15 @@ typedef NS_ENUM(NSInteger, ODYPageExtensionRequestKind) {
 - (void)neverAskAgain;
 @end
 
+// Chrome asking whether to keep the card or the address a form was sent with,
+// as ArcCore's ArcCreditCardInfoSaveRequest and ArcAddressEntrySaveRequest:
+// neither says which. Only the first answer counts.
+@interface ODYPageAutofillSaveRequest : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+- (void)save;
+- (void)cancel;
+@end
+
 // A WebUI dialog Chrome shows over the page, such as print preview, as
 // ArcCore's ArcWebDialog. `view` is the engine's until the dialog closes.
 // As ArcCore's ArcMediaPosition, in seconds, read when it was asked for.
@@ -218,6 +227,10 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
     didCloseExtensionRequest:(ODYPageExtensionRequest*)request;
 - (void)page:(ODYPage*)page
     didSubmitCredentials:(ODYPagePasswordSaveRequest*)request;
+- (void)page:(ODYPage*)page
+    didSubmitCreditCardInfo:(ODYPageAutofillSaveRequest*)request;
+- (void)page:(ODYPage*)page
+    didSubmitAddressEntry:(ODYPageAutofillSaveRequest*)request;
 // `view` comes with Created and draws the page's picture-in-picture video,
 // the engine's until Destroyed. `rect` is the video element's bounds in the
 // page for Created and holds the video's natural size for ResolutionChanged.

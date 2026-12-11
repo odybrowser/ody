@@ -267,6 +267,9 @@ class Page {
   // down, which it does without telling. Dropping it unanswered is Chrome's
   // bubble closed without a click.
   using PasswordSaveReply = std::function<void(PasswordSaveResponse response)>;
+  // Only the first call counts. Dropping it unanswered leaves Chrome waiting
+  // for its bubble to close.
+  using AutofillSaveReply = std::function<void(bool save)>;
 
   class Observer {
    public:
@@ -313,6 +316,11 @@ class Page {
     // Chrome holds a background tab's until the tab is the active one.
     virtual void OnPagePasswordSaveRequest(const PasswordSaveRequest& request,
                                            PasswordSaveReply reply) = 0;
+    // Chrome asks whether to keep the card or the address a form was sent
+    // with, as ArcCore's credit card info and address entry save requests:
+    // neither says which card or address.
+    virtual void OnPageCreditCardInfoSaveRequest(AutofillSaveReply reply) = 0;
+    virtual void OnPageAddressEntrySaveRequest(AutofillSaveReply reply) = 0;
     // `ns_view` comes with kCreated: an NSView that draws the video, the
     // engine's until kDestroyed. The app hosts it in a window of its own and
     // sizes it.
