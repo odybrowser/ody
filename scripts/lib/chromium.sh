@@ -12,6 +12,9 @@ version="$(tr -d '[:space:]' < "$repo_root/chromium/VERSION")"
 # on a branch and base of the same names.
 frontend_src="$chromium_src/third_party/devtools-frontend/src"
 frontend_patches_dir="$patches_dir/devtools-frontend"
+# FFmpeg is another, the same way.
+ffmpeg_src="$chromium_src/third_party/ffmpeg"
+ffmpeg_patches_dir="$patches_dir/ffmpeg"
 
 patch_branch="ody-patches"
 patch_base_ref="refs/ody/base"
@@ -41,13 +44,16 @@ pinned_commit() {
   git -C "$chromium_src" rev-parse --verify --quiet "refs/tags/$version^{commit}"
 }
 
-frontend_pinned_commit() {
-  git -C "$chromium_src" show "refs/tags/$version:DEPS" |
-    sed -n "s/^ *'devtools_frontend_revision': '\([0-9a-f]*\)',\$/\1/p"
+# deps_pinned_commit <DEPS variable>
+deps_pinned_commit() {
+  git -C "$chromium_src" show "refs/tags/$version:DEPS" | sed -n "s/^ *'$1': '\([0-9a-f]*\)',\$/\1/p"
 }
 
-# require_clean_tree [repository], the Chromium checkout by default. Submodules are left out: the frontend is one in
-# Chromium's tree, on its own branch, and is checked on its own.
+frontend_pinned_commit() { deps_pinned_commit devtools_frontend_revision; }
+ffmpeg_pinned_commit() { deps_pinned_commit ffmpeg_revision; }
+
+# require_clean_tree [repository], the Chromium checkout by default. Submodules are left out: the frontend and FFmpeg
+# are in Chromium's tree, each on its own branch, and are checked on their own.
 require_clean_tree() {
   local repo="${1:-$chromium_src}"
   [[ -z "$(git -C "$repo" status --porcelain --untracked-files=no --ignore-submodules=all)" ]] ||
@@ -81,12 +87,15 @@ link_core() {
 }
 
 apply_patches() {
-  local base frontend_base
+  local base frontend_base ffmpeg_base
   base="$(pinned_commit)" || die "tag $version is missing from the checkout"
   frontend_base="$(frontend_pinned_commit)"
   [[ -n "$frontend_base" ]] || die "Chromium $version's DEPS pins no DevTools frontend"
+  ffmpeg_base="$(ffmpeg_pinned_commit)"
+  [[ -n "$ffmpeg_base" ]] || die "Chromium $version's DEPS pins no FFmpeg"
   apply_series "$chromium_src" "$patches_dir" "$base"
   apply_series "$frontend_src" "$frontend_patches_dir" "$frontend_base"
+  apply_series "$ffmpeg_src" "$ffmpeg_patches_dir" "$ffmpeg_base"
   cd "$chromium_src"
 }
 

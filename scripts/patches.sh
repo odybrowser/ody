@@ -9,7 +9,8 @@ usage() {
 Usage: scripts/patches.sh <apply|export|status>
 
 apply    Link core/ as src/ody and rebuild the ody-patches branches from chromium/patches on the pinned tag, and from
-         chromium/patches/devtools-frontend on the DevTools frontend that tag's DEPS pins.
+         chromium/patches/devtools-frontend and chromium/patches/ffmpeg on the DevTools frontend and FFmpeg that
+         tag's DEPS pins.
 export   Write one NNNN-subject.patch per commit on each ody-patches branch into its directory.
 status   Show whether the checkout matches chromium/patches.
 HELP
@@ -67,11 +68,13 @@ case "${1:-}" in
     lock_checkout
     export_series "$chromium_src" "$patches_dir" "$(pinned_commit)"
     export_series "$frontend_src" "$frontend_patches_dir" "$(frontend_pinned_commit)"
+    export_series "$ffmpeg_src" "$ffmpeg_patches_dir" "$(ffmpeg_pinned_commit)"
     git -C "$repo_root" status --short -- chromium/patches
     ;;
   status)
     status_series "$chromium_src" "$patches_dir" "$(pinned_commit)" checkout
     status_series "$frontend_src" "$frontend_patches_dir" "$(frontend_pinned_commit)" "devtools frontend"
+    status_series "$ffmpeg_src" "$ffmpeg_patches_dir" "$(ffmpeg_pinned_commit)" ffmpeg
     ;;
   *)
     usage
