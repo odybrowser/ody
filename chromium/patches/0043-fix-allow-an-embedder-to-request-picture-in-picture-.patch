@@ -1,0 +1,152 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Fri, 11 Dec 2026 23:51:02 -0700
+Subject: [PATCH] fix: allow an embedder to request picture in picture for a
+ muted video
+
+---
+ content/browser/media/media_web_contents_observer.h  |  5 +++++
+ .../media/session/media_session_controller.cc        | 12 ++++++++++++
+ .../browser/media/session/media_session_controller.h |  3 +++
+ .../session/media_session_controllers_manager.cc     | 11 +++++++++++
+ .../session/media_session_controllers_manager.h      |  2 ++
+ ...ideo_picture_in_picture_window_controller_impl.cc |  9 +++++++++
+ .../video_picture_in_picture_window_controller.h     |  3 +++
+ 7 files changed, 45 insertions(+)
+
+diff --git a/content/browser/media/media_web_contents_observer.h b/content/browser/media/media_web_contents_observer.h
+index c921b72a9091030f1f77b6fc4f7251386ae60318..62bc8cde96592855816f3961c4aa3aac4ac45c3b 100644
+--- a/content/browser/media/media_web_contents_observer.h
++++ b/content/browser/media/media_web_contents_observer.h
+@@ -152,6 +152,11 @@ class CONTENT_EXPORT MediaWebContentsObserver
+   // fullscreening video element to the same place.
+   void RequestPersistentVideo(bool value);
+ 
++  bool EnterPictureInPictureForMutedVideo() {
++    return GetCurrentlyPlayingVideoCount() == 1 &&
++           session_controllers_manager_->EnterPictureInPictureForMutedVideo();
++  }
++
+   // Returns the number of active players with video content.
+   int GetCurrentlyPlayingVideoCount() const;
+ 
+diff --git a/content/browser/media/session/media_session_controller.cc b/content/browser/media/session/media_session_controller.cc
+index 70d9521afffd16d349faeeb3005198d11f51f495..8d8d1997e44ca06c38bd037cb75e7f1d39e2e133 100644
+--- a/content/browser/media/session/media_session_controller.cc
++++ b/content/browser/media/session/media_session_controller.cc
+@@ -97,6 +97,17 @@ void MediaSessionController::OnSetVolumeMultiplier(int player_id,
+   observer->GetMediaPlayerRemote(id_)->SetVolumeMultiplier(volume_multiplier);
+ }
+ 
++bool MediaSessionController::EnterPictureInPictureIfMuted() {
++  if (!is_muted_ || has_audio_ || !has_video_ || is_paused_ ||
++      !is_picture_in_picture_available_ ||
++      !web_contents_->media_web_contents_observer()
++           ->IsMediaPlayerRemoteAvailable(id_)) {
++    return false;
++  }
++  OnEnterPictureInPicture(player_id_, std::nullopt);
++  return true;
++}
++
+ void MediaSessionController::OnEnterPictureInPicture(
+     int player_id,
+     const std::optional<gfx::Size>& min_size) {
+@@ -240,6 +251,7 @@ void MediaSessionController::OnMediaPositionStateChanged(
+ }
+ 
+ void MediaSessionController::OnMediaMutedStatusChanged(bool mute) {
++  is_muted_ = mute;
+   media_session_->OnMediaMutedStatusChanged(mute);
+ }
+ 
+diff --git a/content/browser/media/session/media_session_controller.h b/content/browser/media/session/media_session_controller.h
+index 9fb5a7ba4e99947eba87d364fa7c75712ecd32a1..79e54bd956402c39874c7f9c6a7f8df056125a75 100644
+--- a/content/browser/media/session/media_session_controller.h
++++ b/content/browser/media/session/media_session_controller.h
+@@ -50,6 +50,8 @@ class CONTENT_EXPORT MediaSessionController
+                    bool has_video,
+                    media::MediaContentType media_content_type);
+ 
++  bool EnterPictureInPictureIfMuted();
++
+   // Must be called when playback starts.  Returns false if a media session
+   // cannot be created.
+   bool OnPlaybackStarted();
+@@ -152,6 +154,7 @@ class CONTENT_EXPORT MediaSessionController
+   static int player_count_;
+   const int player_id_ = player_count_++;
+ 
++  bool is_muted_ = false;
+   bool is_paused_ = true;
+   // Playing or paused, but not ended.
+   bool is_playback_in_progress_ = false;
+diff --git a/content/browser/media/session/media_session_controllers_manager.cc b/content/browser/media/session/media_session_controllers_manager.cc
+index 81c76683b2bef4c1f62a7c241ff7fa3a4747a806..a7eec6f2d9d88fe356331993ae2dd5fef306d178 100644
+--- a/content/browser/media/session/media_session_controllers_manager.cc
++++ b/content/browser/media/session/media_session_controllers_manager.cc
+@@ -54,6 +54,17 @@ void MediaSessionControllersManager::OnMetadata(
+   controller->SetMetadata(has_audio, has_video, media_content_type);
+ }
+ 
++bool MediaSessionControllersManager::EnterPictureInPictureForMutedVideo() {
++  for (const auto& [id, controller] : controllers_map_) {
++    if (id.frame_routing_id ==
++            web_contents_->GetPrimaryMainFrame()->GetGlobalId() &&
++        controller->EnterPictureInPictureIfMuted()) {
++      return true;
++    }
++  }
++  return false;
++}
++
+ bool MediaSessionControllersManager::RequestPlay(const MediaPlayerId& id) {
+   if (!IsMediaSessionEnabled())
+     return true;
+diff --git a/content/browser/media/session/media_session_controllers_manager.h b/content/browser/media/session/media_session_controllers_manager.h
+index 3a77aad87eb849df89e2c539432d75a38d86bd0a..3e2c454736fec65c6a125ae1e7351eaef4ea051c 100644
+--- a/content/browser/media/session/media_session_controllers_manager.h
++++ b/content/browser/media/session/media_session_controllers_manager.h
+@@ -51,6 +51,8 @@ class CONTENT_EXPORT MediaSessionControllersManager {
+                   bool has_video,
+                   media::MediaContentType media_content_type);
+ 
++  bool EnterPictureInPictureForMutedVideo();
++
+   // Called before a player starts playing. It will be added to the media
+   // session and will have a controller associated with it.
+   // Returns whether the player was added to the session and can start playing.
+diff --git a/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc b/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
+index 97bcf57e6bf6baa91cf16ba4aff166df90f57703..8752b1b3db69522bb03c080bc1b3f9db247989d1 100644
+--- a/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
++++ b/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
+@@ -26,6 +26,15 @@
+ 
+ namespace content {
+ 
++// static
++bool VideoPictureInPictureWindowController::EnterForMutedVideo(
++    WebContents* contents) {
++  auto* media =
++      static_cast<WebContentsImpl*>(contents)->media_web_contents_observer();
++  return !contents->IsAudioMuted() && !contents->HasPictureInPictureVideo() &&
++         media->EnterPictureInPictureForMutedVideo();
++}
++
+ // static
+ VideoPictureInPictureWindowController*
+ PictureInPictureWindowController::GetOrCreateVideoPictureInPictureController(
+diff --git a/content/public/browser/video_picture_in_picture_window_controller.h b/content/public/browser/video_picture_in_picture_window_controller.h
+index c1568a83daa620b1f07bc0c73f375fea69eb3595..cdfe56ea97cb63a0272bda8d1c066738d5f1f8ce 100644
+--- a/content/public/browser/video_picture_in_picture_window_controller.h
++++ b/content/public/browser/video_picture_in_picture_window_controller.h
+@@ -20,6 +20,9 @@ class VideoOverlayWindow;
+ class VideoPictureInPictureWindowController
+     : public PictureInPictureWindowController {
+  public:
++  // A video muted since playback began may have no active media session.
++  CONTENT_EXPORT static bool EnterForMutedVideo(WebContents* contents);
++
+   virtual VideoOverlayWindow* GetWindowForTesting() = 0;
+   virtual void UpdateLayerBounds() = 0;
+   virtual bool IsPlayerActive() = 0;

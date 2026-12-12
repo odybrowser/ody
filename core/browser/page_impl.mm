@@ -51,6 +51,7 @@
 #include "content/public/browser/render_frame_metadata_provider.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/referrer.h"
@@ -855,6 +856,12 @@ bool PageImpl::RequestPictureInPicture() {
   }
   session->EnterPictureInPicture();
   return true;
+}
+
+bool PageImpl::RequestPictureInPictureForMutedVideo() {
+  return web_contents() &&
+         content::VideoPictureInPictureWindowController::EnterForMutedVideo(
+             web_contents());
 }
 
 // As ArcCore: Chrome's close from the window's own controls, which tells the

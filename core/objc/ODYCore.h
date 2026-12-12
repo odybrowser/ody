@@ -366,6 +366,7 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 // NO when the engine refuses: the page has a picture-in-picture video already,
 // or no media session that can enter picture-in-picture.
 - (BOOL)requestPictureInPicture;
+- (BOOL)requestPictureInPictureForMutedVideo;
 // NO when the page has no picture-in-picture video.
 - (BOOL)exitPictureInPictureAndPause:(BOOL)pause;
 // The page's media session, as ADK's calls of these names.

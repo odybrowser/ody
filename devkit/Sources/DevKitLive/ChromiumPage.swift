@@ -62,6 +62,7 @@ final class ChromiumPage: Page, MediaSession {
     }
 
     func requestPictureInPicture() -> Bool { page?.requestPictureInPicture() ?? false }
+    func requestPictureInPictureForMutedVideo() -> Bool { page?.requestPictureInPictureForMutedVideo() ?? false }
     func exitPictureInPicture(pausing: Bool) -> Bool { page?.exitPictureInPicture(pausing: pausing) ?? false }
     func play() { page?.playMediaSession() }
     func pause() { page?.pauseMediaSession() }

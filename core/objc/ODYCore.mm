@@ -1043,6 +1043,10 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   return _page && _page->RequestPictureInPicture();
 }
 
+- (BOOL)requestPictureInPictureForMutedVideo {
+  return _page && _page->RequestPictureInPictureForMutedVideo();
+}
+
 - (BOOL)exitPictureInPictureAndPause:(BOOL)pause {
   return _page && _page->EndPictureInPicture(pause);
 }

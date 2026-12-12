@@ -40,15 +40,19 @@ Otherwise the video should be in picture-in-picture when all of these hold:
 4. the tab is not muted;
 5. the page is audible, or its site is one that may start silent (YouTube).
 
+Ody also handles a YouTube video that has played muted from the start.
+Chromium leaves that player out of the active media session. When the page
+leaves view, Ody can ask the player directly if it is the only playing video,
+is in the main frame and allows picture-in-picture. The video stays muted.
+Muting the tab itself still prevents automatic picture-in-picture.
+
 A page that records, which is one that captures the camera and the microphone
 together, is asked for whenever no window shows it, as in Arc. When the answer differs from what the page has, the app
 asks the engine to enter or to leave. The window is up within a tenth of a
 second of leaving the tab and gone as fast on return.
 
-The engine can still refuse, and nothing shows then. It refuses a page with no
-media session, and a video that carries `disablepictureinpicture`: Ody
-overrides no restriction a page sets. So a clip that has ended, a paused
-video, a muted one and one that opts out all stay in their tabs.
+The engine can still refuse. A clip that has ended, a paused video and one
+that carries `disablepictureinpicture` all stay in their tabs.
 
 A page's own request, as from a site's picture-in-picture button, lands in
 the same window and follows the same rule afterwards. Chromium's automatic

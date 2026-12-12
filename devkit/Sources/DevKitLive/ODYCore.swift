@@ -267,6 +267,7 @@ import AppKit
     func stopObservingThumbnails()
     func requestThumbnail()
     func requestPictureInPicture() -> Bool
+    func requestPictureInPictureForMutedVideo() -> Bool
     @objc(exitPictureInPictureAndPause:) func exitPictureInPicture(pausing: Bool) -> Bool
     func playMediaSession()
     func pauseMediaSession()

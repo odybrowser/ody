@@ -153,6 +153,11 @@ final class PictureInPicture {
                 requestPictureInPicture(for: page)
             } else if !shows, isActive {
                 exit(page, pausing: false, to: .pendingHidden)
+            } else if !isPresented, !isActive, !page.isMuted,
+                let url = page.url, configuration.activatesWhenInaudible(url),
+                page.mediaSession.requestPictureInPictureForMutedVideo()
+            {
+                sessions[page.id, default: Session(state: .pendingActive)].state = .pendingActive
             }
         }
         let index = activeMediaControls.firstIndex { $0.page.id == page.id }
