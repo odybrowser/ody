@@ -360,6 +360,8 @@ final class StubPage: Page, MediaSession {
         return true
     }
 
+    func requestPictureInPictureForMutedVideo() -> Bool { false }
+
     func exitPictureInPicture(pausing: Bool) -> Bool {
         guard isInPictureInPicture else { return false }
         isInPictureInPicture = false

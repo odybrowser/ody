@@ -162,6 +162,7 @@ class PageImpl : public Page,
   void StopObservingThumbnails() override;
   void RequestThumbnail() override;
   bool RequestPictureInPicture() override;
+  bool RequestPictureInPictureForMutedVideo() override;
   bool EndPictureInPicture(bool pause_video) override;
   void PlayMediaSession() override;
   void PauseMediaSession() override;

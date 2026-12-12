@@ -883,6 +883,8 @@ public protocol MediaSession: AnyObject, Observable {
     /// False when the engine refuses: the page has such a video already, or no media session that can enter
     /// picture-in-picture. Whether the media plays is the app's check, as in Arc.
     @discardableResult func requestPictureInPicture() -> Bool
+    /// Requests the sole playing video when muted from the start and left out of the media session.
+    func requestPictureInPictureForMutedVideo() -> Bool
     /// Ends picture-in-picture and pauses the video or leaves it playing in the page, as ArcCore's
     /// `exitPictureInPicture:`. False when the page has no picture-in-picture video.
     @discardableResult func exitPictureInPicture(pausing: Bool) -> Bool

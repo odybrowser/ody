@@ -465,6 +465,7 @@ class Page {
   // page has a picture-in-picture video already, has no media session, or the
   // session can't enter picture-in-picture. Playing or not is the app's check.
   virtual bool RequestPictureInPicture() = 0;
+  virtual bool RequestPictureInPictureForMutedVideo() = 0;
   // False when the page has no picture-in-picture video.
   virtual bool EndPictureInPicture(bool pause_video) = 0;
   // The page's media session as the app's own controls drive it, as ADK's
