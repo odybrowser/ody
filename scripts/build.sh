@@ -129,6 +129,8 @@ if "$official"; then
     --check-v8-revision --quiet
 fi
 mkdir -p "$out"
+# A build that fails part-way has no source it was made from.
+rm -f "$out/.ody-source"
 if ! cmp -s "$args" "$out/args.gn" || [[ ! -f "$out/build.ninja" ]]; then
   cp "$args" "$out/args.gn"
   log 'Generating build files'
