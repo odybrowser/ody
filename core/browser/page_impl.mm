@@ -16,6 +16,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "cc/trees/render_frame_metadata.h"
+#include "chrome/browser/certificate_viewer.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/printing/print_view_manager_common.h"
@@ -36,6 +37,7 @@
 #include "components/find_in_page/find_notification_details.h"
 #include "components/find_in_page/find_types.h"
 #include "components/prefs/pref_service.h"
+#include "components/security_state/content/content_utils.h"
 #include "components/security_state/core/security_state.h"
 #include "components/sessions/content/content_live_tab.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -631,6 +633,20 @@ void PageImpl::ReloadBypassingCache() {
     web_contents()->GetController().Reload(content::ReloadType::BYPASSING_CACHE,
                                            /*check_for_repost=*/false);
   }
+}
+
+void PageImpl::ShowCertificateDialog() {
+  if (!web_contents() || !window_browser_) {
+    return;
+  }
+  std::unique_ptr<security_state::VisibleSecurityState> state =
+      security_state::GetVisibleSecurityState(web_contents());
+  if (!state || !state->certificate) {
+    return;
+  }
+  ShowCertificateViewer(web_contents(), window_browser_->GetNativeWindow(),
+                        state->certificate.get(),
+                        CertificateViewerEntrypoint::kPageInfo);
 }
 
 // As ArcCore: the WebContents' own save, not chrome::SavePage, so a PDF

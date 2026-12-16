@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Wed, 16 Dec 2026 09:04:19 -0700
+Subject: [PATCH] ody: let an embedder define the certificate viewer on macOS,
+ as ArcCore does
+
+ArcCore defines ShowCertificateViewer and ShowCertificateViewerForClientAuth in its own certificate_viewer_mac.mm: the system's certificate panel as a sheet on the window, and Chrome's WebUI viewer for a chain the panel can't show. Chrome's WebUI definition is left out on macOS and its client-auth file, which reaches the panel through a Views window's Mojo interface, leaves the build.
+---
+ chrome/browser/BUILD.gn                                         | 1 -
+ chrome/browser/certificate_viewer.h                             | 2 ++
+ .../ui/webui/certificate_viewer/certificate_viewer_webui.cc     | 2 ++
+ 3 files changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 5386c5281d85247270dedcfe6f7b78a38646b7fb..81639155cbbc5c17cc9f45de9eee1d1ac9bd58be 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4029,7 +4029,6 @@ source_set("browser") {
+       "//chrome/browser/ui:browser_mac",
+       "//chrome/browser/ui:fullscreen_util_mac",
+       "//chrome/browser/ui/cocoa",
+-      "//chrome/browser/ui/views:certificate_viewer_mac_views",
+       "//chrome/browser/ui/views/frame:browser_frame_view_factory_mac",
+       "//chrome/browser/ui/views/frame:browser_frame_view_mac",
+       "//chrome/browser/ui/views/frame:browser_native_widget_factory_mac",
+diff --git a/chrome/browser/certificate_viewer.h b/chrome/browser/certificate_viewer.h
+index 1f843f94fe796b739c597c36a808ec492be2c164..ea60f96f396a49c82ac3c1eb3cfb68df408ffd3a 100644
+--- a/chrome/browser/certificate_viewer.h
++++ b/chrome/browser/certificate_viewer.h
+@@ -44,6 +44,8 @@ enum class CertificateViewerEntrypoint {
+ 
+ // Opens a certificate viewer under `parent` to display `cert`. `entrypoint`
+ // identifies the UI surface the viewer was opened from, for metrics.
++// On macOS the embedder defines it and ShowCertificateViewerForClientAuth, and
++// shows the system's certificate panel first, as ArcCore does.
+ void ShowCertificateViewer(content::WebContents* web_contents,
+                            gfx::NativeWindow parent,
+                            net::X509Certificate* cert,
+diff --git a/chrome/browser/ui/webui/certificate_viewer/certificate_viewer_webui.cc b/chrome/browser/ui/webui/certificate_viewer/certificate_viewer_webui.cc
+index f17a0ac22cbc7134441dde20c16dc5261e68d378..7ead2ade4362230460e1c2ea8536c313c124959a 100644
+--- a/chrome/browser/ui/webui/certificate_viewer/certificate_viewer_webui.cc
++++ b/chrome/browser/ui/webui/certificate_viewer/certificate_viewer_webui.cc
+@@ -356,6 +356,7 @@ std::string DialogArgsForCertList(
+ 
+ }  // namespace
+ 
++#if !BUILDFLAG(IS_MAC)
+ // Shows a certificate using the WebUI certificate viewer.
+ void ShowCertificateViewer(WebContents* web_contents,
+                            gfx::NativeWindow parent,
+@@ -364,6 +365,7 @@ void ShowCertificateViewer(WebContents* web_contents,
+   CertificateViewerDialog::ShowConstrained(cert->CopyCertBuffers(),
+                                            web_contents, parent, entrypoint);
+ }
++#endif
+ 
+ #if !(BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
+ void ShowCertificateViewerForClientAuth(content::WebContents* web_contents,

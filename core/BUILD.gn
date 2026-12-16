@@ -47,6 +47,7 @@ source_set("ody") {
     "browser/ui/browser_dialogs.cc",
     "browser/ui/browser_window_impl.h",
     "browser/ui/browser_window_impl.mm",
+    "browser/ui/certificate_viewer.mm",
     "browser/ui/context_menu_impl.cc",
     "browser/ui/context_menu_impl.h",
     "browser/ui/extension_dialogs_impl.h",
@@ -137,6 +138,7 @@ source_set("ody") {
     "//components/permissions",
     "//components/search_engines",
     "//components/security_interstitials/core",
+    "//components/security_state/content",
     "//components/security_state/core",
     "//components/sessions",
     "//components/subresource_filter/core/common",
@@ -175,5 +177,7 @@ source_set("ody") {
   frameworks = [
     "AppKit.framework",
     "QuartzCore.framework",
+    "Security.framework",
+    "SecurityInterface.framework",
   ]
 }
