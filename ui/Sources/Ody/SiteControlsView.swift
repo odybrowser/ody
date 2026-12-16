@@ -6,6 +6,7 @@ import SwiftUI
 /// Arc's page actions are left out until Ody has them.
 struct SiteControlsView: View {
     let model: WindowModel
+    let page: (any Page)?
     let isSecure: Bool
     let isInternal: Bool
     let dismiss: () -> Void
@@ -19,12 +20,19 @@ struct SiteControlsView: View {
             if !isInternal {
                 Divider().padding(.top, 8).padding(.bottom, 10)
                 HStack {
-                    Label(isSecure ? "Secure" : "Insecure", systemImage: isSecure ? "lock.fill" : "lock.slash.fill")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(isSecure ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.orange))
-                        .padding(.horizontal, 10)
-                        .frame(height: 28)
-                        .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    // As Arc: a button in either state, and nothing shows for a page without a certificate.
+                    Button {
+                        page?.showCertificateDialog()
+                        dismiss()
+                    } label: {
+                        Label(isSecure ? "Secure" : "Insecure", systemImage: isSecure ? "lock.fill" : "lock.slash.fill")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(isSecure ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.orange))
+                            .padding(.horizontal, 10)
+                            .frame(height: 28)
+                            .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
                     Spacer()
                     Menu {
                         Button("Manage Extensions…") {
