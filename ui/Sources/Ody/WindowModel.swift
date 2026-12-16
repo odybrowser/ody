@@ -614,11 +614,12 @@ final class WindowModel {
         if let first = state.firstTabID(in: selectedSpaceID) { select(first) } else { openCommandBar(.newTab) }
     }
 
-    /// As Arc's Site Controls: read when it opens and after each change, for the page's site in its tab's profile;
-    /// only a secure page lists its settings. Automatic picture-in-picture is always among them and allowed unless
-    /// blocked, Chrome's Ask included.
+    /// As Arc's Site Controls: read when it opens and after each change, for the site of the page in front, a Peek's
+    /// while one is up, in its tab's profile; only a secure page lists its settings. Automatic picture-in-picture is
+    /// always among them and allowed unless blocked, Chrome's Ask included.
     func siteSettings() -> [SiteSetting] {
-        guard let page, page.securityLevel == .secure, let url = page.url, let context = siteContext else { return [] }
+        guard let page = frontPage, page.securityLevel == .secure, let url = page.url, let context = siteContext
+        else { return [] }
         let changed = context.changedSiteSettings(for: url) ?? []
         let pictureInPicture = changed.first { $0.type == .automaticPictureInPicture }?.value
         return changed.filter { $0.type != .automaticPictureInPicture }
@@ -627,13 +628,13 @@ final class WindowModel {
 
     /// As Arc: allowed becomes blocked and anything else allowed, with no reload.
     func toggle(_ setting: SiteSetting) {
-        guard let url = page?.url, let context = siteContext else { return }
+        guard let url = frontPage?.url, let context = siteContext else { return }
         context.setSiteSetting(setting.type, to: setting.value.isAllowed ? .block : .allow, for: url)
     }
 
     /// As Arc: in a Peek over the tab (arc-site-controls.md §1).
     func openAllSiteSettings() {
-        guard let tabID = selectedTabID, let url = page?.url, let profile = profile(containing: tabID),
+        guard let tabID = selectedTabID, let url = frontPage?.url, let profile = profile(containing: tabID),
             var components = URLComponents(string: "chrome://settings/content/siteDetails")
         else { return }
         components.queryItems = [URLQueryItem(name: "site", value: url.absoluteString)]
