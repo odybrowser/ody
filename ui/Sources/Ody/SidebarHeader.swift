@@ -29,7 +29,7 @@ struct SidebarHeader: View {
                 {
                     NavigationButtons(
                         model: model, page: model.frontPage, size: CGSize(width: 32, height: 32), spacing: 2,
-                        showsHover: true)
+                        showsHover: true, developerReload: model.developerMode.isEnabled(for: model.developerModeURL))
                 }
             }
             .padding(.leading, 77)
@@ -228,6 +228,10 @@ struct NavigationButtons: View {
     let spacing: CGFloat
     var showsReload = true
     var showsHover = false
+    /// As Arc on a Developer Mode page: reload does what its menu's tick names, kept for the app under Arc's key, and
+    /// a chevron beside it opens the menu.
+    var developerReload = false
+    @AppStorage("devModeReloadState") private var reloadState = "reload"
 
     var body: some View {
         let isLoading = page?.isLoading == true
@@ -237,28 +241,69 @@ struct NavigationButtons: View {
                 page?.goForward()
             }
             if showsReload {
-                // Ody's own: while loading, the tooltip names the stop the button does.
-                button(
-                    isLoading ? "xmark" : "arrow.clockwise", 16, "Reload this page", "reloadPage",
-                    toolTip: isLoading ? ("Stop loading", "stopLoading") : nil, enabled: page != nil
-                ) {
-                    if isLoading { page?.stopLoading() } else { page?.reload() }
+                HStack(spacing: 0) {
+                    // Ody's own: while loading, the tooltip names the stop the button does.
+                    button(
+                        isLoading ? "xmark" : "arrow.clockwise", 16, "Reload this page", "reloadPage",
+                        toolTip: isLoading ? ("Stop loading", "stopLoading") : nil, enabled: page != nil,
+                        width: developerReload ? 19 : nil
+                    ) {
+                        if isLoading {
+                            page?.stopLoading()
+                        } else if developerReload, reloadState == "forceReload" {
+                            page?.reloadBypassingCache()
+                        } else {
+                            page?.reload()
+                        }
+                    }
+                    if developerReload {
+                        PointerMenuButton(menu: reloadMenu) {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .medium))
+                                .frame(width: 14, height: size.height)
+                        }
+                        .accessibilityLabel("Reload Options")
+                        .disabled(page == nil)
+                    }
                 }
             }
         }
         .buttonStyle(ChromeButtonStyle(showsHover: showsHover))
     }
 
+    private func reloadMenu() -> NSMenu {
+        let menu = NSMenu()
+        let modes = [
+            ("Reload", "reload", "reloadPage", { page?.reload() }),
+            ("Refresh (Ignore Cache)", "forceReload", "forceReloadPage", { page?.reloadBypassingCache() }),
+        ]
+        for (title, state, binding, reload) in modes {
+            let item = MenuActionItem(title) {
+                reloadState = state
+                reload()
+            }
+            item.state = reloadState == state ? .on : .off
+            let shortcut = model.keyBindings.state.shortcut(for: binding)
+            item.keyEquivalent = shortcut?.menuKeyEquivalent ?? ""
+            item.keyEquivalentModifierMask = shortcut?.modifiers ?? []
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        menu.addItem(MenuActionItem("Clear Cookies and Refresh") { page?.clearCookiesAndRefreshPage() })
+        return menu
+    }
+
     /// The tooltip goes outside `disabled`, which would stop its hover: Arc's greyed Back still shows its own.
     private func button(
         _ symbol: String, _ points: CGFloat, _ label: String, _ shortcut: String,
-        toolTip: (title: String, shortcut: String)? = nil, enabled: Bool, action: @escaping () -> Void
+        toolTip: (title: String, shortcut: String)? = nil, enabled: Bool, width: CGFloat? = nil,
+        action: @escaping () -> Void
     ) -> some View {
         let tip = toolTip ?? (label, shortcut)
         return Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: points))
-                .frame(width: size.width, height: size.height)
+                .frame(width: width ?? size.width, height: size.height)
         }
         .accessibilityLabel(label)
         .disabled(!enabled)
