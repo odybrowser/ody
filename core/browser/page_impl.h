@@ -196,6 +196,9 @@ class PageImpl : public Page,
       bool user_gesture,
       bool* was_blocked) override;
   void ActivateContents(content::WebContents* contents) override;
+  content::PreloadingEligibility IsPrerender2Supported(
+      content::WebContents& web_contents,
+      content::PreloadingTriggerType trigger_type) override;
   void UpdateTargetURL(content::WebContents* source, const GURL& url) override;
   void NavigationStateChanged(content::WebContents* source,
                               content::InvalidateTypes changed_flags) override;

@@ -182,9 +182,6 @@ std::unique_ptr<PageImpl> PageImpl::Restore(WindowBrowser* window_browser,
   }
   content::WebContents* contents =
       &static_cast<sessions::ContentLiveTab*>(tabs->front())->GetWebContents();
-  // Chrome hides the view of a tab restored in the background until a
-  // BrowserView shows it; Ody has none.
-  contents->GetNativeView().GetNativeNSView().hidden = NO;
   std::unique_ptr<PageImpl> page(new PageImpl(window_browser, observer));
   page->Adopt(contents);
   return page;
@@ -194,9 +191,6 @@ std::unique_ptr<PageImpl> PageImpl::Restore(WindowBrowser* window_browser,
 std::unique_ptr<PageImpl> PageImpl::AdoptInserted(
     WindowBrowser* window_browser,
     content::WebContents* contents) {
-  // As for a restored tab: Chrome hides a background tab's view until a
-  // BrowserView shows it.
-  contents->GetNativeView().GetNativeNSView().hidden = NO;
   std::unique_ptr<PageImpl> page(
       new PageImpl(window_browser, /*observer=*/nullptr));
   page->Adopt(contents);
@@ -244,6 +238,10 @@ bool PageImpl::Insert(std::unique_ptr<content::WebContents> contents) {
 }
 
 void PageImpl::Adopt(content::WebContents* contents) {
+  // Chrome hides the view of a WebContents created hidden, such as a tab
+  // restored in the background or a page prerendered for a new tab, until a
+  // BrowserView shows it; Ody has none.
+  contents->GetNativeView().GetNativeNSView().hidden = NO;
   contents->SetUserData(
       kPageMarkerKey, std::make_unique<PageMarker>(weak_factory_.GetWeakPtr()));
   Bind(contents);
@@ -1151,6 +1149,13 @@ void PageImpl::ActivateContents(content::WebContents* contents) {
   if (observer_) {
     observer_->OnPageWantsActivation();
   }
+}
+
+// As ArcCore: no page is prerendered.
+content::PreloadingEligibility PageImpl::IsPrerender2Supported(
+    content::WebContents& web_contents,
+    content::PreloadingTriggerType trigger_type) {
+  return content::PreloadingEligibility::kPreloadingDisabled;
 }
 
 void PageImpl::UpdateTargetURL(content::WebContents* source, const GURL& url) {
