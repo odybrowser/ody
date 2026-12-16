@@ -135,6 +135,11 @@ SetFile -a C "$volume"
 PYTHONPATH="$chromium_src/third_party/ds_store/src/src:$chromium_src/third_party/mac_alias/src/src" \
   python3 -B "$repo_root/scripts/dmg/layout.py" "$volume"
 codesign --verify --deep --strict "$volume/Ody.app"
-hdiutil detach -quiet "$volume"
+# The volume can stay busy for a moment after it is written and verified.
+tries=0
+until hdiutil detach -quiet "$volume" 2>/dev/null; do
+  (( ++tries < 10 )) || die "the disk image's volume stayed busy; run the script again"
+  sleep 2
+done
 hdiutil convert -quiet "$plain" -format ULMO -o "$image"
 log "done: $image ($(du -h "$image" | cut -f1))"
