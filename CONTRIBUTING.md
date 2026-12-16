@@ -133,6 +133,45 @@ your own `Ody Safe Storage` keychain item, whatever its identifier: answer
 Deny. A `scripts/run.sh --stub` bundle with a higher build number, served as
 the newer build, has no engine and asks nothing.
 
+### Release
+
+```sh
+scripts/build.sh --official   # after a change in core/ or chromium/
+scripts/release.sh 0.3.0
+```
+
+`scripts/release.sh` releases `main` from the Mac that holds the update key. It
+needs `gh`, signed in with access to this repository and to `odybrowser/www`,
+and `jq`. In order, it:
+
+1. Stops unless `main` is clean and pushed, has a commit the last release
+   lacks, and the official build was made from this commit's `core/` and
+   `chromium/`. `scripts/build.sh` records what it built in the build's
+   directory as `.ody-source`.
+2. Opens `.build/dist/notes-0.3.0.md` in your editor, with the commits since
+   the last release listed for reference. A file that is already there is used
+   as it is.
+3. Runs `scripts/package.sh`, which asks for the update key in the keychain.
+4. Uploads the disk image, the archive and `updates.xml` to a draft release
+   and compares what GitHub holds with the files.
+5. Asks once, then publishes the release as the latest.
+6. Runs the website's Deploy workflow and checks that
+   `https://odybrowser.com/updates.xml` is this release's feed. The website
+   copies the feed from the latest release when it is built, so installed
+   builds see a release only after that.
+
+Nothing is public before the question. Answer anything but `y` and the draft
+stays for the next run to replace. When the deploy fails after publishing, the
+script prints the command that runs it again; the website also deploys once a
+day.
+
+A published release can't be taken back, because a build never updates to a
+lower build number: fix it with the next version. For the same reason the
+script refuses a version that is already published. And never create a second
+update key: builds verify updates with the one they were packaged with, so a
+new key leaves every installed build without updates. `generate_keys -f <file>`
+restores the key from its backup on another Mac.
+
 ## Upgrading from Oa
 
 Quit Oa before opening Ody with the same data directory. A fresh install uses
