@@ -178,6 +178,7 @@ final class StubPage: Page, MediaSession {
     }
 
     func reloadBypassingCache() { reload() }
+    func clearCookiesAndRefreshPage() { reload() }
     func showCertificateDialog() {}
 
     /// As the engine's find, over what the stub page shows of itself: a new query activates its first match, the

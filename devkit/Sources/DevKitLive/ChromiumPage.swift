@@ -98,6 +98,7 @@ final class ChromiumPage: Page, MediaSession {
     func goForward() { page?.goForward() }
     func reload() { page?.reload() }
     func reloadBypassingCache() { page?.reloadBypassingCache() }
+    func clearCookiesAndRefreshPage() { page?.clearSiteDataAndReload() }
     func showCertificateDialog() { page?.showCertificateDialog() }
     func setZoomFactor(_ factor: Float) { page?.zoomFactor = factor }
     func resetZoomAndScaleFactors() { page?.resetZoomAndScaleFactors() }
