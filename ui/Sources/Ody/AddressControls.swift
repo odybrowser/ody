@@ -13,7 +13,9 @@ struct SiteControlsButton: View {
     var hostsPermissionPrompt = true
 
     var body: some View {
-        let page = model.page
+        // Ody's own: the page whose address sits beside it, a Peek's while one is up, as Arc's View menu commands.
+        // What Arc's Site Controls acts on then is unknown.
+        let page = model.frontPage
         Button {
             showingSiteControls = true
         } label: {
