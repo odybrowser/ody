@@ -60,6 +60,13 @@ require_clean_tree() {
     die "$repo has uncommitted changes. Commit them on $patch_branch and run scripts/patches.sh export, or discard them"
 }
 
+# engine_source prints what a Chromium build is made from, the trees of core/ and chromium/, or nothing while either
+# has uncommitted changes. build.sh records it in the build's directory and release.sh compares it.
+engine_source() {
+  [[ -n "$(git -C "$repo_root" status --porcelain -- core chromium)" ]] ||
+    git -C "$repo_root" rev-parse HEAD:core HEAD:chromium | paste -sd' ' -
+}
+
 # range_patch_ids <range> [repository]
 range_patch_ids() {
   git -C "${2:-$chromium_src}" log --reverse -p --format='commit %H' "$1" | git patch-id --stable | cut -d' ' -f1
