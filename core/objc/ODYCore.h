@@ -359,6 +359,7 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 - (void)goForward;
 - (void)reload;
 - (void)reloadBypassingCache;
+- (void)clearSiteDataAndReload;
 - (void)showCertificateDialog;
 - (void)resetZoomAndScaleFactors;
 - (void)savePage;

@@ -1135,6 +1135,12 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   }
 }
 
+- (void)clearSiteDataAndReload {
+  if (_page) {
+    _page->ClearSiteDataAndReload();
+  }
+}
+
 - (void)showCertificateDialog {
   if (_page) {
     _page->ShowCertificateDialog();

@@ -3,6 +3,7 @@
 #import <AppKit/AppKit.h>
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <utility>
 #include <vector>
@@ -45,6 +46,8 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/clear_site_data_utils.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
@@ -633,6 +636,31 @@ void PageImpl::ReloadBypassingCache() {
     web_contents()->GetController().Reload(content::ReloadType::BYPASSING_CACHE,
                                            /*check_for_repost=*/false);
   }
+}
+
+void PageImpl::ClearSiteDataAndReload() {
+  content::WebContents* contents = web_contents();
+  if (!contents) {
+    return;
+  }
+  content::ClearSiteData(contents->GetBrowserContext()->GetWeakPtr(),
+                         /*storage_partition_config=*/std::nullopt,
+                         url::Origin::Create(contents->GetVisibleURL()),
+                         content::ClearSiteDataTypeSet::All(),
+                         /*storage_buckets_to_remove=*/{},
+                         /*avoid_closing_connections=*/false,
+                         /*cookie_partition_key=*/std::nullopt,
+                         /*storage_key=*/std::nullopt,
+                         /*partitioned_state_allowed_only=*/false,
+                         base::BindOnce(
+                             [](base::WeakPtr<PageImpl> page) {
+                               if (page && page->web_contents()) {
+                                 page->web_contents()->GetController().Reload(
+                                     content::ReloadType::BYPASSING_CACHE,
+                                     /*check_for_repost=*/false);
+                               }
+                             },
+                             weak_factory_.GetWeakPtr()));
 }
 
 void PageImpl::ShowCertificateDialog() {
