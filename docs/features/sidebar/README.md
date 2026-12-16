@@ -261,6 +261,30 @@ window and kept across launches, under Arc's key `topBarURLEnabled`. A page's
 loading shows as Arc's pill, in the margin above the card; that place is Ody's
 own.
 
+Site Controls ends with the connection's state, Secure or Insecure, and a "…"
+menu. As in Arc, the state is a button either way: it closes Site Controls and
+shows the page's certificate in macOS's certificate panel, as a sheet on the
+window, and does nothing for a page without one, such as an `http:` page. A
+page reached past a certificate error shows the chain that failed. The engine
+shows the same sheet for the error page's own certificate link and for
+DevTools', and falls back to Chromium's certificate viewer for a chain macOS
+can't read.
+
+The "…" menu starts with Clear Cache and Clear Cookies, which View ▸ Clear
+Cache and Refresh and Clear Cookies and Refresh also run. As in Arc, Clear
+Cache deletes nothing: it is Force Refresh, a reload from the network. Clear
+Cookies removes all of the site's data, not only its cookies: cookies for the
+whole registrable domain, and storage, service workers and cached responses
+for the page's origin, in the page's profile; the page then reloads from the
+network. Neither asks first, and Site Controls stays open.
+
+On a Developer Mode page reload has a chevron beside it, as Arc's. Its menu
+ticks Reload or Refresh (Ignore Cache); choosing one reloads that way and
+reload itself does the same from then on, kept for the app under Arc's key
+`devModeReloadState`. Clear Cookies and Refresh below them runs once and
+leaves the tick alone. Whether Arc's ⌘R follows the tick wasn't tried; Ody's
+doesn't.
+
 The toolbar takes its page's colour by Arc's rule. The colour is one pixel of a
 thumbnail of the page: its top right corner, one row down. The thumbnail is
 Chrome's tab preview of the whole page view, scaled down and sent through JPEG,
@@ -349,8 +373,8 @@ or not, as in Arc, and a tab with no title yet reads "Untitled". The row starts
 with the favicon Chromium's favicon driver chose for the live page, wherever
 the page lives, else the favicon the tab's page last showed, kept beside the
 sidebar file as Arc shows it after a relaunch, else an empty tile. The page also carries Chromium's
-security level for its visible URL, neutral, secure, warning or dangerous,
-which nothing shows yet.
+security level for its visible URL, neutral, secure, warning or dangerous;
+Site Controls shows secure as Secure and the rest as Insecure.
 
 A page whose renderer has died, crashed, killed or out of memory, shows a
 native crashed page with a Reload button in place of the engine's view, in the
