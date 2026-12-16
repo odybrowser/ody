@@ -390,6 +390,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func goForward(_ sender: Any?) { model.frontPage?.goForward() }
     @objc func reload(_ sender: Any?) { model.frontPage?.reload() }
     @objc func forceReload(_ sender: Any?) { model.frontPage?.reloadBypassingCache() }
+    @objc func clearCacheAndRefresh(_ sender: Any?) { model.frontPage?.reloadBypassingCache() }
+    @objc func clearCookiesAndRefresh(_ sender: Any?) { model.frontPage?.clearCookiesAndRefreshPage() }
     @objc func stopLoading(_ sender: Any?) { model.frontPage?.stopLoading() }
     @objc func resetZoom(_ sender: Any?) { model.zoom(.reset) }
     @objc func zoomIn(_ sender: Any?) { model.zoom(.in) }
@@ -609,6 +611,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         if item.action == #selector(closeTab(_:)) {
             item.isHidden = model.previewedDownload != nil || model.previewedMedia != nil
+            if item.isHidden { return false }
+        }
+        // As Arc: gone from the menu, not greyed, while the window shows no page.
+        if item.action == #selector(clearCacheAndRefresh(_:)) || item.action == #selector(clearCookiesAndRefresh(_:)) {
+            item.isHidden = model.frontPage == nil
             if item.isHidden { return false }
         }
         if model.dialog != nil || model.extensionRequest != nil { return false }

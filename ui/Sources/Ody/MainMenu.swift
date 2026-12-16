@@ -214,6 +214,12 @@ final class MainMenu {
                 modifiers: [.command, .shift], id: "forceReloadPage"
             ).typeTravel("forceReloadPage", icon: "arrow.clockwise", triggers: ["Force Reload", "Force Refresh"]))
         view.addItem(
+            item("Clear Cookies and Refresh", #selector(BrowserWindowController.clearCookiesAndRefresh(_:)))
+                .typeTravel("clearCookies", icon: "trash", triggers: ["Clear Cookies"]))
+        view.addItem(
+            item("Clear Cache and Refresh", #selector(BrowserWindowController.clearCacheAndRefresh(_:)))
+                .typeTravel("clearCache", icon: "trash", triggers: ["Clear Cache"]))
+        view.addItem(
             item("Stop Loading", #selector(BrowserWindowController.stopLoading(_:)), key: ".", id: "stopLoading"))
         view.addItem(.separator())
         view.addItem(
