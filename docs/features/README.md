@@ -257,8 +257,8 @@ Sources: Arc native Settings → Links and [2023 release notes][arc23].
 | --- | :---: | :---: |
 | Webpage loading, back/forward, reload and stop | ✅ | ✅ |
 | Force Refresh | ✅ | ✅ |
-| Clear Cookies and Refresh | ✅ | ☐ |
-| Clear Cache and Refresh | ✅ | ☐ |
+| Clear Cookies and Refresh | ✅ | ✅ |
+| Clear Cache and Refresh | ✅ | ✅ |
 | Live page titles, URLs, favicons and loading indicators | ✅ | ✅ |
 | Tidy titles for known sites (bundled rules) | ✅ | ✅ |
 | Show a link's destination on hover | ✅ | ✅ |
@@ -279,6 +279,7 @@ Sources: Arc native Settings → Links and [2023 release notes][arc23].
 | Arc Developer Mode tabs | ✅ | Developer toolbar and sidebar tab styling |
 | Developer Mode for localhost and its subdomains † | ✅ | ✅ |
 | Toggle Developer Mode by shortcut † | ✅ | Control-D bound to the per-site toggle |
+| Developer Mode reload menu † | ✅ | ✅ |
 | Developer Mode JSON formatter installation † | ✅ | Installs JSON Formatter from the Chrome Web Store once per regular profile |
 | Browser task manager | ✅ | ☐ |
 | End a tab process from Task Manager | ✅ | ☐ |
@@ -302,6 +303,7 @@ Sources: Arc [2021][arc21], [2022][arc22], [2023][arc23],
 | Permission prompts for camera, microphone, location, etc. | ✅ | ✅ |
 | Device choosers for WebUSB, WebHID and Web Serial | ✅ | ✅ |
 | Connection-security indicator | ✅ | ✅ |
+| View a page's certificate | ✅ | ✅ |
 | JavaScript alert, confirm and prompt dialogs | ✅ | ✅ |
 | Clear browsing data / privacy settings UI | ✅ | ✅ |
 | [Password manager](passwords/README.md) | ✅ | Save prompt, fill and the password manager page verified |
