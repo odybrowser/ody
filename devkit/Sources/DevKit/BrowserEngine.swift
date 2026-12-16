@@ -866,6 +866,9 @@ public protocol Page: AnyObject, Observable {
     func reload()
     /// As Chrome's ⇧⌘R: the page and its resources from the network, not the cache.
     func reloadBypassingCache()
+    /// As ADK's `showCertificateDialog`: the page's certificate in the system's panel, as a sheet on its window.
+    /// Nothing for a page without one.
+    func showCertificateDialog()
     /// As ADK's `setZoomFactor`: kept for the page's host in its profile.
     func setZoomFactor(_ factor: Float)
     /// As ADK's `resetZoomAndScaleFactors`: 100 %, not the profile's default zoom, and the pinch undone.
