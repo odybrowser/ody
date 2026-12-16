@@ -634,7 +634,7 @@ void PageImpl::Reload() {
 void PageImpl::ReloadBypassingCache() {
   if (web_contents()) {
     web_contents()->GetController().Reload(content::ReloadType::BYPASSING_CACHE,
-                                           /*check_for_repost=*/false);
+                                           /*check_for_repost=*/true);
   }
 }
 
