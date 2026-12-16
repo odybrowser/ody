@@ -290,6 +290,7 @@ import AppKit
     func goForward()
     func reload()
     func reloadBypassingCache()
+    func clearSiteDataAndReload()
     func showCertificateDialog()
     func resetZoomAndScaleFactors()
     func savePage()

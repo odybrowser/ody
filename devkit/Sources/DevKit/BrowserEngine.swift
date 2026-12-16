@@ -866,6 +866,9 @@ public protocol Page: AnyObject, Observable {
     func reload()
     /// As Chrome's ⇧⌘R: the page and its resources from the network, not the cache.
     func reloadBypassingCache()
+    /// As ADK's `clearCookiesAndRefreshPage`: all of the site's data, not only its cookies, then a reload from the
+    /// network once it is gone.
+    func clearCookiesAndRefreshPage()
     /// As ADK's `showCertificateDialog`: the page's certificate in the system's panel, as a sheet on its window.
     /// Nothing for a page without one.
     func showCertificateDialog()
