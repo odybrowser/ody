@@ -33,7 +33,8 @@ struct DeveloperToolbar<Trailing: View>: View {
             }
             .popover(isPresented: $showingSiteControls, arrowEdge: .bottom) {
                 SiteControlsView(
-                    model: model, isSecure: page.securityLevel == .secure, isInternal: page.url?.scheme == "chrome"
+                    model: model, page: page, isSecure: page.securityLevel == .secure,
+                    isInternal: page.url?.scheme == "chrome"
                 ) {
                     showingSiteControls = false
                 }

@@ -29,7 +29,8 @@ struct SiteControlsButton: View {
         .onChange(of: [page?.id.uuidString, page?.url?.host()]) { showingSiteControls = false }
         .popover(isPresented: $showingSiteControls, arrowEdge: .bottom) {
             SiteControlsView(
-                model: model, isSecure: page?.securityLevel == .secure, isInternal: page?.url?.scheme == "chrome"
+                model: model, page: page, isSecure: page?.securityLevel == .secure,
+                isInternal: page?.url?.scheme == "chrome"
             ) {
                 showingSiteControls = false
             }
