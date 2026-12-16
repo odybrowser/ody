@@ -35,6 +35,10 @@ struct SiteControlsView: View {
                     .buttonStyle(.plain)
                     Spacer()
                     Menu {
+                        // As Arc's Clear Cache: a reload from the network that deletes nothing.
+                        Button("Clear Cache") { page?.reloadBypassingCache() }
+                        Button("Clear Cookies") { page?.clearCookiesAndRefreshPage() }
+                        Divider()
                         Button("Manage Extensions…") {
                             dismiss()
                             model.manageExtensions()
@@ -43,6 +47,7 @@ struct SiteControlsView: View {
                             dismiss()
                             model.addExtension()
                         }
+                        Divider()
                         Button("All Site Settings…") { openAllSiteSettings() }
                     } label: {
                         Image(systemName: "ellipsis")
