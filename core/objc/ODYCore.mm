@@ -1135,6 +1135,12 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   }
 }
 
+- (void)showCertificateDialog {
+  if (_page) {
+    _page->ShowCertificateDialog();
+  }
+}
+
 - (void)findText:(NSString*)text
          forward:(BOOL)forward
        findMatch:(BOOL)findMatch {

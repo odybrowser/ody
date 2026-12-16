@@ -147,6 +147,7 @@ class PageImpl : public Page,
   void GoForward() override;
   void Reload() override;
   void ReloadBypassingCache() override;
+  void ShowCertificateDialog() override;
   void SavePage() override;
   void Print() override;
   void Stop() override;

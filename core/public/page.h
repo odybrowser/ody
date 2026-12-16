@@ -437,6 +437,9 @@ class Page {
   virtual void GoForward() = 0;
   virtual void Reload() = 0;
   virtual void ReloadBypassingCache() = 0;
+  // As ArcCore's showCertificateDialog: the visible entry's certificate in the
+  // system's panel, as a sheet on the page's window. Nothing without one.
+  virtual void ShowCertificateDialog() = 0;
   // Chrome's Save Page As panel over the page's window, as ArcCore's save.
   virtual void SavePage() = 0;
   // Chrome's print preview for the page, as ArcCore's print: nothing for a
