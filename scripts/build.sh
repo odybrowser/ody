@@ -111,6 +111,8 @@ fi
 git -C src merge-base --is-ancestor "$saved_commit" HEAD ||
   die "this checkout is no longer based on the recorded Chromium revision"
 link_core
+# Before the patches go on, so a change to core/ or chromium/ while this runs leaves the build unmarked.
+built_from="$(engine_source)"
 apply_patches
 cd "$chromium_src"
 out=out/Release
@@ -135,7 +137,8 @@ fi
 log 'Building Chromium at low CPU priority; later builds reuse this checkout and build output'
 nice -n 19 caffeinate -i autoninja -C "$out" chrome
 [[ -x "$out/Chromium.app/Contents/MacOS/Chromium" ]] || die "the build did not produce Chromium.app"
-engine_source > "$out/.ody-source"
+[[ "$(engine_source)" == "$built_from" ]] || built_from=
+printf '%s\n' "$built_from" > "$out/.ody-source"
 if "$official"; then
   log "Build complete. Package with: $repo_root/scripts/package.sh <version>"
 else
