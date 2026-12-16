@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Package main as a release, publish it on GitHub and have the website serve its update feed.
 set -euo pipefail
-: "${CHROMIUM_OUT:=out/Official}"
+# A release is the official build with the release key and feed, whatever the shell has set for test builds.
+export CHROMIUM_OUT=out/Official
+unset ODY_UPDATE_PUBLIC_KEY ODY_UPDATE_FEED_URL
 # shellcheck source=lib/chromium.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/chromium.sh"
 
@@ -47,8 +49,16 @@ previous="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
 earlier="$(gh api "repos/$repo/releases?per_page=100" \
   --jq ".[] | select(.tag_name == \"$tag\") | if .draft then .id else \"published\" end")"
 [[ "$earlier" != *published* ]] || die "$tag is already published; a release is never replaced, so use the next version"
-[[ "$(engine_source)" == "$(cat "$chromium_src/$chromium_out/.ody-source" 2>/dev/null)" ]] ||
+marker="$chromium_src/$chromium_out/.ody-source"
+[[ "$(engine_source)" == "$(cat "$marker" 2>/dev/null)" ]] ||
   die "$chromium_out was not built from this commit's core/ and chromium/; run scripts/build.sh --official"
+commit="$(git rev-parse HEAD)"
+# The checkout is shared and the editor can stay open for long: what was checked has to be what is packaged.
+unchanged() {
+  [[ "$(git rev-parse HEAD)" == "$commit" && -z "$(git status --porcelain)" &&
+    "$(engine_source)" == "$(cat "$marker" 2>/dev/null)" ]] ||
+    die "the checkout or the Chromium build changed since the release started; run the script again"
+}
 
 output="$repo_root/.build/dist"
 notes="$output/notes-$app_version.md"
@@ -81,8 +91,10 @@ fi
 body="$(sed '/^<!--$/,/^-->$/d' "$notes")"
 [[ "$body" != *TODO* ]] || die "$notes still has a TODO; finish it and run the script again"
 
+unchanged
 "$repo_root/scripts/package.sh" "$app_version"
-build_number="$(git rev-list --count HEAD)"
+unchanged
+build_number="$(git rev-list --count "$commit")"
 image="$output/Ody-$app_version.dmg"
 archive="$output/Ody-$app_version-$build_number.zip"
 feed="$output/updates.xml"
@@ -95,7 +107,7 @@ log "uploading to a draft release"
 for id in $earlier; do
   gh api --silent -X DELETE "repos/$repo/releases/$id"
 done
-release="$(gh api "repos/$repo/releases" -f tag_name="$tag" -f target_commitish="$(git rev-parse HEAD)" \
+release="$(gh api "repos/$repo/releases" -f tag_name="$tag" -f target_commitish="$commit" \
   -f name="Ody $app_version" -F draft=true --jq .id -f body="$body
 
 SHA-256 for \`$(basename "$image")\`
@@ -123,17 +135,20 @@ log "published $url"
 
 # The website copies the feed from the latest release when it is built.
 deploy="gh workflow run deploy.yml -R $site --ref main"
+deploy_site() {
+  local started run=
+  started="$(date -u -v-1M +%Y-%m-%dT%H:%M:%SZ)"
+  $deploy || return
+  for _ in {1..12}; do
+    sleep 5
+    run="$(gh run list -R "$site" --workflow deploy.yml --event workflow_dispatch --created ">=$started" --limit 1 \
+      --json databaseId --jq '.[0].databaseId // empty')" || continue
+    [[ -z "$run" ]] || break
+  done
+  [[ -n "$run" ]] && gh run watch "$run" -R "$site" --exit-status > /dev/null
+}
 log "deploying the website; it takes about two minutes"
-started="$(date -u -v-1M +%Y-%m-%dT%H:%M:%SZ)"
-$deploy
-run=
-for _ in {1..12}; do
-  sleep 5
-  run="$(gh run list -R "$site" --workflow deploy.yml --event workflow_dispatch --created ">=$started" --limit 1 \
-    --json databaseId --jq '.[0].databaseId // empty')"
-  [[ -z "$run" ]] || break
-done
-[[ -n "$run" ]] && gh run watch "$run" -R "$site" --exit-status > /dev/null ||
+deploy_site ||
   die "the release is public, but installed builds see it only after the website's deploy passes: $deploy"
 curl --fail --silent --show-error "$feed_url" | cmp -s - "$feed" ||
   die "the release is public and the website is deployed, but $feed_url is not this release's feed"
