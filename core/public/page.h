@@ -437,6 +437,10 @@ class Page {
   virtual void GoForward() = 0;
   virtual void Reload() = 0;
   virtual void ReloadBypassingCache() = 0;
+  // As ArcCore's clearSiteDataAndReload: Chrome's Clear-Site-Data of every kind
+  // for the visible URL's origin in the page's profile, then a reload that
+  // bypasses the cache once it is all gone.
+  virtual void ClearSiteDataAndReload() = 0;
   // As ArcCore's showCertificateDialog: the visible entry's certificate in the
   // system's panel, as a sheet on the page's window. Nothing without one.
   virtual void ShowCertificateDialog() = 0;
