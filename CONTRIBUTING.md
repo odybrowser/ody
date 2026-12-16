@@ -160,6 +160,11 @@ and `jq`. In order, it:
    copies the feed from the latest release when it is built, so installed
    builds see a release only after that.
 
+A release is always `out/Official` with the release key and feed: the script
+ignores `CHROMIUM_OUT`, `ODY_UPDATE_PUBLIC_KEY` and `ODY_UPDATE_FEED_URL`.
+`ODY_UPDATE_KEY_FILE` still names the private key's file. It also stops when
+the checkout or the Chromium build changes while it runs.
+
 Nothing is public before the question. Answer anything but `y` and the draft
 stays for the next run to replace. When the deploy fails after publishing, the
 script prints the command that runs it again; the website also deploys once a
