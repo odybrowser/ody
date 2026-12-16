@@ -135,6 +135,7 @@ fi
 log 'Building Chromium at low CPU priority; later builds reuse this checkout and build output'
 nice -n 19 caffeinate -i autoninja -C "$out" chrome
 [[ -x "$out/Chromium.app/Contents/MacOS/Chromium" ]] || die "the build did not produce Chromium.app"
+engine_source > "$out/.ody-source"
 if "$official"; then
   log "Build complete. Package with: $repo_root/scripts/package.sh <version>"
 else
