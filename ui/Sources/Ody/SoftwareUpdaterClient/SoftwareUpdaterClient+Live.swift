@@ -55,6 +55,8 @@ private final class SoftwareUpdateManager: NSObject, SPUUpdaterDelegate {
         updater.checkForUpdates()
     }
 
+    func didShowUpdate() { continuation.yield(.didShowUpdate) }
+
     func didFindUpdate(_ item: SUAppcastItem) { continuation.yield(.didFindUpdate(AppUpdate(item))) }
 
     func installAndQuit() -> Bool {
@@ -160,6 +162,7 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
             }
         }
         foundItem = appcastItem
+        manager?.didShowUpdate()
         let answer = { [weak self] (accepted: Bool) in
             guard let self else { return }
             newVersionController = nil
