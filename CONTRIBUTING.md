@@ -91,7 +91,8 @@ as Arc does. It checks `https://odybrowser.com/updates.xml` at launch and every
 eight hours, downloads a newer build in the background and then shows the new
 version banner. **Restart and Update** installs it and relaunches; quitting
 installs it too. **Check for Updates…** in the Ody menu checks at once and
-shows what it finds in a window. A `scripts/run.sh` build has no updater, and
+shows what it finds in a window. An update it finds also shows in the banner,
+which stays after the window is closed and downloads the update. A `scripts/run.sh` build has no updater, and
 its menu item is dimmed.
 
 Updates are verified with an EdDSA key. Its public half is the default of
