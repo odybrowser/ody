@@ -82,16 +82,51 @@ opener's card fades to 30% and shrinks 9 pt at each edge, as Arc's does, and
 nothing else is dimmed. ✕ and Expand sit 13 pt right of its top corner as Arc's
 modal buttons: the glyph in a capsule of the Space theme's `backgroundExtra`, in
 its `foregroundPrimary`, with a shadow that strengthens as the button lifts
-under the pointer. The sidebar stays live under the Peek, the opener's row
+under the pointer. The docked sidebar stays clear of the Peek and live, and a
+floating sidebar comes out over it, whole and live across the overlap, as
+Arc's does: a click on it doesn't close the Peek. The opener's row
 carries the Peek page's favicon as Arc's badge, a 24 pt tile of black at 7%
 (white at 8% in dark) with 6 pt corners, the window title reads the Space name
 while a Peek shows, and keyboard focus goes to the Peek page. Selecting another
 tab or Space hides the Peek and keeps its page alive; reselecting the opener
 shows it again. The page's history is its own. Back, Forward, Reload and Stop
 act on the Peek while it shows; ⌘W closes it and Tabs ▸ Expand Peek ⌘O expands
-it, Arc's two shortcuts for it; Esc does nothing, as in Arc. ⌘L, New Tab, Pin
+it, Arc's two shortcuts for it; Esc closes it too, as below. ⌘L, New Tab, Pin
 Tab and tab switching keep acting on the window beneath, Ody's own choice: Arc's
 ⌘L opens its command bar prefilled with the Peek's URL, which Ody doesn't have.
+
+The card grows out of what opened it and goes back there, as Arc's does
+(`performExpandedAnimation`, read in 1.177.0). Its source is the element under
+the pointer in the opener's page with a picture of it, which the engine gives
+as Arc's ADK does: the element's frame, and none while a text field has focus.
+Without one it is Arc's 80 × 40 pt on the pointer, and for a close with nothing
+to go back to, the middle of the opener's page. Which source Arc picks for
+which Peek wasn't traced; the element is what its recordings show for a link.
+The card starts as its own top, cut to the source's shape and scaled onto it,
+opaque from the first frame with the source's picture over it, and springs to
+its place (response 0.245, damping 0.865) while the picture fades, the corners
+go to 8 pt, the shadow comes in and the buttons slide out from under its right
+edge; the page keeps its size throughout. Closing runs back on Arc's collapse
+spring (0.225, 0.895), the picture fading back in over the last of it; with no
+picture the card fades instead. The opener's card dims and comes back on the
+same two springs. Under Reduce Motion the card fades in place over 0.3 s. A
+Peek shown again with its tab is simply there, and so is one made behind
+another tab. The page is asked to close once the card is back at its source,
+Ody's own order, so a page that asks to stay brings the card out again with
+"Leave site?" over it. The two-finger swipe, Expand and Add to Split View keep
+their own motion.
+
+Esc follows Arc's `onEscapeKeyPressed`. An Escape the page leaves alone closes
+the Peek at once, through View's hidden Exit item, Arc's, which the engine
+offers the key to. For an Escape the page reports, a load in front stops first
+and the Peek stays. Otherwise the Peek closes, unless the page took the key
+down or has a text field active: then the first Escape only arms, with nothing
+shown as in Arc, and a second within a second closes; later it arms again.
+The command bar, a dialog, a field of the window and a page in full screen keep
+their Escape. Arc's ten-second wait while the page uses the camera or the
+microphone, and its translation bubble, aren't here. Exit is a binding like any
+in Settings ▸ Shortcuts: set to override the page it closes without asking, and
+with no key or the page first it always asks.
 
 Inside a Peek, plain links navigate the Peek. `target=_blank` and `window.open`
 make a selected tab after the opener's earlier children, which hides the Peek
