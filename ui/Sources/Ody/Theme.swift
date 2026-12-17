@@ -11,7 +11,6 @@ struct Theme {
     let disabledIcon: Color
     let addressText: Color
     let secondaryText: Color
-    let fieldFill: Color
     let itemFill: Color
     let itemHoveredFill: Color
     let separator: Color
@@ -48,7 +47,6 @@ struct Theme {
         disabledIcon = ink(0.22, 0.25)
         addressText = ink(0.62, 0.64)
         secondaryText = ink(0.3, 0.45)
-        fieldFill = ink(0.04, 0.1)
         itemFill = ink(0.05, 0.1)
         itemHoveredFill = ink(0.1, 0.15)
         separator = ink(0.15, 0.15)
@@ -89,7 +87,6 @@ struct Theme {
         disabledIcon = Color(nsColor: .tertiaryLabelColor)
         addressText = Color(nsColor: .secondaryLabelColor)
         secondaryText = Color(nsColor: .tertiaryLabelColor)
-        fieldFill = .clear
         itemFill = .primary.opacity(0.05)
         itemHoveredFill = .primary.opacity(0.1)
         separator = Color(nsColor: .separatorColor)
@@ -130,7 +127,6 @@ struct Theme {
         disabledIcon = ink.opacity(0.4)
         addressText = ink
         secondaryText = ink.opacity(0.6)
-        fieldFill = .clear
         itemFill = fill.opacity(0.05)
         itemHoveredFill = fill.opacity(0.09)
         separator = fill.opacity(0.15)

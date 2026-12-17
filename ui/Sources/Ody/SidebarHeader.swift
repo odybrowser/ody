@@ -74,11 +74,13 @@ struct SidebarAddressField: View {
     let model: WindowModel
     let layout: WindowLayoutController
     @State private var showingSiteControls = false
+    @State private var hovering = false
     @State private var trailingWidth: CGFloat = 0
     @Environment(\.theme) private var theme
     @Environment(\.sidebarRevealsControls) private var revealed
 
     var body: some View {
+        let field = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let hasPage = model.address != nil && model.emptySplitViewPaneIndex == nil
         let controlsVisible =
             hasPage
@@ -123,8 +125,11 @@ struct SidebarAddressField: View {
                     }
                 }
             }
-            .background(theme.fieldFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background {
+                field.fill(hovering || model.sidebarContext == .incognito ? theme.itemHoveredFill : theme.itemFill)
+                    .animation(.easeOut(duration: 0.12), value: hovering)
+            }
+            .clipShape(field)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -134,7 +139,7 @@ struct SidebarAddressField: View {
                 HStack(spacing: 0) {
                     ForEach(pinned) { action in
                         PinnedExtensionButton(
-                            model: model, action: action, size: CGSize(width: 28, height: 28), cornerRadius: 9)
+                            model: model, action: action, size: CGSize(width: 28, height: 28))
                     }
                     CopyLinkButton(model: model, size: 28)
                     if model.presentedTabIDs.count > 1 {
@@ -165,6 +170,7 @@ struct SidebarAddressField: View {
                             showingSiteControls: $showingSiteControls)
                     }
                 }
+                .buttonStyle(CellButtonStyle(size: 28, cornerRadius: 9))
                 .padding(.trailing, 4)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.width
@@ -176,6 +182,7 @@ struct SidebarAddressField: View {
                 .transition(.opacity.animation(AddressFieldLabel.swap))
             }
         }
+        .onHover { hovering = $0 }
         .onChange(of: showingSiteControls || model.permissionPromptBinding(inPeekToolbar: false).wrappedValue) {
             layout.setHold(.popover, $1)
         }

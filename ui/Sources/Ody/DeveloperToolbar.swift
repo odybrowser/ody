@@ -143,13 +143,14 @@ struct DeveloperToolbar<Trailing: View>: View {
                 HStack(spacing: 0) {
                     ForEach(pinned.suffix(capacity)) { action in
                         PinnedExtensionButton(
-                            model: model, action: action, size: CGSize(width: slot, height: slot), cornerRadius: 6
+                            model: model, action: action, size: CGSize(width: slot, height: slot)
                         ) {
                             if model.selectedTabID != tabID {
                                 model.select(tabID)
                                 page.activate()
                             }
                         }
+                        .modifier(ToolbarExtensionHover())
                     }
                 }
             }
