@@ -836,6 +836,8 @@ public protocol Page: AnyObject, Observable {
     var isMuted: Bool { get set }
     /// While the page has the keyboard, as ADK's `hasFocus`: false again once its window isn't key.
     var hasFocus: Bool { get }
+    /// The page's focused element takes text, as ArcCore's `freeformTextFieldActive` or `passwordTextFieldActive`.
+    var isTextFieldActive: Bool { get }
     /// What the user last selected in the page, as ArcCore's cached `selectedText`: a script's selection doesn't count
     /// and a navigation keeps it. Empty when nothing was selected.
     var selectedText: String { get }
@@ -900,6 +902,9 @@ public protocol Page: AnyObject, Observable {
     /// Asks now for the page's last frame, for a window it leaves, as Arc's ADK does with a completion so a move need
     /// not wait for it. Nil while it has nothing drawn.
     func snapshot(_ completion: @escaping @MainActor (NSImage?) -> Void)
+    /// As ADK's hovered element: the frame of the element under a point of the page's view, both in points from the
+    /// view's top left. Nil over nothing and while a text field has focus.
+    func hoveredElementRect(at point: CGPoint) async -> CGRect?
     /// As ADK's thumbnail observing, which Arc starts when a page's view loads. While observed, the engine makes a
     /// small picture of the page by itself and each comes as a `thumbnail` event: after a load and after a URL
     /// change inside the document, shown or not, and as the page stops being shown.
@@ -913,6 +918,11 @@ public protocol Page: AnyObject, Observable {
     func close()
     /// Ends the page without unload handlers. Events end.
     func drop()
+}
+
+/// As ADK's `KeyEventType`. A key press is a raw key down and, when it types something, a char.
+public enum KeyEventType: Int, Sendable {
+    case rawKeyDown, keyDown, keyUp, char
 }
 
 /// As ADK's `ArcNavigationDirection`.
@@ -967,9 +977,9 @@ public enum PageEvent {
     case webDialog(WebDialog)
     /// The dialog closed itself, from its own buttons or Escape, or with its page, as ADK's `onDidCloseWebUIDialog`.
     case webDialogClosed(WebDialog)
-    /// The page consumed a key down, as ADK's `webContents:didConsumeKey:withModifierFlags:underlyingEventType:`
-    /// for a raw key down: the key's code and the modifier flags of its event.
-    case consumedKey(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags)
+    /// The page consumed an event of a key, as ADK's `webContents:didConsumeKey:withModifierFlags:underlyingEventType:`:
+    /// the key's code, the modifier flags of its event and which of the key's events it was.
+    case consumedKey(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, type: KeyEventType)
     /// A thumbnail the engine made of the page, at one pixel a point, as ADK's thumbnail listeners get every one:
     /// the answer to `requestThumbnail()`, or one the engine made by itself while observed.
     case thumbnail(NSImage)

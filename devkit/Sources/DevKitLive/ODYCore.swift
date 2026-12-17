@@ -270,6 +270,7 @@ import AppKit
     var isAudible: Bool { get }
     var muted: Bool { @objc(isMuted) get set }
     var hasFocus: Bool { get }
+    var isTextFieldActive: Bool { @objc(isTextFieldActive) get }
     var selectedText: String { get }
     var zoomFactor: Float { get set }
     var isPageScaled: Bool { get }
@@ -305,6 +306,8 @@ import AppKit
     @objc(insertStyleSheet:inFrame:completion:)
     func insertStyleSheet(_ css: String, inFrame frame: String, completion: @escaping (Int) -> Void)
     @objc(snapshotWithCompletion:) func snapshot(completion: @escaping (NSImage?) -> Void)
+    @objc(hoveredElementRectAtPoint:completion:)
+    func hoveredElementRect(at point: NSPoint, completion: @escaping (NSValue?) -> Void)
     func startObservingThumbnails()
     func stopObservingThumbnails()
     func requestThumbnail()
@@ -428,8 +431,10 @@ import AppKit
     @objc(page:didShowWebDialog:) func page(_ page: CorePage, didShowWebDialog dialog: CorePageWebDialog)
     @objc(page:didCloseWebDialog:) func page(_ page: CorePage, didCloseWebDialog dialog: CorePageWebDialog)
     @objc(page:thumbnailReady:) func page(_ page: CorePage, thumbnailReady thumbnail: NSImage)
-    @objc(page:didConsumeKey:withModifierFlags:)
-    func page(_ page: CorePage, didConsumeKey keyCode: UInt16, withModifierFlags modifierFlags: NSEvent.ModifierFlags)
+    @objc(page:didConsumeKey:withModifierFlags:underlyingEventType:)
+    func page(
+        _ page: CorePage, didConsumeKey keyCode: UInt16, withModifierFlags modifierFlags: NSEvent.ModifierFlags,
+        underlyingEventType type: Int)
     @objc(page:didFindMatches:activeMatchOrdinal:)
     func page(_ page: CorePage, didFindMatches numberOfMatches: Int32, activeMatchOrdinal: Int32)
     @objc(page:canExternallyNavigate:) func page(_ page: CorePage, canExternallyNavigate direction: Int) -> Bool

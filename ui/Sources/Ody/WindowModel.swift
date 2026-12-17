@@ -3496,8 +3496,11 @@ final class WindowModel {
         case .webDialog(let dialog):
             if webDialog == nil { webDialog = dialog }
             return
-        case .consumedKey(let keyCode, let modifierFlags):
-            return webContentDidConsume(keyCode: keyCode, modifierFlags: modifierFlags, pageID: pageID)
+        case .consumedKey(let keyCode, let modifierFlags, let type):
+            if type == .rawKeyDown {
+                webContentDidConsume(keyCode: keyCode, modifierFlags: modifierFlags, pageID: pageID)
+            }
+            return
         case .findResult(let result):
             return found(result, on: pageID)
         case .thumbnail(let thumbnail):

@@ -39,6 +39,7 @@ final class StubPage: Page, MediaSession {
     private var saysMicrophoneOff = false
     private var saysCameraOff = false
     private(set) var hasFocus = false
+    let isTextFieldActive = false
     private(set) var selectedText = ""
     private(set) var zoomFactor: Float = 1
     private(set) var isPageScaled = false
@@ -110,7 +111,12 @@ final class StubPage: Page, MediaSession {
         view.focusChanged = { [weak self] in self?.hasFocus = $0 }
         view.consumesKey = { [weak self] event in
             guard let self, consumesShortcuts else { return false }
-            continuation?.yield(.consumedKey(keyCode: event.keyCode, modifierFlags: event.modifierFlags))
+            // As the engine: a consumed key down, then its char when the key types something.
+            let types: [KeyEventType] = event.characters?.isEmpty == false ? [.rawKeyDown, .char] : [.rawKeyDown]
+            for type in types {
+                continuation?.yield(
+                    .consumedKey(keyCode: event.keyCode, modifierFlags: event.modifierFlags, type: type))
+            }
             return true
         }
         return view
@@ -265,6 +271,8 @@ final class StubPage: Page, MediaSession {
 
     var frameIDs: [PageFrameID] { [] }
     func insertStyleSheet(_ css: String, in frame: PageFrameID) async -> StyleSheetResult { .unsupported }
+
+    func hoveredElementRect(at point: CGPoint) async -> CGRect? { nil }
 
     func snapshot(_ completion: @escaping @MainActor (NSImage?) -> Void) {
         let view = hostingView
@@ -811,6 +819,12 @@ private final class StubHostingView: NSHostingView<StubPageView> {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.type == .keyDown, window != nil, !isHiddenOrHasHiddenAncestor, consumesKey(event) { return true }
         return super.performKeyEquivalent(with: event)
+    }
+
+    /// As the engine, which offers a key its page left alone to the main menu; AppKit offers it only a shortcut.
+    override func keyDown(with event: NSEvent) {
+        if consumesKey(event) || NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return }
+        super.keyDown(with: event)
     }
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
