@@ -15,6 +15,8 @@ struct SoftwareUpdaterClient: Sendable {
         case didFindUpdate(AppUpdate)
         case didDownloadUpdate(AppUpdate)
         case didNotFindUpdate
+        /// The window of a check the user asked for has the update now, whatever the banner offered.
+        case didShowUpdate
         case didAbort
         case canCheckForUpdates(Bool)
     }

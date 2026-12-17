@@ -35,7 +35,7 @@ final class SoftwareUpdate {
                     availableUpdate = update
                     isReadyToInstall = true
                     willSimulateRestart = false
-                case .didNotFindUpdate:
+                case .didNotFindUpdate, .didShowUpdate:
                     if !isReadyToInstall { availableUpdate = nil }
                 case .didAbort:
                     if isReadyToInstall, !willSimulateRestart {
