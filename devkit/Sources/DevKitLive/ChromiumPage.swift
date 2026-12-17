@@ -27,6 +27,7 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var isAudible = false
     private var muted = false
     private(set) var hasFocus = false
+    var isTextFieldActive: Bool { page?.isTextFieldActive ?? false }
     private(set) var state: MediaSessionState?
     private(set) var zoomFactor: Float = 1
     private(set) var isPageScaled = false
@@ -132,6 +133,13 @@ final class ChromiumPage: Page, MediaSession {
     func snapshot(_ completion: @escaping @MainActor (NSImage?) -> Void) {
         guard let page else { return completion(nil) }
         page.snapshot { image in MainActor.assumeIsolated { completion(image) } }
+    }
+
+    func hoveredElementRect(at point: CGPoint) async -> CGRect? {
+        guard let page else { return nil }
+        return await withCheckedContinuation { continuation in
+            page.hoveredElementRect(at: point) { continuation.resume(returning: $0?.rectValue) }
+        }
     }
 
     func startObservingThumbnails() {
@@ -331,8 +339,8 @@ final class ChromiumPage: Page, MediaSession {
         if page != nil { continuation.yield(.thumbnail(thumbnail)) }
     }
 
-    fileprivate func consumedKey(_ keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags) {
-        if page != nil { continuation.yield(.consumedKey(keyCode: keyCode, modifierFlags: modifierFlags)) }
+    fileprivate func consumedKey(_ keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, type: KeyEventType) {
+        if page != nil { continuation.yield(.consumedKey(keyCode: keyCode, modifierFlags: modifierFlags, type: type)) }
     }
 
     fileprivate func found(_ result: FindResult) {
@@ -459,8 +467,13 @@ final class PageDelegate: NSObject, CorePageDelegate {
 
     func page(_ page: CorePage, thumbnailReady thumbnail: NSImage) { content?.thumbnailReady(thumbnail) }
 
-    func page(_ page: CorePage, didConsumeKey keyCode: UInt16, withModifierFlags modifierFlags: NSEvent.ModifierFlags) {
-        content?.consumedKey(keyCode, modifierFlags: modifierFlags)
+    func page(
+        _ page: CorePage, didConsumeKey keyCode: UInt16, withModifierFlags modifierFlags: NSEvent.ModifierFlags,
+        underlyingEventType type: Int
+    ) {
+        if let type = KeyEventType(rawValue: type) {
+            content?.consumedKey(keyCode, modifierFlags: modifierFlags, type: type)
+        }
     }
 
     func page(_ page: CorePage, didFindMatches numberOfMatches: Int32, activeMatchOrdinal: Int32) {
