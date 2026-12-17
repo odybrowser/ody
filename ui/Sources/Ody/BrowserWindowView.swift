@@ -61,14 +61,27 @@ struct BrowserWindowView: View {
                     x: fadesCard ? 1 - 18 / max(cardSize.width, 18) : 1,
                     y: fadesCard ? 1 - 18 / max(cardSize.height, 18) : 1
                 )
-                // A newly selected tab starts at its own Peek scale.
+                // A newly selected tab starts at its own Peek scale. As Arc's `DimState` sink: the card dims on the
+                // Peek's collapse spring and comes back on its expansion spring.
                 .animation(nil, value: model.selectedTabID)
-                .animation(.easeInOut(duration: 0.12), value: fadesCard)
+                .animation(fadesCard ? PeekTransition.collapse : PeekTransition.expansion, value: fadesCard)
                 .opacity(fadesCard ? 0.3 : 1)
                 .padding([.top, .trailing, .bottom], 10)
                 .padding(.leading, lead)
                 .offset(x: (libraryWidth - lead) * progress)
                 .zIndex(2)
+            // As Arc: a tab's Peek is over its page and under the floating sidebar, which stays whole and live
+            // across it, and leaves the docked sidebar clear; beside the Library it goes where the card goes, Ody's
+            // own: Arc's wasn't looked at there. The Archive's Peek is over the whole window.
+            if let peek = model.peek {
+                let overPage = !model.showingArchive
+                PeekView(
+                    model: model, page: peek, swipe: layout.peekSwipe,
+                    sidebarWidth: overPage && locked ? layout.sidebarWidth : 0
+                )
+                .offset(x: overPage ? (libraryWidth - lead) * progress : 0)
+                .zIndex(overPage ? 2.5 : 5)
+            }
             // Mounted with the sidebar hidden too: a drag that hides the sidebar ends on it.
             if progress == 0 {
                 SidebarResizeRegion(layout: layout)
@@ -131,18 +144,6 @@ struct BrowserWindowView: View {
             }
         }
         .background { WindowSurface(background: background, next: next) }
-        .overlay {
-            // The Archive's Peek is over the whole window. A tab's is over its page and leaves the docked sidebar
-            // clear; beside the Library it goes where the card goes, Ody's own: Arc's wasn't looked at there.
-            if let peek = model.peek {
-                let overPage = !model.showingArchive
-                PeekView(
-                    model: model, page: peek, swipe: layout.peekSwipe,
-                    sidebarWidth: overPage && locked ? layout.sidebarWidth : 0
-                )
-                .offset(x: overPage ? (libraryWidth - lead) * progress : 0)
-            }
-        }
         .windowToast(of: model)
         .overlay {
             if let bar = model.commandBar {
@@ -187,8 +188,11 @@ struct BrowserWindowView: View {
         .animation(WindowLayoutController.lockAnimation, value: locked)
     }
 
-    /// As measured in Arc: under a Peek over the page, the opener's card shows at 30% over the window's theme.
-    private var fadesCard: Bool { model.peek != nil && !model.showingArchive }
+    /// As measured in Arc: under a Peek over the page, the opener's card shows at 30% over the window's theme, from
+    /// the moment the Peek's card leaves its source until it starts back.
+    private var fadesCard: Bool {
+        model.peek.map { model.peekTransition.isOpen($0.id) } == true && !model.showingArchive
+    }
 
     /// As Arc: a split's panes take the page's place.
     @ViewBuilder private var content: some View {
