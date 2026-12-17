@@ -79,7 +79,9 @@ at that moment, with "Edit the shortcut" under it.
   asks nothing, as in Arc. A frame of the page's own site does.
 
 The engine reports a consumed key from the page's main widget: the key's code
-and modifiers of a raw key down the page acked as consumed. Chromium's own
+and modifiers of an event the page acked as consumed, and which of the key's
+events it was, as ADK's `underlyingEventType`. The prompt goes by the raw key
+down; a [Peek's Escape](../peek/README.md) goes by the key down and the char. Chromium's own
 input observer gives it; where ArcCore takes its report from isn't known, so
 the hook is Ody's choice and the behaviour Arc's. The shortcut is looked up by
 the key's code through Arc's table, so by the key and not by what the layout
@@ -131,4 +133,4 @@ Arc's pane at its measures, for the actions Ody has.
 | --- | --- |
 | UI | `KeyBindings/`: the shortcut and Arc's key table, the binding model, the client with its file, the menu manager, the interception view. `PreferencesFeature/`: the Shortcuts pane and its recorder. `Toasts/`: the toast. The queued menu item and the consumed-key answer in `WindowModel`; the IDs and priorities in `MainMenu` |
 | DevKit | A page's `consumedKey` event; the stub page's "Consume shortcuts" |
-| Core | A page's consumed raw key downs, from its main widget's input acks |
+| Core | A page's consumed key events, from its main widget's input acks |
