@@ -36,6 +36,9 @@ assemble_live_bundle() {
   plutil -replace CFBundleName -string Ody "$plist"
   plutil -replace CFBundleDisplayName -string Ody "$plist"
   plutil -remove CFBundleIconName "$plist"
+  # As Arc's bundle: with it macOS sends another app's web sign-in session here, where nothing takes it; without it
+  # Safari runs the session.
+  plutil -remove ASWebAuthenticationSessionWebBrowserSupportCapabilities "$plist"
   plutil -replace LSMinimumSystemVersion -string 14.0 "$plist"
   for key in NSLocationUsageDescription NSLocationWhenInUseUsageDescription NSLocationAlwaysUsageDescription \
     NSLocationAlwaysAndWhenInUseUsageDescription; do
