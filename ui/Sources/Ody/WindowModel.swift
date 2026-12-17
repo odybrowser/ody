@@ -2570,17 +2570,22 @@ final class WindowModel {
     /// its card is back at its source, Ody's own order: when Arc's dismissal asks the page wasn't traced.
     func closePeek() {
         guard let page = peek, let ownerID = peekOwnerID else { return }
-        let opener = ownerID == archivePeekID ? nil : pages[ownerID]
-        peekTransition.dismiss(page.id, to: peekDismissalSource(to: opener)) { [weak self] in
-            if self?.peeks[ownerID]?.id == page.id { self?.closePeekAtOnce() }
+        let inArchive = ownerID == archivePeekID
+        peekTransition.dismiss(page.id, to: peekDismissalSource(to: inArchive ? nil : pages[ownerID])) { [weak self] in
+            if self?.peeks[ownerID]?.id == page.id { self?.close(peek: page, inArchive: inArchive) }
         }
     }
 
     /// For a card that is already out of sight, as after a swipe.
     func closePeekAtOnce() {
         guard let page = peek else { return }
-        endPeekDismissConfirmation()
-        if peekOwnerID != archivePeekID { store.closing[page.id] = .window(id) }
+        close(peek: page, inArchive: peekOwnerID == archivePeekID)
+    }
+
+    /// The Peek is given, as the selection can move on while its card collapses.
+    private func close(peek page: any Page, inArchive: Bool) {
+        if peekAwaitingDismissal?.pageID == page.id { endPeekDismissConfirmation() }
+        if !inArchive { store.closing[page.id] = .window(id) }
         page.close()
     }
 
