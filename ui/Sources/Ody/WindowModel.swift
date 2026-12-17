@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import DevKit
 import Foundation
 import Observation
@@ -55,7 +56,14 @@ final class WindowModel {
     private(set) var placeholders: [UUID: NSImage] = [:]
     /// Pages shown over the window as Arc's Peek: by the tab they were opened from, whose state they are, or by
     /// the Archive entry they show.
-    private(set) var peeks: [UUID: any Page] = [:]
+    private(set) var peeks: [UUID: any Page] = [:] {
+        didSet { peekTransition.keep(Set(peeks.values.map(\.id))) }
+    }
+    let peekTransition = PeekTransition()
+    /// Arc's `awaitingDismissConfirmation`: the Peek whose Escape asks for a second one, and the wait for it.
+    @ObservationIgnored private var peekAwaitingDismissal: (pageID: UUID, wait: Task<Void, Never>)?
+    /// Arc's `isActivelyConsumingEscapeStatus` at `consuming`: pages that took the Escape key down now being typed.
+    @ObservationIgnored private var pagesConsumingEscape: Set<UUID> = []
     /// As Arc's `WindowState.spaceCreationState`: while it is open the window shows nothing selected.
     private(set) var spaceCreation: SpaceCreationState? {
         didSet {
@@ -1719,8 +1727,21 @@ final class WindowModel {
     /// As Arc's `onWebContentsDidConsumeShortcut`. A shortcut whose binding prompts shows its toast and waits, and
     /// the same one consumed again while the toast is up runs its menu item, which the page has had first both
     /// times. Another shortcut takes the toast and the wait, and a key with no modifier is nobody's shortcut here.
-    private func webContentDidConsume(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, pageID: UUID) {
-        guard page?.id == pageID || peek?.id == pageID,
+    private func webContentDidConsume(
+        keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, type: KeyEventType, pageID: UUID
+    ) {
+        // As Arc's `webContentDidConsumeKeyboardInputEvent`, which takes every Escape. Chromium reports an Escape's
+        // char as consumed whoever had its key down, so the key down tells a page that takes Escape apart and the
+        // char alone asks: one press counts once.
+        if keyCode == kVK_Escape {
+            guard page?.id == pageID || peek?.id == pageID else { return }
+            if type == .rawKeyDown { pagesConsumingEscape.insert(pageID) }
+            if type == .char {
+                escapeKeyPressed(consumedKeyDown: pagesConsumingEscape.remove(pageID) != nil, by: pageID)
+            }
+            return
+        }
+        guard type == .rawKeyDown, page?.id == pageID || peek?.id == pageID,
             !modifierFlags.isDisjoint(with: ARCKeyboardShortcut.modifierMask),
             let shortcut = ARCKeyboardShortcut(keyCode: keyCode, modifiers: modifierFlags),
             let binding = keyBindings.state.shortcutToBinding[shortcut],
@@ -2468,6 +2489,7 @@ final class WindowModel {
             guard let page = await context.makePage(windowID: id, restoring: nil)?.page, let self else { return }
             guard showingArchive, archivePeekID == entryID else { return page.drop() }
             peeks[entryID] = page
+            presentPeek(page, openedBy: nil)
             listen(to: page)
             page.startObservingThumbnails()
             page.load(url)
@@ -2544,11 +2566,50 @@ final class WindowModel {
         select(tab.id)
     }
 
-    /// Closes as the user would, so a `beforeunload` handler can keep the Peek, as Arc does.
+    /// Closes as the user would, so a `beforeunload` handler can keep the Peek, as Arc does. The page is asked once
+    /// its card is back at its source, Ody's own order: when Arc's dismissal asks the page wasn't traced.
     func closePeek() {
+        guard let page = peek, let ownerID = peekOwnerID else { return }
+        let opener = ownerID == archivePeekID ? nil : pages[ownerID]
+        peekTransition.dismiss(page.id, to: peekDismissalSource(to: opener)) { [weak self] in
+            if self?.peeks[ownerID]?.id == page.id { self?.closePeekAtOnce() }
+        }
+    }
+
+    /// For a card that is already out of sight, as after a swipe.
+    func closePeekAtOnce() {
         guard let page = peek else { return }
+        endPeekDismissConfirmation()
         if peekOwnerID != archivePeekID { store.closing[page.id] = .window(id) }
         page.close()
+    }
+
+    /// As Arc's `onEscapeKeyPressed`, for an Escape a page reported: a load in front stops first, and the Peek
+    /// closes, or asks for a second Escape where the page took the key or has a text field active, unless the `exit`
+    /// binding says otherwise. Arc also closes its translation bubble first, which Ody has none of. The load is the
+    /// front page's, where Arc's is its current content's, untraced for a Peek.
+    private func escapeKeyPressed(consumedKeyDown: Bool, by pageID: UUID) {
+        if let front = frontPage, front.isLoading { return front.stopLoading() }
+        var prefersConfirmation = consumedKeyDown || page(id: pageID)?.isTextFieldActive == true
+        switch keyBindings.state.bindings["exit"].flatMap({ $0.shortcut == nil ? nil : $0.priority }) {
+        case nil, .low?: prefersConfirmation = true
+        case .overrideWebView?: prefersConfirmation = false
+        case .promptAfterConsumedByWebView?: break
+        }
+        guard let peek, peek.id == pageID else { return }
+        guard prefersConfirmation, peekAwaitingDismissal?.pageID != pageID else { return closePeek() }
+        endPeekDismissConfirmation()
+        // Arc's `showDismissConfirmation`: a second for an Escape, and nothing seen on the card meanwhile.
+        let wait = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1), tolerance: .zero)
+            if !Task.isCancelled, self?.peekAwaitingDismissal?.pageID == pageID { self?.peekAwaitingDismissal = nil }
+        }
+        peekAwaitingDismissal = (pageID, wait)
+    }
+
+    private func endPeekDismissConfirmation() {
+        peekAwaitingDismissal?.wait.cancel()
+        peekAwaitingDismissal = nil
     }
 
     /// As Arc's `reopenLastClosedTab`: the newest step of this window's newest close. A tab that is open again is
@@ -3469,6 +3530,7 @@ final class WindowModel {
                 return dialog.accept()
             }
             dialogs[pageID, default: []].append(dialog)
+            peekTransition.restore(pageID)
             if let ownerID = peekOwner(of: pageID), state.tree.tab(ownerID) == nil, archivePeekID != ownerID {
                 library = .archive
                 archivePeekID = ownerID
@@ -3497,10 +3559,7 @@ final class WindowModel {
             if webDialog == nil { webDialog = dialog }
             return
         case .consumedKey(let keyCode, let modifierFlags, let type):
-            if type == .rawKeyDown {
-                webContentDidConsume(keyCode: keyCode, modifierFlags: modifierFlags, pageID: pageID)
-            }
-            return
+            return webContentDidConsume(keyCode: keyCode, modifierFlags: modifierFlags, type: type, pageID: pageID)
         case .findResult(let result):
             return found(result, on: pageID)
         case .thumbnail(let thumbnail):
@@ -3553,6 +3612,7 @@ final class WindowModel {
 
     /// A refused auto-archive counts as a view, so the next sweep doesn't ask again.
     private func closeCancelled(_ pageID: UUID) {
+        peekTransition.restore(pageID)
         let request = store.closing.removeValue(forKey: pageID)
         if case .window(let ownerID, let group?) = request, group.folder != nil,
             !store.closing.values.contains(where: { $0.group == group }),
@@ -3689,9 +3749,16 @@ final class WindowModel {
             current.close()
         }
         peeks[openerID] = page
+        presentPeek(page, openedBy: pages[openerID])
         listen(to: page)
         // As Arc, whose card for a tab left with a Peek on it has the Peek's picture from its page's load.
         page.startObservingThumbnails()
+    }
+
+    /// A Peek made out of sight, behind another tab, is open when its tab is shown.
+    private func presentPeek(_ page: any Page, openedBy opener: (any Page)?) {
+        guard peek?.id == page.id else { return }
+        peekTransition.present(page.id) { [weak self] in await self?.peekSource(openedBy: opener) }
     }
 
     /// Switches to the tab's Space and raises the window, as Arc does for a page asking to be shown and for another

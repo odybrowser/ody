@@ -414,6 +414,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func inspectElements(_ sender: Any?) { model.frontPage?.devTools.inspect() }
     @objc func javaScriptConsole(_ sender: Any?) { model.frontPage?.devTools.toggleConsole() }
     @objc func networkInspector(_ sender: Any?) { model.frontPage?.devTools.toggleNetwork() }
+    /// As Arc's `MainMenuAction.exit` over a Peek: it closes, asked for a second Escape or not.
+    @objc func exit(_ sender: Any?) { model.closePeek() }
+
+    /// Ody's own, as Arc's validation wasn't read: only where the key is the Peek's to take, so a field that is
+    /// editing, the command bar and a page in full screen keep their Escape. With a field of the Peek's page active
+    /// the key is left to the page's own report of it, which asks for a second one.
+    private var canExit: Bool {
+        model.peek != nil && model.commandBar == nil && model.dialog == nil && model.extensionRequest == nil
+            && model.frontPage?.fullscreenOrigin == nil && !(window?.firstResponder is NSText)
+            && window?.attachedSheet == nil && model.peek?.isTextFieldActive != true
+    }
+
     /// Arc's `openInCurrentSpace:`, which a Little window answers too.
     @objc func expandPeek(_ sender: Any?) {
         if model.isLittle { model.openInLittleDestination() } else { model.expandPeek() }
@@ -603,6 +615,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             item.title = "Open in \(model.littleDestinationSpace?.name ?? "")"
             return model.littleDestinationSpace != nil && model.frontPage != nil
         }
+        if item.action == #selector(exit(_:)) { return canExit }
         // Arc takes Archive Tab out of the menu while a download's preview shows.
         if item.action == #selector(expandPeek(_:)) {
             // As seen in Arc: the shown Space's name, wherever Air Traffic Control sends it.

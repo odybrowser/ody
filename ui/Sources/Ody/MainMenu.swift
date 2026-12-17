@@ -367,6 +367,13 @@ final class MainMenu {
             ).typeTravel(
                 "togglefullscreen", icon: "arrow.up.left.and.arrow.down.right",
                 triggers: ["Enter Full Screen", "Exit Full Screen", "Full Screen", "Toggle Full Screen"]))
+        // Arc's item for an Escape the page leaves, last in its View menu and not shown there.
+        let exit = item(
+            "Exit", #selector(BrowserWindowController.exit(_:)), key: "\u{1B}", modifiers: [], id: "exit",
+            priority: .promptAfterConsumedByWebView)
+        exit.isHidden = true
+        exit.allowsKeyEquivalentWhenHidden = true
+        view.addItem(exit)
 
         let archive = submenu("Archive", in: menu)
         // The alternates are hidden with their keys kept and the same titles, as in Arc's menu.
