@@ -71,13 +71,17 @@ struct PageToolbar: View {
                         HStack(spacing: 4) {
                             ForEach(shownExtensions) { action in
                                 PinnedExtensionButton(
-                                    model: model, action: action, size: CGSize(width: 32, height: 28), cornerRadius: 6)
+                                    model: model, action: action, size: CGSize(width: 32, height: 28)
+                                )
+                                .modifier(ToolbarExtensionHover())
                             }
                         }
                         .padding(.trailing, 4)
                     }
                     SiteControlsButton(
-                        model: model, size: CGSize(width: 32, height: 28), showingSiteControls: $showingSiteControls)
+                        model: model, size: CGSize(width: 32, height: 28), showingSiteControls: $showingSiteControls
+                    )
+                    .buttonStyle(ChromeButtonStyle())
                     SplitViewMenuButton(model: model)
                         .padding(.leading, 4)
                 }
@@ -86,6 +90,7 @@ struct PageToolbar: View {
                 // The host is centred: Arc balances copy link with a second button after it.
                 HStack(spacing: 3) {
                     CopyLinkButton(model: model, size: 24)
+                        .buttonStyle(ChromeButtonStyle())
                         .opacity(model.address == nil ? 0 : 1)
                     // As Arc: the URL opens the command bar to edit it, rather than being edited in place.
                     Button {

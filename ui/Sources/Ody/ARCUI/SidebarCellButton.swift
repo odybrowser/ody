@@ -38,24 +38,30 @@ struct CellGlyph: View {
     }
 }
 
-/// The 24 pt square Arc's sidebar buttons share: `GrayA4` fading in under the pointer, `GrayA5` and a 0.95 spring
-/// while pressed.
+/// Arc's sidebar buttons: `GrayA4` fading in under the pointer, `GrayA5` and a 0.95 spring while pressed.
 struct CellButtonStyle: ButtonStyle {
+    var size: CGFloat = 24
+    var cornerRadius: CGFloat = 6
+
     func makeBody(configuration: Configuration) -> some View {
-        CellButtonBody(configuration: configuration)
+        CellButtonBody(configuration: configuration, style: self)
     }
 
     private struct CellButtonBody: View {
         let configuration: Configuration
+        let style: CellButtonStyle
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.theme) private var theme
         @State private var hovering = false
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
             configuration.label
-                .frame(width: 24, height: 24)
+                .foregroundStyle(isEnabled ? theme.icon : theme.disabledIcon)
+                .frame(width: style.size, height: style.size)
                 .background {
                     shape.fill(configuration.isPressed ? ARCUIColor.grayA5 : ARCUIColor.grayA4)
-                        .opacity(hovering || configuration.isPressed ? 1 : 0)
+                        .opacity(isEnabled && (hovering || configuration.isPressed) ? 1 : 0)
                         .animation(.easeOut(duration: 0.1), value: hovering)
                 }
                 .contentShape(shape)

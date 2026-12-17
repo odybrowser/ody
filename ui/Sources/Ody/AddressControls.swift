@@ -22,7 +22,6 @@ struct SiteControlsButton: View {
                 .font(.system(size: 16))
                 .frame(width: size.width, height: size.height)
         }
-        .buttonStyle(ChromeButtonStyle())
         .accessibilityLabel("Site Control Center")
         .disabled(!["http", "https", "chrome"].contains(page?.url?.scheme))
         // As Arc: another tab or another site closes it, a navigation within the site doesn't. Where Arc draws
@@ -63,7 +62,6 @@ struct CopyLinkButton: View {
                 .font(.system(size: 13))
                 .frame(width: size, height: size)
         }
-        .buttonStyle(ChromeButtonStyle())
         .accessibilityLabel("Copy Current URL")
     }
 }
@@ -128,28 +126,17 @@ struct PinnedExtensionButton: View {
     let model: WindowModel
     let action: ExtensionAction
     let size: CGSize
-    let cornerRadius: CGFloat
     var selectTab: (() -> Void)? = nil
-    @State private var hovering = false
-    @Environment(\.theme) private var theme
 
     var body: some View {
-        let ink: Color = theme.isDark ? .white : .black
         Button {
             selectTab?()
             model.runExtension(action.id)
         } label: {
             ExtensionActionIcon(action: action)
                 .frame(width: size.width, height: size.height)
-                .background(
-                    ink.opacity(hovering ? (theme.isDark ? 0.09 : 0.05) : 0),
-                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                )
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
         .overlay {
             SecondaryClick {
                 selectTab?()
@@ -158,6 +145,23 @@ struct PinnedExtensionButton: View {
         }
         .odyToolTip(action.tooltip.isEmpty ? action.name : action.tooltip)
         .accessibilityLabel(action.name)
+    }
+}
+
+struct ToolbarExtensionHover: ViewModifier {
+    @Environment(\.theme) private var theme
+    @State private var hovering = false
+
+    func body(content: Content) -> some View {
+        let ink: Color = theme.isDark ? .white : .black
+        content
+            .buttonStyle(.plain)
+            .background(
+                ink.opacity(hovering ? (theme.isDark ? 0.09 : 0.05) : 0),
+                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+            )
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.14), value: hovering)
     }
 }
 

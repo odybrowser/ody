@@ -325,7 +325,9 @@ struct ContentPanelTopBar: View {
                     SiteControlsButton(
                         model: model, size: CGSize(width: 32, height: 28),
                         showingSiteControls: $showingSiteControls,
-                        hostsPermissionPrompt: false)
+                        hostsPermissionPrompt: false
+                    )
+                    .buttonStyle(ChromeButtonStyle())
                 }
                 paneActions
             }
