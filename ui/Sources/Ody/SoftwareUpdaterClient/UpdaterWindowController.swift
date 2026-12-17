@@ -29,6 +29,8 @@ final class UpdaterWindowController: NSWindowController, NSWindowDelegate {
         close()
     }
 
+    func accept() { finish(accepted: true) }
+
     private func finish(accepted: Bool) {
         let completion = completion
         self.completion = nil

@@ -11,7 +11,10 @@ struct AppUpdate: Equatable {
 /// the live one does. A bundle that names no feed runs with the disabled one, which reports nothing.
 struct SoftwareUpdaterClient: Sendable {
     enum DelegateAction: Sendable {
+        /// A check the user asked for found an update that is not yet ready to install.
+        case didFindUpdate(AppUpdate)
         case didDownloadUpdate(AppUpdate)
+        case didNotFindUpdate
         case didAbort
         case canCheckForUpdates(Bool)
     }
@@ -20,10 +23,12 @@ struct SoftwareUpdaterClient: Sendable {
     var delegate: @Sendable () -> AsyncStream<DelegateAction>
     var setupScheduledUpdateCheck: @MainActor @Sendable () -> Void
     var checkForUpdates: @MainActor @Sendable () -> Void
+    /// Takes a found update on, as the Download button of the check's window does.
+    var downloadUpdate: @MainActor @Sendable () -> Void
     var installAndQuit: @MainActor @Sendable () async -> Bool
     var applicationWasAskedToQuit: @MainActor @Sendable () -> Void
 
     static let disabled = SoftwareUpdaterClient(
         isDisabled: { true }, delegate: { AsyncStream { $0.finish() } }, setupScheduledUpdateCheck: {},
-        checkForUpdates: {}, installAndQuit: { false }, applicationWasAskedToQuit: {})
+        checkForUpdates: {}, downloadUpdate: {}, installAndQuit: { false }, applicationWasAskedToQuit: {})
 }

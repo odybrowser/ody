@@ -375,7 +375,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// As Arc's reducer: an update that is ready asks to restart, in Arc's words. Arc draws its own panel over the
     /// key window; a sheet there is Ody's, as for its quit warning.
     @objc func checkForUpdates(_ sender: Any?) {
-        guard softwareUpdate.availableUpdate != nil else { return softwareUpdate.checkForUpdates() }
+        guard softwareUpdate.isReadyToInstall else { return softwareUpdate.checkForUpdates() }
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
         let alert = NSAlert()
         alert.messageText = "\(name) is ready to update!"
