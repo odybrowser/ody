@@ -262,9 +262,16 @@ struct Color {
   float alpha = 1;
 };
 
+// As ADK's KeyEventType.
+enum class KeyEventType { kRawKeyDown, kKeyDown, kKeyUp, kChar };
+
 class Page {
  public:
   using StyleSheetCallback = std::function<void(StyleSheetResult)>;
+  // The rect is in the page view's points from its top left; `found` is false
+  // when nothing is there.
+  using HoveredElementCallback = std::function<
+      void(bool found, double x, double y, double width, double height)>;
   // The NSImage lives only for the call; null if nothing could be copied.
   using SnapshotCallback = std::function<void(void* ns_image)>;
   // Call once. `suppress` answers this page's later dialogs without asking.
@@ -347,11 +354,13 @@ class Page {
     // asked, as ArcCore's thumbnailReady: an NSImage of one pixel a point that
     // lives only for the call.
     virtual void OnPageThumbnail(void* ns_image) = 0;
-    // The page consumed a raw key down, as ArcCore's didConsumeKey: the key's
-    // code and its NSEvent modifier flags. Only the page's main widget
-    // reports, so a key consumed in a frame of another process doesn't.
+    // The page consumed a key event, as ArcCore's didConsumeKey: the key's
+    // code, its NSEvent modifier flags and which event of the key it was. Only
+    // the page's main widget reports, so a key consumed in a frame of another
+    // process doesn't.
     virtual void OnPageConsumedKey(int key_code,
-                                   unsigned long modifier_flags) = 0;
+                                   unsigned long modifier_flags,
+                                   KeyEventType type) = 0;
     // Each result Chrome's find tab helper has for the page's find, as
     // ArcCore's find completion: -1 for what it doesn't know yet.
     virtual void OnPageFindResult(int number_of_matches,
@@ -428,6 +437,9 @@ class Page {
   virtual std::string SelectedText() const = 0;
   // As ADK's zoomLevel, a factor: Chrome's zoom level for the page's host in
   // its profile, so every page of the host follows a change.
+  // As ArcCore's freeformTextFieldActive and passwordTextFieldActive taken
+  // together: the page's focused element takes text.
+  virtual bool IsTextFieldActive() const = 0;
   virtual float ZoomFactor() const = 0;
   // While a pinch has scaled the page.
   virtual bool IsPageScaled() const = 0;
@@ -476,6 +488,12 @@ class Page {
   // Fails while the page has nothing drawn, for example when no window shows
   // it.
   virtual void Snapshot(SnapshotCallback callback) = 0;
+  // As ADK's hovered element: the element of the main frame's document under
+  // a point of the page's view, in points from its top left. Nothing while a
+  // text field has focus, as ADK's script.
+  virtual void HoveredElementRect(double x,
+                                  double y,
+                                  HoveredElementCallback callback) = 0;
   // As adding and removing an observer of ArcCore's thumbnails generator.
   // While observed, Chrome makes the page's tab thumbnail by itself, after a
   // load and after a URL change inside the document, hidden or not, and as

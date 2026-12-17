@@ -11,11 +11,14 @@
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/no_destructor.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/supports_user_data.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "cc/trees/render_frame_metadata.h"
 #include "chrome/browser/certificate_viewer.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -33,6 +36,7 @@
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
+#include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/pref_names.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/find_in_page/find_notification_details.h"
@@ -577,6 +581,10 @@ zoom::ZoomController* PageImpl::GetZoomController() const {
                         : nullptr;
 }
 
+bool PageImpl::IsTextFieldActive() const {
+  return web_contents() && web_contents()->IsFocusedElementEditable();
+}
+
 float PageImpl::ZoomFactor() const {
   zoom::ZoomController* zoom = GetZoomController();
   return zoom ? blink::ZoomLevelToZoomFactor(zoom->GetZoomLevel()) : 1;
@@ -813,6 +821,71 @@ void PageImpl::Snapshot(SnapshotCallback callback) {
             callback((__bridge void*)image);
           },
           std::move(callback))));
+}
+
+void PageImpl::HoveredElementRect(double x,
+                                  double y,
+                                  HoveredElementCallback callback) {
+  content::RenderFrameHost* frame =
+      web_contents() ? web_contents()->GetPrimaryMainFrame() : nullptr;
+  if (!frame || !frame->IsRenderFrameLive()) {
+    callback(false, 0, 0, 0, 0);
+    return;
+  }
+  // ADK's WebContent+HoveredElement script, for the element's rect alone. The
+  // view's points are CSS pixels times the zoom and the pinch.
+  static constexpr char kScript[] = R"((() => {
+    const isTextElement = (element) => {
+      const tagName = element.tagName.toLowerCase();
+      if (tagName === 'textarea') { return true; }
+      if (tagName !== 'input') { return false; }
+      const type = element.getAttribute('type');
+      const types = ['text', 'password', 'number', 'email', 'tel', 'url',
+          'search', 'date', 'datetime', 'datetime-local', 'time', 'month',
+          'week'];
+      return type ? types.includes(type.toLowerCase()) : false;
+    };
+    const activeElement = document.activeElement;
+    if (activeElement && isTextElement(activeElement)) { return {}; }
+    const scale = visualViewport.scale * $1;
+    const element = document.elementFromPoint(
+        $2 / scale + visualViewport.offsetLeft,
+        $3 / scale + visualViewport.offsetTop);
+    if (!element) { return {}; }
+    const rect = element.getBoundingClientRect();
+    return {
+      x: (rect.left - visualViewport.offsetLeft) * scale,
+      y: (rect.top - visualViewport.offsetTop) * scale,
+      width: rect.width * scale,
+      height: rect.height * scale
+    };
+  })())";
+  std::string script = base::ReplaceStringPlaceholders(
+      kScript,
+      {base::NumberToString(ZoomFactor()), base::NumberToString(x),
+       base::NumberToString(y)},
+      nullptr);
+  frame->ExecuteJavaScriptInIsolatedWorld(
+      base::UTF8ToUTF16(script),
+      base::BindOnce(
+          [](HoveredElementCallback callback, base::Value value) {
+            const base::DictValue* rect = value.GetIfDict();
+            std::optional<double> x =
+                rect ? rect->FindDouble("x") : std::nullopt;
+            std::optional<double> y =
+                rect ? rect->FindDouble("y") : std::nullopt;
+            std::optional<double> width =
+                rect ? rect->FindDouble("width") : std::nullopt;
+            std::optional<double> height =
+                rect ? rect->FindDouble("height") : std::nullopt;
+            if (!x || !y || !width || !height) {
+              callback(false, 0, 0, 0, 0);
+              return;
+            }
+            callback(true, *x, *y, *width, *height);
+          },
+          std::move(callback)),
+      ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
 
 ThumbnailTabHelper* PageImpl::ThumbnailHelper() const {
@@ -1590,15 +1663,31 @@ void PageImpl::RenderWidgetHostDestroyed(
   StopObservingMainWidget();
 }
 
-// As ArcCore's didConsumeKey for the event Arc acts on: a raw key down, with
-// the NSEvent's key code and modifier flags.
+// As ArcCore's didConsumeKey: every consumed event of a key, with the
+// NSEvent's key code and modifier flags.
 void PageImpl::OnInputEventAck(const content::RenderWidgetHost& widget_host,
                                blink::mojom::InputEventResultSource source,
                                blink::mojom::InputEventResultState state,
                                const blink::WebInputEvent& event) {
-  if (!observer_ || state != blink::mojom::InputEventResultState::kConsumed ||
-      event.GetType() != blink::WebInputEvent::Type::kRawKeyDown) {
+  if (!observer_ || state != blink::mojom::InputEventResultState::kConsumed) {
     return;
+  }
+  KeyEventType type;
+  switch (event.GetType()) {
+    case blink::WebInputEvent::Type::kRawKeyDown:
+      type = KeyEventType::kRawKeyDown;
+      break;
+    case blink::WebInputEvent::Type::kKeyDown:
+      type = KeyEventType::kKeyDown;
+      break;
+    case blink::WebInputEvent::Type::kKeyUp:
+      type = KeyEventType::kKeyUp;
+      break;
+    case blink::WebInputEvent::Type::kChar:
+      type = KeyEventType::kChar;
+      break;
+    default:
+      return;
   }
   NSEventModifierFlags flags = 0;
   if (event.GetModifiers() & blink::WebInputEvent::kShiftKey) {
@@ -1614,8 +1703,8 @@ void PageImpl::OnInputEventAck(const content::RenderWidgetHost& widget_host,
     flags |= NSEventModifierFlagCommand;
   }
   observer_->OnPageConsumedKey(
-      static_cast<const blink::WebKeyboardEvent&>(event).native_key_code,
-      flags);
+      static_cast<const blink::WebKeyboardEvent&>(event).native_key_code, flags,
+      type);
 }
 
 void PageImpl::WebContentsDestroyed() {
