@@ -45,7 +45,8 @@
 - (void)pageWebDialogClosed:(const ody::WebDialog&)dialog;
 - (void)pageThumbnail:(NSImage*)thumbnail;
 - (void)pageConsumedKey:(unsigned short)keyCode
-          modifierFlags:(NSEventModifierFlags)modifierFlags;
+          modifierFlags:(NSEventModifierFlags)modifierFlags
+                   type:(ody::KeyEventType)type;
 - (void)pageFindMatches:(int)numberOfMatches
      activeMatchOrdinal:(int)activeMatchOrdinal;
 - (BOOL)pageCanNavigateExternally:(ody::NavigationDirection)direction;
@@ -326,8 +327,10 @@ class PageObserverBridge : public ody::Page::Observer {
   void OnPageThumbnail(void* ns_image) override {
     [page_ pageThumbnail:(__bridge NSImage*)ns_image];
   }
-  void OnPageConsumedKey(int key_code, unsigned long modifier_flags) override {
-    [page_ pageConsumedKey:key_code modifierFlags:modifier_flags];
+  void OnPageConsumedKey(int key_code,
+                         unsigned long modifier_flags,
+                         ody::KeyEventType type) override {
+    [page_ pageConsumedKey:key_code modifierFlags:modifier_flags type:type];
   }
   void OnPageFindResult(int number_of_matches,
                         int active_match_ordinal) override {
@@ -918,6 +921,10 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   return _page ? ToNSString(_page->SelectedText()) : @"";
 }
 
+- (BOOL)isTextFieldActive {
+  return _page && _page->IsTextFieldActive();
+}
+
 - (float)zoomFactor {
   return _page ? _page->ZoomFactor() : 1;
 }
@@ -1242,6 +1249,21 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       [handler](void* image) { handler((__bridge NSImage*)image); });
 }
 
+- (void)hoveredElementRectAtPoint:(NSPoint)point
+                       completion:(void (^)(NSValue* _Nullable))completion {
+  if (!_page) {
+    completion(nil);
+    return;
+  }
+  void (^handler)(NSValue* _Nullable) = [completion copy];
+  _page->HoveredElementRect(
+      point.x, point.y,
+      [handler](bool found, double x, double y, double width, double height) {
+        handler(found ? [NSValue valueWithRect:NSMakeRect(x, y, width, height)]
+                      : nil);
+      });
+}
+
 - (void)startObservingThumbnails {
   if (_page) {
     _page->StartObservingThumbnails();
@@ -1467,10 +1489,26 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 }
 
 - (void)pageConsumedKey:(unsigned short)keyCode
-          modifierFlags:(NSEventModifierFlags)modifierFlags {
+          modifierFlags:(NSEventModifierFlags)modifierFlags
+                   type:(ody::KeyEventType)type {
+  ODYKeyEventType underlying = ODYKeyEventTypeRawKeyDown;
+  switch (type) {
+    case ody::KeyEventType::kRawKeyDown:
+      break;
+    case ody::KeyEventType::kKeyDown:
+      underlying = ODYKeyEventTypeKeyDown;
+      break;
+    case ody::KeyEventType::kKeyUp:
+      underlying = ODYKeyEventTypeKeyUp;
+      break;
+    case ody::KeyEventType::kChar:
+      underlying = ODYKeyEventTypeChar;
+      break;
+  }
   [self.delegate page:self
-          didConsumeKey:keyCode
-      withModifierFlags:modifierFlags];
+            didConsumeKey:keyCode
+        withModifierFlags:modifierFlags
+      underlyingEventType:underlying];
 }
 
 - (void)pageFindMatches:(int)numberOfMatches

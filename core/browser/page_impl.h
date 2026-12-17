@@ -140,6 +140,7 @@ class PageImpl : public Page,
   std::optional<MediaSessionState> GetMediaSessionState() const override;
   std::optional<MediaPosition> GetMediaSessionPosition() const override;
   std::string SelectedText() const override;
+  bool IsTextFieldActive() const override;
   float ZoomFactor() const override;
   bool IsPageScaled() const override;
   void Load(const std::string& url) override;
@@ -165,6 +166,9 @@ class PageImpl : public Page,
                         const std::string& css,
                         StyleSheetCallback callback) override;
   void Snapshot(SnapshotCallback callback) override;
+  void HoveredElementRect(double x,
+                          double y,
+                          HoveredElementCallback callback) override;
   void StartObservingThumbnails() override;
   void StopObservingThumbnails() override;
   void RequestThumbnail() override;

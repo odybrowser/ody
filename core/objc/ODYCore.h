@@ -32,6 +32,14 @@ typedef NS_ENUM(NSInteger, ODYPageNavigationResult) {
 };
 
 // As ArcCore's ArcNavigationDirection.
+// As ADK's KeyEventType.
+typedef NS_ENUM(NSInteger, ODYKeyEventType) {
+  ODYKeyEventTypeRawKeyDown,
+  ODYKeyEventTypeKeyDown,
+  ODYKeyEventTypeKeyUp,
+  ODYKeyEventTypeChar,
+};
+
 typedef NS_ENUM(NSInteger, ODYPageNavigationDirection) {
   ODYPageNavigationDirectionBack,
   ODYPageNavigationDirectionForward,
@@ -259,11 +267,12 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
 // Every thumbnail Chrome makes of the page, as ArcCore's
 // webContents:thumbnailReady:, at one pixel a point.
 - (void)page:(ODYPage*)page thumbnailReady:(NSImage*)thumbnail;
-// A raw key down the page consumed, as ArcCore's
+// A key event the page consumed, as ArcCore's
 // webContents:didConsumeKey:withModifierFlags:underlyingEventType:.
 - (void)page:(ODYPage*)page
-        didConsumeKey:(unsigned short)keyCode
-    withModifierFlags:(NSEventModifierFlags)modifierFlags;
+          didConsumeKey:(unsigned short)keyCode
+      withModifierFlags:(NSEventModifierFlags)modifierFlags
+    underlyingEventType:(ODYKeyEventType)type;
 // Each result of the page's find, as ArcCore's ArcFindResult: -1 for what
 // Chrome doesn't know yet.
 - (void)page:(ODYPage*)page
@@ -328,6 +337,8 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 // As ArcCore's cached selectedText; empty when the user selected nothing.
 @property(nonatomic, readonly) NSString* selectedText;
 // As ADK's zoomLevel, a factor; kept for the page's host in its profile.
+// As ArcCore's freeformTextFieldActive and passwordTextFieldActive together.
+@property(nonatomic, readonly, getter=isTextFieldActive) BOOL textFieldActive;
 @property(nonatomic) float zoomFactor;
 @property(nonatomic, readonly, getter=isPageScaled) BOOL pageScaled;
 // None while the page has no media session.
@@ -379,6 +390,10 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
               completion:(void (^)(ODYStyleSheetResult result))completion;
 // Nil while the page has nothing drawn, for example when no window shows it.
 - (void)snapshotWithCompletion:(void (^)(NSImage* _Nullable image))completion;
+// As ADK's hovered element: the rect, as an NSValue, of the element under a
+// point of the page's view, both in points from the view's top left.
+- (void)hoveredElementRectAtPoint:(NSPoint)point
+                       completion:(void (^)(NSValue* _Nullable rect))completion;
 // As adding and removing an observer of ArcCore's thumbnails generator: while
 // observed, the delegate gets every thumbnail Chrome makes of the page.
 - (void)startObservingThumbnails;
