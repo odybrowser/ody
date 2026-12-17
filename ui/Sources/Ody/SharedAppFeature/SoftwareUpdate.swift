@@ -6,8 +6,8 @@ import Observation
 @Observable
 final class SoftwareUpdate {
     private(set) var availableUpdate: AppUpdate?
-    /// Ody's own: false for an update that a check the user asked for found, until it is downloaded. Arc's banner
-    /// for that check isn't traced.
+    /// Ody's own: false for an update the user put off in the window of a check they asked for. Arc's banner for
+    /// that isn't traced.
     private(set) var isReadyToInstall = false
     /// Arc's `willSimulateRestart`: the update came from the Developer menu, and its restart only relaunches.
     private(set) var willSimulateRestart = false
@@ -37,7 +37,6 @@ final class SoftwareUpdate {
                     willSimulateRestart = false
                 case .didNotFindUpdate:
                     if !isReadyToInstall { availableUpdate = nil }
-                // A found update outlives a download that failed, and its banner tries again.
                 case .didAbort:
                     if isReadyToInstall, !willSimulateRestart {
                         availableUpdate = nil
@@ -52,7 +51,10 @@ final class SoftwareUpdate {
     }
 
     func performUpdate() {
-        guard isReadyToInstall else { return client.downloadUpdate() }
+        guard isReadyToInstall else {
+            availableUpdate = nil
+            return client.downloadUpdate()
+        }
         if willSimulateRestart { relaunch() } else { Task { _ = await client.installAndQuit() } }
     }
 

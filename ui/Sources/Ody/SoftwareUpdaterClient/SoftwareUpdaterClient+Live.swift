@@ -48,11 +48,9 @@ private final class SoftwareUpdateManager: NSObject, SPUUpdaterDelegate {
 
     func checkForUpdates() { updater.checkForUpdates() }
 
-    /// Ody's own, for the banner of an update a check found: the answer goes to the check's window when one is up,
-    /// and otherwise a new check takes the update without asking again. Sparkle brings a check that is already
-    /// running to the front instead.
+    /// Ody's own, for the banner of an update the user put off: a new check takes the update without asking again.
+    /// Sparkle brings a check that is already running to the front instead.
     func downloadUpdate() {
-        guard !customUserDriver.acceptUpdateFound() else { return }
         customUserDriver.acceptsNextUpdateFound = updater.canCheckForUpdates
         updater.checkForUpdates()
     }
@@ -132,12 +130,6 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
     var acceptsNextUpdateFound = false
     private var foundItem: SUAppcastItem?
 
-    func acceptUpdateFound() -> Bool {
-        guard let newVersionController else { return false }
-        newVersionController.accept()
-        return true
-    }
-
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
         reply(SUUpdatePermissionResponse(automaticUpdateChecks: true, sendSystemProfile: false))
     }
@@ -168,7 +160,6 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
             }
         }
         foundItem = appcastItem
-        manager?.didFindUpdate(appcastItem)
         let answer = { [weak self] (accepted: Bool) in
             guard let self else { return }
             newVersionController = nil
@@ -176,6 +167,8 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
             if accepted { downloadingStatusController = statusController("", onClose: nil, shown: false) }
             reply(accepted ? .install : .dismiss)
             if accepted, state.stage == .installing { manager?.willInstallAndRelaunch() }
+            // Ody's own: an update put off stays on offer in the banner.
+            if !accepted { manager?.didFindUpdate(appcastItem) }
         }
         if acceptsNextUpdateFound {
             acceptsNextUpdateFound = false
@@ -200,6 +193,7 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
 
     func showUpdaterError(_ error: any Error, acknowledgement: @escaping () -> Void) {
         closeCheckingStatus()
+        if let foundItem { manager?.didFindUpdate(foundItem) }
         let alert = NSAlert()
         alert.messageText = "Update error!"
         alert.informativeText = error.localizedDescription
@@ -214,7 +208,11 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
         expectedContentLength = 0
         receivedContentLength = 0
-        downloadingStatusController?.onClose = cancellation
+        downloadingStatusController?.onClose = { [weak self] in
+            let item = self?.foundItem
+            cancellation()
+            if let item { self?.manager?.didFindUpdate(item) }
+        }
         downloadingStatusController?.present()
     }
 
@@ -259,9 +257,10 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
         // Sparkle keeps the update it was ready to install, and its next check installs it without asking again.
         // Ody's own: the banner then offers the restart.
         controller.onClose = { [weak self] in
+            let item = self?.foundItem
             reply(.dismiss)
-            guard let self, let foundItem, let manager else { return }
-            manager.didDownloadUpdate(foundItem) { [weak manager] in manager?.downloadUpdate() }
+            guard let item, let manager = self?.manager else { return }
+            manager.didDownloadUpdate(item) { [weak manager] in manager?.downloadUpdate() }
         }
         controller.setButton("Install and Relaunch") { [weak controller] in
             controller?.onClose = nil
@@ -287,6 +286,7 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
 
     func dismissUpdateInstallation() {
         acceptsNextUpdateFound = false
+        foundItem = nil
         closeCheckingStatus()
         downloadingStatusController?.onClose = nil
         downloadingStatusController?.close()
