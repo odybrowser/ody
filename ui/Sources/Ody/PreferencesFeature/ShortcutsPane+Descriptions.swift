@@ -72,6 +72,7 @@ extension ShortcutsPane {
             i.e. [Page Title](www.arc.net).
             """
         case "captureFullPage": "Capture full page."
+        case "cast": "Casts your current tab to an external screen."
         case "copyCurrentURLAsQuote":
             "Copies the current URL to your clipboard without any trackers as a quote with the current selected text."
         case "find": "Opens a search box to find words on the current page."

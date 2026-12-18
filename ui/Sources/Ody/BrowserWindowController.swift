@@ -406,6 +406,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     @objc func savePageAs(_ sender: Any?) { model.frontPage?.savePage() }
+    @objc func cast(_ sender: Any?) { model.frontPage?.cast() }
     @objc func printPage(_ sender: Any?) { model.frontPage?.print() }
     @objc func viewSource(_ sender: Any?) { model.viewSource() }
     @objc func toggleDevTools(_ sender: Any?) {
@@ -798,6 +799,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         // As seen in Arc: off in an incognito window.
         case #selector(share(_:)): model.frontPage?.url != nil && model.sidebarContext != .incognito
         case #selector(viewSource(_:)): model.frontPage?.url != nil
+        case #selector(cast(_:)): model.frontPage?.canCast ?? false
         case #selector(toggleDevTools(_:)), #selector(inspectElements(_:)), #selector(javaScriptConsole(_:)),
             #selector(networkInspector(_:)):
             model.frontPage != nil
