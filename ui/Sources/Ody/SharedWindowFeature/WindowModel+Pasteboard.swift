@@ -35,6 +35,31 @@ extension WindowModel {
             toast: toast)
     }
 
+    /// As Arc's `copyArcInfo`, as seen there: its JSON object as plain text, keys sorted, with its toast. Ody's own:
+    /// no `memberInfo` or `sentrySearchLink`, as Ody has no account or Sentry, and no `adkInfo`, which the engine
+    /// doesn't report yet. An extension's entry is as Arc's field names suggest; none was seen.
+    func copyInfo(profileCount: Int) {
+        let bundle = Bundle.main.infoDictionary ?? [:]
+        var model = [CChar](repeating: 0, count: 64)
+        var size = model.count
+        sysctlbyname("hw.model", &model, &size, nil, 0)
+        let info: [String: Any] = [
+            "odyVersion":
+                "\(bundle["CFBundleShortVersionString"] as? String ?? "") (\(bundle["CFBundleVersion"] as? String ?? ""))",
+            "deviceInfo": [
+                "deviceId": String(cString: model),
+                "osVersion": "MacOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
+            ],
+            "extensions": extensions.map { ["name": $0.name, "version": $0.version] },
+            "numProfiles": profileCount,
+        ]
+        guard let data = try? JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys])
+        else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(String(decoding: data, as: UTF8.self), forType: .string)
+        present(.copiedInfo, at: frontPage.map { .windowContent($0.id) } ?? .window)
+    }
+
     /// As Arc's writer: one URL with no title as its `writeURL` does, a URL and the same as text; a title or
     /// several make plain text, line by line.
     private func copy(_ items: [(title: String?, url: URL?)], toastOn pageID: UUID?, toast: Bool = true) {

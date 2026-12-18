@@ -594,9 +594,19 @@ final class MainMenu {
             item("Restore Data", #selector(ApplicationDelegate.restoreData(_:)))
                 .typeTravel("restoreData", icon: "opticaldiscdrive", triggers: ["Restore", "Backup"]))
         help.addItem(.separator())
-        submenu("Troubleshooting", in: help).addItem(
-            item("Reveal \(appName) Data", #selector(ApplicationDelegate.revealData(_:)))
+        // As seen in Arc: its rows are the window's, off while no browser window is main.
+        let troubleshooting = submenu("Troubleshooting", in: help)
+        troubleshooting.addItem(
+            item("Open Task Manager", #selector(BrowserWindowController.openTaskManager(_:))).typeTravel(
+                "openTaskManager", icon: "exclamationmark.triangle",
+                triggers: ["Task", "Manager", "Task Manager", "Cpu", "Memory: RAM"]))
+        troubleshooting.addItem(.separator())
+        troubleshooting.addItem(
+            item("Reveal \(appName) Data", #selector(BrowserWindowController.revealData(_:)))
                 .typeTravel("revealArcData", icon: "list.clipboard", bump: 0.1))
+        troubleshooting.addItem(
+            item("Copy \(appName) Info", #selector(BrowserWindowController.copyInfo(_:)))
+                .typeTravel("copyArcInfo", icon: "list.clipboard", bump: 0.1))
         application.helpMenu = help
 
         application.mainMenu = menu
