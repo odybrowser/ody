@@ -682,7 +682,12 @@ extension ApplicationDelegate: WebAuthenticationHandler.Delegate {
             Task {
                 guard let self else { return }
                 let holder = window.flatMap { window in self.store.windows.first { $0 === window } }
-                (holder ?? self.store.windows.first)?.endSystemAuthenticationTab(tabID)
+                if let holder = holder ?? self.store.windows.first {
+                    holder.endSystemAuthenticationTab(tabID)
+                } else {
+                    self.store.systemAuthenticationTabs[tabID] = nil
+                    self.store.edit { $0.removeTab(tabID) }
+                }
                 if front == nil { window?.window?.close() }
             }
         }
