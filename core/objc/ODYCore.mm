@@ -2667,6 +2667,10 @@ class BrowserObserverBridge : public ody::Browser::Observer {
   ody::SaveSessionsForQuit();
 }
 
+- (void)showTaskManager {
+  ody::ShowTaskManager();
+}
+
 - (void)shutDownForQuit:(void (^)(void))completion {
   void (^handler)(void) = [completion copy];
   ody::ShutDownForQuit([handler] { handler(); });
