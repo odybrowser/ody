@@ -887,6 +887,10 @@ public protocol Page: AnyObject, Observable {
     /// As ADK's `print()`: the engine's print preview for the page, which comes as a `webDialog` event. Nothing for a
     /// crashed page.
     func print()
+    /// As ADK's `isCastEnabled`: the engine can cast and the page shows no dialog of its own.
+    var canCast: Bool { get }
+    /// As ADK's `cast`: Chrome's Cast dialog for the page, in a window of its own.
+    func cast()
     func stopLoading()
     func activate()
     /// As ADK's `performFindInPage`: never case-sensitive, scrolling to the active match, its results as `findResult`
