@@ -151,6 +151,13 @@ final class MainMenu {
             ).typeTravel(
                 "copyCurrentURLAsMarkdown", icon: "doc.on.doc",
                 triggers: ["Copy Link as Markdown", "Copy Markdown"]))
+        edit.addItem(
+            item(
+                "Copy URL as Quote", #selector(BrowserWindowController.copyCurrentURLAsQuote(_:)), key: "c",
+                modifiers: [.command, .shift, .control], id: "copyCurrentURLAsQuote", priority: .overrideWebView
+            ).typeTravel(
+                "copyCurrentURLAsQuote", icon: "quote.bubble",
+                triggers: ["Copy URL as Quote", "Copy Quote", "Copy Link to Highlight"]))
         edit.addItem(item("Paste", #selector(NSText.paste(_:)), key: "v").typeTravel("paste", icon: "list.clipboard"))
         edit.addItem(
             item(

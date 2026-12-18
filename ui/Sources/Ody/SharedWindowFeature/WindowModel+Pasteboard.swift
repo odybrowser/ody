@@ -20,6 +20,20 @@ extension WindowModel {
         copy([(title, address)], toastOn: frontPage?.id)
     }
 
+    /// As Arc's Copy URL as Quote up to where its Shared Quote service takes over: the quote, an empty line and
+    /// the tracker-free URL with a text fragment, as plain text alone. Ody's own: the toast comes with this text,
+    /// where Arc's waits for the service's link.
+    func copyCurrentURLAsQuote() {
+        guard let page = frontPage, let address else { return }
+        let text = page.selectedText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, let url = address.withTrackingRemoved.url.withTextFragment(quoting: text) else { return }
+        let marks = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "“‘”’'\""))
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+            "\"\(text.trimmingCharacters(in: marks))\"\n\n\(url.absoluteString)", forType: .string)
+        present(.copiedQuote, at: .windowContent(page.id))
+    }
+
     /// A split's pane from its bar and a tab's Copy Link. As seen in Arc, a tab that isn't shown gets no toast.
     func copyURL(of tabID: UUID) {
         let shown = presentedTabIDs.contains(tabID)

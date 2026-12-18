@@ -71,6 +71,8 @@ extension ShortcutsPane {
             Copies the current URL to your clipboard without any trackers as a markdown string.
             i.e. [Page Title](www.arc.net).
             """
+        case "copyCurrentURLAsQuote":
+            "Copies the current URL to your clipboard without any trackers as a quote with the current selected text."
         case "find": "Opens a search box to find words on the current page."
         case "findAndReplace": "Finds text on a page with the option to replace it."
         case "findNext": "Jumps to the next time your search query appears on the page."

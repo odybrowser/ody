@@ -17,6 +17,7 @@ enum ToastType: Equatable {
     /// The end of a Safari import, as seen in Arc.
     case importSucceeded
     case copiedInfo
+    case copiedQuote
 
     /// Arc's five seconds, and the import's as timed there.
     var visibilityDuration: Double { self == .importSucceeded ? 2.5 : ToastConstants.toastVisibilityDuration }
