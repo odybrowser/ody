@@ -18,6 +18,8 @@ enum ToastType: Equatable {
     case importSucceeded
     case copiedInfo
     case copiedQuote
+    /// A full page capture, with the file its Save moves.
+    case screenshotCopied(URL)
 
     /// Arc's five seconds, and the import's as timed there.
     var visibilityDuration: Double { self == .importSucceeded ? 2.5 : ToastConstants.toastVisibilityDuration }

@@ -119,6 +119,14 @@ final class MainMenu {
             )
             .typeTravel("capturePage", icon: "camera", triggers: ["Screenshot", "Snapshot", "Cut Out"]))
         file.addItem(
+            item("Capture Full Page", #selector(BrowserWindowController.captureFullPage(_:)), id: "captureFullPage")
+                .typeTravel(
+                    "captureFullPage", icon: "newspaper",
+                    triggers: [
+                        "Full Page Capture", "Capture Entire Page", "Screenshot Full Page", "Capture Full Page",
+                        "Screenshot",
+                    ]))
+        file.addItem(
             item("Capture in Portrait Mode", #selector(BrowserWindowController.capturePrettyScreenshot(_:)))
                 .typeTravel(
                     "capturePrettyScreenshot", icon: "camera.macro", triggers: ["Capture Portrait", "Screenshot"]))
