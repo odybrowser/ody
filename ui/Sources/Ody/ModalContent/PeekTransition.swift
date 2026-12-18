@@ -22,7 +22,7 @@ struct PeekSource {
     }
 
     /// From the window's top left; nil once the view has left its window.
-    var frameInWindow: CGRect? { view?.windowFrame(of: rect) }
+    @MainActor var frameInWindow: CGRect? { view?.windowFrame(of: rect) }
 }
 
 /// A Peek's card between its source and its place, as Arc's `ModalV2HostViewController` presents and dismisses one.
