@@ -129,6 +129,11 @@ final class ChromiumPage: Page, MediaSession {
         }
     }
 
+    func captureFullPage(_ completion: @escaping @MainActor (NSImage?) -> Void) {
+        guard let page else { return completion(nil) }
+        page.captureFullPage { image in MainActor.assumeIsolated { completion(image) } }
+    }
+
     /// Core answers on the main thread.
     func snapshot(_ completion: @escaping @MainActor (NSImage?) -> Void) {
         guard let page else { return completion(nil) }

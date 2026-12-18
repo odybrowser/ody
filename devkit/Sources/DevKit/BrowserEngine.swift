@@ -906,6 +906,8 @@ public protocol Page: AnyObject, Observable {
     /// Asks now for the page's last frame, for a window it leaves, as Arc's ADK does with a completion so a move need
     /// not wait for it. Nil while it has nothing drawn.
     func snapshot(_ completion: @escaping @MainActor (NSImage?) -> Void)
+    /// As ADK's `captureFullPage`: the whole document at the display's scale, shown or not. Nil if it can't be drawn.
+    func captureFullPage(_ completion: @escaping @MainActor (NSImage?) -> Void)
     /// As ADK's hovered element: the frame of the element under a point of the page's view, both in points from the
     /// view's top left. Nil over nothing and while a text field has focus.
     func hoveredElementRect(at point: CGPoint) async -> CGRect?

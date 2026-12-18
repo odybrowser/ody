@@ -307,6 +307,7 @@ import AppKit
     @objc(insertStyleSheet:inFrame:completion:)
     func insertStyleSheet(_ css: String, inFrame frame: String, completion: @escaping (Int) -> Void)
     @objc(snapshotWithCompletion:) func snapshot(completion: @escaping (NSImage?) -> Void)
+    @objc(captureFullPage:) func captureFullPage(completion: @escaping (NSImage?) -> Void)
     @objc(hoveredElementRectAtPoint:completion:)
     func hoveredElementRect(at point: NSPoint, completion: @escaping (NSValue?) -> Void)
     func startObservingThumbnails()

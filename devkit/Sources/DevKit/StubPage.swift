@@ -274,6 +274,8 @@ final class StubPage: Page, MediaSession {
 
     func hoveredElementRect(at point: CGPoint) async -> CGRect? { nil }
 
+    func captureFullPage(_ completion: @escaping @MainActor (NSImage?) -> Void) { snapshot(completion) }
+
     func snapshot(_ completion: @escaping @MainActor (NSImage?) -> Void) {
         let view = hostingView
         guard view.bounds.width > 0, view.bounds.height > 0,
