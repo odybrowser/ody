@@ -550,6 +550,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
     @objc func copyCurrentURL(_ sender: Any?) { model.copyCurrentURLs() }
     @objc func copyCurrentURLAsMarkdown(_ sender: Any?) { model.copyCurrentURLs(asMarkdown: true) }
+    @objc func copyCurrentURLAsQuote(_ sender: Any?) { model.copyCurrentURLAsQuote() }
 
     /// Arc's one action for the Find items, told apart by their `NSTextFinder.Action` tags; Find and Replace and Jump
     /// to Selection do nothing, as in Arc.
@@ -815,6 +816,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(resetVisiblePinnedTabs(_:)): model.canResetPinnedTabs
         // Ody's own: with no tab Arc's stays on and offers to share the Space.
         case #selector(copyCurrentURL(_:)), #selector(copyCurrentURLAsMarkdown(_:)): model.address != nil
+        // As Arc: on the engine's cached selection alone, which outlives a navigation.
+        case #selector(copyCurrentURLAsQuote(_:)):
+            model.address != nil && model.frontPage?.selectedText.isEmpty == false
         case #selector(clearArchive(_:)): !model.state.archive.isEmpty
         default: true
         }

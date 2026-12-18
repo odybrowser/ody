@@ -111,6 +111,16 @@ struct ToastView: View {
         case .copiedInfo:
             label("Copied \(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody") Info!")
                 .padding(.horizontal, 12)
+        // As seen in Arc, whose toast also has a share button for its Shared Quote link.
+        case .copiedQuote:
+            HStack(spacing: 8) {
+                Image(systemName: "quote.bubble.fill").font(.system(size: 13))
+                VStack(alignment: .leading, spacing: 1) {
+                    label("Copied Link")
+                    Text("With Quote").font(.system(size: 11, weight: .medium)).opacity(0.5)
+                }
+            }
+            .padding(.horizontal, 12)
         case .importSucceeded:
             label("Success! We imported all of your stuff")
                 .padding(.horizontal, 13)
