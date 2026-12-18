@@ -400,6 +400,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let page = model.frontPage { model.startRegionCapture(on: page) }
     }
 
+    @objc func captureFullPage(_ sender: Any?) { model.captureFullPage() }
     @objc func capturePrettyScreenshot(_ sender: Any?) {
         if let page = model.frontPage { model.portraitCapture.capture(page: page, in: model, quick: false) }
     }
@@ -791,8 +792,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(resetZoom(_:)): model.canZoom(.reset)
         case #selector(zoomIn(_:)): model.canZoom(.in)
         case #selector(zoomOut(_:)): model.canZoom(.out)
-        case #selector(capturePage(_:)), #selector(capturePrettyScreenshot(_:)), #selector(savePageAs(_:)),
-            #selector(printPage(_:)):
+        case #selector(capturePage(_:)), #selector(captureFullPage(_:)), #selector(capturePrettyScreenshot(_:)),
+            #selector(savePageAs(_:)), #selector(printPage(_:)):
             model.frontPage != nil
         // As seen in Arc: off in an incognito window.
         case #selector(share(_:)): model.frontPage?.url != nil && model.sidebarContext != .incognito

@@ -10,6 +10,7 @@ struct ToastView: View {
     let toast: WindowToast
     let background: WindowTheme.Background
     let onAccessoryTap: () -> Void
+    var onSave: (URL) -> Void = { _ in }
     @State private var showsAccessory = false
     @Environment(\.displayScale) private var displayScale
 
@@ -121,6 +122,19 @@ struct ToastView: View {
                 }
             }
             .padding(.horizontal, 12)
+        // As seen in Arc, whose toast also has a share button after Save.
+        case .screenshotCopied(let file):
+            HStack(spacing: 8) {
+                label("Screenshot Copied to Clipboard")
+                Button {
+                    onSave(file)
+                } label: {
+                    keyCap("Save", foreground, padding: 8)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 8)
         case .importSucceeded:
             label("Success! We imported all of your stuff")
                 .padding(.horizontal, 13)
@@ -207,6 +221,8 @@ private struct ToastSlot: View {
                 ToastView(toast: toast, background: (model.space.map(model.theme(of:)) ?? .default).background[scheme])
                 {
                     model.editShortcut(of: toast)
+                } onSave: {
+                    model.saveFullPageCapture($0)
                 }
                 .onTapGesture {
                     switch toast.type {

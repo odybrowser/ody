@@ -446,7 +446,7 @@ final class WindowModel {
         dialog != nil || extensionRequest != nil || commandBar != nil || (peek != nil && showingArchive)
     }
     /// The selected tab's profile, else the Space's: whose extensions the window shows.
-    private var profileID: UUID? {
+    var profileID: UUID? {
         selectedTabID.flatMap { profile(containing: $0)?.id } ?? shownProfileID
     }
     /// As Arc's `focusedProfile`: a Little window's own profile, whatever its hidden Space's is, else the shown
@@ -1816,7 +1816,7 @@ final class WindowModel {
     }
 
     /// The wait ends with the toast, as Arc's does.
-    private func dismissToast() {
+    func dismissToast() {
         toastRemoval?.cancel()
         toast = nil
         queuedHotkey = nil
