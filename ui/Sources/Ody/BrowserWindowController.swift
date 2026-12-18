@@ -529,6 +529,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
     @objc func restoreLastClosed(_ sender: Any?) { model.restoreLastClosed() }
     @objc func clearTabs(_ sender: Any?) { model.clearTabs() }
+    @objc func resetVisiblePinnedTabs(_ sender: Any?) { model.resetPinnedTabs() }
+
     /// As seen in Arc: this window alone floats over the others, and its row is ticked.
     @objc func toggleStayOnTop(_ sender: Any?) {
         window.map { $0.level = $0.level == .floating ? .normal : .floating }
@@ -671,7 +673,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
                 #selector(newSpace(_:)), #selector(renameSpace(_:)), #selector(editTheme(_:)),
                 #selector(toggleSpaceManager(_:)), #selector(nextSpace(_:)), #selector(previousSpace(_:)),
                 #selector(focusSpace(_:)), #selector(togglePin(_:)), #selector(toggleFavorite(_:)),
-                #selector(togglePinnedSection(_:)), #selector(newFolder(_:)),
+                #selector(togglePinnedSection(_:)), #selector(newFolder(_:)), #selector(resetVisiblePinnedTabs(_:)),
             ]
             if spaces.contains(action) { return false }
             // As seen in Arc: a Little window has no sidebar, Library, Archive or closed pages to bring back. Its
@@ -793,6 +795,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(revealCurrentTabInSidebar(_:)): model.selectedTabID != nil && model.peek == nil
         case #selector(restoreLastClosed(_:)): model.canRestoreLastClosed
         case #selector(clearTabs(_:)): model.canClearTabs
+        case #selector(resetVisiblePinnedTabs(_:)): model.canResetPinnedTabs
         // Ody's own: with no tab Arc's stays on and offers to share the Space.
         case #selector(copyCurrentURL(_:)), #selector(copyCurrentURLAsMarkdown(_:)): model.address != nil
         case #selector(clearArchive(_:)): !model.state.archive.isEmpty
