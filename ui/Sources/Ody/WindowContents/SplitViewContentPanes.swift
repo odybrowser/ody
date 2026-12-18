@@ -112,6 +112,7 @@ struct SplitViewContentPanes: View {
                 }
             }
             .animation(Self.dropPreviewAnimation, value: dropTarget)
+            .onChange(of: length, initial: true) { model.splitViewLength = length }
         }
         .onAppear { if opensSlot { withAnimation(Self.dropPreviewAnimation) { opensSlot = false } } }
     }
