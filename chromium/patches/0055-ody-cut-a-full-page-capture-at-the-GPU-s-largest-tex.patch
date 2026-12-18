@@ -1,0 +1,259 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Thu, 17 Dec 2026 22:06:12 -0700
+Subject: [PATCH] ody: cut a full page capture at the GPU's largest texture, as
+ ArcCore does
+
+ArcCore asks the GPU process for GL_MAX_TEXTURE_SIZE through a GpuService method of its own, tells the page's view, and its BrowserCompositorMac leaves the compositor's surface alone while the view is larger than that: a surface no texture can hold restarts the GPU process. PageHandler::ScreenshotCaptured then crops to no more than the copy holds, where Chromium tiles a shorter copy out to the size it asked for.
+---
+ components/viz/service/gl/gpu_service_impl.cc      | 12 ++++++++++++
+ components/viz/service/gl/gpu_service_impl.h       |  1 +
+ components/viz/test/stub_gpu_service.cc            |  3 +++
+ components/viz/test/stub_gpu_service.h             |  1 +
+ content/browser/devtools/protocol/page_handler.cc  | 14 +++++++++-----
+ .../renderer_host/browser_compositor_view_mac.h    |  7 +++++++
+ .../renderer_host/browser_compositor_view_mac.mm   |  6 +++++-
+ .../renderer_host/render_widget_host_view_mac.h    |  1 +
+ .../renderer_host/render_widget_host_view_mac.mm   |  5 +++++
+ content/public/browser/gpu_utils.cc                | 10 ++++++++++
+ content/public/browser/gpu_utils.h                 |  3 +++
+ content/public/browser/render_widget_host_view.h   |  5 +++++
+ services/viz/privileged/mojom/gl/gpu_service.mojom |  3 +++
+ 13 files changed, 65 insertions(+), 6 deletions(-)
+
+diff --git a/components/viz/service/gl/gpu_service_impl.cc b/components/viz/service/gl/gpu_service_impl.cc
+index 8a3067658b0a05e31ff185611ed2dab0dd1e3427..74931e0aaab4442565e09cf171ce78d94b6d3683 100644
+--- a/components/viz/service/gl/gpu_service_impl.cc
++++ b/components/viz/service/gl/gpu_service_impl.cc
+@@ -79,6 +79,7 @@
+ #include "ui/base/ozone_buildflags.h"
+ #include "ui/base/ui_base_features.h"
+ #include "ui/gl/gl_context.h"
++#include "ui/gl/gl_bindings.h"
+ #include "ui/gl/gl_implementation.h"
+ #include "ui/gl/gl_switches.h"
+ #include "ui/gl/gl_utils.h"
+@@ -1433,6 +1434,17 @@ void GpuServiceImpl::GetDawnInfo(bool collect_metrics,
+                      collect_metrics, std::move(callback)));
+ }
+ 
++void GpuServiceImpl::GetMaxGPUTextureSize(
++    GetMaxGPUTextureSizeCallback callback) {
++  main_runner_->PostTaskAndReplyWithResult(
++      FROM_HERE, base::BindOnce([] {
++        GLint max_texture_size = 0;
++        glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture_size);
++        return max_texture_size;
++      }),
++      std::move(callback));
++}
++
+ void GpuServiceImpl::GetDawnInfoOnMain(bool collect_metrics,
+                                        GetDawnInfoCallback callback) {
+   DCHECK(main_runner_->BelongsToCurrentThread());
+diff --git a/components/viz/service/gl/gpu_service_impl.h b/components/viz/service/gl/gpu_service_impl.h
+index 4746b6e70616d16f742b7e0a92e0e6ff359bfb99..2d46362ad233b9797646189a80987f7e8adaedb4 100644
+--- a/components/viz/service/gl/gpu_service_impl.h
++++ b/components/viz/service/gl/gpu_service_impl.h
+@@ -275,6 +275,7 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
+   void DidLoseContext(gpu::error::ContextLostReason reason,
+                       const GURL& active_url) override;
+   void GetDawnInfo(bool collect_metrics, GetDawnInfoCallback callback) override;
++  void GetMaxGPUTextureSize(GetMaxGPUTextureSizeCallback callback) override;
+ 
+   void GetIsolationKey(int client_id,
+                        const blink::WebGPUExecutionContextToken& token,
+diff --git a/components/viz/test/stub_gpu_service.cc b/components/viz/test/stub_gpu_service.cc
+index 97034fd903b76008d3835fa0d1a306c7bcbda4c2..ef094eec1e3f9dc2c428d1adbf67e127c50ad1ef 100644
+--- a/components/viz/test/stub_gpu_service.cc
++++ b/components/viz/test/stub_gpu_service.cc
+@@ -113,6 +113,9 @@ void StubGpuService::WriteClangProfilingProfile(
+ void StubGpuService::GetDawnInfo(bool collect_metrics,
+                                  GetDawnInfoCallback callback) {}
+ 
++void StubGpuService::GetMaxGPUTextureSize(
++    GetMaxGPUTextureSizeCallback callback) {}
++
+ void StubGpuService::Crash() {}
+ 
+ void StubGpuService::Hang() {}
+diff --git a/components/viz/test/stub_gpu_service.h b/components/viz/test/stub_gpu_service.h
+index 04df44960cc4b207c53a2d3aabc4507691c06612..1172274d58663e585915fdc798e43fb853fe4edb 100644
+--- a/components/viz/test/stub_gpu_service.h
++++ b/components/viz/test/stub_gpu_service.h
+@@ -95,6 +95,7 @@ class StubGpuService : public mojom::GpuService {
+       WriteClangProfilingProfileCallback callback) override;
+ #endif
+   void GetDawnInfo(bool collect_metrics, GetDawnInfoCallback callback) override;
++  void GetMaxGPUTextureSize(GetMaxGPUTextureSizeCallback callback) override;
+   void Crash() override;
+   void Hang() override;
+   void ThrowJavaException() override;
+diff --git a/content/browser/devtools/protocol/page_handler.cc b/content/browser/devtools/protocol/page_handler.cc
+index 5a2a450ea5a3f01d7bd21ef420ec0282dd7254a4..0f4dcbdccd4446da2cb75f7df89e28e5436e8566 100644
+--- a/content/browser/devtools/protocol/page_handler.cc
++++ b/content/browser/devtools/protocol/page_handler.cc
+@@ -2151,12 +2151,16 @@ void PageHandler::ScreenshotCaptured(
+   std::optional<std::vector<uint8_t>> encoded_bitmap;
+   const SkBitmap& bitmap = *image.ToSkBitmap();
+ 
+-  if (!request->requested_image_size.IsEmpty() &&
+-      (image.Width() != request->requested_image_size.width() ||
+-       image.Height() != request->requested_image_size.height())) {
++  // As ArcCore: never more than the copy holds, which for a page past the
++  // GPU's largest texture is cut there; tiling would repeat it from the top.
++  gfx::Size requested_image_size = request->requested_image_size;
++  requested_image_size.SetToMin(gfx::Size(image.Width(), image.Height()));
++  if (!requested_image_size.IsEmpty() &&
++      (image.Width() != requested_image_size.width() ||
++       image.Height() != requested_image_size.height())) {
+     SkBitmap cropped = SkBitmapOperations::CreateTiledBitmap(
+-        bitmap, 0, 0, request->requested_image_size.width(),
+-        request->requested_image_size.height());
++        bitmap, 0, 0, requested_image_size.width(),
++        requested_image_size.height());
+     encoded_bitmap = request->encoder.Run(cropped);
+   } else {
+     encoded_bitmap = request->encoder.Run(bitmap);
+diff --git a/content/browser/renderer_host/browser_compositor_view_mac.h b/content/browser/renderer_host/browser_compositor_view_mac.h
+index af82373f9e726fa89cb51f7d8f23096d09d706b4..29e7f674e37839251c6d1047dd524c093b695c15 100644
+--- a/content/browser/renderer_host/browser_compositor_view_mac.h
++++ b/content/browser/renderer_host/browser_compositor_view_mac.h
+@@ -6,6 +6,7 @@
+ #define CONTENT_BROWSER_RENDERER_HOST_BROWSER_COMPOSITOR_VIEW_MAC_H_
+ 
+ #include <memory>
++#include <optional>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "base/time/time.h"
+@@ -81,6 +82,11 @@ class CONTENT_EXPORT BrowserCompositorMac : public DelegatedFrameHostClient,
+   // when necessary.
+   void UpdateSurfaceFromNSView(const gfx::Size& new_size_dip);
+ 
++  // As ArcCore's, for a full page capture.
++  void SetMaxTextureSize(std::optional<int> max_texture_size) {
++    max_texture_size_ = max_texture_size;
++  }
++
+   // Update the renderer's SurfaceId to reflect |new_size_in_pixels| in
+   // anticipation of the NSView resizing during auto-resize.
+   void UpdateSurfaceFromChild(
+@@ -204,6 +210,7 @@ class CONTENT_EXPORT BrowserCompositorMac : public DelegatedFrameHostClient,
+   // dispenses viz::LocalSurfaceIds that are renderered into by the renderer
+   // process.  These values are not updated during resize.
+   viz::ParentLocalSurfaceIdAllocator dfh_local_surface_id_allocator_;
++  std::optional<int> max_texture_size_;
+   gfx::Size dfh_size_pixels_;
+   gfx::Size dfh_size_dip_;
+   float dfh_device_scale_factor_ = 1.f;
+diff --git a/content/browser/renderer_host/browser_compositor_view_mac.mm b/content/browser/renderer_host/browser_compositor_view_mac.mm
+index eb8e95cf2b485f2a80da4e5baa43fe8a252a0d46..766bd8d43d1f1fbd88f0590ec734e64ed50b149f 100644
+--- a/content/browser/renderer_host/browser_compositor_view_mac.mm
++++ b/content/browser/renderer_host/browser_compositor_view_mac.mm
+@@ -140,7 +140,11 @@
+         dfh_size_dip_, cc::DeadlinePolicy::UseSpecifiedDeadline(0u));
+   }
+ 
+-  if (recyclable_compositor_) {
++  // As ArcCore: a surface no texture can hold would take the GPU process down.
++  const bool too_big = max_texture_size_ &&
++                       (dfh_size_pixels_.width() > *max_texture_size_ ||
++                        dfh_size_pixels_.height() > *max_texture_size_);
++  if (recyclable_compositor_ && !too_big) {
+     recyclable_compositor_->UpdateSurface(
+         dfh_size_pixels_, current.device_scale_factor,
+         current.display_color_spaces, current.display_id,
+diff --git a/content/browser/renderer_host/render_widget_host_view_mac.h b/content/browser/renderer_host/render_widget_host_view_mac.h
+index 314f1f58dae4d9738685c10c9c45ddb21beb9f79..0578892ef836a1c478633e16e842ed41167b7a81 100644
+--- a/content/browser/renderer_host/render_widget_host_view_mac.h
++++ b/content/browser/renderer_host/render_widget_host_view_mac.h
+@@ -168,6 +168,7 @@ class CONTENT_EXPORT RenderWidgetHostViewMac
+   void OnNewViewDidNavigatePostCommit() override;
+   void DidEnterBackForwardCache() override;
+   void ActivatedOrEvictedFromBackForwardCache() override;
++  void SetMaxTextureSize(std::optional<int> max_texture_size) override;
+   void SetIsLoading(bool is_loading) override;
+   void RenderProcessGone() override;
+   void ShowWithVisibility(PageVisibilityState page_visibility) final;
+diff --git a/content/browser/renderer_host/render_widget_host_view_mac.mm b/content/browser/renderer_host/render_widget_host_view_mac.mm
+index 15722f605b3b763d025de395212378d0ea9c8f00..9bc97b5fc983dcb486a1f6e1d9fd872d2943d493 100644
+--- a/content/browser/renderer_host/render_widget_host_view_mac.mm
++++ b/content/browser/renderer_host/render_widget_host_view_mac.mm
+@@ -798,6 +798,11 @@ void SendVisibleTimeRequestToDelegatedFrameHost(
+   browser_compositor_->ActivatedOrEvictedFromBackForwardCache();
+ }
+ 
++void RenderWidgetHostViewMac::SetMaxTextureSize(
++    std::optional<int> max_texture_size) {
++  browser_compositor_->SetMaxTextureSize(max_texture_size);
++}
++
+ void RenderWidgetHostViewMac::SetIsLoading(bool is_loading) {
+   is_loading_ = is_loading;
+   // If we ever decide to show the waiting cursor while the page is loading
+diff --git a/content/public/browser/gpu_utils.cc b/content/public/browser/gpu_utils.cc
+index f1e41883cfd2e506b0837231876b47d11c38c134..38ec74dd64559a694fb9507870b908901a949841 100644
+--- a/content/public/browser/gpu_utils.cc
++++ b/content/public/browser/gpu_utils.cc
+@@ -131,6 +131,16 @@ gpu::GpuChannelEstablishFactory* GetGpuChannelEstablishFactory() {
+   return BrowserMainLoop::GetInstance()->gpu_channel_establish_factory();
+ }
+ 
++void GetMaxTextureSize(base::OnceCallback<void(int)> callback) {
++  GpuProcessHost::CallOnUI(
++      FROM_HERE, GPU_PROCESS_KIND_SANDBOXED, false /* force_create */,
++      base::BindOnce(
++          [](base::OnceCallback<void(int)> callback, GpuProcessHost* host) {
++            host->gpu_service()->GetMaxGPUTextureSize(std::move(callback));
++          },
++          std::move(callback)));
++}
++
+ #if BUILDFLAG(CLANG_PROFILING_INSIDE_SANDBOX)
+ void DumpGpuProfilingData(base::OnceClosure callback) {
+   content::GpuProcessHost::CallOnUI(
+diff --git a/content/public/browser/gpu_utils.h b/content/public/browser/gpu_utils.h
+index fe59ed81c1e75fa27f4b56d2adfe378a7abea355..8e2a00455bfd4f47958a8dbbb85d0634a69636dc 100644
+--- a/content/public/browser/gpu_utils.h
++++ b/content/public/browser/gpu_utils.h
+@@ -23,6 +23,9 @@ CONTENT_EXPORT void KillGpuProcess();
+ 
+ CONTENT_EXPORT gpu::GpuChannelEstablishFactory* GetGpuChannelEstablishFactory();
+ 
++// The GPU process's GL_MAX_TEXTURE_SIZE, as ArcCore's function of this name.
++CONTENT_EXPORT void GetMaxTextureSize(base::OnceCallback<void(int)> callback);
++
+ #if BUILDFLAG(CLANG_PROFILING_INSIDE_SANDBOX)
+ CONTENT_EXPORT void DumpGpuProfilingData(base::OnceClosure callback);
+ #endif
+diff --git a/content/public/browser/render_widget_host_view.h b/content/public/browser/render_widget_host_view.h
+index 9318e5b44639ca26a745c6b5de3bc5d7e0771abd..af13348b3597075a6f8d039cc4b948b9079484db 100644
+--- a/content/public/browser/render_widget_host_view.h
++++ b/content/public/browser/render_widget_host_view.h
+@@ -320,6 +320,11 @@ class CONTENT_EXPORT RenderWidgetHostView {
+ 
+   virtual uint64_t GetNSViewId() const = 0;
+ 
++  // For an embedder's full page capture, as ArcCore's view: while a size is
++  // set, the view's compositor keeps its surface when the view grows past it
++  // in either dimension, in pixels.
++  virtual void SetMaxTextureSize(std::optional<int> max_texture_size) {}
++
+   // For an embedder that covers a page until it has a frame to show, as Arc's
+   // app does by its engine's report: the view of a RenderViewHost's widget
+   // calls it when the first frame of its renderer activates. Set it before the
+diff --git a/services/viz/privileged/mojom/gl/gpu_service.mojom b/services/viz/privileged/mojom/gl/gpu_service.mojom
+index 3fcfa9ac4b2ac53692d1daaaa9d02a93723c6a2b..70aeb168538b546147cff98598be95ae8e849f23 100644
+--- a/services/viz/privileged/mojom/gl/gpu_service.mojom
++++ b/services/viz/privileged/mojom/gl/gpu_service.mojom
+@@ -220,6 +220,9 @@ interface GpuService {
+   // Requests Dawn Info for about:gpu.
+   GetDawnInfo(bool collect_metrics) => (array<string> dawn_info_list);
+ 
++  // The GPU's GL_MAX_TEXTURE_SIZE, as ArcCore's method of this name.
++  GetMaxGPUTextureSize() => (int32 max_texture_size);
++
+   Crash();
+ 
+   Hang();

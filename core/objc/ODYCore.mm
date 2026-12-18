@@ -1249,6 +1249,16 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       [handler](void* image) { handler((__bridge NSImage*)image); });
 }
 
+- (void)captureFullPage:(void (^)(NSImage* _Nullable))completion {
+  if (!_page) {
+    completion(nil);
+    return;
+  }
+  void (^handler)(NSImage* _Nullable) = [completion copy];
+  _page->CaptureFullPage(
+      [handler](void* image) { handler((__bridge NSImage*)image); });
+}
+
 - (void)hoveredElementRectAtPoint:(NSPoint)point
                        completion:(void (^)(NSValue* _Nullable))completion {
   if (!_page) {

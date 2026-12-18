@@ -166,6 +166,7 @@ class PageImpl : public Page,
                         const std::string& css,
                         StyleSheetCallback callback) override;
   void Snapshot(SnapshotCallback callback) override;
+  void CaptureFullPage(SnapshotCallback callback) override;
   void HoveredElementRect(double x,
                           double y,
                           HoveredElementCallback callback) override;

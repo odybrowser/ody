@@ -8,7 +8,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/base64.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/json/json_reader.h"
 #include "base/location.h"
 #include "base/no_destructor.h"
 #include "base/strings/string_number_conversions.h"
@@ -17,6 +20,7 @@
 #include "base/supports_user_data.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "cc/trees/render_frame_metadata.h"
@@ -52,7 +56,10 @@
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/clear_site_data_utils.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/browser/frame_tree_node_id.h"
+#include "content/public/browser/gpu_utils.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
@@ -155,6 +162,106 @@ RendererExit ToRendererExit(base::TerminationStatus status) {
       return RendererExit::kAbnormal;
   }
 }
+
+// As ArcCore's DevTools wrapper: the view is told the GPU's largest texture,
+// so a taller page comes back cut there, a client of its own sends the one
+// command, and the PNG of the answer is decoded off the main thread. Owns
+// itself until the answer or the page's end.
+class FullPageCapture : public content::DevToolsAgentHostClient {
+ public:
+  static void Start(content::WebContents* contents,
+                    Page::SnapshotCallback callback) {
+    auto* capture = new FullPageCapture(contents, std::move(callback));
+    content::GetMaxTextureSize(
+        base::BindOnce(&FullPageCapture::Send, base::Unretained(capture)));
+  }
+
+  void DispatchProtocolMessage(content::DevToolsAgentHost* agent_host,
+                               base::span<const uint8_t> message) override {
+    std::optional<base::DictValue> reply = base::JSONReader::ReadDict(
+        base::as_string_view(message), base::JSON_PARSE_RFC);
+    if (!reply || reply->FindInt("id") != 1) {
+      return;
+    }
+    const std::string* data = reply->FindStringByDottedPath("result.data");
+    Answer(data ? *data : std::string());
+  }
+
+  void AgentHostClosed(content::DevToolsAgentHost* agent_host) override {
+    agent_ = nullptr;
+    Answer(std::string());
+  }
+
+ private:
+  FullPageCapture(content::WebContents* contents,
+                  Page::SnapshotCallback callback)
+      : contents_(contents->GetWeakPtr()), callback_(std::move(callback)) {}
+
+  void SetMaxTextureSize(std::optional<int> max_texture_size) {
+    content::RenderWidgetHostView* view =
+        contents_ ? contents_->GetRenderWidgetHostView() : nullptr;
+    if (view) {
+      view->SetMaxTextureSize(max_texture_size);
+    }
+  }
+
+  void Send(int max_texture_size) {
+    static constexpr std::string_view kCommand =
+        R"({"id":1,"method":"Page.captureScreenshot","params":)"
+        R"({"fromSurface":true,"captureBeyondViewport":true}})";
+    if (contents_) {
+      agent_ = content::DevToolsAgentHost::GetOrCreateFor(contents_.get());
+    }
+    if (!agent_ || !agent_->AttachClient(this)) {
+      agent_ = nullptr;
+      Answer(std::string());
+      return;
+    }
+    SetMaxTextureSize(max_texture_size);
+    agent_->DispatchProtocolMessage(this, base::as_byte_span(kCommand));
+  }
+
+  // The agent is in the middle of a call to this client, so it is left and
+  // deleted from a task of its own.
+  void Answer(std::string data) {
+    if (answered_) {
+      return;
+    }
+    answered_ = true;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&FullPageCapture::Finish, base::Owned(this),
+                                  std::move(data)));
+  }
+
+  void Finish(std::string data) {
+    if (agent_) {
+      agent_->DetachClient(this);
+    }
+    SetMaxTextureSize(std::nullopt);
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE, {base::TaskPriority::USER_VISIBLE},
+        base::BindOnce(
+            [](std::string data) { return base::Base64Decode(data); },
+            std::move(data)),
+        base::BindOnce(
+            [](Page::SnapshotCallback callback,
+               std::optional<std::vector<uint8_t>> png) {
+              NSImage* image = nil;
+              if (png && !png->empty()) {
+                image = [[NSImage alloc]
+                    initWithData:[NSData dataWithBytes:png->data()
+                                                length:png->size()]];
+              }
+              callback((__bridge void*)image);
+            },
+            std::move(callback_)));
+  }
+
+  base::WeakPtr<content::WebContents> contents_;
+  scoped_refptr<content::DevToolsAgentHost> agent_;
+  Page::SnapshotCallback callback_;
+  bool answered_ = false;
+};
 
 }  // namespace
 
@@ -821,6 +928,14 @@ void PageImpl::Snapshot(SnapshotCallback callback) {
             callback((__bridge void*)image);
           },
           std::move(callback))));
+}
+
+void PageImpl::CaptureFullPage(SnapshotCallback callback) {
+  if (!web_contents()) {
+    callback(nullptr);
+    return;
+  }
+  FullPageCapture::Start(web_contents(), std::move(callback));
 }
 
 void PageImpl::HoveredElementRect(double x,

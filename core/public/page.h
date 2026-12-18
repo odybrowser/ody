@@ -488,6 +488,9 @@ class Page {
   // Fails while the page has nothing drawn, for example when no window shows
   // it.
   virtual void Snapshot(SnapshotCallback callback) = 0;
+  // As ArcCore's captureFullPage: the whole document at the display's scale,
+  // through DevTools' Page.captureScreenshot beyond the viewport.
+  virtual void CaptureFullPage(SnapshotCallback callback) = 0;
   // As ADK's hovered element: the element of the main frame's document under
   // a point of the page's view, in points from its top left. Nothing while a
   // text field has focus, as ADK's script.
