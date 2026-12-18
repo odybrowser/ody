@@ -24,7 +24,7 @@ final class PageSwipeController<PageID: Hashable & Sendable> {
     private(set) var animatedSelectionSource: PageID?
     private(set) var isTracking = false { didSet { if isTracking != oldValue { trackingStateUpdateHandler() } } }
     private(set) var isAnimating = false { didSet { if isAnimating != oldValue { trackingStateUpdateHandler() } } }
-    /// What is shown: past the first or last page it gives like a rubber band.
+    /// What is shown: past the adjacent page it gives like a rubber band.
     private(set) var presentationPosition: CGFloat = 0 {
         didSet { if presentationPosition != oldValue { positionUpdateHandler(presentationPosition) } }
     }
@@ -120,12 +120,12 @@ final class PageSwipeController<PageID: Hashable & Sendable> {
             let beginIndex =
                 pages.firstIndex { $0.id == startPage } ?? pages.firstIndex { $0.id == selectedPageID } ?? 0
             if next.phase.contains(.changed) {
-                // Only a swipe starting at an outer edge can pull past it.
-                let lower = beginIndex > 0 ? origin(at: beginIndex - 1) : -.infinity
-                let upper = beginIndex + 1 < pages.count ? origin(at: beginIndex + 1) : .infinity
-                position = min(max(position - 0.5 * next.scrollingDeltaX, lower), upper)
-                samples = samples.filter { next.timestamp - $0.time <= 0.1 } + [(next.timestamp, position)]
-                presentationPosition = banded(position)
+                guard !pages.isEmpty else { continue }
+                let lower = origin(at: max(beginIndex - 1, 0))
+                let upper = origin(at: min(beginIndex + 1, pages.count - 1))
+                position -= 0.5 * next.scrollingDeltaX
+                presentationPosition = banded(position, within: lower...upper)
+                samples = samples.filter { next.timestamp - $0.time <= 0.1 } + [(next.timestamp, presentationPosition)]
             } else if next.phase.contains(.ended) || next.phase.contains(.cancelled) {
                 end(at: next.timestamp, from: beginIndex)
             }
@@ -137,17 +137,15 @@ final class PageSwipeController<PageID: Hashable & Sendable> {
         pages[..<index].reduce(0) { $0 + $1.width }
     }
 
-    private var range: ClosedRange<CGFloat> { 0...(pages.isEmpty ? 0 : origin(at: pages.count - 1)) }
-
     /// Arc's rubber band and its inverse, for a spring caught past an end.
-    private func banded(_ position: CGFloat) -> CGFloat {
+    private func banded(_ position: CGFloat, within range: ClosedRange<CGFloat>) -> CGFloat {
         let edge = min(max(position, range.lowerBound), range.upperBound)
         let over = abs(position - edge)
         return edge + (position < edge ? -1 : 1) * 255 * (1 - 1 / (1 + 0.15 * over / 255))
     }
 
     private func unbanded(_ shown: CGFloat) -> CGFloat {
-        let edge = min(max(shown, range.lowerBound), range.upperBound)
+        let edge = min(max(shown, 0), origin(at: max(pages.count - 1, 0)))
         let over = min(abs(shown - edge), 254)
         return edge + (shown < edge ? -1 : 1) * 255 * (1 / (1 - over / 255) - 1) / 0.15
     }

@@ -125,8 +125,10 @@ Space, each the sidebar's width.
   measured (Arc's code reads 0.4 and 1). Its clock starts with its first frame
   and never jumps a long frame, so selecting the Space delays it rather than
   cutting into it.
-- **Ends.** Past the last Space the pages give by Arc's rubber band, about 15%
-  of the pull at first.
+- **Rubber band.** Keep swiping past the adjacent Space and the pages move
+  about 15% of the extra distance at first, then less as the pull grows.
+  On release they spring back to that Space. The same resistance applies
+  at either end of the strip.
 - **Wheel.** A unit of horizontal travel flips one page, then the wheel is
   ignored for 0.25 s.
 
