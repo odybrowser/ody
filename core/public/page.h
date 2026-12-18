@@ -372,6 +372,10 @@ class Page {
     // page made navigates it. A new page comes through OnPageOpenedPage.
     virtual NavigationPolicy OnPageDecideNavigationPolicy(
         const std::string& url) = 0;
+    // While SetInterceptsNavigations() is on: asked before each request of a
+    // navigation of the page's main frame, a redirect's included. True stops
+    // the navigation there. The page must not be closed during the call.
+    virtual bool OnPageInterceptNavigation(const std::string& url) = 0;
     // A swipe the app allowed has ended, as ArcCore's WillExternallyNavigate.
     virtual void OnPageWillNavigateExternally(
         NavigationDirection direction) = 0;
@@ -469,6 +473,9 @@ class Page {
   virtual void Find(const std::string& text, bool forward, bool find_match) = 0;
   // As ArcCore's stopFind: the active match stays as the page's selection.
   virtual void StopFinding() = 0;
+  // Off until set. Chrome's own web sign-in window watches its page the same
+  // way.
+  virtual void SetInterceptsNavigations(bool intercepts) = 0;
   // As ADK's setWebContentsMuted: the page stays muted across navigations.
   virtual void SetMuted(bool muted) = 0;
   // As ADK's setZoomFactor: kept for the page's host in its profile.

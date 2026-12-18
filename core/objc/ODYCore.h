@@ -288,6 +288,9 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
 // made navigates it. A new page comes as the page's opened page.
 - (ODYPageNavigationPolicy)page:(ODYPage*)page
     decidePolicyForNavigationToURL:(NSURL*)url;
+// While the page intercepts navigations: asked before each request of a
+// main-frame navigation, a redirect's included. YES stops it there.
+- (BOOL)page:(ODYPage*)page shouldInterceptNavigationToURL:(NSURL*)url;
 - (void)pageDidCancelClose:(ODYPage*)page;
 // `sessionID` is -1 when Chrome kept no record of the tab.
 - (void)page:(ODYPage*)page didCloseWithSessionID:(int32_t)sessionID;
@@ -396,6 +399,7 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
                        completion:(void (^)(NSValue* _Nullable rect))completion;
 // As adding and removing an observer of ArcCore's thumbnails generator: while
 // observed, the delegate gets every thumbnail Chrome makes of the page.
+- (void)setInterceptsNavigations:(BOOL)intercepts;
 - (void)startObservingThumbnails;
 - (void)stopObservingThumbnails;
 // As ArcCore's requestThumbnail:, which does nothing unobserved.

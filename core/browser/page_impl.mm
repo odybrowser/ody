@@ -53,9 +53,12 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/clear_site_data_utils.h"
 #include "content/public/browser/frame_tree_node_id.h"
+#include "content/public/browser/frame_type.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/navigation_throttle.h"
+#include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_frame_metadata_provider.h"
@@ -155,6 +158,31 @@ RendererExit ToRendererExit(base::TerminationStatus status) {
       return RendererExit::kAbnormal;
   }
 }
+
+// As Chrome's AuthNavigationThrottle, with the app deciding what matches.
+class InterceptingNavigationThrottle : public content::NavigationThrottle {
+ public:
+  using content::NavigationThrottle::NavigationThrottle;
+
+  ThrottleCheckResult WillStartRequest() override { return Check(); }
+  ThrottleCheckResult WillRedirectRequest() override { return Check(); }
+  const char* GetNameForLogging() override {
+    return "OdyInterceptingNavigationThrottle";
+  }
+
+ private:
+  ThrottleCheckResult Check() {
+    // A prerendered page would take its request past the app.
+    if (!navigation_handle()->IsInPrimaryMainFrame()) {
+      return CANCEL_AND_IGNORE;
+    }
+    PageImpl* page =
+        PageImpl::FromWebContents(navigation_handle()->GetWebContents());
+    return page && page->InterceptNavigation(navigation_handle()->GetURL())
+               ? CANCEL_AND_IGNORE
+               : PROCEED;
+  }
+};
 
 }  // namespace
 
@@ -893,6 +921,31 @@ ThumbnailTabHelper* PageImpl::ThumbnailHelper() const {
   tabs::TabInterface* tab =
       contents ? tabs::TabInterface::MaybeGetFromContents(contents) : nullptr;
   return tab ? ThumbnailTabHelper::From(tab) : nullptr;
+}
+
+void PageImpl::SetInterceptsNavigations(bool intercepts) {
+  intercepts_navigations_ = intercepts;
+}
+
+// static
+void PageImpl::AddNavigationThrottle(
+    content::NavigationThrottleRegistry& registry) {
+  content::NavigationHandle& handle = registry.GetNavigationHandle();
+  const content::FrameType type = handle.GetNavigatingFrameType();
+  if (type != content::FrameType::kPrimaryMainFrame &&
+      type != content::FrameType::kPrerenderMainFrame) {
+    return;
+  }
+  PageImpl* page = FromWebContents(handle.GetWebContents());
+  if (page && page->intercepts_navigations_) {
+    registry.AddThrottle(
+        std::make_unique<InterceptingNavigationThrottle>(registry));
+  }
+}
+
+bool PageImpl::InterceptNavigation(const GURL& url) {
+  return intercepts_navigations_ && observer_ &&
+         observer_->OnPageInterceptNavigation(url.spec());
 }
 
 void PageImpl::StartObservingThumbnails() {

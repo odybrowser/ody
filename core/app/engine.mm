@@ -205,6 +205,12 @@ class ContentBrowserClient : public ChromeContentBrowserClient {
     return throttles;
   }
 
+  void CreateThrottlesForNavigation(
+      content::NavigationThrottleRegistry& registry) override {
+    ChromeContentBrowserClient::CreateThrottlesForNavigation(registry);
+    PageImpl::AddNavigationThrottle(registry);
+  }
+
   std::unique_ptr<content::VideoOverlayWindow>
   CreateWindowForVideoPictureInPicture(
       content::VideoPictureInPictureWindowController* controller) override {

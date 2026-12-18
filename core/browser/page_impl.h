@@ -28,6 +28,7 @@
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
 
+class GURL;
 class ThumbnailTabHelper;
 
 namespace cc {
@@ -35,6 +36,7 @@ class RenderFrameMetadata;
 }
 
 namespace content {
+class NavigationThrottleRegistry;
 class WebContents;
 }  // namespace content
 
@@ -75,6 +77,9 @@ class PageImpl : public Page,
                                     NavigationDirection direction);
   static void WillNavigateExternally(content::WebContents* web_contents,
                                      NavigationDirection direction);
+  static void AddNavigationThrottle(
+      content::NavigationThrottleRegistry& registry);
+  bool InterceptNavigation(const GURL& url);
 
   PageImpl(const PageImpl&) = delete;
   PageImpl& operator=(const PageImpl&) = delete;
@@ -169,6 +174,7 @@ class PageImpl : public Page,
   void HoveredElementRect(double x,
                           double y,
                           HoveredElementCallback callback) override;
+  void SetInterceptsNavigations(bool intercepts) override;
   void StartObservingThumbnails() override;
   void StopObservingThumbnails() override;
   void RequestThumbnail() override;
@@ -363,6 +369,7 @@ class PageImpl : public Page,
   double media_volume_ = 1;
   std::optional<media_session::MediaPosition> media_position_;
   bool observing_thumbnails_ = false;
+  bool intercepts_navigations_ = false;
   std::unique_ptr<ThumbnailImage::Subscription> thumbnail_subscription_;
   std::unique_ptr<DevToolsImpl> devtools_;
   base::WeakPtrFactory<PageImpl> weak_factory_{this};

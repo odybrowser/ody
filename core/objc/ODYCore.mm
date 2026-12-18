@@ -51,6 +51,7 @@
      activeMatchOrdinal:(int)activeMatchOrdinal;
 - (BOOL)pageCanNavigateExternally:(ody::NavigationDirection)direction;
 - (ody::NavigationPolicy)pageDecideNavigationPolicy:(const std::string&)url;
+- (BOOL)pageInterceptNavigation:(const std::string&)url;
 - (void)pageWillNavigateExternally:(ody::NavigationDirection)direction;
 - (void)pageCloseCancelled;
 - (void)setPage:(std::unique_ptr<ody::Page>)page;
@@ -344,6 +345,9 @@ class PageObserverBridge : public ody::Page::Observer {
   ody::NavigationPolicy OnPageDecideNavigationPolicy(
       const std::string& url) override {
     return [page_ pageDecideNavigationPolicy:url];
+  }
+  bool OnPageInterceptNavigation(const std::string& url) override {
+    return [page_ pageInterceptNavigation:url];
   }
   void OnPageWillNavigateExternally(
       ody::NavigationDirection direction) override {
@@ -1264,6 +1268,12 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       });
 }
 
+- (void)setInterceptsNavigations:(BOOL)intercepts {
+  if (_page) {
+    _page->SetInterceptsNavigations(intercepts);
+  }
+}
+
 - (void)startObservingThumbnails {
   if (_page) {
     _page->StartObservingThumbnails();
@@ -1530,6 +1540,12 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
                        ODYPageNavigationPolicyNewPage
              ? ody::NavigationPolicy::kNewPage
              : ody::NavigationPolicy::kNavigate;
+}
+
+- (BOOL)pageInterceptNavigation:(const std::string&)url {
+  NSURL* target = [NSURL URLWithString:ToNSString(url)];
+  return target && [self.delegate page:self
+                       shouldInterceptNavigationToURL:target];
 }
 
 - (void)pageWillNavigateExternally:(ody::NavigationDirection)direction {
