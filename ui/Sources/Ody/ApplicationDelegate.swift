@@ -1,4 +1,5 @@
 import AppKit
+import AuthenticationServices
 import DevKit
 
 @MainActor
@@ -21,6 +22,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private var askingToQuit = false
     private var isLaunching = true
     private var pendingLinks: [URL] = []
+    private var launchWaiters: [CheckedContinuation<Void, Never>] = []
+    private let webAuthenticationHandler = WebAuthenticationHandler()
+    private lazy var webAuthenticationSessionAdapter = WebAuthenticationSessionAdapter(
+        handler: webAuthenticationHandler)
     /// The windows AppKit asked back before the app was ready for them.
     private var pendingRestorations:
         [(id: UUID, animation: WindowInitialAnimation?, completion: (NSWindow?, (any Error)?) -> Void)] = []
@@ -82,6 +87,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // As Dia: the handler is set here, and a request waits for the windows before its tab opens.
+        webAuthenticationHandler.delegate = self
+        ASWebAuthenticationSessionWebBrowserSessionManager.shared.sessionHandler = webAuthenticationSessionAdapter
         Task {
             await engine.adBlocker.start()
             finishLaunching()
@@ -116,6 +124,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         let offerImport = pendingLinks.isEmpty && !store.hasSavedSidebar && ArcImport.isAvailable
         openExternalLinks(pendingLinks)
         pendingLinks.removeAll()
+        launchWaiters.forEach { $0.resume() }
+        launchWaiters.removeAll()
         store.startAutoArchive()
         store.startLittleAutoArchive()
         globalHotkey = GlobalHotkeyManager(keyBindings: store.keyBindings) { [weak self] in
@@ -643,5 +653,38 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             }
         }
         return controller.model
+    }
+}
+
+extension ApplicationDelegate: WebAuthenticationHandler.Delegate {
+    /// As Dia's `openSystemAuthenticationTab`: a tab in the front standard window, on the Space it shows, else in a
+    /// new window that closes with the sign-in. Ody's own: a route to a Space picks the Space, and where Dia falls
+    /// back to its default profile a new window opens on the last focused Space.
+    func openSystemAuthenticationTab(
+        url: URL, handleCallback: @escaping @MainActor (URL) -> Bool, onClose: @escaping @MainActor () -> Void
+    ) async -> (@MainActor () -> Void)? {
+        if isLaunching { await withCheckedContinuation { launchWaiters.append($0) } }
+        guard !Task.isCancelled, !store.quitting else { return nil }
+        let routed = store.routedSpace(forSignInAt: url)
+        let front = frontWindows.first { $0.sidebarContext == .global }
+        let window = front ?? openWindow(on: routed, empty: true)
+        guard
+            let tabID = window.openSystemAuthenticationTab(
+                url, in: routed ?? window.selectedSpaceID, handleCallback: handleCallback, onClose: onClose)
+        else {
+            if front == nil { window.window?.close() }
+            return nil
+        }
+        window.bringToFront()
+        NSApplication.shared.activate(ignoringOtherApps: true)
+        // On a later turn: a callback is answered inside the page's navigation, which must outlive the answer.
+        return { [weak self, weak window] in
+            Task {
+                guard let self else { return }
+                let holder = window.flatMap { window in self.store.windows.first { $0 === window } }
+                (holder ?? self.store.windows.first)?.endSystemAuthenticationTab(tabID)
+                if front == nil { window?.window?.close() }
+            }
+        }
     }
 }

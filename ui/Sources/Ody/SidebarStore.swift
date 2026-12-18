@@ -56,6 +56,8 @@ final class SidebarStore {
     @ObservationIgnored var outlookSignIns: [UUID: (target: any OutlookSignInTarget, request: OutlookAuthorization)] =
         [:]
     private let outlookCredentials: OutlookCredentials
+    /// The tabs open for another app's web sign-in, as Dia's content pane keeps `systemAuthenticationHandlers`.
+    @ObservationIgnored var systemAuthenticationTabs: [UUID: SystemAuthenticationTab] = [:]
 
     func outlookInbox(for mailbox: OutlookMailbox, profile: UUID) -> OutlookInbox {
         if let inbox = outlookInboxes[profile]?[mailbox] { return inbox }
@@ -124,6 +126,10 @@ final class SidebarStore {
         let profiles = state.profiles.map(\.id)
         change(&state)
         outlookSignIns = outlookSignIns.filter { state.profile(containing: $0.key)?.id == $0.value.target.profile }
+        for (tabID, signIn) in systemAuthenticationTabs where state.tree.tab(tabID) == nil {
+            systemAuthenticationTabs[tabID] = nil
+            signIn.onClose()
+        }
         state.dissolveSplitViews()
         state.resetMovedLiveFolders()
         liveFolderRefreshes.cancelRemovedFolders(in: state)
@@ -195,6 +201,14 @@ final class SidebarStore {
     func routedSpace(for url: URL?, recent: UUID) -> UUID {
         let destination = linkRouting.state.rule(for: url)?.destination ?? linkRouting.state.defaultDestination
         guard case .space(let id) = destination.target, state.space(id) != nil else { return recent }
+        return id
+    }
+
+    /// Ody's own, where Dia has no routes: another app's web sign-in follows a route to a Space, so it opens on the
+    /// profile that is signed in there. A route to Little Arc and the Default leave it where Dia opens it.
+    func routedSpace(forSignInAt url: URL) -> UUID? {
+        guard case .space(.space(let id))? = linkRouting.state.rule(for: url)?.destination, state.space(id) != nil
+        else { return nil }
         return id
     }
 

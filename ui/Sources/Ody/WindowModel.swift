@@ -275,6 +275,33 @@ final class WindowModel {
         }
     }
 
+    /// As Dia's system authentication tab: an ordinary selected tab, which answers for each navigation of its page.
+    func openSystemAuthenticationTab(
+        _ url: URL, in spaceID: UUID, handleCallback: @escaping @MainActor (URL) -> Bool,
+        onClose: @escaping @MainActor () -> Void
+    ) -> UUID? {
+        exitLibrary()
+        if spaceID != selectedSpaceID { selectSpace(spaceID) }
+        let previous = selectedTabID
+        newTab(url)
+        guard let tabID = selectedTabID, tabID != previous else { return nil }
+        store.systemAuthenticationTabs[tabID] = SystemAuthenticationTab(
+            handleCallback: handleCallback, onClose: onClose, previous: previous)
+        return tabID
+    }
+
+    /// Ody's own: the tab goes with no Archive entry, and the tab it was opened over comes back. Whether Dia
+    /// archives its tab wasn't seen.
+    func endSystemAuthenticationTab(_ tabID: UUID) {
+        let signIn = store.systemAuthenticationTabs.removeValue(forKey: tabID)
+        guard let spaceID = state.space(containing: tabID)?.id else { return }
+        let restore = selectedTabIDs[spaceID] == tabID
+        store.edit { $0.removeTab(tabID) }
+        if restore {
+            show(signIn?.previous.flatMap { state.isSelectable($0, in: spaceID) ? $0 : nil }, after: nil, in: spaceID)
+        }
+    }
+
     func openCalendar(_ url: URL, from tabID: UUID, schedule: GoogleCalendarSchedule, join: Bool = false) {
         guard let preview = calendarPreview(for: tabID), preview.schedule === schedule else { return }
         if join {
@@ -2766,6 +2793,7 @@ final class WindowModel {
             owner.calendarSignIns[tabID]?.schedule.cancelConnection()
             return owner.finishCalendarSignIn(tabID)
         }
+        if let signIn = store.systemAuthenticationTabs[tabID] { return signIn.onClose() }
         if state.isFavorite(tabID) {
             if let tab = state.tree.tab(tabID), let url = tab.url, let page = pages[tabID], !tab.isAt(page.url) {
                 page.load(url)
@@ -3003,6 +3031,8 @@ final class WindowModel {
             signIn.schedule.cancelConnection()
             finishCalendarSignIn(tabID)
         }
+        // As Dia, where a sign-in's tab closes with its window.
+        for tabID in pages.keys { store.systemAuthenticationTabs[tabID]?.onClose() }
         let global = sidebarContext == .global
         let others = global ? store.windows.filter { $0 !== self && $0.sidebarContext == .global } : []
         for tabID in Array(pages.keys) {
@@ -3337,6 +3367,11 @@ final class WindowModel {
             if tab.muteStatus == .mute { page.isMuted = true }
             owner.install(page, for: tabID)
             owner.listen(to: page)
+            if store.systemAuthenticationTabs[tabID] != nil {
+                page.navigationInterceptor = { [weak store] url in
+                    store?.systemAuthenticationTabs[tabID]?.handleCallback(url) ?? false
+                }
+            }
             if let url = owner.pendingURLs.removeValue(forKey: tabID) ?? (made?.restored == true ? nil : tab.url) {
                 page.load(url)
             }
