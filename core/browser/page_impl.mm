@@ -25,6 +25,7 @@
 #include "base/values.h"
 #include "cc/trees/render_frame_metadata.h"
 #include "chrome/browser/certificate_viewer.h"
+#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/printing/print_view_manager_common.h"
@@ -45,6 +46,8 @@
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/find_in_page/find_notification_details.h"
 #include "components/find_in_page/find_types.h"
+#include "components/media_router/browser/media_router_dialog_controller.h"
+#include "components/media_router/browser/media_router_metrics.h"
 #include "components/prefs/pref_service.h"
 #include "components/security_state/content/content_utils.h"
 #include "components/security_state/core/security_state.h"
@@ -54,6 +57,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/clear_site_data_utils.h"
 #include "content/public/browser/devtools_agent_host.h"
@@ -798,6 +802,28 @@ void PageImpl::SavePage() {
   if (web_contents()) {
     web_contents()->OnSavePage();
   }
+}
+
+// As ArcCore's isCastEnabled, which is Chrome's CanRouteMedia.
+bool PageImpl::CanCast() const {
+  content::WebContents* contents = web_contents();
+  if (!contents ||
+      !media_router::MediaRouterEnabled(contents->GetBrowserContext())) {
+    return false;
+  }
+  auto* dialogs =
+      web_modal::WebContentsModalDialogManager::FromWebContents(contents);
+  return !dialogs || !dialogs->IsDialogActive();
+}
+
+bool PageImpl::Cast() {
+  auto* controller = web_contents()
+                         ? media_router::MediaRouterDialogController::
+                               GetOrCreateForWebContents(web_contents())
+                         : nullptr;
+  return controller &&
+         controller->ShowMediaRouterDialog(
+             media_router::MediaRouterDialogActivationLocation::TOOLBAR);
 }
 
 // As ArcCore: its own checks, then the page itself printed with no selection,

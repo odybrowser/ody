@@ -375,6 +375,9 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 - (void)resetZoomAndScaleFactors;
 - (void)savePage;
 - (void)print;
+// As ArcCore's isCastEnabled and cast: Chrome's Cast dialog for the page.
+@property(nonatomic, readonly) BOOL canCast;
+- (BOOL)cast;
 - (void)stopLoading;
 - (void)activate;
 // As ArcCore's find:forward:matchCase:findMatch:, never case-sensitive.
