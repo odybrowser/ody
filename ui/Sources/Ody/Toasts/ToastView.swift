@@ -107,6 +107,10 @@ struct ToastView: View {
         case .backgroundTabCreated:
             label("New Tab Created")
                 .padding(.horizontal, 12)
+        // Arc's words, from its binary; its toast has a `list.clipboard.fill` icon, not seen.
+        case .copiedInfo:
+            label("Copied \(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody") Info!")
+                .padding(.horizontal, 12)
         case .importSucceeded:
             label("Success! We imported all of your stuff")
                 .padding(.horizontal, 13)

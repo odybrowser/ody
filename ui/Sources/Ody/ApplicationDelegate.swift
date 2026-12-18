@@ -395,7 +395,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
     func openChromiumSettings(_ page: ChromiumSettings, in profileID: UUID) { openSettings(page, in: profileID) }
     @objc func toggleToolbar(_ sender: Any?) { PageToolbar.isShown.toggle() }
-    @objc func revealData(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting([AppEngine.dataDirectory]) }
     @objc func setAutomaticAppearance(_ sender: Any?) { AppAppearance.set(nil) }
     @objc func setLightAppearance(_ sender: Any?) { AppAppearance.set(.aqua) }
     @objc func setDarkAppearance(_ sender: Any?) { AppAppearance.set(.darkAqua) }

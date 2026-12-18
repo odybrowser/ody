@@ -532,6 +532,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func clearTabs(_ sender: Any?) { model.clearTabs() }
     @objc func resetVisiblePinnedTabs(_ sender: Any?) { model.resetPinnedTabs() }
 
+    @objc func openTaskManager(_ sender: Any?) { engine.showTaskManager() }
+    @objc func revealData(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting([AppEngine.dataDirectory]) }
+    @objc func copyInfo(_ sender: Any?) { model.copyInfo(profileCount: engine.allProfiles().count) }
+
     /// As seen in Arc: the system's share menu for the page, hanging from the middle of the window's top edge.
     @objc func share(_ sender: Any?) {
         guard let url = model.frontPage?.url, let view = window?.contentView else { return }
@@ -638,6 +642,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             item.isHidden = false
             return model.littleDestinationSpace != nil && model.frontPage != nil
         }
+        if item.action == #selector(openTaskManager(_:)), !engine.supportsTaskManager { return false }
         if item.action == #selector(exit(_:)) { return canExit }
         if item.action == #selector(expandPeek(_:)) {
             // As seen in Arc: the shown Space's name, wherever Air Traffic Control sends it, and no item without a Peek.
