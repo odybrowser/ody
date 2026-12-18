@@ -26,5 +26,18 @@ that loses its `ref=` end is escaped a second time, so `%20` in it is copied
 as `%2520`.
 
 Ody's own: with no tab the item is off; Arc's stays on and offers to share the
-Space. Arc's toast also has a Share button, which Ody's doesn't yet. Copy URL as
-Markdown and as Quote are not there.
+Space. Arc's toast also has a Share button, which Ody's doesn't yet.
+
+## Copy URL as Quote
+
+Edit ▸ Copy URL as Quote ⌃⇧⌘C (`copyCurrentURLAsQuote`) is on while the page
+in front has text the user selected, and stays on after the page moves on, as
+in Arc: both read the engine's last selection. It copies one plain text: the
+selection in quotes, an empty line, and the tracker-free URL with a text
+fragment in place of its own. The fragment is built as Arc's app builds it,
+not by Chromium's generator: the whole selection up to ten words, else its
+first five and last five.
+
+Arc then swaps the clipboard for a link from its Shared Quote service and
+shows "Copied Link / With Quote". Ody has no such service, so it stops at the
+text and shows that toast with it; Arc's toast also has a Share button.

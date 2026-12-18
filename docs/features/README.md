@@ -177,7 +177,7 @@ Sources: Arc [2022][arc22], [2023][arc23].
 | Choose ninth-item versus last-item shortcut behavior † | ✅ | ☐ |
 | Copy the current URL with confirmation | ✅ | ✅ |
 | Copy current URL as Markdown | ✅ | ✅ |
-| Copy URL as Quote / share selected-text quote | ✅ | ☐ |
+| Copy URL as Quote / share selected-text quote | ✅ | [The quote and a link to it as text](copy-url/README.md#copy-url-as-quote); no Shared Quote link |
 
 Sources: Arc [2022][arc22], [2023][arc23].
 
@@ -367,7 +367,7 @@ Sources: Arc native Settings → Profiles; [2022][arc22], [2023][arc23],
 | Region capture and capture editing | ✅ | Click the developer toolbar camera or use ⇧⌘2, then drag to select a region. The Send To… menu offers Copy, Save, iMessage, editing, Retake, and Save to Library (Media). New Easel is disabled. |
 | Capture annotations | ✅ | Select and move annotations, insert an image or text, draw ellipses, rectangles, arrows, and freehand strokes, and change their color. Pinch or use the mouse wheel to zoom around the pointer, and scroll with two fingers to pan. Click outside the editor to apply. |
 | Media gallery | ✅ | Hover over Library for the four most recent downloads and saved captures, newest at the bottom. Click a capture for a framed preview with its source address. Search Media by filename or capture address, or use the context menu to copy, share, reveal, or hide a file. |
-| Capture Full Page | ✅ | ☐ |
+| Capture Full Page | ✅ | File ▸ Capture Full Page copies the whole page as a JPEG, cut at the GPU's largest texture as Arc's is. The toast's Save moves it to the profile's downloads and shows it in Finder. |
 | Capture in Portrait Mode | ✅ | Hover the Portrait button to preview the background and watermark. Click to copy, or use the preview’s context menu to save a PNG. |
 | Copy a capture's source URL † | ✅ | ☐ |
 | Easels | ✅ | ☐ |
@@ -430,7 +430,7 @@ Sources: Arc native General → Previews and Profiles settings;
 | Sidebar audio player and media controls | ✅ | ✅ |
 | Mute a tab from the browser UI | ✅ | ✅ |
 | [Play AAC, H.264 and Widevine-protected media](protected-media/README.md) | ✅ | Without Arc's Widevine host verification |
-| Cast a browser tab | ✅ | ☐ |
+| Cast a browser tab | ✅ | View ▸ Cast opens Chromium's Cast dialog for the page, by the call Arc's engine makes. Casting itself is Chromium's and unchecked. |
 | Automatically show Google Meet Picture-in-Picture † | ✅ | ☐ |
 | Open a notification's existing sender tab † | ✅ | ☐ |
 
