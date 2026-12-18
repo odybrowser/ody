@@ -46,6 +46,7 @@ final class ChromiumPage: Page, MediaSession {
     @ObservationIgnored private var hasPictureInPictureController = false
     @ObservationIgnored private var webDialogs: [ObjectIdentifier: WebDialog] = [:]
     @ObservationIgnored private var isObservingThumbnails = false
+    @ObservationIgnored private var isCasting = false
 
     var view: NSView { hostingView }
     var tabSessionID: Int32 { page?.tabSessionID ?? -1 }
@@ -105,6 +106,14 @@ final class ChromiumPage: Page, MediaSession {
     func resetZoomAndScaleFactors() { page?.resetZoomAndScaleFactors() }
     func savePage() { page?.savePage() }
     func print() { page?.print() }
+    var canCast: Bool { page?.canCast ?? false }
+    func cast() {
+        // Chromium asks for the page to be shown before it builds the dialog; answered after it, that takes key
+        // back and closes the dialog.
+        isCasting = true
+        defer { isCasting = false }
+        _ = page?.cast()
+    }
     func exitFullscreen() { page?.exitFullscreen() }
     func stopLoading() { page?.stopLoading() }
     func activate() { page?.activate() }
@@ -222,7 +231,7 @@ final class ChromiumPage: Page, MediaSession {
     }
 
     fileprivate func wantsActivation() {
-        if page != nil { continuation.yield(.wantsActivation) }
+        if page != nil, !isCasting { continuation.yield(.wantsActivation) }
     }
 
     fileprivate func openLinkInIncognitoWindow(_ url: URL) {

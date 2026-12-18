@@ -233,6 +233,8 @@ final class StubPage: Page, MediaSession {
     func pinch() { isPageScaled = true }
 
     func savePage() {}
+    let canCast = false
+    func cast() {}
 
     /// A placeholder for the engine's print preview: a sheet-sized view whose Cancel closes it, as the preview's does.
     func print() {
