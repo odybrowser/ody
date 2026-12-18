@@ -17,9 +17,9 @@ tile to drop on, Ody's own; Arc's empty grid wasn't observed.
 
 A tab becomes a Favorite by dragging its row into the grid, where it lands
 before the tile it is dropped on or at the end when dropped beside the tiles,
-as Arc inserts at the drop position, or by Tabs ▸ Favorite Tab, which appends,
-standing in for Arc's command-bar command; Arc's row menu has no such item and
-neither has Ody. Tiles move by the same drag. The tile's Remove Favorite
+as Arc inserts at the drop position, or by the command bar's Favorite Tab, which appends,
+as Arc's command-bar command does; Arc's menus have no such item and neither
+have Ody's. Tiles move by the same drag. The tile's Remove Favorite
 archives the tab under no Space with its page closed and leaves nothing
 selected, as Arc does; ⇧⌘T then brings it back as a tile in its old slot, as
 Arc's does. Tabs ▸ Unfavorite Tab, the tile's Unfavorite and a tile
