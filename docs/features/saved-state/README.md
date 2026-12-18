@@ -64,7 +64,7 @@ for the 10 days before, one a week for the month before that, one a month for
 the year before that. `windows.json` has no copies, as Arc's Restore Data offers
 only the sidebar.
 
-Help ▸ Restore Data… lists the copies newest first, each with its date and time to
+Help ▸ Restore Data lists the copies newest first, each with its date and time to
 the second and its tab and Space counts, and once one is chosen whether it can
 be read and a preview of its Spaces and tabs; Arc's rows carry only a short date
 and time, and its preview is one flat list of URLs. Restore asks for a
