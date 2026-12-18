@@ -19,6 +19,10 @@ public protocol BrowserApplication: AnyObject {
     /// As Chrome's quit: each profile's session is saved and closed with the pages it has. Call it once the quit is
     /// certain.
     func saveSessionsForQuit()
+    /// Whether the engine has a task manager to show. The name is Arc's; that the stub has none is Ody's own.
+    var supportsTaskManager: Bool { get }
+    /// As ADK's `showTaskManager`: Chrome's task manager in its own window, or that window brought forward.
+    func showTaskManager()
     /// Finishes quitting after the app answered `applicationShouldTerminate` with `.terminateLater`. As Arc's, pages
     /// with unload handlers run them and close, the engine writes what it must keep, and the app exits with its
     /// windows as they are.

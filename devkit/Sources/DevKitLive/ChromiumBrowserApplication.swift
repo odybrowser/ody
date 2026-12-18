@@ -74,6 +74,8 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     public func setRestoresLastSession(_ restores: Bool) { engine?.setRestoresLastSession(restores) }
     public func finishedRestoringWindows() { engine?.finishedRestoringWindows() }
     public func saveSessionsForQuit() { engine?.saveSessionsForQuit() }
+    public let supportsTaskManager = true
+    public func showTaskManager() { engine?.showTaskManager() }
 
     public func terminate() {
         guard let engine else { return NSApplication.shared.reply(toApplicationShouldTerminate: true) }
