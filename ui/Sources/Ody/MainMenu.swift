@@ -309,6 +309,11 @@ final class MainMenu {
             ).typeTravel(
                 "separateTabFromSplitView", icon: "scissors",
                 triggers: ["Separate from split view", "separate tab"]))
+        view.addItem(
+            item("Expand Current Split", #selector(BrowserWindowController.maximizeCurrentSplitViewPane(_:)))
+                .typeTravel(
+                    "expandSplitViewPane", icon: "arrow.up.left.and.arrow.down.right",
+                    triggers: ["Expand", "Expand Split View", "Maximize"]))
         // Hidden with their keys kept, as in Arc's menu. The numbered IDs are Ody's own: Arc builds its own.
         var panes = (1...SidebarSplitViewData.maxNumberSplit).map { position in
             let pane = item(

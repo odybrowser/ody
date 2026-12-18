@@ -437,6 +437,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     /// As seen in Arc: the same as closing the focused pane's tab.
     @objc func closeFocusedSplitViewPanel(_ sender: Any?) { model.selectedTabID.map { model.close($0) } }
     @objc func separateTabFromSplitView(_ sender: Any?) { model.selectedTabID.map(model.separateFromSplitView) }
+    @objc func maximizeCurrentSplitViewPane(_ sender: Any?) { model.expandFocusedSplitViewPane() }
     @objc func switchToSplitViewPane(_ sender: NSMenuItem) { model.switchToSplitViewPane(at: sender.tag - 1) }
     @objc func switchToNextSplitViewPane(_ sender: Any?) { model.switchToAdjacentSplitViewPane(offset: 1) }
     @objc func switchToPreviousSplitViewPane(_ sender: Any?) { model.switchToAdjacentSplitViewPane(offset: -1) }
@@ -795,7 +796,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             model.frontPage != nil
         case #selector(addSplitView(_:)): model.canAddSplitViewPane
         case #selector(closeFocusedSplitViewPanel(_:)), #selector(separateTabFromSplitView(_:)),
-            #selector(switchToNextSplitViewPane(_:)), #selector(switchToPreviousSplitViewPane(_:)):
+            #selector(switchToNextSplitViewPane(_:)), #selector(switchToPreviousSplitViewPane(_:)),
+            #selector(maximizeCurrentSplitViewPane(_:)):
             model.presentedTabIDs.count > 1
         case #selector(switchToSplitViewPane(_:)):
             model.presentedTabIDs.count > 1 && item.tag <= model.presentedTabIDs.count

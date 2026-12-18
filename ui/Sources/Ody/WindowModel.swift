@@ -204,6 +204,8 @@ final class WindowModel {
     /// Arc's `SplitViewLayoutCache` entry for the window, as seen: its own pane sizes for the split it shows, given
     /// by a resize here; another window, and this one once it has shown something else, start from the stored ones.
     private var splitViewLayout: WindowSplitViewLayout?
+    /// The length the shown split's panes share, which its view reports.
+    @ObservationIgnored var splitViewLength: CGFloat = 0
     @ObservationIgnored private var pendingURLs: [UUID: URL] = [:]
     @ObservationIgnored private var creating: [UUID: UUID] = [:]
     /// By profile: ArcCore keeps one omnibox per window.
@@ -1658,6 +1660,19 @@ final class WindowModel {
     func resizeSplitViewPanes(_ splitID: UUID, to factors: [UUID: CGFloat], ended: Bool) {
         splitViewLayout = WindowSplitViewLayout(splitID: splitID, itemWidthFactors: factors)
         if ended { store.edit { $0.updateSplitView(splitID) { $0.itemWidthFactors = factors } } }
+    }
+
+    /// As seen in Arc: the focused pane takes all the width the others' least leaves it, and a second time changes
+    /// nothing.
+    func expandFocusedSplitViewPane() {
+        guard let tabID = selectedTabID, let splitID = state.splitViewID(containing: tabID) else { return }
+        let tabIDs = state.tree[splitID]?.childIDs ?? []
+        let others = CGFloat(tabIDs.count - 1)
+        let room = splitViewLength - SplitViewContentPanes.draggerHandleWidth * others
+        guard room > SplitViewContentPanes.minimumPaneWidth * CGFloat(tabIDs.count) else { return }
+        let least = SplitViewContentPanes.minimumPaneWidth / room
+        let factors = Dictionary(uniqueKeysWithValues: tabIDs.map { ($0, $0 == tabID ? 1 - least * others : least) })
+        resizeSplitViewPanes(splitID, to: factors, ended: true)
     }
 
     /// As seen in Arc: the Space's pinned tabs that left their saved address, shown or not, load it again.
