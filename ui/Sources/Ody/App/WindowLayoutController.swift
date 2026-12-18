@@ -352,7 +352,8 @@ final class WindowLayoutController: NSViewController {
 
     var backgroundThemes: (base: WindowTheme, blend: (theme: WindowTheme, progress: CGFloat)?) {
         if let fade = spaceCreationFade { return (fade.themes.from, (fade.themes.to, fade.theme)) }
-        if libraryProgress > 0 { return (spaceTheme, nil) }
+        // A swipe from the second Space can stretch into the Library while the second Space is still selected.
+        if libraryProgress > 0, model.library != nil || !pager.isTracking { return (spaceTheme, nil) }
         return spaceThemes
     }
 
