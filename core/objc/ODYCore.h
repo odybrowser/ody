@@ -390,6 +390,8 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
               completion:(void (^)(ODYStyleSheetResult result))completion;
 // Nil while the page has nothing drawn, for example when no window shows it.
 - (void)snapshotWithCompletion:(void (^)(NSImage* _Nullable image))completion;
+// As ArcCore's captureFullPage: the whole document, nil if it can't be drawn.
+- (void)captureFullPage:(void (^)(NSImage* _Nullable image))completion;
 // As ADK's hovered element: the rect, as an NSValue, of the element under a
 // point of the page's view, both in points from the view's top left.
 - (void)hoveredElementRectAtPoint:(NSPoint)point
