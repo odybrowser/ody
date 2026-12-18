@@ -110,6 +110,9 @@ final class MainMenu {
             ).typeTravel("archiveTab", icon: "archivebox", triggers: ["Exit Tab", "Unload", "Deselect", "Close"]))
         file.addItem(.separator())
         file.addItem(
+            item("Share…", #selector(BrowserWindowController.share(_:)), id: "share")
+                .typeTravel("share", icon: "square.and.arrow.up", title: "Share URL", triggers: ["Share"]))
+        file.addItem(
             item(
                 "Capture…", #selector(BrowserWindowController.capturePage(_:)), key: "2",
                 modifiers: [.command, .shift], id: "capturePage", priority: .overrideWebView

@@ -531,6 +531,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func clearTabs(_ sender: Any?) { model.clearTabs() }
     @objc func resetVisiblePinnedTabs(_ sender: Any?) { model.resetPinnedTabs() }
 
+    /// As seen in Arc: the system's share menu for the page, hanging from the middle of the window's top edge.
+    @objc func share(_ sender: Any?) {
+        guard let url = model.frontPage?.url, let view = window?.contentView else { return }
+        let top = view.isFlipped ? view.bounds.minY : view.bounds.maxY - 1
+        NSSharingServicePicker(items: [url]).show(
+            relativeTo: NSRect(x: view.bounds.midX, y: top, width: 1, height: 1), of: view, preferredEdge: .minY)
+    }
+
     /// As seen in Arc: this window alone floats over the others, and its row is ticked.
     @objc func toggleStayOnTop(_ sender: Any?) {
         window.map { $0.level = $0.level == .floating ? .normal : .floating }
@@ -779,6 +787,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(capturePage(_:)), #selector(capturePrettyScreenshot(_:)), #selector(savePageAs(_:)),
             #selector(printPage(_:)):
             model.frontPage != nil
+        // As seen in Arc: off in an incognito window.
+        case #selector(share(_:)): model.frontPage?.url != nil && model.sidebarContext != .incognito
         case #selector(viewSource(_:)): model.frontPage?.url != nil
         case #selector(toggleDevTools(_:)), #selector(inspectElements(_:)), #selector(javaScriptConsole(_:)),
             #selector(networkInspector(_:)):
