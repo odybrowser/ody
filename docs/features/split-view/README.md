@@ -87,6 +87,9 @@ order, and each pane is an ordinary tab with its own page.
   Vertical Split View. In a stacked split they read Up, Down, Top, Bottom and
   Horizontal. A pane at an end can't move past it, and a full split takes no
   pane.
+- **Expand Current Split.** View ▸ Expand Current Split gives the focused pane
+  all the width the others' least leaves it, as in Arc. A second time changes
+  nothing.
 - **Stacked splits.** Convert turns every pane and keeps the factors. A stacked
   pane's bar shows the whole address after its scheme.
 - **Resizing.** The gap between two panes is the handle, with a 2 × 24 pt grip
