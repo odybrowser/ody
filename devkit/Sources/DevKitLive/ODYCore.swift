@@ -308,6 +308,7 @@ import AppKit
     @objc(snapshotWithCompletion:) func snapshot(completion: @escaping (NSImage?) -> Void)
     @objc(hoveredElementRectAtPoint:completion:)
     func hoveredElementRect(at point: NSPoint, completion: @escaping (NSValue?) -> Void)
+    @objc(setInterceptsNavigations:) func setInterceptsNavigations(_ intercepts: Bool)
     func startObservingThumbnails()
     func stopObservingThumbnails()
     func requestThumbnail()
@@ -441,6 +442,8 @@ import AppKit
     @objc(page:willExternallyNavigate:) func page(_ page: CorePage, willExternallyNavigate direction: Int)
     @objc(page:decidePolicyForNavigationToURL:)
     func page(_ page: CorePage, decidePolicyForNavigationTo url: URL) -> Int
+    @objc(page:shouldInterceptNavigationToURL:)
+    func page(_ page: CorePage, shouldInterceptNavigationTo url: URL) -> Bool
     @objc(pageDidCancelClose:) func pageDidCancelClose(_ page: CorePage)
     @objc(page:didCloseWithSessionID:) func page(_ page: CorePage, didCloseWithSessionID sessionID: Int32)
 }

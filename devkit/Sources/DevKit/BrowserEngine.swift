@@ -855,6 +855,9 @@ public protocol Page: AnyObject, Observable {
     /// Asked before a link the page made navigates it, as ADK's `decidePolicyForNavigationAction`. A new page comes
     /// as an `opened` event. The engine waits for the answer.
     var navigationPolicy: ((URL) -> NavigationPolicy)? { get set }
+    /// While set, asked before each request of a navigation of the page's main frame, a redirect's included: true
+    /// stops the navigation there. The engine waits for the answer, and the page must not be closed during it.
+    var navigationInterceptor: ((URL) -> Bool)? { get set }
     /// Asked when a history swipe finds nowhere to go that way in the page's own history: whether the app can go
     /// there itself, as ADK's `webContents:canExternallyNavigate:`. The engine waits for the answer.
     var canNavigateExternally: ((NavigationDirection) -> Bool)? { get set }

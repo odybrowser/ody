@@ -33,6 +33,9 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var isPageScaled = false
     private(set) var crash: PageCrash?
     @ObservationIgnored var navigationPolicy: ((URL) -> NavigationPolicy)?
+    @ObservationIgnored var navigationInterceptor: ((URL) -> Bool)? {
+        didSet { page?.setInterceptsNavigations(navigationInterceptor != nil) }
+    }
     @ObservationIgnored var canNavigateExternally: ((NavigationDirection) -> Bool)?
     let events: AsyncStream<PageEvent>
 
@@ -486,6 +489,10 @@ final class PageDelegate: NSObject, CorePageDelegate {
 
     func page(_ page: CorePage, decidePolicyForNavigationTo url: URL) -> Int {
         content?.navigationPolicy?(url) == .newPage ? 1 : 0
+    }
+
+    func page(_ page: CorePage, shouldInterceptNavigationTo url: URL) -> Bool {
+        content?.navigationInterceptor?(url) ?? false
     }
 
     func page(_ page: CorePage, willExternallyNavigate direction: Int) {

@@ -44,6 +44,7 @@ final class StubPage: Page, MediaSession {
     private(set) var zoomFactor: Float = 1
     private(set) var isPageScaled = false
     var navigationPolicy: ((URL) -> NavigationPolicy)?
+    var navigationInterceptor: ((URL) -> Bool)?
     var canNavigateExternally: ((NavigationDirection) -> Bool)?
     /// A video with sound, playing: what the engine's media session reports as active audio and video.
     var isPlayingVideo = false {
@@ -157,6 +158,7 @@ final class StubPage: Page, MediaSession {
     }
 
     func load(_ url: URL) {
+        if navigationInterceptor?(url) == true { return }
         if historyIndex + 1 <= history.count { history.removeSubrange((historyIndex + 1)...) }
         history.append(url)
         historyIndex = history.count - 1
