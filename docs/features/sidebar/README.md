@@ -21,6 +21,9 @@ saves a title and a URL. A live page writes both back; a pinned tab or a
 Favorite keeps its address and takes the title only while the page is at it.
 While the page is elsewhere a pinned row reads "/ live title", as in Arc, and
 goes back to the pinned title once the page is gone.
+Tabs ▸ Reset all tabs in this Space loads the saved address again in every
+pinned tab of the Space that left it, selected or not, as in Arc; the row is
+off while none has.
 
 A row and the window's title show the title tidied, as Arc's do, by the table
 Arc bundles for 52 sites: the host without its `www.` names the site, and its
