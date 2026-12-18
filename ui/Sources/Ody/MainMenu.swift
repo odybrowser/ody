@@ -372,6 +372,10 @@ final class MainMenu {
             item("Zoom Out", zoomOut, key: "-", id: "zoomOut").typeTravel("zoomOut", icon: "minus.magnifyingglass"))
         view.addItem(zoomAlternates[1])
         view.addItem(.separator())
+        view.addItem(
+            item("Cast", #selector(BrowserWindowController.cast(_:)), id: "cast")
+                .typeTravel("cast", icon: "rectangle.portrait.and.arrow.right.fill"))
+        view.addItem(.separator())
         let developer = submenu("Developer", in: view)
         developer.addItem(
             item(
