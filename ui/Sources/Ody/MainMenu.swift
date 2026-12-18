@@ -98,9 +98,10 @@ final class MainMenu {
             item("New Profile", #selector(BrowserWindowController.newProfile(_:)))
                 .typeTravel("newProfile", icon: "person.fill", triggers: ["Profile"]))
         file.addItem(.separator())
+        // Arc's own action: AppKit gives a `performClose:` item an alternate, Close All.
         file.addItem(
             item(
-                "Close Window", #selector(NSWindow.performClose(_:)), key: "w", modifiers: [.command, .shift],
+                "Close Window", #selector(NSWindow.closeWindow(_:)), key: "w", modifiers: [.command, .shift],
                 id: "closeWindow", priority: .overrideWebView
             ).typeTravel("closeWindow", icon: "xmark.circle", triggers: ["Exit Window"]))
         file.addItem(
@@ -656,4 +657,8 @@ final class MainMenu {
         item.keyEquivalentModifierMask = key.isEmpty ? [] : modifiers
         return item
     }
+}
+
+extension NSWindow {
+    @objc func closeWindow(_ sender: Any?) { performClose(sender) }
 }
