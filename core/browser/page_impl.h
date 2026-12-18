@@ -152,6 +152,8 @@ class PageImpl : public Page,
   void ShowCertificateDialog() override;
   void SavePage() override;
   void Print() override;
+  bool CanCast() const override;
+  bool Cast() override;
   void Stop() override;
   void Activate() override;
   void Find(const std::string& text, bool forward, bool find_match) override;

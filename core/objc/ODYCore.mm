@@ -1186,6 +1186,14 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   }
 }
 
+- (BOOL)canCast {
+  return _page && _page->CanCast();
+}
+
+- (BOOL)cast {
+  return _page && _page->Cast();
+}
+
 - (void)stopLoading {
   if (_page) {
     _page->Stop();

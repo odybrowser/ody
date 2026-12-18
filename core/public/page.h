@@ -461,6 +461,12 @@ class Page {
   // Chrome's print preview for the page, as ArcCore's print: nothing for a
   // crashed page or one outside a Browser.
   virtual void Print() = 0;
+  // As ArcCore's isCastEnabled: the media router is on for the profile and
+  // the page shows no dialog of its own.
+  virtual bool CanCast() const = 0;
+  // As ArcCore's cast: Chrome's Cast dialog for the page, in a window of its
+  // own. False when there is none to show.
+  virtual bool Cast() = 0;
   virtual void Stop() = 0;
   virtual void Activate() = 0;
   // As ArcCore's find: through Chrome's find tab helper, never case-sensitive,
