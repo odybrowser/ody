@@ -85,7 +85,7 @@ sign --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloade
 sign "$sparkle/Versions/B/Autoupdate"
 sign "$sparkle/Versions/B/Updater.app"
 sign "$sparkle"
-sign "$bundle"
+sign_app "$bundle"
 
 if [[ -n "$public_key" ]]; then
   log "writing $archive and $feed"

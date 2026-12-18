@@ -7,6 +7,23 @@ chromium_app="$chromium_src/$chromium_out/Chromium.app"
 # notarization asks for.
 sign() { codesign --force --sign - "$@"; }
 
+# sign_app <bundle>: macOS hands another app's web sign-in only to a browser whose signature names an application
+# identifier, which an ad-hoc signature has none of. The prefix stands in for a team's until Ody has one.
+sign_app() {
+  local bundle="$1" entitlements
+  entitlements="$(mktemp)"
+  cat > "$entitlements" <<ENTITLEMENTS
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>com.apple.application-identifier</key>
+  <string>ODYBROWSER.$(plutil -extract CFBundleIdentifier raw "$bundle/Contents/Info.plist")</string>
+</dict></plist>
+ENTITLEMENTS
+  sign --entitlements "$entitlements" "$bundle"
+  rm -f "$entitlements"
+}
+
 # build_app <debug|release> prints the executable's path.
 build_app() {
   # Without an explicit Darwin sysroot the linker records the deployment target as the SDK, selecting legacy AppKit controls.
@@ -36,7 +53,9 @@ assemble_live_bundle() {
   plutil -replace CFBundleName -string Ody "$plist"
   plutil -replace CFBundleDisplayName -string Ody "$plist"
   plutil -remove CFBundleIconName "$plist"
-  plutil -remove ASWebAuthenticationSessionWebBrowserSupportCapabilities "$plist"
+  # As Dia: Chromium's own declaration offers the ephemeral sessions too.
+  plutil -replace ASWebAuthenticationSessionWebBrowserSupportCapabilities.EphemeralBrowserSessionIsSupported -bool NO \
+    "$plist"
   plutil -replace LSMinimumSystemVersion -string 14.0 "$plist"
   for key in NSLocationUsageDescription NSLocationWhenInUseUsageDescription NSLocationAlwaysUsageDescription \
     NSLocationAlwaysAndWhenInUseUsageDescription; do
