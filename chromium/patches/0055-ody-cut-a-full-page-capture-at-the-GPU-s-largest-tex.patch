@@ -151,7 +151,7 @@ diff --git a/content/browser/renderer_host/browser_compositor_view_mac.mm b/cont
 index eb8e95cf2b485f2a80da4e5baa43fe8a252a0d46..766bd8d43d1f1fbd88f0590ec734e64ed50b149f 100644
 --- a/content/browser/renderer_host/browser_compositor_view_mac.mm
 +++ b/content/browser/renderer_host/browser_compositor_view_mac.mm
-@@ -140,7 +140,11 @@
+@@ -140,7 +140,11 @@ void BrowserCompositorMac::UpdateSurfaceFromNSView(
          dfh_size_dip_, cc::DeadlinePolicy::UseSpecifiedDeadline(0u));
    }
  
@@ -180,7 +180,7 @@ diff --git a/content/browser/renderer_host/render_widget_host_view_mac.mm b/cont
 index 15722f605b3b763d025de395212378d0ea9c8f00..9bc97b5fc983dcb486a1f6e1d9fd872d2943d493 100644
 --- a/content/browser/renderer_host/render_widget_host_view_mac.mm
 +++ b/content/browser/renderer_host/render_widget_host_view_mac.mm
-@@ -798,6 +798,11 @@ void SendVisibleTimeRequestToDelegatedFrameHost(
+@@ -798,6 +798,11 @@ void RenderWidgetHostViewMac::ActivatedOrEvictedFromBackForwardCache() {
    browser_compositor_->ActivatedOrEvictedFromBackForwardCache();
  }
  
