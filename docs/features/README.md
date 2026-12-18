@@ -281,7 +281,7 @@ Sources: Arc native Settings → Links and [2023 release notes][arc23].
 | Toggle Developer Mode by shortcut † | ✅ | Control-D bound to the per-site toggle |
 | Developer Mode reload menu † | ✅ | ✅ |
 | Developer Mode JSON formatter installation † | ✅ | Installs JSON Formatter from the Chrome Web Store once per regular profile |
-| Browser task manager | ✅ | ☐ |
+| Browser task manager | ✅ | ✅ |
 | End a tab process from Task Manager | ✅ | ☐ |
 | Record diagnostic performance traces | ✅ | ☐ |
 | AppleScript browser automation | ✅ | ☐ |
@@ -289,6 +289,16 @@ Sources: Arc native Settings → Links and [2023 release notes][arc23].
 The live checks cover cache-bypassing refresh, find results, zoom levels, print
 preview, the Save Page As dialog and the DevTools element picker. Later checks
 cover video fullscreen and link destinations on hover. [Page commands](https://github.com/odybrowser/ody/pull/163) · [DevTools](https://github.com/odybrowser/ody/pull/164) · [Video fullscreen](https://github.com/odybrowser/ody/pull/183) · [Link hover](https://github.com/odybrowser/ody/pull/184) · [Status text](https://github.com/odybrowser/ody/pull/222)
+
+Help ▸ Troubleshooting has Arc's rows in Arc's order: Open Task Manager,
+Reveal Ody Data and Copy Ody Info, each off while no browser window is main,
+as in Arc. Open Task Manager shows Chromium's task manager in its own window,
+by the call Arc's engine makes, and a second time brings that window forward;
+the stub engine has none. Copy Ody Info puts Arc's JSON on the clipboard as
+plain text, with the version, the Mac's model and macOS, the profile's
+extensions and the number of profiles, and shows Arc's toast. Arc's account,
+its Sentry link and its engine diagnostics are left out. End Task is
+Chromium's and unchecked.
 
 Sources: Arc [2021][arc21], [2022][arc22], [2023][arc23],
 [troubleshooting][arc-troubleshoot].
