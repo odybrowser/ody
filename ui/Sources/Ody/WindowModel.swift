@@ -3032,7 +3032,7 @@ final class WindowModel {
             finishCalendarSignIn(tabID)
         }
         // As Dia, where a sign-in's tab closes with its window.
-        for tabID in pages.keys { store.systemAuthenticationTabs[tabID]?.onClose() }
+        for tabID in Set(pages.keys).union(creating.keys) { store.systemAuthenticationTabs[tabID]?.onClose() }
         let global = sidebarContext == .global
         let others = global ? store.windows.filter { $0 !== self && $0.sidebarContext == .global } : []
         for tabID in Array(pages.keys) {
