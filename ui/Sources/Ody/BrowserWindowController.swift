@@ -529,6 +529,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
     @objc func restoreLastClosed(_ sender: Any?) { model.restoreLastClosed() }
     @objc func clearTabs(_ sender: Any?) { model.clearTabs() }
+    /// As seen in Arc: this window alone floats over the others, and its row is ticked.
+    @objc func toggleStayOnTop(_ sender: Any?) {
+        window.map { $0.level = $0.level == .floating ? .normal : .floating }
+    }
     @objc func copyCurrentURL(_ sender: Any?) { model.copyCurrentURLs() }
     @objc func copyCurrentURLAsMarkdown(_ sender: Any?) { model.copyCurrentURLs(asMarkdown: true) }
 
@@ -613,6 +617,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     /// The window's commands wait while a dialog is up, as Arc swallows them; other windows and quit stay usable.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(showLittleMoveMenu(_:)) { return model.littleDestinationSpace != nil }
+        if item.action == #selector(toggleStayOnTop(_:)) {
+            item.state = window?.level == .floating ? .on : .off
+            return true
+        }
         if item.action == #selector(expandPeek(_:)), model.isLittle {
             // As seen in Arc: the Tabs menu names the Space the button does.
             item.title = "Open in \(model.littleDestinationSpace?.name ?? "")"

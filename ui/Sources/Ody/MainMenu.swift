@@ -550,6 +550,7 @@ final class MainMenu {
         submenu("Extensions", in: menu).delegate = extensionsMenu
 
         let window = submenu("Window", in: menu)
+        window.addItem(item("Stay On Top", #selector(BrowserWindowController.toggleStayOnTop(_:))))
         window.addItem(
             item(
                 "Minimize Window", #selector(NSWindow.performMiniaturize(_:)), key: "m", id: "minimize",
