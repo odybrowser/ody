@@ -52,6 +52,10 @@ void FinishedRestoringWindows();
 // pages go, so they stay in the last session.
 void SaveSessionsForQuit();
 
+// As ArcCore's showTaskManager: Chrome's task manager in its own window, or
+// that window brought forward.
+void ShowTaskManager();
+
 // As ArcCore's production shutdown: pages with unload handlers run them, the
 // exit is marked clean and cookies and prefs are written, then `completion`
 // runs, after 10 s at the latest. No Browser closes; the process exits with

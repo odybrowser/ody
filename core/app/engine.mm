@@ -40,6 +40,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/sessions/exit_type_service.h"
 #include "chrome/browser/sessions/session_service.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
 #include "chrome/browser/ui/toasts/toast_features.h"
@@ -438,6 +439,10 @@ void FinishedRestoringWindows() {
 
 void SaveSessionsForQuit() {
   ProfileManager::ShutdownSessionServices();
+}
+
+void ShowTaskManager() {
+  chrome::OpenTaskManager(nullptr);
 }
 
 void ShutDownForQuit(std::function<void()> completion) {

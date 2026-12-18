@@ -850,6 +850,8 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (void)finishedRestoringWindows;
 // Saves and closes each profile's session on quit, as Chrome's quit does.
 - (void)saveSessionsForQuit;
+// Shows Chrome's task manager window, as ArcCore's showTaskManager.
+- (void)showTaskManager;
 // As ArcCore's shutdown: unload handlers run, what quitting must keep is
 // written, then `completion` runs.
 - (void)shutDownForQuit:(void (^)(void))completion;
