@@ -449,6 +449,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let tabID = model.selectedTabID { model.expandAncestors(of: tabID) }
         layout?.revealCurrentTab()
     }
+    /// Arc's Tabs ▸ Reveal Tab in Sidebar. Ody's own: it does what ⌃Space does, as Arc's two weren't told apart.
+    @objc func revealCurrentTabInSidebar(_ sender: Any?) { focusSidebar(sender) }
     @objc func toggleFavorite(_ sender: Any?) { model.toggleFavorite() }
 
     /// As Arc's Tabs ▸ New Folder… (`0x102bb03c0`): modal sheet with Create disabled while empty.
@@ -498,8 +500,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let space = model.space { ProfileDialogUtils.changeProfile(of: space, in: model) }
     }
 
-    @objc func deleteSpace(_ sender: Any?) {
-        if let space = model.space { SpaceDeletion.confirm(space, in: model) }
+    @objc func toggleSpaceManager(_ sender: Any?) {
+        if model.library == .spaces { model.exitLibrary() } else { model.viewLibrary(.spaces) }
     }
 
     @objc func nextSpace(_ sender: Any?) { model.selectAdjacentSpace(1) }
@@ -518,6 +520,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func toggleDownloads(_ sender: Any?) {
         if model.showingDownloads { model.exitLibrary() } else { model.viewLibrary(.downloads) }
     }
+    @objc func viewMedia(_ sender: Any?) { model.viewLibrary(.media) }
     /// Not `toggleSidebar:`, which AppKit's own responders answer first, as Arc's `toggleArcSidebar:` isn't.
     @objc func toggleSidebarMode(_ sender: Any?) {
         // Ody's own: Spaces takes over the sidebar's spot, so dismiss it to reveal the result of the toggle.
@@ -613,15 +616,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if item.action == #selector(expandPeek(_:)), model.isLittle {
             // As seen in Arc: the Tabs menu names the Space the button does.
             item.title = "Open in \(model.littleDestinationSpace?.name ?? "")"
+            item.isHidden = false
             return model.littleDestinationSpace != nil && model.frontPage != nil
         }
         if item.action == #selector(exit(_:)) { return canExit }
-        // Arc takes Archive Tab out of the menu while a download's preview shows.
         if item.action == #selector(expandPeek(_:)) {
-            // As seen in Arc: the shown Space's name, wherever Air Traffic Control sends it.
+            // As seen in Arc: the shown Space's name, wherever Air Traffic Control sends it, and no item without a Peek.
             item.title = model.peek != nil ? "Open in \(model.space?.name ?? "")" : "Expand Peek"
+            item.isHidden = model.peek == nil
             return model.peek != nil
         }
+        // Arc takes Archive Tab out of the menu while a download's preview shows.
         if item.action == #selector(closeTab(_:)) {
             item.isHidden = model.previewedDownload != nil || model.previewedMedia != nil
             if item.isHidden { return false }
@@ -656,26 +661,26 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             }
             let spaces = [
                 #selector(newSpace(_:)), #selector(renameSpace(_:)), #selector(editTheme(_:)),
-                #selector(deleteSpace(_:)), #selector(nextSpace(_:)), #selector(previousSpace(_:)),
+                #selector(toggleSpaceManager(_:)), #selector(nextSpace(_:)), #selector(previousSpace(_:)),
                 #selector(focusSpace(_:)), #selector(togglePin(_:)), #selector(toggleFavorite(_:)),
                 #selector(togglePinnedSection(_:)), #selector(newFolder(_:)),
             ]
             if spaces.contains(action) { return false }
             // As seen in Arc: a Little window has no sidebar, Library, Archive or closed pages to bring back. Its
-            // Library and Downloads items are off as Ody's own: Arc's weren't read.
+            // Library, Downloads and Media items are off as Ody's own: Arc's weren't read.
             let little = [
                 #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)), #selector(focusSidebar(_:)),
                 #selector(clearTabs(_:)), #selector(toggleSidebarMode(_:)), #selector(toggleArchive(_:)),
                 #selector(restoreLastClosed(_:)), #selector(toggleLibrary(_:)), #selector(toggleDownloads(_:)),
-                #selector(selectTab(_:)),
+                #selector(selectTab(_:)), #selector(revealCurrentTabInSidebar(_:)), #selector(viewMedia(_:)),
             ]
             if model.isLittle, little.contains(action) { return false }
             // As seen in Arc: an incognito window's menus have Extensions, Library, Downloads, Archive and Clear
-            // Today off; its Library still opens from the sidebar.
+            // Today off; its Library still opens from the sidebar. Ody's own: Media goes with the Library item.
             let incognito = [
                 #selector(addExtension(_:)), #selector(manageExtensions(_:)), #selector(toggleLibrary(_:)),
                 #selector(toggleDownloads(_:)), #selector(toggleArchive(_:)), #selector(clearArchive(_:)),
-                #selector(clearTabs(_:)),
+                #selector(clearTabs(_:)), #selector(viewMedia(_:)),
             ]
             if model.sidebarContext == .incognito, incognito.contains(action) {
                 let titles = [
@@ -737,11 +742,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             item.title = model.showingArchive ? "Hide Archive" : "View Archive…"
             return true
         }
-        if item.action == #selector(expandPeek(_:)) {
-            // As seen in Arc: the shown Space's name, wherever Air Traffic Control sends it.
-            item.title = model.peek != nil ? "Open in \(model.space?.name ?? "")" : "Expand Peek"
-            return model.peek != nil
-        }
         if item.action == #selector(closeTab(_:)) {
             let archives = model.selectedTabID.map { !model.state.keepsAddress($0) } ?? false
             item.title =
@@ -781,7 +781,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             model.presentedTabIDs.count > 1 && item.tag <= model.presentedTabIDs.count
         case #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)): !model.selectableTabs.isEmpty
         case #selector(selectTab(_:)): tabIndex(for: item) != nil
-        case #selector(deleteSpace(_:)): model.state.spaces.count > 1
+        // As seen in Arc: off while a Peek shows.
+        case #selector(revealCurrentTabInSidebar(_:)): model.selectedTabID != nil && model.peek == nil
         case #selector(restoreLastClosed(_:)): model.canRestoreLastClosed
         case #selector(clearTabs(_:)): model.canClearTabs
         // Ody's own: with no tab Arc's stays on and offers to share the Space.
