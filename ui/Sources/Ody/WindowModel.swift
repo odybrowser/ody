@@ -1660,6 +1660,15 @@ final class WindowModel {
         if ended { store.edit { $0.updateSplitView(splitID) { $0.itemWidthFactors = factors } } }
     }
 
+    /// As seen in Arc: the Space's pinned tabs that left their saved address, shown or not, load it again.
+    private var movedPinnedTabs: [SidebarTab] {
+        (space?.pinnedRootID).map(state.tree.tabs(under:))?.filter { liveLeftAddress($0) != nil } ?? []
+    }
+    var canResetPinnedTabs: Bool { !movedPinnedTabs.isEmpty }
+    func resetPinnedTabs() {
+        for tab in movedPinnedTabs { tab.url.map { livePage(for: tab.id)?.load($0) } }
+    }
+
     func selectSplitView(_ splitID: UUID) {
         if let tabID = focusedTabID(of: splitID) { select(tabID) }
     }

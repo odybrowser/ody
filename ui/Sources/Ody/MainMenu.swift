@@ -515,6 +515,11 @@ final class MainMenu {
             ).typeTravel(
                 "clearUnpinnedTabs", icon: "bubbles.and.sparkles",
                 triggers: ["Close Unpinned Tabs", "Clear Tabs", "Clear Today", "Clear Unpinned Tabs"]))
+        tabs.addItem(
+            item(
+                "Reset all tabs in this Space", #selector(BrowserWindowController.resetVisiblePinnedTabs(_:)),
+                id: "resetSpace"
+            ).typeTravel("expandPinnedTabs", icon: "arrow.backward.to.line"))
 
         let archive = submenu("Archive", in: menu)
         // The alternates are hidden with their keys kept and the same titles, as in Arc's menu.
