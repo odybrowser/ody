@@ -24,6 +24,7 @@ import AppKit
     @objc(setRestoresLastSession:) func setRestoresLastSession(_ restores: Bool)
     func finishedRestoringWindows()
     func saveSessionsForQuit()
+    func showTaskManager()
     @objc(shutDownForQuit:) func shutDownForQuit(_ completion: @escaping () -> Void)
 }
 

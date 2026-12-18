@@ -35,6 +35,8 @@ public final class StubBrowserApplication: BrowserApplication {
 
     public func setRestoresLastSession(_ restores: Bool) {}
     public func finishedRestoringWindows() {}
+    public let supportsTaskManager = false
+    public func showTaskManager() {}
     public func saveSessionsForQuit() {}
 
     public func terminate() {
