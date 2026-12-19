@@ -137,7 +137,8 @@ with its history and session storage. With it disabled, the window returns with
 its command bar open. Incognito and Little Ody windows are excluded from a normal
 relaunch. A window that returns is on its Space with its tab selected from its
 first frame, and plays Arc's shimmer once, unless it was minimized or full
-screen. [Session restoration](https://github.com/odybrowser/ody/pull/151) · [Blank and incognito windows](https://github.com/odybrowser/ody/pull/164) · [Little Ody](little-ody/README.md#saved-state) · [Window shimmer](https://github.com/odybrowser/ody/pull/216) · [First frame](https://github.com/odybrowser/ody/pull/219)
+screen. A closing window hands its pages to another window, then asks the ones
+it still holds before it closes. [Session restoration](https://github.com/odybrowser/ody/pull/151) · [Blank and incognito windows](https://github.com/odybrowser/ody/pull/164) · [Little Ody](little-ody/README.md#saved-state) · [Window shimmer](https://github.com/odybrowser/ody/pull/216) · [First frame](https://github.com/odybrowser/ody/pull/219) · [Window close](https://github.com/odybrowser/ody/pull/291)
 
 Sources: Arc [2022][arc22], [2023][arc23], [profile migration guide][arc-migration].
 
