@@ -353,6 +353,12 @@ struct PageHostView: NSViewRepresentable {
         container.fit()
     }
 
+    /// SwiftUI draws a split's panes once more on their way out with the tab that replaces them, and drops that
+    /// pane's host without it ever joining the window, so it hands the view back here.
+    static func dismantleNSView(_ container: Container, coordinator: ()) {
+        container.handBack()
+    }
+
     final class Container: NSView {
         weak var hosted: NSView?
         /// The host the view was taken from, which has it back if this one goes first: SwiftUI brings a pane that
@@ -366,8 +372,11 @@ struct PageHostView: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if window != nil { return movedToWindow() }
-            guard let hosted, hosted.superview === self, let lender, lender.window != nil, lender.hosted === hosted
-            else { return }
+            if lender?.window != nil { handBack() }
+        }
+
+        func handBack() {
+            guard let hosted, hosted.superview === self, let lender, lender.hosted === hosted else { return }
             lender.addSubview(hosted)
             lender.fit()
         }
