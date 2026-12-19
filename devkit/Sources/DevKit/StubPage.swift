@@ -149,9 +149,11 @@ final class StubPage: Page, MediaSession {
         arrivals.append(Arrival(page))
     }
 
-    static func askToLeave(windowID: UUID) async -> Bool {
-        for page in arrivals.compactMap(\.page) where page.windowID == windowID {
-            guard await page.askToLeave() else { return false }
+    static func askToLeave(windowIDs: [UUID]) async -> Bool {
+        for windowID in windowIDs {
+            for page in arrivals.compactMap(\.page) where page.windowID == windowID {
+                guard await page.askToLeave() else { return false }
+            }
         }
         return true
     }

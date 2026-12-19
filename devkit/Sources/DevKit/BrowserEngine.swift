@@ -54,11 +54,12 @@ public protocol BrowserApplication: AnyObject {
     func deleteBrowserContext(id: UUID) -> Bool
     /// Binds the app's window to the pages made for its `id`, once. Call it when the window opens.
     func attachWindow(_ window: NSWindow, id: UUID)
-    /// Drops the window's remaining pages. Call it when the window closes.
+    /// Ends the window's remaining pages. Call it when the window closes. Once its pages agreed to leave, each runs
+    /// its unload handler first.
     func closeWindow(id: UUID)
-    /// Runs each of the window's `beforeunload` handlers in the engine's tab order, as quitting does, and stops at the
-    /// first that keeps its page. Every page stays. True to leave.
-    func askToLeave(windowID: UUID) async -> Bool
+    /// Runs the windows' `beforeunload` handlers window by window, as quitting does, and stops at the first that keeps
+    /// its page. Every page stays. On true, the windows hold their pages until they close.
+    func askToLeave(windowIDs: [UUID]) async -> Bool
 }
 
 extension BrowserApplication {
@@ -944,7 +945,7 @@ public protocol Page: AnyObject, Observable {
     func requestThumbnail()
     /// Closes as the user would: unload handlers run, and `closed` or `closeCancelled` follows.
     func close()
-    /// Ends the page without unload handlers. Events end.
+    /// Ends the page without unload handlers, unless its window agreed to leave. Events end.
     func drop()
 }
 
