@@ -12,6 +12,9 @@ final class SoftwareUpdate {
     /// Arc's `willSimulateRestart`: the update came from the Developer menu, and its restart only relaunches.
     private(set) var willSimulateRestart = false
     private(set) var canCheckForUpdates = true
+    /// Arc's `updateSummaryBannerEligibilityState`, held for this launch only: a launch the banner was left
+    /// untouched in is its last. Ody's own, as Arc's rule isn't traced.
+    private(set) var showsUpdateSummary = false
     /// Ody's own key, as Arc's isn't traced. Nothing reads it until the unattended update is built.
     var autoUpdatesEnabled = UserDefaults.standard.bool(forKey: "autoUpdatesEnabled") {
         didSet { UserDefaults.standard.set(autoUpdatesEnabled, forKey: "autoUpdatesEnabled") }
@@ -25,6 +28,7 @@ final class SoftwareUpdate {
     }
 
     func setUp() {
+        showsUpdateSummary = Self.launchFollowsUpdate(hasUpdater: !client.isDisabled())
         guard !client.isDisabled() else { return }
         Task {
             for await action in client.delegate() {
@@ -55,7 +59,37 @@ final class SoftwareUpdate {
             availableUpdate = nil
             return client.downloadUpdate()
         }
-        if willSimulateRestart { relaunch() } else { Task { _ = await client.installAndQuit() } }
+        guard willSimulateRestart else {
+            Task { _ = await client.installAndQuit() }
+            return
+        }
+        UserDefaults.standard.set(true, forKey: Self.simulatedUpdateKey)
+        relaunch()
+    }
+
+    func dismissUpdateSummary() { showsUpdateSummary = false }
+
+    /// Ody's own stand-in for Arc's release notes page.
+    static let releasesURL = URL(string: "https://github.com/odybrowser/ody/releases")!
+
+    private static let lastLaunchedBuildKey = "lastLaunchedBundleVersion"
+    private static let simulatedUpdateKey = "simulatedUpdateCompleted"
+
+    /// Ody's own rule, as Arc's isn't traced: this build's number is above the one the last launch recorded. A build
+    /// from before the record leaves none, and neither does a fresh install; Sparkle's last check time, which only
+    /// a build that has run before has, tells them apart, so this runs before the updater starts. A `scripts/run.sh`
+    /// build shares the packaged one's defaults under a number of its own and stays out of the record.
+    private static func launchFollowsUpdate(hasUpdater: Bool) -> Bool {
+        let defaults = UserDefaults.standard
+        let simulated = defaults.bool(forKey: simulatedUpdateKey)
+        defaults.removeObject(forKey: simulatedUpdateKey)
+        guard hasUpdater, let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String else {
+            return simulated
+        }
+        let last = defaults.string(forKey: lastLaunchedBuildKey)
+        defaults.set(build, forKey: lastLaunchedBuildKey)
+        guard let last else { return simulated || defaults.object(forKey: "SULastCheckTime") != nil }
+        return simulated || last.compare(build, options: .numeric) == .orderedAscending
     }
 
     func checkForUpdates() { client.checkForUpdates() }
@@ -82,7 +116,11 @@ final class SoftwareUpdate {
 
     /// As Arc's `AppData+SidebarBanner` builds its newer update banner, with its words.
     var sidebarBanner: SidebarBanner.Content? {
-        guard availableUpdate != nil else { return nil }
+        guard availableUpdate != nil else {
+            return showsUpdateSummary
+                ? .updateSummary(
+                    .init(title: "Update Complete!", narrowTitle: "Updated!", actionTitle: "See What's New")) : nil
+        }
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
         return .updateAvailableV2(
             .init(

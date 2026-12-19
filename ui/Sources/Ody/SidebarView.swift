@@ -60,10 +60,12 @@ struct SidebarView: View {
                 if showsBanner {
                     Color.clear.frame(height: 0)
                         .overlay(alignment: .bottom) {
-                            SidebarBannerView(softwareUpdate: model.softwareUpdate)
-                                .padding(.horizontal, 6)
-                                .padding(.bottom, 6)
-                                .onPreferenceChange(SidebarBannerHeight.self) { bannerHeight = $0 + 6 }
+                            SidebarBannerView(softwareUpdate: model.softwareUpdate) {
+                                model.newTab(SoftwareUpdate.releasesURL)
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.bottom, 6)
+                            .onPreferenceChange(SidebarBannerHeight.self) { bannerHeight = $0 + 6 }
                         }
                 }
             }
