@@ -111,6 +111,11 @@ public protocol BrowserContext: AnyObject {
     /// The engine's history text search, newest first, as ADK's history query with a search text and a result limit.
     /// It matches words of a page's URL and title, so a host can find another site's page.
     func history(matching text: String, maxResults: Int) async -> [HistoryEntry]
+    /// The engine's most visited pages as it has them cached, in its order, as ADK's top sites from history. An
+    /// incognito context has none.
+    func mostVisitedSites() async -> [MostVisitedSite]
+    /// The engine's engagement score of each HTTP and HTTPS origin, as ADK's site engagement details.
+    func siteEngagementScores() async -> [URL: Double]
     /// An HTTPS document loaded with this profile's browser session. The response includes the final URL after redirects.
     func loadDocument(at url: URL) async -> ProfileDocument?
     /// The icon the profile's favicon service keeps for a page, nil when it has none.
@@ -270,6 +275,17 @@ public struct HistoryEntry: Sendable, Equatable {
         self.url = url
         self.title = title
         self.visitTime = visitTime
+    }
+}
+
+/// As ADK's `MostVisitedURL`.
+public struct MostVisitedSite: Sendable, Hashable {
+    public let url: URL
+    public let title: String
+
+    public init(url: URL, title: String) {
+        self.url = url
+        self.title = title
     }
 }
 
