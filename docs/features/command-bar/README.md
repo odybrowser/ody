@@ -22,8 +22,10 @@ the card isn't known; Ody doesn't.
   Space's unpinned tabs, and selects it. The sidebar's New Tab row is
   highlighted while the bar is up.
 - **⌘L** and the toolbar's URL open it with the front page's full URL selected,
-  a Peek's included, and Return loads the current tab. Over a JavaScript dialog
-  ⌘L does nothing. With no tab selected it acts as ⌘T.
+  a Peek's included, and Return loads the current tab. As seen in Arc the URL
+  isn't searched for: the rows are the empty bar's, before and after the field
+  is cleared, until something is typed. Over a JavaScript dialog ⌘L does
+  nothing. With no tab selected it acts as ⌘T.
 
 A JavaScript dialog that arrives while the bar is open is drawn over it and
 takes the keys, as Arc's bar opens behind a dialog; the bar has them back when
@@ -52,23 +54,34 @@ DevKit keeps the kinds ADK keeps: typed URL and search, history, past searches,
 search and navigation suggestions and other engines. Chromium's open-tab,
 bookmark and calculator matches are dropped; Arc never shows them.
 
-Open tabs come from Ody's sidebar instead, as Arc's sidebar gives them, only
-when the bar makes a new tab, and never the selected tab. A tab needs an
-address, its live page's or else its saved one; its title doesn't matter.
+Open tabs come from Ody's sidebar instead, as Arc's sidebar gives them, and
+never the selected tab. A tab needs an address, its live page's or else its
+saved one; its title doesn't matter.
 
-- **With text typed**, as Arc's sidebar provider: the Space's tabs and the
-  profile's Favorites whose title or whole URL holds the text. A tab and the
-  history entry of its page are one row, the tab, at the better of their two
-  places. A tab of another Space isn't offered, so its page shows as history.
-- **With nothing typed**, as Arc's null state: the profile's Favorites and the
-  tabs of all its Spaces, at most four rows and one for an address. They are
-  the only rows; Arc fills up to five with most visited sites and its
-  onboarding links, which Ody doesn't have.
+- **With text typed**, as Arc's sidebar provider, only when the bar makes a new
+  tab: the Space's tabs and the profile's Favorites whose title or whole URL
+  holds the text. A tab and the history entry of its page are one row, the
+  tab, at the better of their two places. A tab of another Space isn't
+  offered, so its page shows as history.
+- **With nothing typed**, as Arc's null state, the same list from ⌘T and ⌘L:
+  the profile's Favorites, the tabs of all its Spaces and then the profile's
+  most visited sites, at most four rows and one for an address. From ⌘L the
+  current page is the first of the four, and a tab is listed as a page, since
+  Return loads the current tab. An empty Site Search has no rows. Arc can add
+  its onboarding links, which Ody doesn't have.
+
+The most visited sites are Chromium's `TopSites` for the profile, read as
+ArcCore's `getTopSitesFromHistory:` reads them. Chromium builds that list
+shortly after launch and again at most hourly, from pages reached by typing, so
+a new site shows late, and an incognito profile has none. Its prepopulated
+Chrome Web Store entry is left out, as Arc leaves it out.
 
 Each row is one line: the icon, the title, then "— host/path" for a page,
 "Switch to Tab ➜" for a tab, or the shortcut chip on the right for a command. A
 tab of another Space names its Space there instead, and Return switches to it in
-its Space.
+its Space. As seen in Arc, ⌘L's current page row shows only its title, and the
+field shows its favicon in place of the symbol, kept over the cleared field. A
+most visited site shows the favicon Chromium stored for it.
 
 ## Commands
 
@@ -102,9 +115,17 @@ Commands join ASE2 ranking with archetype 104, `hotWords` matching,
 
 With nothing typed nothing is scored, as in Arc. Each window keeps when it
 last showed a tab and when a tab was made through it, as Arc's windows do. The
-tabs with such a date come first, latest first, by the last showing or else
-the making; then the rest, by when they were last selected in any window. A
-window stamps a tab it shows by a selection, a Space switch included, and each
+list is built in Arc's order:
+
+1. from ⌘L, the current page;
+2. the tabs with such a date, latest first, by the last showing or else the
+   making;
+3. the remaining tabs open on a most visited site's exact URL, in the sites'
+   order;
+4. the rest, by when they were last selected in any window;
+5. the most visited sites that aren't a row yet.
+
+A window stamps a tab it shows by a selection, a Space switch included, and each
 minute the one it is showing unless the window is fully hidden; the tab itself
 is stamped with it. A pinned tab that is closed loses when it was made.
 
@@ -115,7 +136,12 @@ Ody's own here, because Arc's isn't known or its sources are missing:
 - a tab moved or dropped into a window isn't dated as made there, and a tab
   never selected comes last: Ody's tabs have no creation date;
 - the dates are restored with the window and dropped when their tab is gone;
-- the arrow beside a Space's name.
+- the arrow beside a Space's name;
+- the bar asks the profile for its most visited sites, their favicons and its
+  site engagement each time it opens or changes profile, and shows what the
+  last answer held until the new one arrives: when Arc refreshes isn't known;
+- over a Peek the current page is the Peek's;
+- a Little Ody bar lists the most visited sites too.
 
 With text, the rows are ranked with Arc's own scorer, ASE2, and its
 compiled-in weights. Every row gets all of ASE2's features, each is normalised
@@ -150,9 +176,16 @@ Ody's own, because Arc's isn't known:
   showed: the typed search gets no search boost, and a navigation suggestion
   none for its bare host;
 - the place a picked row is promoted to, the top;
-- the features Ody has no source for, such as most-visited rank, site engagement
-  and global site rank, keep ASE2's defaults, which is how Arc ranks a query
-  without them.
+- `mostVisitedRank` is a navigation row's place in the profile's most visited
+  sites, counted from 0 and matched on the URL as the rows show it;
+- `siteEngagementScore` is Chromium's engagement score for the row's host, as
+  Arc keys it, the highest when a host has several origins;
+- global site rank, which Ody has no source for, keeps ASE2's default, which
+  is how Arc ranks a query without it.
+
+Both read Chromium through Core as ArcCore does: `TopSites` and
+`SiteEngagementService::GetAllDetails` for HTTP and HTTPS origins. A row
+without either keeps ASE2's defaults, 20 and 0.
 
 ASE2 can also keep the current page off the top; in Arc it stayed first, so Ody
 leaves that out. A tab's recency is when it was last selected, as Arc's.
@@ -171,7 +204,8 @@ dropped, and so are the picks of a profile that is gone.
   selection reaches its end.
 - **Arrows** move the selection and fill the field: a search with its untyped
   rest selected, a page with its URL, a tab with what was typed. Ody's own: the
-  highlight stays on its row when a later answer re-ranks the list.
+  highlight stays on its row when a later answer re-ranks the list, and a page
+  row of the empty bar fills its URL as a history row does.
 - **Return** opens the selected row once Chromium has answered what is typed.
   A tab is switched to, with no new tab and no reload. ⌘Return opens a new tab
   in the background, ⇧Return is plain Return. From ⌘L, ⌘Return doing the same
