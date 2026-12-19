@@ -317,7 +317,7 @@ import AppKit
     func activate()
     @objc(findText:forward:findMatch:) func find(_ text: String, forward: Bool, findMatch: Bool)
     func stopFinding()
-    @objc(moveToWindowWithIdentifier:) func move(toWindowIdentifier identifier: String)
+    @objc(moveToWindowWithIdentifier:) func move(toWindowIdentifier identifier: String) -> Bool
     func clonePage() -> CorePage?
     var frameIDs: [String] { get }
     @objc(insertStyleSheet:inFrame:completion:)

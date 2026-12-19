@@ -263,12 +263,14 @@ final class StubPage: Page, MediaSession {
         if let window = hostingView.window, window.isKeyWindow { window.makeFirstResponder(hostingView) }
     }
 
-    func move(toWindow windowID: UUID) {
-        guard windowID != self.windowID else { return }
+    @discardableResult
+    func move(toWindow windowID: UUID) -> Bool {
+        guard windowID != self.windowID else { return true }
         if Self.activePages[self.windowID]?.page === self { Self.activePages[self.windowID] = nil }
         closePermissionRequest()
         self.windowID = windowID
         Self.arrive(self)
+        return true
     }
 
     var frameIDs: [PageFrameID] { [] }
