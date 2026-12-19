@@ -512,6 +512,7 @@ next launch either way; the closing on a click and the trigger are Ody's own. A
 newer update's banner takes its place. A simulated update's restart shows it
 too. Checked on the stub and on the live engine with renamed copies whose build
 number was raised by hand; an update installed by Sparkle is unchecked.
+[Update Complete banner](https://github.com/odybrowser/ody/pull/289)
 
 Sources: native Arc General/Advanced settings, [updates][arc-updates],
 [2022][arc22], [2023][arc23], [2024–2026][arc24].
