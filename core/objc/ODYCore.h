@@ -865,11 +865,11 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (BOOL)deleteProfileWithIdentifier:(NSString*)identifier;
 // Binds the window once; a later call for the same identifier is ignored.
 - (void)attachWindow:(NSWindow*)window withIdentifier:(NSString*)identifier;
-// Drops the window's pages; its Browsers then close.
+// Closes the window's Browsers; pages that agreed to leave unload first.
 - (void)closeWindowWithIdentifier:(NSString*)identifier;
-// Asks each page's beforeunload handler in tab strip order; every page stays.
-- (void)askToLeaveWindowWithIdentifier:(NSString*)identifier
-                            completion:(void (^)(BOOL leave))completion;
+// Asks the windows' beforeunload handlers, window by window; every page stays.
+- (void)askToLeaveWindowsWithIdentifiers:(NSArray<NSString*>*)identifiers
+                              completion:(void (^)(BOOL leave))completion;
 // Whether a profile's first Browser restores its last session, as ArcCore's
 // feature for Arc's restore switch. Off until set.
 - (void)setRestoresLastSession:(BOOL)restores;

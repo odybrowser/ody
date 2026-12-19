@@ -114,6 +114,20 @@ NSWindow* AppWindow(const WindowBrowser* window_browser) {
   return window_browser->GetNativeWindow().GetNativeNSWindow();
 }
 
+// Out of the strip's notification, as a Views window closes. The unload
+// controller closes any tabs left, then schedules the Browser's deletion.
+void PostWindowClosing(BrowserWindowInterface* browser) {
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(
+          [](base::WeakPtr<BrowserWindowInterface> browser) {
+            if (browser) {
+              UnloadController::From(browser.get())->OnWindowClosing();
+            }
+          },
+          browser->GetWeakPtr()));
+}
+
 // As ArcCore's Window::CreateFindBar: Chrome makes its find bar when a page
 // joins a Browser whose active page is mid-find, and can't run without one, so
 // it gets one that only keeps its controller and is never shown.
@@ -279,6 +293,11 @@ void BrowserWindowImpl::Close() {
   // Called when the strip empties, when the app lets go of the window's
   // handle, or when Chrome closes the Browser itself.
   if (window_browser_->closing()) {
+    // As ArcCore's Window::Close, which asks the unload controller each time:
+    // once the controller has closed the tabs, the Browser's close completes.
+    if (browser_->GetTabStripModel()->empty()) {
+      PostWindowClosing(browser_);
+    }
     return;
   }
   if (window_browser_->StaysOpenEmpty()) {
@@ -297,20 +316,10 @@ void BrowserWindowImpl::Close() {
             browser_->GetWeakPtr()));
     return;
   }
-  // New pages for this window go to a new Browser from now on.
+  // New pages for this window go to a new Browser from now on. The app's
+  // NSWindow stays open.
   window_browser_->OnWindowClosing();
-  // Out of the strip's notification, as a Views window closes. The unload
-  // controller closes any tabs left, then schedules the Browser's deletion.
-  // The app's NSWindow stays open.
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          [](base::WeakPtr<BrowserWindowInterface> browser) {
-            if (browser) {
-              UnloadController::From(browser.get())->OnWindowClosing();
-            }
-          },
-          browser_->GetWeakPtr()));
+  PostWindowClosing(browser_);
 }
 
 void BrowserWindowImpl::Activate() {

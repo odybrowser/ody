@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/sys_string_conversions.h"
@@ -2732,11 +2733,14 @@ class BrowserObserverBridge : public ody::Browser::Observer {
   ody::CloseWindow(identifier.UTF8String ?: "");
 }
 
-- (void)askToLeaveWindowWithIdentifier:(NSString*)identifier
-                            completion:(void (^)(BOOL))completion {
+- (void)askToLeaveWindowsWithIdentifiers:(NSArray<NSString*>*)identifiers
+                              completion:(void (^)(BOOL))completion {
+  std::vector<std::string> window_ids;
+  for (NSString* identifier in identifiers) {
+    window_ids.push_back(identifier.UTF8String ?: "");
+  }
   void (^handler)(BOOL) = [completion copy];
-  ody::AskToLeaveWindow(identifier.UTF8String ?: "",
-                        [handler](bool leave) { handler(leave); });
+  ody::AskToLeaveWindows(window_ids, [handler](bool leave) { handler(leave); });
 }
 
 - (void)setRestoresLastSession:(BOOL)restores {

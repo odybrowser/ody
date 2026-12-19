@@ -1175,16 +1175,6 @@ void PageImpl::ToggleMediaSessionCamera() {
   }
 }
 
-void PageImpl::AskToLeave(std::function<void(bool leave)> callback) {
-  content::WebContents* contents = web_contents();
-  if (!contents || closing_ || leave_callback_) {
-    callback(!contents);
-    return;
-  }
-  leave_callback_ = std::move(callback);
-  contents->DispatchBeforeUnload(/*auto_cancel=*/false);
-}
-
 void PageImpl::Close() {
   content::WebContents* contents = web_contents();
   if (!contents) {
@@ -1197,15 +1187,14 @@ void PageImpl::Close() {
 }
 
 void PageImpl::Drop() {
-  if (leave_callback_) {
-    std::exchange(leave_callback_, nullptr)(true);
-  }
   content::WebContents* contents = web_contents();
   if (!contents) {
     return;
   }
   Unbind();
-  if (window_browser_) {
+  // As in ArcCore, whose tab strip owns the page: a Browser leaving with its
+  // window closes it, after its unload handler.
+  if (window_browser_ && !window_browser_->leaving()) {
     window_browser_->Remove(contents);
   }
   OpenPages().erase(this);
@@ -1487,19 +1476,6 @@ void PageImpl::EnterFullscreenModeForTab(
 void PageImpl::DidToggleFullscreenModeForTab(bool entered_fullscreen,
                                              bool will_cause_resize) {
   NotifyStateChanged();
-}
-
-// Chrome would close the page once the handler lets it go; asking keeps it.
-void PageImpl::BeforeUnloadFired(content::WebContents* tab,
-                                 bool proceed,
-                                 bool* proceed_to_fire_unload) {
-  if (!leave_callback_) {
-    ForwardingWebContentsDelegate::BeforeUnloadFired(tab, proceed,
-                                                     proceed_to_fire_unload);
-    return;
-  }
-  *proceed_to_fire_unload = false;
-  std::exchange(leave_callback_, nullptr)(proceed);
 }
 
 void PageImpl::BeforeUnloadFired(bool proceed) {

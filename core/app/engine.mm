@@ -424,9 +424,9 @@ void CloseWindow(const std::string& window_id) {
   WindowBrowser::CloseWindow(window_id);
 }
 
-void AskToLeaveWindow(const std::string& window_id,
-                      std::function<void(bool leave)> completion) {
-  WindowBrowser::AskToLeave(window_id, std::move(completion));
+void AskToLeaveWindows(const std::vector<std::string>& window_ids,
+                       std::function<void(bool leave)> completion) {
+  WindowBrowser::AskToLeave(window_ids, std::move(completion));
 }
 
 void SetRestoresLastSession(bool restores) {
