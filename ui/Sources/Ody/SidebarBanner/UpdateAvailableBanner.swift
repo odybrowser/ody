@@ -1,11 +1,45 @@
 import SwiftUI
 
-/// Arc's `UpdateAvailableBanner`: a 24 pt pill that the pointer, after 0.3 s over it, opens upward into a card with
-/// the Automatic Updates box and the button, and that closes as the pointer leaves.
+/// Arc's `UpdateAvailableBanner`: the card's rows are the Automatic Updates box and the button.
 struct UpdateAvailableBanner: View {
     let state: SidebarBanner.UpdateAvailableV2State
     let primaryAction: () -> Void
     let toggleAutoUpdateAction: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        SidebarBannerCard(
+            title: state.title, expandedHeight: state.autoUpdateFeatureEnabled ? 88 : 65,
+            identifier: "updateAvailableBanner"
+        ) {
+            if state.autoUpdateFeatureEnabled {
+                Button(action: toggleAutoUpdateAction) {
+                    HStack(spacing: 4) {
+                        Image(systemName: state.autoUpdateEnabled ? "checkmark.square.fill" : "square")
+                            .font(.system(size: 13))
+                        Text("Automatic Updates").font(.system(size: 12))
+                    }
+                    .foregroundStyle((theme.isDark ? Color.white : .black).opacity(0.6))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .frame(height: 15)
+                .padding(.top, 8)
+            }
+            PrimaryButton(title: state.primaryButtonTitle, action: primaryAction).padding(8)
+        }
+    }
+}
+
+/// What Arc's update banners share: a 24 pt pill that the pointer, after 0.3 s over it, opens upward into a card
+/// with the rows, and that closes as the pointer leaves.
+struct SidebarBannerCard<Rows: View>: View {
+    let title: String
+    var narrowTitle: String?
+    let expandedHeight: CGFloat
+    let identifier: String
+    var dismissAction: (() -> Void)?
+    @ViewBuilder let rows: Rows
     @State private var isExpanded = false
     @State private var isHovered = false
     @Environment(\.theme) private var theme
@@ -14,28 +48,14 @@ struct UpdateAvailableBanner: View {
         let ink = theme.isDark ? Color.white : .black
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let pillOpacity = (theme.isDark ? 0.1 : 0.03) * (isHovered ? 2 : 1)
-        let height: CGFloat = !isExpanded ? 24 : state.autoUpdateFeatureEnabled ? 88 : 65
+        let height: CGFloat = isExpanded ? expandedHeight : 24
         // As seen in Arc: the rows come with the card, so the button's colours start their turn at each opening, and
         // they keep their places about the card's middle while its top carries the title up.
         ZStack {
             if isExpanded {
                 VStack(spacing: 0) {
                     Rectangle().fill(ink.opacity(0.08)).frame(height: 1).padding(.top, 24)
-                    if state.autoUpdateFeatureEnabled {
-                        Button(action: toggleAutoUpdateAction) {
-                            HStack(spacing: 4) {
-                                Image(systemName: state.autoUpdateEnabled ? "checkmark.square.fill" : "square")
-                                    .font(.system(size: 13))
-                                Text("Automatic Updates").font(.system(size: 12))
-                            }
-                            .foregroundStyle(ink.opacity(0.6))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .frame(height: 15)
-                        .padding(.top, 8)
-                    }
-                    PrimaryButton(title: state.primaryButtonTitle, action: primaryAction).padding(8)
+                    rows
                 }
                 .transition(.opacity)
             }
@@ -43,19 +63,37 @@ struct UpdateAvailableBanner: View {
         .frame(maxWidth: .infinity)
         .modifier(AnimatedHeight(height: height))
         .overlay(alignment: .top) {
-            Text(state.title)
-                .font(.system(size: 12, weight: .medium))
-                .lineLimit(1)
-                .foregroundStyle(ink)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity)
-                .frame(height: 24)
-                .transaction { $0.animation = nil }
-                .background {
-                    shape.fill(ink.opacity(pillOpacity))
-                        .stroke(.black.opacity(0.08), lineWidth: 1)
-                        .opacity(isExpanded ? 0 : 1)
+            ViewThatFits(in: .horizontal) {
+                Text(title)
+                if let narrowTitle { Text(narrowTitle) }
+                Text(narrowTitle ?? title).frame(minWidth: 0)
+            }
+            .font(.system(size: 12, weight: .medium))
+            .lineLimit(1)
+            .foregroundStyle(ink)
+            .padding(.horizontal, dismissAction == nil ? 8 : 22)
+            .frame(maxWidth: .infinity)
+            .frame(height: 24)
+            .transaction { $0.animation = nil }
+            .overlay(alignment: .trailing) {
+                // Ody's own: the pill shows it too once the pointer is over it. Arc's was seen on the card only.
+                if let dismissAction, isHovered || isExpanded {
+                    Button(action: dismissAction) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(ink.opacity(0.6))
+                            .frame(width: 22, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Dismiss")
                 }
+            }
+            .background {
+                shape.fill(ink.opacity(pillOpacity))
+                    .stroke(.black.opacity(0.08), lineWidth: 1)
+                    .opacity(isExpanded ? 0 : 1)
+            }
         }
         .clipShape(shape)
         .background { BannerBackgroundContainer(isExpanded: isExpanded) }
@@ -74,7 +112,7 @@ struct UpdateAvailableBanner: View {
             withAnimation(.spring(response: 0.35, dampingFraction: 0.7)) { isExpanded = true }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("updateAvailableBanner")
+        .accessibilityIdentifier(identifier)
     }
 }
 
