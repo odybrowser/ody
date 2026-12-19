@@ -28,6 +28,7 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -64,26 +65,79 @@ std::vector<base::WeakPtr<WindowBrowser>> OpenWindowBrowsers(
   return result;
 }
 
-void AskPagesToLeave(std::vector<base::WeakPtr<PageImpl>> pages,
-                     size_t index,
-                     std::function<void(bool leave)> completion) {
-  while (index < pages.size() && !pages[index]) {
-    ++index;
+// One Browser at a time, so one "Leave site?" shows at a time: Ody's own, as
+// Arc's order across Browsers wasn't traced. Owns itself until it answers.
+class LeaveAsk {
+ public:
+  static void Start(std::vector<base::WeakPtr<WindowBrowser>> browsers,
+                    std::function<void(bool leave)> completion) {
+    (new LeaveAsk(std::move(browsers), std::move(completion)))->Next();
   }
-  if (index == pages.size()) {
-    completion(true);
-    return;
+
+ private:
+  LeaveAsk(std::vector<base::WeakPtr<WindowBrowser>> browsers,
+           std::function<void(bool leave)> completion)
+      : browsers_(std::move(browsers)), completion_(std::move(completion)) {}
+
+  void Next() {
+    while (next_ < browsers_.size()) {
+      WindowBrowser* window_browser = browsers_[next_++].get();
+      if (!window_browser || window_browser->closing()) {
+        continue;
+      }
+      // The controller can answer before it returns, and again with false
+      // when it is reset.
+      base::RepeatingCallback<void(bool)> answered = base::BindRepeating(
+          [](base::WeakPtr<LeaveAsk> ask, size_t index, bool leave) {
+            base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+                FROM_HERE,
+                base::BindOnce(&LeaveAsk::Answered, ask, index, leave));
+          },
+          weak_factory_.GetWeakPtr(), next_ - 1);
+      if (UnloadController::From(window_browser->browser())
+              ->RunBeforeUnloadForShutdown(/*skip_beforeunload=*/false,
+                                           answered)) {
+        return;
+      }
+      window_browser->set_leaving(true);
+    }
+    Finish(true);
   }
-  PageImpl* page = pages[index].get();
-  page->AskToLeave([pages = std::move(pages), index,
-                    completion = std::move(completion)](bool leave) mutable {
-    if (!leave) {
-      completion(false);
+
+  void Answered(size_t index, bool leave) {
+    if (index + 1 != next_) {
       return;
     }
-    AskPagesToLeave(std::move(pages), index + 1, std::move(completion));
-  });
-}
+    if (!leave) {
+      Finish(false);
+      return;
+    }
+    if (browsers_[index]) {
+      browsers_[index]->set_leaving(true);
+    }
+    Next();
+  }
+
+  void Finish(bool leave) {
+    if (!leave) {
+      for (base::WeakPtr<WindowBrowser>& window_browser : browsers_) {
+        if (window_browser && window_browser->leaving()) {
+          window_browser->set_leaving(false);
+          UnloadController::From(window_browser->browser())
+              ->ResetBeforeUnloadForShutdown();
+        }
+      }
+    }
+    std::function<void(bool leave)> completion = std::move(completion_);
+    delete this;
+    completion(leave);
+  }
+
+  std::vector<base::WeakPtr<WindowBrowser>> browsers_;
+  std::function<void(bool leave)> completion_;
+  size_t next_ = 0;
+  base::WeakPtrFactory<LeaveAsk> weak_factory_{this};
+};
 
 // As UnloadController's kRunningUnload: the next page is closed once the last
 // one is gone. Owns itself until the list ends.
@@ -217,25 +271,25 @@ void WindowBrowser::CloseWindow(const std::string& window_id) {
   [AttachedWindows() removeObjectForKey:base::SysUTF8ToNSString(window_id)];
   for (base::WeakPtr<WindowBrowser>& window_browser :
        OpenWindowBrowsers(&window_id)) {
-    RemoveAllTabs(window_browser);
+    if (window_browser && window_browser->leaving_) {
+      window_browser->close_requested_ = true;
+      BrowserWindow::FromBrowser(window_browser->browser_)->Close();
+    } else {
+      RemoveAllTabs(window_browser);
+    }
   }
 }
 
 // static
-void WindowBrowser::AskToLeave(const std::string& window_id,
+void WindowBrowser::AskToLeave(const std::vector<std::string>& window_ids,
                                std::function<void(bool leave)> completion) {
-  std::vector<base::WeakPtr<PageImpl>> pages;
-  for (base::WeakPtr<WindowBrowser>& window_browser :
-       OpenWindowBrowsers(&window_id)) {
-    TabStripModel* model = window_browser->browser()->GetTabStripModel();
-    for (int index = 0; index < model->count(); ++index) {
-      if (PageImpl* page =
-              PageImpl::FromWebContents(model->GetWebContentsAt(index))) {
-        pages.push_back(page->GetWeakPtr());
-      }
-    }
+  std::vector<base::WeakPtr<WindowBrowser>> browsers;
+  for (const std::string& window_id : window_ids) {
+    std::vector<base::WeakPtr<WindowBrowser>> window =
+        OpenWindowBrowsers(&window_id);
+    browsers.insert(browsers.end(), window.begin(), window.end());
   }
-  AskPagesToLeave(std::move(pages), 0, std::move(completion));
+  LeaveAsk::Start(std::move(browsers), std::move(completion));
 }
 
 // static

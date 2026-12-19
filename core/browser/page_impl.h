@@ -1,7 +1,6 @@
 #ifndef ODY_BROWSER_PAGE_IMPL_H_
 #define ODY_BROWSER_PAGE_IMPL_H_
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -107,9 +106,6 @@ class PageImpl : public Page,
   // watches the page to show it.
   bool NotifyWebDialog(const WebDialog& dialog, void* ns_view);
   void NotifyWebDialogClosed(const WebDialog& dialog);
-  // Runs the beforeunload handler as quitting does and keeps the page either
-  // way. A handler-less page answers at once.
-  void AskToLeave(std::function<void(bool leave)> callback);
   base::WeakPtr<PageImpl> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 
   // Page:
@@ -214,14 +210,12 @@ class PageImpl : public Page,
   void LoadingStateChanged(content::WebContents* source,
                            bool should_show_loading_ui) override;
   void CloseContents(content::WebContents* source) override;
+  using ForwardingWebContentsDelegate::BeforeUnloadFired;
   bool CanEnterFullscreenModeForTab(
       content::RenderFrameHost* requesting_frame) override;
   void EnterFullscreenModeForTab(
       content::RenderFrameHost* requesting_frame,
       const blink::mojom::FullscreenOptions& options) override;
-  void BeforeUnloadFired(content::WebContents* tab,
-                         bool proceed,
-                         bool* proceed_to_fire_unload) override;
 
   // content::WebContentsObserver:
   void BeforeUnloadFired(bool proceed) override;
@@ -335,7 +329,6 @@ class PageImpl : public Page,
   base::WeakPtr<WindowBrowser> window_browser_;
   raw_ptr<Page::Observer> observer_;
   bool closing_ = false;
-  std::function<void(bool leave)> leave_callback_;
   int dialogs_shown_ = 0;
   bool suppress_dialogs_ = false;
   double load_progress_ = 0;

@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "ody/public/page.h"
 #include "ody/public/profiles.h"
@@ -33,13 +34,14 @@ void CreatePage(
 
 // Binds the app's NSWindow to `window_id` once; a later call is ignored.
 void AttachWindow(const std::string& window_id, void* ns_window);
-// Drops every page of `window_id`'s Browsers, which then close.
+// Closes `window_id`'s Browsers. Once they agreed to leave, each page runs its
+// unload handler first; otherwise the pages are dropped.
 void CloseWindow(const std::string& window_id);
-// Runs the beforeunload handler of each page of `window_id`'s Browsers in tab
-// strip order, as Chrome's shutdown does, and stops at the first that keeps its
-// page. Every page stays.
-void AskToLeaveWindow(const std::string& window_id,
-                      std::function<void(bool leave)> completion);
+// Runs the beforeunload handlers of the windows' pages, window by window, as
+// Chrome's shutdown does, and stops at the first that keeps its page. Every
+// page stays. On true, the windows hold their pages until they close.
+void AskToLeaveWindows(const std::vector<std::string>& window_ids,
+                       std::function<void(bool leave)> completion);
 
 // As ADK's engine feature for Arc's restore switch: whether a profile's first
 // Browser restores its last session. Off until set.

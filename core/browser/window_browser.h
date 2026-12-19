@@ -39,8 +39,14 @@ class WindowBrowser : public TabStripModelObserver {
                                     BrowserType type);
   static WindowBrowser* Find(const std::string& window_id, Profile* profile);
   static void AttachWindow(const std::string& window_id, void* ns_window);
+  // As ArcCore's Window::Close: a Browser that agreed to leave goes through
+  // Chrome's unload controller; any other drops its pages.
   static void CloseWindow(const std::string& window_id);
-  static void AskToLeave(const std::string& window_id,
+  // As ArcCore's tryToCloseSkipBeforeUnloadHandlers, Chrome's batched
+  // shutdown on each Browser of the windows. Once all agree, they hold their
+  // pages for their windows' close; a page that stays resets those that agreed,
+  // as Chrome's BrowserCloseManager does.
+  static void AskToLeave(const std::vector<std::string>& window_ids,
                          std::function<void(bool leave)> completion);
   static void CloseAll();
   // As ArcCore's quit: every page with a beforeunload or unload handler runs
@@ -74,6 +80,8 @@ class WindowBrowser : public TabStripModelObserver {
   void Remove(content::WebContents* contents);
   void OnWindowClosing();
   bool closing() const { return closing_; }
+  bool leaving() const { return leaving_; }
+  void set_leaving(bool leaving) { leaving_ = leaving; }
   // As ArcCore's Browser, which stays with no tabs until its window goes:
   // while the app holds the window's handle, an emptied strip doesn't close
   // it.
@@ -105,6 +113,7 @@ class WindowBrowser : public TabStripModelObserver {
   std::string window_id_;
   std::vector<base::WeakPtr<content::WebContents>> parked_;
   bool closing_ = false;
+  bool leaving_ = false;
   bool close_requested_ = false;
   bool activating_ = false;
   base::WeakPtrFactory<WindowBrowser> weak_factory_{this};
