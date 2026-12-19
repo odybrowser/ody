@@ -142,9 +142,9 @@ Space wherever the route goes, as Arc's does. ✕, a click on
 the backdrop and ⌘W close the page as the user would, so a `beforeunload`
 handler can keep the Peek with "Leave site?" over it, as Arc does, and archive
 it under the tab's Space once it is gone, as do archiving the opener, closing
-the last window and quitting; a page that closes itself leaves no entry. When
-another window takes the tab's page, on selection or because its window closed,
-the Peek goes with it, as Arc's does. A tab has
+a window that still holds it and quitting; a page that closes itself leaves no
+entry. When another window takes the tab's page, on selection or because its
+window is closing, the Peek goes with it, as Arc's does. A tab has
 one Peek: a new request while one is up closes the current one as ✕ would and
 archives it at once, Ody's own choice. ⇧⌘T in the window that closed a Peek
 selects its tab and brings the Peek back over it with its history, removing

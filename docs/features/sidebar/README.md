@@ -54,17 +54,31 @@ frame frozen and dimmed to 0.57 over the window background with an empty toolbar
 strip. The page also moves to a window that shows its tab when the holding
 window selects another tab, when the showing window becomes key, and when the
 holding window closes. Pages of Spaces not shown stay alive with their views
-detached, so the engine sees them as hidden. A closing window that isn't the
-last hands every page it holds, shown or hidden and with its Peek, to another
-window, preferring one that shows its tab, with no prompt, as Arc does. ⌘Q and
-Quit first show Arc's "Quit Ody?" with Quit, Cancel and "Quit, and don't ask
-again", which turns the warning off; Settings ▸ General ▸ "Warn before quitting"
-turns it back on. It is on by default, LIKELY as in Arc, and a quit from the
-Dock or at logout doesn't ask. Then the last window and quit ask each page's
+detached, so the engine sees them as hidden.
+
+A closing window first hands every page it holds, shown or hidden and with its
+Peek, to another window, as Arc's `tryToEjectWindowContentsForClosing` does:
+to the window showing its tab that the page left last, as Arc takes its newest
+placeholder, else to the first other window, an order that is Ody's own. Then
+it asks the `beforeunload` handler of each page it still holds without closing
+it, as Arc's `beginClose` does for a window of any kind, however many are open:
+the pages of the last window, those of a Blank, Incognito or Little Ody window,
+which hands none over, and a page the engine didn't move. A page that asks
+comes forward with "Leave site?". A Cancel keeps the window, and the pages that
+went stay where they went, as in Arc. While it asks, the window takes no page
+back, even when a hidden page it comes forward for shares a split with one that
+went, which is Ody's own. Then the pages left are dropped and the records stay.
+A window closed without being asked hands its pages over the same way and drops
+the rest.
+
+⌘Q and Quit first show Arc's "Quit Ody?" with Quit, Cancel and "Quit, and don't
+ask again", which turns the warning off; Settings ▸ General ▸ "Warn before
+quitting" turns it back on. It is on by default, LIKELY as in Arc, and a quit
+from the Dock or at logout doesn't ask. Then quit asks each page's
 `beforeunload` handler without closing it, window by window in the order each
 window got its pages, as Chrome's shutdown pass in Arc does; a page that asks
-comes forward with "Leave site?", and a Cancel ends the pass and keeps the
-window or the app running. Then the pages are dropped and the records stay.
+comes forward with "Leave site?", and a Cancel ends the pass and keeps the app
+running. Then the pages are dropped and the records stay.
 
 Close Tab ⌘W reads "Archive Tab" on an unpinned tab, as in Arc: the page,
 wherever it lives, closes as the user would, and once it reports closed the
