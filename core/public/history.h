@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+#include "ody/public/profiles.h"
+
 // A profile's history and stored favicons, as ADK reaches them through
 // ArcCore's history service and favicon provider. No Chromium headers here.
 
@@ -34,6 +36,31 @@ void QueryHistory(
 void GetFaviconForPage(const std::string& profile_id,
                        const std::string& page_url,
                        std::function<void(void* ns_image)> completion);
+
+struct MostVisitedSite {
+  std::string url;
+  std::string title;
+};
+
+// The context's TopSites list as Chromium has it cached, in its order, as
+// ArcCore's getTopSitesFromHistory: reads it. Empty without the service, which
+// an incognito context doesn't have.
+void GetMostVisitedSites(
+    const std::string& profile_id,
+    BrowserContextType type,
+    std::function<void(std::vector<MostVisitedSite> sites)> completion);
+
+struct SiteEngagement {
+  std::string origin;
+  double score;
+};
+
+// SiteEngagementService's total score of each HTTP and HTTPS origin, as
+// ArcCore's getAllSiteEngagementDetails.
+void GetSiteEngagementScores(
+    const std::string& profile_id,
+    BrowserContextType type,
+    std::function<void(std::vector<SiteEngagement> scores)> completion);
 
 }  // namespace ody
 

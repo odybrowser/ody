@@ -9,14 +9,19 @@
 #include "base/no_destructor.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/cancelable_task_tracker.h"
+#include "chrome/browser/engagement/site_engagement_service_factory.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
+#include "chrome/browser/history/top_sites_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/favicon_base/favicon_types.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
+#include "components/history/core/browser/top_sites.h"
 #include "components/keyed_service/core/service_access_type.h"
+#include "components/site_engagement/content/site_engagement_service.h"
+#include "components/site_engagement/core/mojom/site_engagement_details.mojom.h"
 #include "ody/browser/profile_services.h"
 #include "ody/public/history.h"
 #include "ui/gfx/image/image.h"
@@ -104,6 +109,61 @@ void GetFaviconForPage(const std::string& profile_id,
                 &Tracker());
           },
           GURL(page_url), std::move(completion)));
+}
+
+void GetMostVisitedSites(
+    const std::string& profile_id,
+    BrowserContextType type,
+    std::function<void(std::vector<MostVisitedSite>)> completion) {
+  LoadBrowserContext(
+      profile_id, type,
+      base::BindOnce(
+          [](std::function<void(std::vector<MostVisitedSite>)> completion,
+             Profile* context) {
+            scoped_refptr<history::TopSites> top_sites =
+                context ? TopSitesFactory::GetForProfile(context) : nullptr;
+            if (!top_sites) {
+              completion({});
+              return;
+            }
+            top_sites->GetMostVisitedURLs(base::BindOnce(
+                [](std::function<void(std::vector<MostVisitedSite>)> completion,
+                   const history::MostVisitedURLList& urls) {
+                  std::vector<MostVisitedSite> sites;
+                  for (const history::MostVisitedURL& url : urls) {
+                    sites.push_back(
+                        {url.url.spec(), base::UTF16ToUTF8(url.title)});
+                  }
+                  completion(std::move(sites));
+                },
+                std::move(completion)));
+          },
+          std::move(completion)));
+}
+
+void GetSiteEngagementScores(
+    const std::string& profile_id,
+    BrowserContextType type,
+    std::function<void(std::vector<SiteEngagement>)> completion) {
+  LoadBrowserContext(
+      profile_id, type,
+      base::BindOnce(
+          [](std::function<void(std::vector<SiteEngagement>)> completion,
+             Profile* context) {
+            std::vector<SiteEngagement> scores;
+            if (site_engagement::SiteEngagementService* service =
+                    context ? site_engagement::SiteEngagementServiceFactory::
+                                  GetForProfile(context)
+                            : nullptr) {
+              for (const site_engagement::mojom::SiteEngagementDetails& detail :
+                   service->GetAllDetails(
+                       site_engagement::SiteEngagementService::URLSets::HTTP)) {
+                scores.push_back({detail.origin.spec(), detail.total_score});
+              }
+            }
+            completion(std::move(scores));
+          },
+          std::move(completion)));
 }
 
 }  // namespace ody

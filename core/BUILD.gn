@@ -143,6 +143,8 @@ source_set("ody") {
     "//components/security_state/content",
     "//components/security_state/core",
     "//components/sessions",
+    "//components/site_engagement/content",
+    "//components/site_engagement/core/mojom:mojo_bindings",
     "//components/subresource_filter/core/common",
     "//components/subresource_filter/tools/ruleset_converter:support",
     "//components/url_formatter",

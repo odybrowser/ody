@@ -557,6 +557,21 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+// One of Chromium's most visited pages, as ArcCore's ArcMostVisitedURL.
+@interface ODYMostVisitedURL : NSObject
+@property(nonatomic, readonly) NSString* url;
+@property(nonatomic, readonly) NSString* title;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
+// An origin's total score, as ArcCore's bridge of Chromium's engagement
+// details.
+@interface ODYSiteEngagementDetails : NSObject
+@property(nonatomic, readonly) NSString* origin;
+@property(nonatomic, readonly) double score;
+- (instancetype)init NS_UNAVAILABLE;
+@end
+
 // One of Chromium's search engines, as ArcCore's ArcSearchEngine.
 @interface ODYSearchEngine : NSObject
 @property(nonatomic, readonly) NSString* name;
@@ -791,6 +806,14 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 // The 16 pt icon the favicon service keeps for a page, nil when it has none.
 - (void)faviconForPageURL:(NSString*)url
                completion:(void (^)(NSImage* _Nullable image))completion;
+// Chromium's TopSites list as it has it cached, in its order, as ArcCore's
+// call of the same name. Empty for an incognito profile.
+- (void)getTopSitesFromHistory:
+    (void (^)(NSArray<ODYMostVisitedURL*>* sites))completion;
+// Chromium's engagement score of each HTTP and HTTPS origin, as ArcCore's
+// getAllSiteEngagementDetails.
+- (void)getAllSiteEngagementDetails:
+    (void (^)(NSArray<ODYSiteEngagementDetails*>* details))completion;
 // Loads the profile if needed. ArcCore keeps one per window.
 - (ODYAutocomplete*)makeAutocomplete;
 // Loads the profile if needed and reports to `delegate`, held weakly, until
