@@ -602,7 +602,8 @@ final class StubPage: Page, MediaSession {
             Self.leaveDialogs.append { [weak self] in
                 guard let self else { return Self.showNextLeaveDialog(after: true) }
                 pendingDialog = dialog
-                if hostingView.window == nil { continuation?.yield(.wantsActivation) } else { showPendingDialog() }
+                continuation?.yield(.wantsActivation)
+                showPendingDialog()
             }
             return Self.showNextLeaveDialog(after: false)
         }
