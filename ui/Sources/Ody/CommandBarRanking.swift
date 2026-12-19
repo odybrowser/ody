@@ -1,10 +1,29 @@
+import AppKit
 import DevKit
-import Foundation
 
 /// Arc's ASE2 ranking with its compiled-in constants (Arc 1.172.2): every row gets all of ASE2's features, each is
 /// z-normalised over the query's rows, categories are weighted means, and boosts join the final weighted mean.
 /// Features Ody has no source for keep ASE2's defaults, which normalise to 0, as in an Arc query without such rows.
 enum CommandBarRanking {
+    /// A row of the empty bar that opens an address: ⌘L's current page and tabs, and a most visited site.
+    struct Page: Equatable {
+        let url: URL
+        let title: String
+        /// The tab whose favicon the row shows; a most visited site shows its profile's stored one.
+        var tab: SidebarTab?
+        /// ⌘L's first row, its title alone as seen in Arc.
+        var isCurrent = false
+    }
+
+    /// As Arc's `SearchClientManager.ProfileSpecificState`: what the bar reads of the profile's Chromium services.
+    struct ProfileState: Equatable {
+        var mostVisitedSites: [MostVisitedSite] = []
+        /// By host, as Arc keys them. Ody's own: the highest score of a host's origins, as Arc's rule for them
+        /// isn't known.
+        var siteEngagementScores: [String: Double] = [:]
+        var favicons: [URL: NSImage] = [:]
+    }
+
     struct Tab: Equatable {
         let tab: SidebarTab
         /// As Arc's `urlForTab`: the live page's, else the saved one.
@@ -115,7 +134,7 @@ enum CommandBarRanking {
     private static func archetype(_ row: CommandBar.Row) -> Double {
         switch row.source {
         case .command: 104
-        case .tab: 101
+        case .tab, .page: 101
         case .match(let match):
             switch match.kind {
             case .searchWhatYouTyped, .historyURL, .historyTitle, .urlWhatYouTyped: 100
@@ -138,9 +157,9 @@ enum CommandBarRanking {
 
     static func rank(
         query: String, matches: [AutocompleteMatch], additionalMatches: [AutocompleteMatch], tabs: [Tab],
-        commands: [CommandAction] = [], commandUsage: [String: CommandUsage] = [:], lastPick: Pick?, now: Date
+        commands: [CommandAction] = [], commandUsage: [String: CommandUsage] = [:],
+        profile: ProfileState = ProfileState(), lastPick: Pick?, now: Date
     ) -> [CommandBar.Row] {
-        guard !query.isEmpty else { return recent(tabs) }
         let lowered = query.lowercased()
         let queryTokens = lowered.components(separatedBy: " ").filter { !$0.isEmpty }
         var candidates: [Candidate] = []
@@ -221,22 +240,57 @@ enum CommandBarRanking {
             }
             candidates[index].boosts = boosts(for: candidates[index], query: lowered, commandUsage: commandUsage)
         }
+        // As ASE2 reads the profile's most visited sites and engagement scores. Ody's own, as Arc's wasn't decoded:
+        // only a tab or a page is given them, a site is found by its readable URL, and its rank counts from 0.
+        let visitedRanks = Dictionary(
+            profile.mostVisitedSites.enumerated().map { (readable($1.url).lowercased(), Double($0)) },
+            uniquingKeysWith: min)
+        for index in candidates.indices where candidates[index].row.isNavigation {
+            guard let url = candidates[index].row.url else { continue }
+            candidates[index].values[.mostVisitedRank] = visitedRanks[readable(url).lowercased()]
+            candidates[index].values[.siteEngagementScore] = url.host().flatMap { profile.siteEngagementScores[$0] }
+        }
         score(&candidates)
         var rows = dedup(candidates).sorted { $0.score > $1.score }
         applyPostSortRules(&rows, query: query, lastPick: lastPick, now: now)
         return rows.prefix(maxSuggestions).map(\.row)
     }
 
-    /// As Arc's null state, which ASE2 never scores: the tabs the window has shown or made, latest first, then the
-    /// rest by their own last view, one row for an address. Arc then adds most visited sites and its onboarding
-    /// links, which Ody doesn't have; a tab never viewed has a creation date in Arc, and comes last here as Ody's own.
-    private static func recent(_ tabs: [Tab]) -> [CommandBar.Row] {
-        let shown = tabs.filter { $0.activeAt != nil }.sorted { $0.activeAt! > $1.activeAt! }
-        let rest = tabs.filter { $0.activeAt == nil }
-            .sorted { $0.tab.viewedAt ?? .distantPast > $1.tab.viewedAt ?? .distantPast }
+    /// As Arc's null state, which ASE2 never scores, in its builder's order: ⌘L's current page; the tabs the window
+    /// has shown or made, latest first; the open tabs of the most visited sites, in the sites' order; the other tabs
+    /// by their own last view; then the most visited sites that aren't rows yet, without the Web Store. One row for
+    /// an address and four in all. Arc fills up to five with its onboarding links, which Ody leaves out; a tab never
+    /// viewed has a creation date in Arc, and comes last here as Ody's own.
+    static func empty(
+        current: Page?, tabs: [Tab], mostVisitedSites: [MostVisitedSite], switchesToTabs: Bool
+    ) -> [CommandBar.Row] {
+        var rows: [CommandBar.Row] = []
         var addresses: Set<String> = []
-        let rows = (shown + rest).map { CommandBar.Row(source: .tab($0)) }.filter { addresses.insert($0.id).inserted }
-        return Array(rows.prefix(maxEmptySuggestions))
+        var remaining = tabs
+        func add(_ source: CommandBar.Row.Source, at url: URL) {
+            guard rows.count < maxEmptySuggestions, addresses.insert(readable(url).lowercased()).inserted else {
+                return
+            }
+            rows.append(CommandBar.Row(source: source))
+        }
+        // As seen in Arc: from ⌘L a tab is a page to load, "Title — address" with no Switch to Tab.
+        func add(_ tab: Tab) {
+            remaining.removeAll { $0.tab.id == tab.tab.id }
+            add(switchesToTabs ? .tab(tab) : .page(Page(url: tab.url, title: tab.title, tab: tab.tab)), at: tab.url)
+        }
+        if let current { add(.page(current), at: current.url) }
+        for tab in tabs.filter({ $0.activeAt != nil }).sorted(by: { $0.activeAt! > $1.activeAt! }) { add(tab) }
+        for site in mostVisitedSites {
+            if let tab = remaining.first(where: { $0.url.absoluteString == site.url.absoluteString }) { add(tab) }
+        }
+        for tab in remaining.sorted(by: { $0.tab.viewedAt ?? .distantPast > $1.tab.viewedAt ?? .distantPast }) {
+            add(tab)
+        }
+        for site in mostVisitedSites where !site.url.absoluteString.contains("chrome.google.com/webstore") {
+            let title = site.title.isEmpty ? site.url.host() ?? readable(site.url) : site.title
+            add(.page(Page(url: site.url, title: title)), at: site.url)
+        }
+        return rows
     }
 
     private static func score(_ candidates: inout [Candidate]) {
@@ -530,5 +584,40 @@ final class CommandBarPicks {
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try? encoder.encode(store).write(to: url, options: .atomic)
+    }
+}
+
+/// As Arc's `SearchClientManager.ProfileSpecificState`, by browser context. Ody's own, as Arc's schedule wasn't
+/// traced: Chromium is asked when a bar opens or takes another profile, never as it is typed in, and a bar shows the
+/// last answer until the next arrives.
+@MainActor
+final class CommandBarProfileStates {
+    /// The engine keeps a context for good; holding it keeps its identity from being reused.
+    private var states: [ObjectIdentifier: (context: any BrowserContext, state: CommandBarRanking.ProfileState)] = [:]
+
+    func state(for context: any BrowserContext) -> CommandBarRanking.ProfileState {
+        states[ObjectIdentifier(context)]?.state ?? CommandBarRanking.ProfileState()
+    }
+
+    /// `update` gets the sites and scores, then the same with the favicons the profile keeps for new sites.
+    func refresh(for context: any BrowserContext, update: @escaping (CommandBarRanking.ProfileState) -> Void) {
+        Task {
+            var state = state(for: context)
+            state.mostVisitedSites = await context.mostVisitedSites()
+            state.siteEngagementScores = await context.siteEngagementScores().reduce(into: [:]) { hosts, origin in
+                guard let host = origin.key.host() else { return }
+                hosts[host] = max(hosts[host] ?? 0, origin.value)
+            }
+            let urls = Set(state.mostVisitedSites.map(\.url))
+            state.favicons = state.favicons.filter { urls.contains($0.key) }
+            publish(state)
+            let missing = urls.filter { state.favicons[$0] == nil }
+            for url in missing { state.favicons[url] = await context.favicon(forPageAt: url) }
+            if !missing.isEmpty { publish(state) }
+        }
+        func publish(_ state: CommandBarRanking.ProfileState) {
+            states[ObjectIdentifier(context)] = (context, state)
+            update(state)
+        }
     }
 }

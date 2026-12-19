@@ -17,11 +17,12 @@ final class CommandBar {
         case runCommand(CommandAction)
     }
 
-    /// One of Chromium's matches, one of the profile's tabs, or a Type Travel command.
+    /// One of Chromium's matches, one of the profile's tabs, a page of the empty bar, or a Type Travel command.
     struct Row: Identifiable, Equatable {
         enum Source: Equatable {
             case match(AutocompleteMatch)
             case tab(CommandBarRanking.Tab)
+            case page(CommandBarRanking.Page)
             case command(CommandAction)
         }
 
@@ -36,13 +37,17 @@ final class CommandBar {
         var isCommand: Bool {
             if case .command = source { true } else { false }
         }
+        var isPage: Bool {
+            if case .page = source { true } else { false }
+        }
         var isHistory: Bool { kind == .historyURL || kind == .historyTitle }
-        var isNavigation: Bool { isTab || isHistory || kind == .urlWhatYouTyped || kind == .navSuggest }
+        var isNavigation: Bool { isTab || isPage || isHistory || kind == .urlWhatYouTyped || kind == .navSuggest }
 
         var url: URL? {
             switch source {
             case .match(let match): match.url
             case .tab(let tab): tab.url
+            case .page(let page): page.url
             case .command: nil
             }
         }
@@ -50,6 +55,7 @@ final class CommandBar {
         var title: String {
             switch source {
             case .tab(let tab): tab.title
+            case .page(let page): page.title
             case .command(let command): command.title
             case .match(let match):
                 isHistory || kind == .navSuggest
@@ -74,10 +80,11 @@ final class CommandBar {
 
     let destination: Destination
     private(set) var autocomplete: any Autocomplete
-    /// The page ⌘L edits, prefilled and selected as Arc does.
+    /// The page ⌘L edits. Its address fills the field, selected, and as seen in Arc isn't searched for: the rows
+    /// stay the empty bar's until something is typed.
     let currentURL: URL?
     /// What the user typed; the field may show more.
-    private(set) var text: String
+    private(set) var text = ""
     /// As Arc's `scopedSearchType`: Site Search, where Chromium searches only this engine.
     private(set) var scope: SearchEngine?
     /// As Arc's `scopedSearchColor`: nil until the Site Search has one, and for good when it has none.
@@ -90,6 +97,8 @@ final class CommandBar {
     /// Ody's own: the highlight stays on its row when results change; Arc keeps a numeric position.
     private var selectedKey: String?
     private var edited = false
+    /// ⌘L's address stays in the field through caret moves, until the text is edited.
+    private var showsPrefill: Bool
     /// Chromium's rule: no completion after a deletion, unless the selection is a caret at the end, or while an
     /// input method composes, until the next typing.
     private var suppressesInline = false
@@ -103,6 +112,9 @@ final class CommandBar {
     /// Off in an incognito window, which neither applies the profile's picks nor records its own, as seen in Arc.
     @ObservationIgnored private let usesPicks: Bool
     @ObservationIgnored private let tabs: () -> [CommandBarRanking.Tab]
+    /// As Arc's `WindowData.currentItem`, the empty bar's first row from ⌘L.
+    @ObservationIgnored private let currentPage: () -> CommandBarRanking.Page?
+    private var profile: CommandBarRanking.ProfileState
     @ObservationIgnored private var commands: [CommandAction]
     @ObservationIgnored private var startedFresh = false
     /// As Arc's `pendingSelection`: Return pressed before Chromium answered the text, with its modifiers.
@@ -112,7 +124,8 @@ final class CommandBar {
     init(
         destination: Destination, autocomplete: any Autocomplete, currentURL: URL?, context: any BrowserContext,
         picks: CommandBarPicks, usesPicks: Bool = true, commands: [CommandAction] = [],
-        tabs: @escaping () -> [CommandBarRanking.Tab]
+        profile: CommandBarRanking.ProfileState = CommandBarRanking.ProfileState(),
+        currentPage: @escaping () -> CommandBarRanking.Page? = { nil }, tabs: @escaping () -> [CommandBarRanking.Tab]
     ) {
         self.destination = destination
         self.autocomplete = autocomplete
@@ -121,16 +134,30 @@ final class CommandBar {
         self.picks = picks
         self.usesPicks = usesPicks
         self.commands = commands
+        self.profile = profile
+        self.currentPage = currentPage
         self.tabs = tabs
-        let text = currentURL?.absoluteString ?? ""
-        self.text = text
-        selection = NSRange(location: text.utf16.count, length: 0)
-        if !text.isEmpty { start(preventsInlineAutocomplete: true) }
+        showsPrefill = currentURL != nil
+        selection = NSRange()
         rank()
     }
 
-    func changeSpace(to context: any BrowserContext, autocomplete: any Autocomplete, commands: [CommandAction]) {
+    var contextID: UUID { context.id }
+
+    func update(_ profile: CommandBarRanking.ProfileState) {
+        guard profile != self.profile else { return }
+        self.profile = profile
+        rank()
+    }
+
+    func favicon(forSiteAt url: URL) -> NSImage? { profile.favicons[url] }
+
+    func changeSpace(
+        to context: any BrowserContext, autocomplete: any Autocomplete, commands: [CommandAction],
+        profile: CommandBarRanking.ProfileState
+    ) {
         self.commands = commands
+        self.profile = profile
         pendingReturn = nil
         if self.context.id != context.id {
             self.autocomplete.stop()
@@ -171,7 +198,7 @@ final class CommandBar {
 
     /// As Arc's field: ⌘L's URL all selected until the first edit or arrow; the typed text with the top row's
     /// completion selected after it; on another row, a search's text with the untyped rest selected, a page's URL,
-    /// or for a tab the typed text.
+    /// or for a tab the typed text. Ody's own, as Arc's wasn't seen: a page row of the empty bar fills its URL too.
     var field: FieldText {
         if let acceptedText { return FieldText(string: acceptedText, selection: clamped(selection, to: acceptedText)) }
         return suggestedField
@@ -179,12 +206,17 @@ final class CommandBar {
 
     private var suggestedField: FieldText {
         let typed = (text as NSString).length
-        if !edited, destination == .currentTab, selectedKey == nil {
-            return FieldText(string: text, selection: NSRange(0..<typed))
+        if showsPrefill, selectedKey == nil, let prefill = currentURL?.absoluteString {
+            let all = NSRange(0..<(prefill as NSString).length)
+            return FieldText(string: prefill, selection: edited ? clamped(selection, to: prefill) : all)
         }
         let index = selectedIndex
         if index > 0 {
             let row = rows[index]
+            if case .page(let page) = row.source {
+                let address = page.url.absoluteString
+                return FieldText(string: address, selection: NSRange(location: (address as NSString).length, length: 0))
+            }
             guard case .match(let match) = row.source else {
                 return FieldText(string: text, selection: NSRange(location: typed, length: 0))
             }
@@ -224,13 +256,14 @@ final class CommandBar {
             guard !text.isEmpty, address.count > text.count, address.lowercased().hasPrefix(text.lowercased())
             else { return nil }
             return String(address.dropFirst(text.count))
-        case .command, nil: return nil
+        case .page, .command, nil: return nil
         }
     }
 
     /// `selection` is the field's, in UTF-16 code units.
     func edit(_ text: String, selection: NSRange, deleting: Bool, composing: Bool = false) {
         edited = true
+        showsPrefill = false
         selectedKey = nil
         acceptedText = nil
         self.selection = selection
@@ -308,6 +341,7 @@ final class CommandBar {
 
     private func replaceText(_ text: String, caret: Int) {
         edited = true
+        showsPrefill = false
         selectedKey = nil
         acceptedText = nil
         suppressesInline = true
@@ -355,8 +389,8 @@ final class CommandBar {
         case .command(let command):
             if usesPicks { picks.recordCommand(command.id, in: context.id) }
             perform(.runCommand(command))
-        case .match(let match):
-            guard let url = match.url else { return }
+        case .match, .page:
+            guard let url = row.url else { return }
             if modifiers.contains(.option), destination == .newTab {
                 perform(.openInSplitView(url))
             } else {
@@ -365,21 +399,34 @@ final class CommandBar {
         }
     }
 
-    /// As Arc: open tabs only when the bar makes a new tab, as Switch to Tab. Commands show for non-empty queries in
-    /// both ⌘T and ⌘L outside Site Search. In Site Search only the engine's search for the text and its past searches,
-    /// as Arc's `isEligibleInSiteSearch`.
+    /// As Arc: with nothing typed, ⌘T and ⌘L share the empty bar's list, ⌘L's with its current page first and its
+    /// tabs as pages; an empty Site Search has no rows. With text, open tabs only when the bar makes a new tab, as
+    /// Switch to Tab. Commands show for non-empty queries in both ⌘T and ⌘L outside Site Search. In Site Search only
+    /// the engine's search for the text and its past searches, as Arc's `isEligibleInSiteSearch`.
     private func rank() {
-        let answered = !text.isEmpty && autocomplete.input?.keyword == scope?.keyword
-        func kept(_ matches: [AutocompleteMatch]) -> [AutocompleteMatch] {
-            guard answered else { return [] }
-            return scope == nil ? matches : matches.filter { [.searchOtherEngine, .searchHistory].contains($0.kind) }
+        let ranked: [Row]
+        if text.isEmpty {
+            ranked =
+                scope == nil
+                ? CommandBarRanking.empty(
+                    current: destination == .currentTab ? currentPage() : nil, tabs: tabs(),
+                    mostVisitedSites: profile.mostVisitedSites, switchesToTabs: destination == .newTab)
+                : []
+        } else {
+            let answered = autocomplete.input?.keyword == scope?.keyword
+            func kept(_ matches: [AutocompleteMatch]) -> [AutocompleteMatch] {
+                guard answered else { return [] }
+                return scope == nil
+                    ? matches : matches.filter { [.searchOtherEngine, .searchHistory].contains($0.kind) }
+            }
+            ranked = CommandBarRanking.rank(
+                query: text, matches: kept(autocomplete.matches),
+                additionalMatches: kept(autocomplete.additionalMatches),
+                tabs: destination == .newTab && scope == nil ? tabs() : [],
+                commands: scope == nil ? commands : [],
+                commandUsage: usesPicks ? picks.commandUsage(in: context.id) : [:], profile: profile,
+                lastPick: usesPicks ? picks.pick(for: text, in: context.id) : nil, now: .now)
         }
-        let ranked = CommandBarRanking.rank(
-            query: text, matches: kept(autocomplete.matches), additionalMatches: kept(autocomplete.additionalMatches),
-            tabs: destination == .newTab && scope == nil ? tabs() : [],
-            commands: scope == nil ? commands : [],
-            commandUsage: usesPicks ? picks.commandUsage(in: context.id) : [:],
-            lastPick: usesPicks ? picks.pick(for: text, in: context.id) : nil, now: .now)
         if ranked != rows { rows = ranked }
         let output = suggestedField.string
         guard output != lastSuggestedText else { return }
@@ -429,7 +476,7 @@ struct CommandBarView: View {
 
     var body: some View {
         let rows = bar.rows
-        let tabs = bar.destination == .newTab ? model.commandBarTabs : []
+        let tabs = model.commandBarTabs
         GeometryReader { geometry in
             let fills = presentation == .littleBar
             ZStack(alignment: .top) {
@@ -459,6 +506,7 @@ struct CommandBarView: View {
         .onChange(of: bar.autocomplete.matches) { _, _ in bar.answered() }
         .onChange(of: bar.autocomplete.additionalMatches) { _, _ in bar.answered() }
         .onChange(of: tabs) { _, _ in bar.answered() }
+        .onChange(of: model.commandBarCurrentPage) { _, _ in bar.answered() }
     }
 
     /// What Arc draws the pill and the scoped row in: its table's colour as it is, a favicon's colour as the
@@ -484,10 +532,16 @@ struct CommandBarView: View {
                         .padding(.leading, 3)
                         .padding(.trailing, 1.5)
                 } else {
-                    Image(
-                        systemName: fieldIcon(rows.indices.contains(bar.selectedIndex) ? rows[bar.selectedIndex] : nil)
-                    )
-                    .frame(width: 18)
+                    let chosen = rows.indices.contains(bar.selectedIndex) ? rows[bar.selectedIndex] : nil
+                    // As seen in Arc: the field shows the current page's favicon, and keeps it over the cleared field.
+                    if let chosen, chosen.isPage, let favicon = favicon(for: chosen) {
+                        Image(nsImage: favicon).resizable().scaledToFit()
+                            .frame(width: 16, height: 16)
+                            .frame(width: 18)
+                    } else {
+                        Image(systemName: fieldIcon(chosen))
+                            .frame(width: 18)
+                    }
                 }
                 CommandBarField(bar: bar, model: model, isUnderDialog: model.dialog != nil, isDark: isDark)
                     .frame(height: 24)
@@ -557,7 +611,13 @@ struct CommandBarView: View {
     }
 
     private func favicon(for row: CommandBar.Row) -> NSImage? {
-        if case .tab(let tab) = row.source { model.favicon(for: tab.tab) } else { nil }
+        switch row.source {
+        case .tab(let tab): model.favicon(for: tab.tab)
+        case .page(let page) where page.isCurrent:
+            model.frontPage?.favicon ?? page.tab.flatMap { model.favicon(for: $0) }
+        case .page(let page): page.tab.flatMap { model.favicon(for: $0) } ?? bar.favicon(forSiteAt: page.url)
+        case .match, .command: nil
+        }
     }
 
     /// As measured on Arc: the magnifier stays while the chosen row is an open tab or a command.
@@ -678,7 +738,8 @@ private struct CommandBarRow: View {
     }
 
     private var address: String? {
-        row.isHistory || row.kind == .navSuggest ? row.url.map(CommandBarRanking.readable) : nil
+        if case .page(let page) = row.source { return page.isCurrent ? nil : CommandBarRanking.readable(page.url) }
+        return row.isHistory || row.kind == .navSuggest ? row.url.map(CommandBarRanking.readable) : nil
     }
 }
 

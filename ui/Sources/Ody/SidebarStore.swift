@@ -43,6 +43,7 @@ final class SidebarStore {
     @ObservationIgnored var archivingPins: Set<UUID> = []
     @ObservationIgnored var deletingSpace: ClosingSpace?
     @ObservationIgnored let commandBarPicks: CommandBarPicks
+    @ObservationIgnored let commandBarProfileStates = CommandBarProfileStates()
     /// One for the app, as Arc's.
     @ObservationIgnored let topBarColors = TopBarColorClient()
     @ObservationIgnored let contentSnapshots = ContentSnapshotClient()
