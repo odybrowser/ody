@@ -162,7 +162,7 @@ class PageImpl : public Page,
   void SetZoomFactor(float factor) override;
   void ResetZoomAndScaleFactors() override;
   std::unique_ptr<Page> Clone() override;
-  void MoveToWindow(const std::string& window_id) override;
+  bool MoveToWindow(const std::string& window_id) override;
   std::vector<std::string> FrameIDs() const override;
   void InsertStyleSheet(const std::string& frame_id,
                         const std::string& css,

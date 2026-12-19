@@ -1214,10 +1214,8 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   }
 }
 
-- (void)moveToWindowWithIdentifier:(NSString*)identifier {
-  if (_page) {
-    _page->MoveToWindow(identifier.UTF8String ?: "");
-  }
+- (BOOL)moveToWindowWithIdentifier:(NSString*)identifier {
+  return _page && _page->MoveToWindow(identifier.UTF8String ?: "");
 }
 
 - (NSArray<NSString*>*)frameIDs {
