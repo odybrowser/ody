@@ -121,7 +121,8 @@ final class ChromiumPage: Page, MediaSession {
         page?.find(text, forward: direction != .backward, findMatch: findMatch)
     }
     func stopFinding() { page?.stopFinding() }
-    func move(toWindow windowID: UUID) { page?.move(toWindowIdentifier: windowID.uuidString) }
+    @discardableResult
+    func move(toWindow windowID: UUID) -> Bool { page?.move(toWindowIdentifier: windowID.uuidString) ?? false }
 
     func duplicate() -> (any Page)? {
         page?.clonePage().map { ChromiumPage(id: UUID(), page: $0, delegate: PageDelegate()) }

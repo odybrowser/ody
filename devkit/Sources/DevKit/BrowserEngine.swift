@@ -917,8 +917,10 @@ public protocol Page: AnyObject, Observable {
     /// A new page with this one's history, as ADK's `cloneWebContent`: in the same window, hidden, loading its entry at
     /// once. Nil once the page is gone.
     func duplicate() -> (any Page)?
-    /// Moves the live page into another of the app's windows. History and the engine's tab identity stay.
-    func move(toWindow windowID: UUID)
+    /// Moves the live page into another of the app's windows. History and the engine's tab identity stay. False when
+    /// the engine left the page in the window it was in.
+    @discardableResult
+    func move(toWindow windowID: UUID) -> Bool
     /// Live, committed frame documents in breadth-first order, starting at the main frame.
     var frameIDs: [PageFrameID] { get }
     /// Inserts author CSS into this document. A timeout leaves insertion unconfirmed.
