@@ -486,7 +486,9 @@ class Page {
   // loading its current entry, as ADK's cloneWebContent. Null without a page.
   virtual std::unique_ptr<Page> Clone() = 0;
   // The same tab, WebContents and history move; nothing happens if it is there.
-  virtual void MoveToWindow(const std::string& window_id) = 0;
+  // Ody's own, where ArcCore's takeOwnership status is dropped by its caller:
+  // false when the page stays in the window it was in.
+  virtual bool MoveToWindow(const std::string& window_id) = 0;
   virtual std::vector<std::string> FrameIDs() const = 0;
   virtual void InsertStyleSheet(const std::string& frame_id,
                                 const std::string& css,

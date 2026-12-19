@@ -385,7 +385,7 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
          forward:(BOOL)forward
        findMatch:(BOOL)findMatch;
 - (void)stopFinding;
-- (void)moveToWindowWithIdentifier:(NSString*)identifier;
+- (BOOL)moveToWindowWithIdentifier:(NSString*)identifier;
 - (nullable ODYPage*)clonePage;
 @property(nonatomic, readonly) NSArray<NSString*>* frameIDs;
 - (void)insertStyleSheet:(NSString*)css

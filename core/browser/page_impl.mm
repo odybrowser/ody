@@ -907,30 +907,34 @@ std::unique_ptr<Page> PageImpl::Clone() {
   return page;
 }
 
-void PageImpl::MoveToWindow(const std::string& window_id) {
+bool PageImpl::MoveToWindow(const std::string& window_id) {
   content::WebContents* contents = web_contents();
   if (!contents || !window_browser_) {
-    return;
+    return false;
   }
   // A little window's Browser is made with the window, so one made here is a
   // standard window's.
   WindowBrowser* target = WindowBrowser::GetOrCreate(
       window_id, window_browser_->browser()->GetProfile(),
       BrowserType::kNormal);
-  if (!target || target == window_browser_.get()) {
-    return;
+  if (!target) {
+    return false;
+  }
+  if (target == window_browser_.get()) {
+    return true;
   }
   // The same tab moves, so its WebContents, history, tab helpers and session
   // ID stay. Leaving the strip clears its delegate; the new Browser's goes in
   // on insertion, and this page's goes in front of it again.
   std::unique_ptr<tabs::TabModel> tab = window_browser_->Detach(contents);
   if (!tab) {
-    return;
+    return false;
   }
   set_inner(nullptr);
   window_browser_ = target->GetWeakPtr();
   target->InsertDetached(std::move(tab));
   Bind(contents);
+  return true;
 }
 
 void PageImpl::Snapshot(SnapshotCallback callback) {
