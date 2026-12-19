@@ -90,8 +90,8 @@ public final class StubBrowserApplication: BrowserApplication {
 
     public func closeWindow(id: UUID) {}
 
-    public func askToLeave(windowID: UUID) async -> Bool {
-        await StubPage.askToLeave(windowID: windowID)
+    public func askToLeave(windowIDs: [UUID]) async -> Bool {
+        await StubPage.askToLeave(windowIDs: windowIDs)
     }
 }
 

@@ -175,10 +175,10 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         engine?.closeWindow(identifier: id.uuidString)
     }
 
-    public func askToLeave(windowID: UUID) async -> Bool {
+    public func askToLeave(windowIDs: [UUID]) async -> Bool {
         guard let engine else { return true }
         return await withCheckedContinuation { continuation in
-            engine.askToLeaveWindow(identifier: windowID.uuidString) { continuation.resume(returning: $0) }
+            engine.askToLeaveWindows(identifiers: windowIDs.map(\.uuidString)) { continuation.resume(returning: $0) }
         }
     }
 

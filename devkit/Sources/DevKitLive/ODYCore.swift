@@ -19,8 +19,8 @@ import AppKit
     @objc(deleteProfileWithIdentifier:) func deleteProfile(identifier: String) -> Bool
     @objc(attachWindow:withIdentifier:) func attach(_ window: NSWindow, identifier: String)
     @objc(closeWindowWithIdentifier:) func closeWindow(identifier: String)
-    @objc(askToLeaveWindowWithIdentifier:completion:) func askToLeaveWindow(
-        identifier: String, completion: @escaping (Bool) -> Void)
+    @objc(askToLeaveWindowsWithIdentifiers:completion:) func askToLeaveWindows(
+        identifiers: [String], completion: @escaping (Bool) -> Void)
     @objc(setRestoresLastSession:) func setRestoresLastSession(_ restores: Bool)
     func finishedRestoringWindows()
     func saveSessionsForQuit()
