@@ -208,6 +208,11 @@ final class WindowModel {
     @ObservationIgnored var splitViewLength: CGFloat = 0
     @ObservationIgnored private var pendingURLs: [UUID: URL] = [:]
     @ObservationIgnored private var creating: [UUID: UUID] = [:]
+    /// By tab, the page that last left this window for another and when, as the creation date of Arc's placeholder
+    /// content.
+    @ObservationIgnored private var departures: [UUID: (pageID: UUID, date: Date)] = [:]
+    /// From the eject before the window asks its pages until it closes or a page keeps it.
+    @ObservationIgnored private var askingToClose = false
     /// By profile: ArcCore keeps one omnibox per window.
     @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
     @ObservationIgnored private var browserListeners: [UUID: Task<Void, Never>] = [:]
@@ -3043,25 +3048,39 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `tryToEjectWindowContentsForClosing`: a closing global window hands every page to another global
-    /// window, preferring one that shows its tab. A window with a sidebar of its own neither gives nor takes: as seen
-    /// in Arc, its pages end with it, a Peek's with no Archive entry.
+    /// As Arc's `tryToEjectWindowContentsForClosing`, before the window asks: a closing global window hands each page
+    /// to the global window whose placeholder for its tab is the newest, else to the first one. A page with no window
+    /// to go to, or that the engine didn't move, stays to be asked. Ody's own, where Arc's weren't seen: the order of
+    /// windows without a placeholder, and a page still being made stays. A window with a sidebar of its own neither
+    /// gives nor takes: as seen in Arc, its pages end with it, a Peek's with no Archive entry.
+    func ejectPagesForClose() {
+        askingToClose = true
+        guard sidebarContext == .global else { return }
+        let others = store.windows.filter { $0 !== self && $0.sidebarContext == .global }
+        for (tabID, page) in pages {
+            let showing = others.filter { $0.shows(tabID) }
+            let heir = showing.max { $0.departure(of: page, from: tabID) < $1.departure(of: page, from: tabID) }
+            (heir ?? others.first)?.adopt(tabID, from: self, keepingFrame: true)
+        }
+    }
+
+    private func departure(of page: any Page, from tabID: UUID) -> Date {
+        departures[tabID].flatMap { $0.pageID == page.id ? $0.date : nil } ?? .distantPast
+    }
+
+    /// As Arc's cancelled close: pages that left stay where they went.
+    func cancelClose() { askingToClose = false }
+
+    /// What the eject left ends with the window: pages that were asked, or still being made, and Peeks.
     func dropAll() {
         for (tabID, signIn) in calendarSignIns {
             signIn.schedule.cancelConnection()
             finishCalendarSignIn(tabID)
         }
-        let global = sidebarContext == .global
-        let others = global ? store.windows.filter { $0 !== self && $0.sidebarContext == .global } : []
-        for tabID in Array(pages.keys) {
-            guard let page = release(tabID) else { continue }
-            if let heir = others.first(where: { $0.shows(tabID) }) ?? others.first {
-                heir.adopt(page, for: tabID, from: self)
-            } else {
-                page.drop()
-            }
-        }
-        if global { archivePeeks() }
+        // A window closed without being asked.
+        if !askingToClose { ejectPagesForClose() }
+        for tabID in Array(pages.keys) { release(tabID)?.drop() }
+        if sidebarContext == .global { archivePeeks() }
         peeks.values.forEach { $0.drop() }
         peeks = [:]
         dialogs = [:]
@@ -3106,10 +3125,6 @@ final class WindowModel {
         return pages.removeValue(forKey: tabID)
     }
 
-    func releasePeek(_ tabID: UUID) -> (any Page)? {
-        peeks.removeValue(forKey: tabID)
-    }
-
     /// After a state edit: selections, placeholders and pages of tabs or Spaces that are gone go too.
     func reconcile() {
         for (tabID, signIn) in calendarSignIns where state.tree.tab(tabID) == nil {
@@ -3128,6 +3143,7 @@ final class WindowModel {
         }
         for tabID in Array(creating.keys) where state.tree.tab(tabID) == nil { release(tabID) }
         for tabID in Array(placeholders.keys) where state.tree.tab(tabID) == nil { placeholders[tabID] = nil }
+        for tabID in Array(departures.keys) where state.tree.tab(tabID) == nil { departures[tabID] = nil }
         // Ody's own: Arc's last-active dates were never seen to be removed.
         for tabID in Array(lastActiveDates.keys) where state.tree.tab(tabID) == nil { lastActiveDates[tabID] = nil }
         for tabID in Array(createdDates.keys) where state.tree.tab(tabID) == nil { createdDates[tabID] = nil }
@@ -3361,15 +3377,15 @@ final class WindowModel {
     /// the page still being made from the window making it.
     private func ensurePage(_ tabID: UUID, restoring sessionID: PageSessionID? = nil) {
         guard pages[tabID] == nil, creating[tabID] == nil else { return }
-        if let holder = store.windows.first(where: { $0 !== self && $0.pages[tabID] != nil }),
-            let page = holder.release(tabID)
-        {
-            holder.keepFrame(of: page, for: tabID)
-            return adopt(page, for: tabID, from: holder)
+        let holder = store.windows.first { $0 !== self && $0.pages[tabID] != nil }
+        let maker = store.windows.first { $0 !== self && $0.creating[tabID] != nil }
+        // Ody's own, as Arc's wasn't seen: a closing window that is shown a page to ask about takes none back.
+        if askingToClose, holder != nil || maker != nil { return }
+        if let holder {
+            adopt(tabID, from: holder, keepingFrame: true)
+            return
         }
-        if let maker = store.windows.first(where: { $0 !== self && $0.creating[tabID] != nil }) {
-            return takeCreation(of: tabID, from: maker)
-        }
+        if let maker { return takeCreation(of: tabID, from: maker) }
         guard let profile = profile(containing: tabID) else { return }
         let token = UUID()
         creating[tabID] = token
@@ -3381,7 +3397,7 @@ final class WindowModel {
             owner?.creating.removeValue(forKey: tabID)
             guard let page = made?.page else { return }
             guard let owner, let tab = store.state.tree.tab(tabID) else { return page.drop() }
-            if owner.id != id { page.move(toWindow: owner.id) }
+            if owner.id != id, !page.move(toWindow: owner.id) { return page.drop() }
             if tab.muteStatus == .mute { page.isMuted = true }
             owner.install(page, for: tabID)
             owner.listen(to: page)
@@ -3400,7 +3416,7 @@ final class WindowModel {
 
     private func takePage(of tabID: UUID, from holder: WindowModel) {
         if holder.creating[tabID] != nil { return takeCreation(of: tabID, from: holder) }
-        if let page = holder.release(tabID) { adopt(page, for: tabID, from: holder) }
+        adopt(tabID, from: holder)
     }
 
     private func takeCreation(of tabID: UUID, from maker: WindowModel) {
@@ -3408,17 +3424,24 @@ final class WindowModel {
         if let url = maker.pendingURLs.removeValue(forKey: tabID) { pendingURLs[tabID] = url }
     }
 
-    /// The tab's Peek comes along, as Arc's does.
-    private func adopt(_ page: any Page, for tabID: UUID, from holder: WindowModel) {
-        page.move(toWindow: id)
+    /// The tab's Peek comes along, as Arc's does. Ody's own, where Arc drops `takeOwnership`'s status: a page the
+    /// engine didn't move stays with its holder, and so does its Peek.
+    @discardableResult
+    private func adopt(_ tabID: UUID, from holder: WindowModel, keepingFrame: Bool = false) -> Bool {
+        guard let page = holder.pages[tabID] else { return false }
+        if keepingFrame { holder.keepFrame(of: page, for: tabID) }
+        guard page.move(toWindow: id) else { return false }
+        holder.release(tabID)
+        holder.departures[tabID] = (page.id, .now)
         takeExtensionRequests(of: page, from: holder)
-        if let peek = holder.releasePeek(tabID) {
-            peek.move(toWindow: id)
+        if let peek = holder.peeks[tabID], peek.move(toWindow: id) {
+            holder.peeks[tabID] = nil
             peeks[tabID] = peek
             takeExtensionRequests(of: peek, from: holder)
         }
         placeholders[tabID] = nil
         install(page, for: tabID)
+        return true
     }
 
     /// The engine's question isn't tied to the window that showed it, so it goes where its page goes.
@@ -3428,12 +3451,15 @@ final class WindowModel {
         }
     }
 
-    /// Asked before the page leaves, while it still draws here, and not waited for, as Arc's ingest does.
+    /// Asked before the page leaves, while it still draws here, and not waited for, as Arc's ingest does. An engine
+    /// can answer at once, so the frame is kept a turn later, when the page has left or stayed.
     private func keepFrame(of page: any Page, for tabID: UUID) {
         guard presentedTabIDs.contains(tabID) else { return }
         page.snapshot { [weak self] image in
-            guard let self, shows(tabID) else { return }
-            if let image { placeholders[tabID] = image } else { keepFrameLater(of: page, for: tabID) }
+            Task { @MainActor [weak self] in
+                guard let self, shows(tabID) else { return }
+                if let image { placeholders[tabID] = image } else { keepFrameLater(of: page, for: tabID) }
+            }
         }
     }
 

@@ -351,14 +351,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if model.little?.isPresented == false, !isClosing { window?.close() }
     }
 
-    /// Only the last window asks, as Arc's does: another one takes the pages over.
+    /// As Arc's `beginClose`, whose gate tests neither the window's kind nor how many there are: the pages that can
+    /// go to another window go first, then the window asks those it still holds.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard store.windows.count == 1 else { return true }
         guard !asking else { return false }
         asking = true
+        model.ejectPagesForClose()
         Task {
-            if await engine.askToLeave(windowID: model.id) { sender.close() }
+            let leaves = await engine.askToLeave(windowID: model.id)
             asking = false
+            guard !isClosing else { return }
+            if leaves { sender.close() } else { model.cancelClose() }
         }
         return false
     }
