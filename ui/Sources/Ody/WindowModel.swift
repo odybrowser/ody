@@ -881,11 +881,22 @@ final class WindowModel {
         let bar = CommandBar(
             destination: editing ? .currentTab : .newTab, autocomplete: autocomplete(for: context),
             currentURL: editing ? frontPage?.url ?? address : nil, context: context, picks: store.commandBarPicks,
-            usesPicks: sidebarContext != .incognito, commands: CommandBarActions.snapshot(for: self)
+            usesPicks: sidebarContext != .incognito, commands: CommandBarActions.snapshot(for: self),
+            profile: store.commandBarProfileStates.state(for: context),
+            currentPage: { [weak self] in self?.commandBarCurrentPage }
         ) { [weak self] in self?.commandBarTabs ?? [] }
         bar.perform = { [weak self, destination = bar.destination] in self?.perform($0, in: destination) }
         commandBar = bar
         commandBarSelection = (selectedSpaceID, selectedTabID)
+        refreshProfileState(of: bar, in: context)
+    }
+
+    /// An answer for a bar that has closed or taken another profile is dropped.
+    private func refreshProfileState(of bar: CommandBar, in context: any BrowserContext) {
+        store.commandBarProfileStates.refresh(for: context) { [weak self, weak bar] state in
+            guard let bar, self?.commandBar === bar, bar.contextID == context.id else { return }
+            bar.update(state)
+        }
     }
 
     private func autocomplete(for context: any BrowserContext) -> any Autocomplete {
@@ -944,7 +955,20 @@ final class WindowModel {
         commandBarSelection = (selectedSpaceID, nil)
         let context = context(for: profileID)
         bar.changeSpace(
-            to: context, autocomplete: autocomplete(for: context), commands: CommandBarActions.snapshot(for: self))
+            to: context, autocomplete: autocomplete(for: context), commands: CommandBarActions.snapshot(for: self),
+            profile: store.commandBarProfileStates.state(for: context))
+        refreshProfileState(of: bar, in: context)
+    }
+
+    /// As Arc's `WindowData.currentItem`, ⌘L's first row with nothing typed. Ody's own: over a Peek it is the Peek's
+    /// page, whose address ⌘L edits.
+    var commandBarCurrentPage: CommandBarRanking.Page? {
+        guard let url = address else { return nil }
+        let tab = peek == nil ? selectedTab : nil
+        let title = tab?.customTitle ?? frontPage?.title ?? tab?.title ?? ""
+        return CommandBarRanking.Page(
+            url: url, title: title.isEmpty ? url.host() ?? CommandBarRanking.readable(url) : title, tab: tab,
+            isCurrent: true)
     }
 
     /// As Arc's command bar: the profile's Favorites and the tabs of all its Spaces but the selected tab, each with
