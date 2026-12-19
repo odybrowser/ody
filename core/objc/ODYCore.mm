@@ -100,6 +100,14 @@
 - (instancetype)initWithEntry:(const ody::HistoryEntry&)entry;
 @end
 
+@interface ODYMostVisitedURL ()
+- (instancetype)initWithSite:(const ody::MostVisitedSite&)site;
+@end
+
+@interface ODYSiteEngagementDetails ()
+- (instancetype)initWithEngagement:(const ody::SiteEngagement&)engagement;
+@end
+
 @interface ODYDownload ()
 - (instancetype)initWithDownload:(const ody::Download&)download
                             page:(nullable ODYPage*)page;
@@ -1658,6 +1666,36 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 @end
 
+@implementation ODYMostVisitedURL
+
+@synthesize url = _url;
+@synthesize title = _title;
+
+- (instancetype)initWithSite:(const ody::MostVisitedSite&)site {
+  if ((self = [super init])) {
+    _url = @(site.url.c_str()) ?: @"";
+    _title = @(site.title.c_str()) ?: @"";
+  }
+  return self;
+}
+
+@end
+
+@implementation ODYSiteEngagementDetails
+
+@synthesize origin = _origin;
+@synthesize score = _score;
+
+- (instancetype)initWithEngagement:(const ody::SiteEngagement&)engagement {
+  if ((self = [super init])) {
+    _origin = @(engagement.origin.c_str()) ?: @"";
+    _score = engagement.score;
+  }
+  return self;
+}
+
+@end
+
 namespace {
 
 ODYDownloadState ToDownloadState(ody::DownloadState state) {
@@ -2561,6 +2599,36 @@ class BrowserObserverBridge : public ody::Browser::Observer {
   ody::GetFaviconForPage(
       _identifier.UTF8String ?: "", url.UTF8String ?: "",
       [handler](void* image) { handler((__bridge NSImage*)image); });
+}
+
+- (void)getTopSitesFromHistory:
+    (void (^)(NSArray<ODYMostVisitedURL*>*))completion {
+  void (^handler)(NSArray<ODYMostVisitedURL*>*) = [completion copy];
+  ody::GetMostVisitedSites(
+      _identifier.UTF8String ?: "", _type,
+      [handler](std::vector<ody::MostVisitedSite> sites) {
+        NSMutableArray<ODYMostVisitedURL*>* result = [NSMutableArray array];
+        for (const ody::MostVisitedSite& site : sites) {
+          [result addObject:[[ODYMostVisitedURL alloc] initWithSite:site]];
+        }
+        handler(result);
+      });
+}
+
+- (void)getAllSiteEngagementDetails:
+    (void (^)(NSArray<ODYSiteEngagementDetails*>*))completion {
+  void (^handler)(NSArray<ODYSiteEngagementDetails*>*) = [completion copy];
+  ody::GetSiteEngagementScores(
+      _identifier.UTF8String ?: "", _type,
+      [handler](std::vector<ody::SiteEngagement> scores) {
+        NSMutableArray<ODYSiteEngagementDetails*>* result =
+            [NSMutableArray array];
+        for (const ody::SiteEngagement& engagement : scores) {
+          [result addObject:[[ODYSiteEngagementDetails alloc]
+                                initWithEngagement:engagement]];
+        }
+        handler(result);
+      });
 }
 
 - (void)setUserVisibleName:(NSString*)name {
