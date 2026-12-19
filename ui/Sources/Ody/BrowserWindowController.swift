@@ -358,7 +358,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         asking = true
         model.ejectPagesForClose()
         Task {
-            let leaves = await engine.askToLeave(windowID: model.id)
+            let leaves = await engine.askToLeave(windowIDs: [model.id])
             asking = false
             guard !isClosing else { return }
             if leaves { sender.close() } else { model.cancelClose() }
