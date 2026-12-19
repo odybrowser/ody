@@ -463,7 +463,7 @@ Sources: Arc [2023][arc23], [2024–2026][arc24], [feature FAQ][arc-faq].
 | --- | :---: | :---: |
 | Manually check for browser updates | ✅ | ✅ |
 | Automatic browser updates | ✅ | A packaged build checks its feed, downloads and installs on quit; no unattended restart |
-| Update-available prompt and restart workflow | ✅ | The sidebar banner and its restart; no Update Complete banner |
+| Update-available prompt and restart workflow | ✅ | The sidebar banner and its restart; Update Complete without Gift Arc |
 | Warn before quitting | ✅ | ✅ |
 | Browser sound-effects switch | ✅ | ☐ |
 | Tab-reordering haptic-feedback switch | ✅ | ✅ |
@@ -503,6 +503,15 @@ Relaunch. Once an update is staged the item reads Update Available… and asks t
 restart; while one downloads in the background it reads Updating…. The notes
 Arc shows beside a newer version are left out. The menu itself is in Arc's
 order, with Set as Default Browser. [App menu](https://github.com/odybrowser/ody/pull/270)
+
+The first launch of a packaged build with a higher number than the last one shows Update
+Complete! in the banner's place, with See What's New on hover. It opens the
+[releases page](https://github.com/odybrowser/ody/releases) in a new tab and
+closes the banner in every window, as its × does, and the banner is gone at the
+next launch either way; the closing on a click and the trigger are Ody's own. A
+newer update's banner takes its place. A simulated update's restart shows it
+too. Checked on the stub and on the live engine with renamed copies whose build
+number was raised by hand; an update installed by Sparkle is unchecked.
 
 Sources: native Arc General/Advanced settings, [updates][arc-updates],
 [2022][arc22], [2023][arc23], [2024–2026][arc24].
