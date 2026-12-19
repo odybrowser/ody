@@ -116,6 +116,7 @@ final class StubBrowserContext: BrowserContext {
     var isIncognito: Bool { parent != nil }
     private let gmailMessageDate = Date.now.addingTimeInterval(-300)
     private var visits: [HistoryEntry]
+    private var visitCounts: [URL: Int] = [:]
 
     init(id: UUID, name: @escaping (String) -> Void) {
         self.id = id
@@ -123,6 +124,9 @@ final class StubBrowserContext: BrowserContext {
         parent = nil
         visits = StubAutocomplete.history.compactMap { page in
             URL(string: page.url).map { HistoryEntry(url: $0, title: page.title) }
+        }
+        visitCounts = StubAutocomplete.history.reduce(into: [:]) { counts, page in
+            if let url = URL(string: page.url) { counts[url] = page.visits }
         }
         stubDownloads = StubDownloads()
         preferences = StubPreferences()
@@ -165,6 +169,26 @@ final class StubBrowserContext: BrowserContext {
         guard !isIncognito, ["https", "http"].contains(entry.url.scheme) else { return }
         visits.removeAll { $0.url == entry.url }
         visits.insert(entry, at: 0)
+        visitCounts[entry.url, default: 0] += 1
+    }
+
+    /// The stub's own: the ten pages of its history visited most, the latest first among equals.
+    func mostVisitedSites() async -> [MostVisitedSite] {
+        let ranked = visits.enumerated().sorted {
+            let (left, right) = (visitCounts[$0.element.url] ?? 0, visitCounts[$1.element.url] ?? 0)
+            return left != right ? left > right : $0.offset < $1.offset
+        }
+        return ranked.prefix(10).map { MostVisitedSite(url: $0.element.url, title: $0.element.title) }
+    }
+
+    /// The stub's own: Chromium's 1.5 points for a visit, up to its 100, by origin. An incognito context reads its
+    /// profile's, as Chromium's does.
+    func siteEngagementScores() async -> [URL: Double] {
+        let profile = parent ?? self
+        return profile.visits.reduce(into: [:]) { scores, page in
+            guard let origin = URL(string: "/", relativeTo: page.url)?.absoluteURL else { return }
+            scores[origin] = min(100, scores[origin, default: 0] + 1.5 * Double(profile.visitCounts[page.url] ?? 0))
+        }
     }
 
     func importData(from source: ImportSourceProfile, categories: ImportCategories) -> AsyncStream<ImportEvent> {

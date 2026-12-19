@@ -313,6 +313,36 @@ final class ChromiumBrowserContext: BrowserContext {
         }
     }
 
+    func mostVisitedSites() async -> [MostVisitedSite] {
+        guard let profile = profile() else { return [] }
+        return await withCheckedContinuation { continuation in
+            profile.topSitesFromHistory { sites in
+                let sites = MainActor.assumeIsolated {
+                    sites.compactMap { object -> MostVisitedSite? in
+                        let site = unsafeBitCast(object, to: CoreMostVisitedURL.self)
+                        return URL(string: site.url).map { MostVisitedSite(url: $0, title: site.title) }
+                    }
+                }
+                continuation.resume(returning: sites)
+            }
+        }
+    }
+
+    func siteEngagementScores() async -> [URL: Double] {
+        guard let profile = profile() else { return [:] }
+        return await withCheckedContinuation { continuation in
+            profile.allSiteEngagementDetails { details in
+                let scores = MainActor.assumeIsolated {
+                    details.reduce(into: [URL: Double]()) { scores, object in
+                        let detail = unsafeBitCast(object, to: CoreSiteEngagementDetails.self)
+                        if let origin = URL(string: detail.origin) { scores[origin] = detail.score }
+                    }
+                }
+                continuation.resume(returning: scores)
+            }
+        }
+    }
+
     func loadDocument(at url: URL) async -> ProfileDocument? {
         guard let profile = profile() else { return nil }
         return await withCheckedContinuation { continuation in

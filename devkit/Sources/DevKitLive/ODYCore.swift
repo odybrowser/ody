@@ -66,6 +66,16 @@ import AppKit
     @objc optional var visitTime: Date { get }
 }
 
+@MainActor @objc protocol CoreMostVisitedURL: NSObjectProtocol {
+    var url: String { get }
+    var title: String { get }
+}
+
+@MainActor @objc protocol CoreSiteEngagementDetails: NSObjectProtocol {
+    var origin: String { get }
+    var score: Double { get }
+}
+
 @MainActor @objc protocol CoreDownload: NSObjectProtocol {
     var identifier: String { get }
     var state: Int { get }
@@ -238,6 +248,10 @@ import AppKit
     func queryHistory(searchText: String, maxResults: Int, completion: @escaping ([NSObject]) -> Void)
     @objc(faviconForPageURL:completion:)
     func favicon(forPageURL url: String, completion: @escaping (NSImage?) -> Void)
+    /// `ODYMostVisitedURL`s, which Swift can't check against `CoreMostVisitedURL`.
+    @objc(getTopSitesFromHistory:) func topSitesFromHistory(_ completion: @escaping ([NSObject]) -> Void)
+    /// `ODYSiteEngagementDetails`, which Swift can't check against `CoreSiteEngagementDetails`.
+    @objc(getAllSiteEngagementDetails:) func allSiteEngagementDetails(_ completion: @escaping ([NSObject]) -> Void)
     func makeAutocomplete() -> CoreAutocomplete
     @objc(createPageInWindow:restoringSessionID:delegate:completion:)
     func createPage(
