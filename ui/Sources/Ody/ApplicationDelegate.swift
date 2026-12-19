@@ -197,10 +197,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         softwareUpdate.applicationWasAskedToQuit()
         Task {
             guard await confirmsCancellingDownloads() else { return sender.reply(toApplicationShouldTerminate: false) }
-            for window in windows {
-                guard await engine.askToLeave(windowID: window.model.id) else {
-                    return sender.reply(toApplicationShouldTerminate: false)
-                }
+            guard await engine.askToLeave(windowIDs: windows.map(\.model.id)) else {
+                return sender.reply(toApplicationShouldTerminate: false)
             }
             store.quitting = true
             engine.saveSessionsForQuit()
