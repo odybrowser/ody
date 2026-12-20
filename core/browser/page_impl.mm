@@ -1328,16 +1328,7 @@ content::WebContents* PageImpl::OpenURLFromTab(
                                                            std::move(callback));
     }
     disposition = OpenDisposition::kForegroundTab;
-  } else if ((params.disposition == WindowOpenDisposition::kNewBackgroundTab ||
-              params.disposition == WindowOpenDisposition::kNewSplitView) &&
-             observer_ &&
-             observer_->OnPageDecideNavigationPolicy(
-                 params.url.spec(), OpenDisposition::kBackgroundTab) ==
-                 NavigationPolicy::kLittleWindow) {
-    // As ArcCore, which hands a little window answer on to Chromium as a
-    // popup: Chromium makes the page in a popup Browser of its own, which
-    // waits for the app. Blink sends a ⌘⌥ click as kNewSplitView, a
-    // background page here as in ArcCore.
+  } else if (OpensInLittleWindow(params.disposition, params.url)) {
     content::OpenURLParams popup(params);
     popup.disposition = WindowOpenDisposition::kNewPopup;
     return ForwardingWebContentsDelegate::OpenURLFromTab(source, popup,
@@ -1394,6 +1385,12 @@ content::WebContents* PageImpl::AddNewContents(
     const blink::mojom::WindowFeatures& window_features,
     bool user_gesture,
     bool* was_blocked) {
+  if (OpensInLittleWindow(disposition, target_url)) {
+    return ForwardingWebContentsDelegate::AddNewContents(
+        source, std::move(new_contents), target_url,
+        WindowOpenDisposition::kNewPopup, window_features, user_gesture,
+        was_blocked);
+  }
   // Window features are ignored, as Arc does.
   OpenDisposition open_disposition;
   if (!observer_ || !ToOpenDisposition(disposition, &open_disposition)) {
@@ -1409,6 +1406,17 @@ content::WebContents* PageImpl::AddNewContents(
       target_url.is_valid() ? target_url.spec() : std::string(),
       open_disposition, /*by_page=*/true);
   return page;
+}
+
+bool PageImpl::OpensInLittleWindow(WindowOpenDisposition disposition,
+                                   const GURL& url) {
+  return (disposition == WindowOpenDisposition::kNewBackgroundTab ||
+          disposition == WindowOpenDisposition::kNewSplitView) &&
+         observer_ &&
+         observer_->OnPageDecideNavigationPolicy(
+             url.is_valid() ? url.spec() : std::string(),
+             OpenDisposition::kBackgroundTab) ==
+             NavigationPolicy::kLittleWindow;
 }
 
 void PageImpl::ActivateContents(content::WebContents* contents) {
