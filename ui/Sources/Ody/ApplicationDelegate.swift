@@ -121,6 +121,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         globalHotkey = GlobalHotkeyManager(keyBindings: store.keyBindings) { [weak self] in
             self?.createOrFocusLittleWindow(.globalHotkey, profileID: nil)
         }
+        // As Arc's `SharedAppFeature` on a browser the engine made for a Little window's page: a Little window on its
+        // profile claims it, and its page comes with it.
+        Task { [weak self, engine] in
+            for await created in engine.createdBrowsers {
+                self?.createOrFocusLittleWindow(.browserPopup, profileID: created.profileID, claiming: created)
+            }
+        }
         NSApplication.shared.activate(ignoringOtherApps: true)
         // From the run loop, so the pages go on working under the alert: they run on the main queue.
         if !spaceNamesWithMissingProfiles.isEmpty {
@@ -262,10 +269,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// As Arc's `createOrFocusLittleBrowserWindow`. A link goes to the Little window that was opened on that very
     /// address, as a new page in front; anything else makes a window, on the profile given or, as Arc's
     /// `lastUsedProfileFromStandardWindow`, the one of the last key window that is neither incognito nor Little, else
-    /// the engine's first. A link's window opens on its page, the others on the command bar alone.
+    /// the engine's first. A link's window and a created browser's open on its page, the others on the command bar
+    /// alone.
     @discardableResult
     private func createOrFocusLittleWindow(
-        _ entryPoint: LittleBrowserEntryPoint, profileID: UUID?, page: (page: any Page, url: URL)? = nil
+        _ entryPoint: LittleBrowserEntryPoint, profileID: UUID?, claiming created: CreatedBrowser? = nil
     ) -> WindowModel {
         let session = LittleBrowserSession(entryPoint: entryPoint)
         if let url = entryPoint.url, let open = frontLittleWindows.first(where: { $0.reusesLittleWindow(for: url) }) {
@@ -280,19 +288,15 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         let profileID =
             profileID.flatMap { store.state.profile($0)?.id } ?? standard?.space?.profileID
             ?? engine.allProfiles().first ?? SidebarProfile.defaultID
-        let opensPage = entryPoint.url != nil || page != nil
+        let opensPage = entryPoint.url != nil || created != nil
         let model = openWindow(
             style: .little(
                 LittleBrowserState(
                     session: session, profile: profileID,
                     shouldShowProfileIndicators: store.state.hasMultipleProfilesInUse,
                     modalState: opensPage ? .presented : .initial)),
-            profileID: profileID, empty: opensPage)
-        if let page {
-            model.adoptLittlePage(page.page, url: page.url)
-        } else if let url = entryPoint.url {
-            model.newTab(url)
-        }
+            profileID: profileID, empty: opensPage, claiming: created)
+        if let url = entryPoint.url { model.newTab(url) }
         return model
     }
 
@@ -581,7 +585,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private func openWindow(
         restoring record: WindowRecord? = nil, selecting tabID: UUID? = nil, from source: WindowModel? = nil,
         on spaceID: UUID? = nil, style: WindowStyle = .standard(sidebarContext: .global), profileID: UUID? = nil,
-        empty: Bool = false, initialAnimation: WindowInitialAnimation? = nil
+        empty: Bool = false, initialAnimation: WindowInitialAnimation? = nil, claiming created: CreatedBrowser? = nil
     ) -> WindowModel {
         let key = windows.first { $0.window?.isKeyWindow == true } ?? windows.last
         let id = record?.id ?? UUID()
@@ -618,9 +622,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         controller.model.openURLInNewWindow = { [weak self, weak model = controller.model] url in
             if let model { self?.openURLInNewWindow(url, from: model) }
         }
-        controller.model.openLittleWindow = { [weak self] entryPoint, profileID, page in
-            self?.createOrFocusLittleWindow(entryPoint, profileID: profileID, page: page)
+        controller.model.openLittleWindow = { [weak self] entryPoint, profileID in
+            self?.createOrFocusLittleWindow(entryPoint, profileID: profileID)
         }
+        controller.model.claimedBrowser = created
         controller.model.littleDestination = { [weak self] profileID in self?.littleDestination(for: profileID) }
         // As seen in Arc: from the key window.
         let previous = (windows.first { $0.model === source } ?? key)?.window

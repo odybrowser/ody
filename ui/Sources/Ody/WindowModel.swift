@@ -160,11 +160,11 @@ final class WindowModel {
     /// A link's new window from a window with a sidebar of its own, which holds none of another window's tabs.
     @ObservationIgnored var openURLInNewWindow: (_ url: URL) -> Void = { _ in }
     /// As Arc's `createOrFocusLittleBrowserWindow`, on the profile given or the last used one.
-    /// A page the engine already made for the link goes there live.
-    @ObservationIgnored var openLittleWindow:
-        (_ entryPoint: LittleBrowserEntryPoint, _ profileID: UUID?, _ page: (page: any Page, url: URL)?) -> Void = {
-            _, _, _ in
-        }
+    @ObservationIgnored var openLittleWindow: (_ entryPoint: LittleBrowserEntryPoint, _ profileID: UUID?) -> Void = {
+        _, _ in
+    }
+    /// The browser the engine made for this Little window's page, claimed as the window's own appears.
+    @ObservationIgnored var claimedBrowser: CreatedBrowser?
     /// The Space a Little window of the profile would move its page to.
     @ObservationIgnored var littleDestination: (_ profileID: UUID) -> UUID? = { _ in nil }
     @ObservationIgnored let downloads: DownloadsStore
@@ -758,7 +758,10 @@ final class WindowModel {
 
     private func ensureBrowser(for profileID: UUID) {
         guard browsers[profileID] == nil else { return }
-        let browser = context(for: profileID).browser(windowID: id, type: isLittle ? .popup : .normal)
+        let claimed = claimedBrowser?.profileID == profileID ? claimedBrowser?.id : nil
+        if claimed != nil { claimedBrowser = nil }
+        let browser = context(for: profileID).browser(
+            windowID: id, type: isLittle ? .popup : .normal, claiming: claimed)
         browsers[profileID] = browser
         browserListeners[profileID] = Task { [weak self] in
             for await event in browser.events {
@@ -836,17 +839,6 @@ final class WindowModel {
             !page.canGoBack
         else { return false }
         return tab.openerID.flatMap { state.tree.tab($0) } == nil
-    }
-
-    /// The page the engine made for a ⌘⌥-click, moved here live.
-    func adoptLittlePage(_ page: any Page, url: URL) {
-        let tab = makeTab(url: url)
-        store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
-        createdDates[tab.id] = .now
-        page.move(toWindow: id)
-        install(page, for: tab.id)
-        listen(to: page)
-        select(tab.id)
     }
 
     /// As Arc's, on a match: a new page in front, opened from the one shown.
@@ -3504,9 +3496,10 @@ final class WindowModel {
             return window.tabID(of: pageID).map(window.canNavigateBackToReferrer) == true
         }
         // As Arc's `decidePolicyForWebContentFrameNavigation`: by the page's tab in the window that holds it.
-        page.navigationPolicy = { [weak store] url in
-            guard let window = store?.windows.first(where: { $0.holds(pageID) }), let tabID = window.tabID(of: pageID)
-            else { return .navigate }
+        page.navigationPolicy = { [weak store] url, disposition in
+            guard let window = store?.windows.first(where: { $0.holds(pageID) }) else { return .navigate }
+            if disposition == .backgroundTab { return window.backgroundPagePolicy }
+            guard disposition == nil, let tabID = window.tabID(of: pageID) else { return .navigate }
             return window.navigationPolicy(for: tabID, to: url)
         }
         Task {
@@ -3664,7 +3657,7 @@ final class WindowModel {
             return
         case .openLinkInLittleWindow(let url):
             // As Arc's `littleWindow(profile: nil)`.
-            return openLittleWindow(.internalLink(url), nil, nil)
+            return openLittleWindow(.internalLink(url), nil)
         default:
             break
         }
@@ -3738,6 +3731,14 @@ final class WindowModel {
 
     private var allowsShiftClickToPeek: Bool { store.peekOnShiftClick && !isLittle }
 
+    /// As Arc's placement for a background page, asked before the engine makes it: with ⌘⌥ held and its switch on, a
+    /// Little window, whose page the engine makes in a browser of its own.
+    private var backgroundPagePolicy: NavigationPolicy {
+        let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
+        return held == [.command, .option] && sidebarContext != .incognito
+            && LittleBrowserPreferences.opensOnOptionCommandClick ? .littleWindow : .navigate
+    }
+
     /// Arc asks its routes from the Space in front, where a page out of sight opens no tab. Ody's own: from the
     /// opener's Space, so a page left loading behind another profile's Space keeps its link in its own profile.
     private func otherProfileSpace(for url: URL, from origin: UUID) -> UUID? {
@@ -3752,16 +3753,9 @@ final class WindowModel {
         _ page: any Page, url: URL?, disposition: OpenDisposition, byPage: Bool, from openerID: UUID,
         insidePeek: Bool
     ) {
-        // As Arc's policy for a background page: with ⌘⌥ held and its switch on, a Little window; with ⌥ held
-        // otherwise, as an ⌥-clicked link, a split. The engine's page goes to the Little window, on the opener's
-        // profile, Ody's own: who makes its page in Arc is unknown.
+        // As Arc's policy for a background page, with ⌘⌥ answered before the engine made it
+        // (`backgroundPagePolicy`): with ⌥ held, as an ⌥-clicked link, a split.
         let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
-        if disposition == .backgroundTab, held == [.command, .option], sidebarContext != .incognito,
-            LittleBrowserPreferences.opensOnOptionCommandClick, let url,
-            let profile = profile(containing: openerID)
-        {
-            return openLittleWindow(.browserPopup, profile.id, (page, url))
-        }
         // As seen in Arc: a ⌘-click or middle click in a Little window loads in the page it shows.
         if isLittle, disposition == .backgroundTab || disposition == .splitView {
             page.drop()
