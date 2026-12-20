@@ -604,6 +604,16 @@ final class WindowModel {
         livePage(for: tabID)?.url ?? state.tree.tab(tabID)?.url
     }
 
+    /// As Arc's `liveItemSubtitle`: a Live Folder row's PR, while its page is on the PR or one of the PR's pages.
+    func liveSubtitle(of tab: SidebarTab, at url: URL?) -> String? {
+        guard let live = tab.liveURL, let request = state.pullRequest(for: tab.id), let url else { return nil }
+        let address = url.absoluteString
+        guard address.hasPrefix(live.absoluteString) || address.hasSuffix("pr=" + live.lastPathComponent) else {
+            return nil
+        }
+        return request.subtitle
+    }
+
     func liveTitle(of tabID: UUID) -> String {
         livePage(for: tabID)?.title ?? state.tree.tab(tabID)?.title ?? ""
     }
