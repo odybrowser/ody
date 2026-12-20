@@ -3732,7 +3732,8 @@ final class WindowModel {
     private var allowsShiftClickToPeek: Bool { store.peekOnShiftClick && !isLittle }
 
     /// As Arc's placement for a background page, asked before the engine makes it: with ⌘⌥ held and its switch on, a
-    /// Little window, whose page the engine makes in a browser of its own.
+    /// Little window, whose page the engine makes in a browser of its own. Ody's own: not from an incognito window,
+    /// where Arc's Little window claims no browser and its page runs unseen.
     private var backgroundPagePolicy: NavigationPolicy {
         let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
         return held == [.command, .option] && sidebarContext != .incognito
