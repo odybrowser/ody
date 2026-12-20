@@ -114,7 +114,9 @@ class WindowBrowser : public TabStripModelObserver {
   // browser delegate hears of one.
   void AdoptInserted(base::WeakPtr<content::WebContents> contents);
   // As ArcCore's didCreateNewBrowser, for a popup Chromium made with no window
-  // of the app's, as for a little window answer.
+  // of the app's, as for a little window answer. Ody's own: only a popup, and
+  // none from session restore, where Arc reports every Browser and parks the
+  // restored ones; Ody's are claimed through the restore instead.
   void ReportIfCreated();
 
   const raw_ptr<BrowserWindowInterface> browser_;
