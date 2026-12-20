@@ -895,8 +895,9 @@ public protocol Page: AnyObject, Observable {
     var devTools: any PageDevTools { get }
     /// Why the renderer is gone, nil once a new one is ready, as after a reload.
     var crash: PageCrash? { get }
-    /// Asked before a link the page made navigates it, with no disposition, and before it opens a background page, as
-    /// ADK's `decidePolicyForNavigationAction`. A new page comes as an `opened` event, a Little window's in a created
+    /// Asked before a link the page made navigates it, with no disposition or `splitView` while ⌥ is held
+    /// (`OpenDisposition.forRequest`), and before it opens a background page, as ADK's
+    /// `decidePolicyForNavigationAction`. A new page comes as an `opened` event, a Little window's in a created
     /// browser. The engine waits for the answer.
     var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)? { get set }
     /// Asked when a history swipe finds nowhere to go that way in the page's own history: whether the app can go
@@ -987,6 +988,9 @@ public enum NavigationPolicy: Sendable {
     /// As ADK's `littleWindow` answer: the engine opens the page as a popup in a browser of its own, which comes as a
     /// created browser.
     case littleWindow
+    /// As ADK's `splitView` answer: a new page, which comes as an `opened` event to go beside this one, and this one
+    /// stays.
+    case splitView
 }
 
 public enum PageEvent {
@@ -1409,13 +1413,22 @@ public enum OpenDisposition: Sendable, Equatable {
     /// As ADK's `splitView`: beside the page that opened it, in the app's split view.
     case splitView
 
-    /// ADK's mapping of an engine's open: a foreground one while ⌥ is held, by the event that caused it, is a split
-    /// view.
+    /// ADK's mapping of an engine's open: a foreground one or a popup, which ADK takes as foreground, while ⌥ is held
+    /// by the event being handled, is a split view.
     @MainActor
     public static func withModifiers(_ disposition: OpenDisposition) -> OpenDisposition {
-        disposition == .foregroundTab && NSApp.currentEvent?.modifierFlags.contains(.option) == true
-            ? .splitView : disposition
+        [.foregroundTab, .popup].contains(disposition) && isOptionHeld ? .splitView : disposition
     }
+
+    /// ADK's mapping of a request the engine asks about: one for the page itself, with no disposition, while ⌥ is held
+    /// by the event being handled, is a split view.
+    @MainActor
+    public static func forRequest(_ disposition: OpenDisposition?) -> OpenDisposition? {
+        disposition == nil && isOptionHeld ? .splitView : disposition
+    }
+
+    @MainActor
+    private static var isOptionHeld: Bool { NSApp.currentEvent?.modifierFlags.contains(.option) == true }
 }
 
 /// ADK's `FindInPageDirection`; ADK searches forward for `current`.

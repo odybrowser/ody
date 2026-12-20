@@ -450,12 +450,15 @@ final class StubPage: Page, MediaSession {
 
     fileprivate func follow(_ target: URL) {
         let held = NSEvent.modifierFlags.intersection([.shift, .command, .control, .option])
-        guard held == .shift || held == [.command, .shift] || navigationPolicy?(target, nil) == .newPage else {
+        let policy = navigationPolicy?(target, .forRequest(nil))
+        guard held == .shift || held == [.command, .shift] || policy == .newPage || policy == .splitView else {
             return load(target)
         }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
         opened.load(target)
-        let disposition = OpenDisposition.withModifiers(held == .shift ? .newWindow : .foregroundTab)
+        let disposition =
+            policy == .splitView
+            ? .splitView : OpenDisposition.withModifiers(held == .shift ? .newWindow : .foregroundTab)
         continuation?.yield(.opened(opened, url: target, disposition: disposition, byPage: true))
     }
 
