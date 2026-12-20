@@ -1334,15 +1334,12 @@ content::WebContents* PageImpl::OpenURLFromTab(
       disposition = OpenDisposition::kForegroundTab;
     } else if (policy == NavigationPolicy::kSplitView) {
       disposition = OpenDisposition::kSplitView;
+    } else if (policy == NavigationPolicy::kIgnore) {
+      return nullptr;
     } else {
       return ForwardingWebContentsDelegate::OpenURLFromTab(source, params,
                                                            std::move(callback));
     }
-  } else if (OpensInLittleWindow(params.disposition, params.url)) {
-    content::OpenURLParams popup(params);
-    popup.disposition = WindowOpenDisposition::kNewPopup;
-    return ForwardingWebContentsDelegate::OpenURLFromTab(source, popup,
-                                                         std::move(callback));
   } else if (params.disposition == WindowOpenDisposition::kOffTheRecord) {
     if (observer_) {
       observer_->OnPageOpenLinkInIncognitoWindow(params.url.spec());
@@ -1361,6 +1358,18 @@ content::WebContents* PageImpl::OpenURLFromTab(
     disposition = OpenDisposition::kBackgroundTab;
   } else if (!ToOpenDisposition(params.disposition, &disposition)) {
     return nullptr;
+  }
+  if (params.disposition != WindowOpenDisposition::kCurrentTab) {
+    NavigationPolicy policy = DecideOpen(params.url, disposition);
+    if (policy == NavigationPolicy::kIgnore) {
+      return nullptr;
+    }
+    if (policy == NavigationPolicy::kLittleWindow) {
+      content::OpenURLParams popup(params);
+      popup.disposition = WindowOpenDisposition::kNewPopup;
+      return ForwardingWebContentsDelegate::OpenURLFromTab(source, popup,
+                                                           std::move(callback));
+    }
   }
   if (!observer_ || !window_browser_) {
     return nullptr;
@@ -1395,15 +1404,24 @@ content::WebContents* PageImpl::AddNewContents(
     const blink::mojom::WindowFeatures& window_features,
     bool user_gesture,
     bool* was_blocked) {
-  if (OpensInLittleWindow(disposition, target_url)) {
+  // Window features are ignored, as Arc does.
+  OpenDisposition open_disposition;
+  if (!observer_ || !ToOpenDisposition(disposition, &open_disposition)) {
+    return nullptr;
+  }
+  NavigationPolicy policy = DecideOpen(target_url, open_disposition);
+  if (policy == NavigationPolicy::kLittleWindow) {
     return ForwardingWebContentsDelegate::AddNewContents(
         source, std::move(new_contents), target_url,
         WindowOpenDisposition::kNewPopup, window_features, user_gesture,
         was_blocked);
   }
-  // Window features are ignored, as Arc does.
-  OpenDisposition open_disposition;
-  if (!observer_ || !ToOpenDisposition(disposition, &open_disposition)) {
+  // As ArcCore: the page is dropped unloaded, and Chromium starts no load for
+  // a blocked noopener page.
+  if (policy == NavigationPolicy::kIgnore) {
+    if (was_blocked) {
+      *was_blocked = true;
+    }
     return nullptr;
   }
   content::WebContents* page = new_contents.get();
@@ -1418,15 +1436,12 @@ content::WebContents* PageImpl::AddNewContents(
   return page;
 }
 
-bool PageImpl::OpensInLittleWindow(WindowOpenDisposition disposition,
-                                   const GURL& url) {
-  return (disposition == WindowOpenDisposition::kNewBackgroundTab ||
-          disposition == WindowOpenDisposition::kNewSplitView) &&
-         observer_ &&
-         observer_->OnPageDecideNavigationPolicy(
-             url.is_valid() ? url.spec() : std::string(),
-             OpenDisposition::kBackgroundTab) ==
-             NavigationPolicy::kLittleWindow;
+NavigationPolicy PageImpl::DecideOpen(const GURL& url,
+                                      OpenDisposition disposition) {
+  return observer_
+             ? observer_->OnPageDecideNavigationPolicy(
+                   url.is_valid() ? url.spec() : std::string(), disposition)
+             : NavigationPolicy::kNavigate;
 }
 
 void PageImpl::ActivateContents(content::WebContents* contents) {
