@@ -1573,6 +1573,8 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       return ody::NavigationPolicy::kLittleWindow;
     case ODYPageNavigationPolicySplitView:
       return ody::NavigationPolicy::kSplitView;
+    case ODYPageNavigationPolicyIgnore:
+      return ody::NavigationPolicy::kIgnore;
   }
   return ody::NavigationPolicy::kNavigate;
 }

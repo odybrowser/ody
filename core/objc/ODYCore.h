@@ -50,6 +50,7 @@ typedef NS_ENUM(NSInteger, ODYPageNavigationPolicy) {
   ODYPageNavigationPolicyNewPage,
   ODYPageNavigationPolicyLittleWindow,
   ODYPageNavigationPolicySplitView,
+  ODYPageNavigationPolicyIgnore,
 };
 
 typedef NS_ENUM(NSInteger, ODYPageRendererExit) {
@@ -288,8 +289,8 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
     willExternallyNavigate:(ODYPageNavigationDirection)direction;
 // As ArcCore's decidePolicyForNavigationAction: asked before a link the page
 // made navigates it, with no `disposition` (an ODYPageOpenDisposition), and
-// before it opens a background page. A new page comes as the page's opened
-// page; a little window's, in a Browser the engine's delegate hears of.
+// before the engine makes any page it opens. A new page comes as the page's
+// opened page; a little window's, in a Browser the engine's delegate hears of.
 - (ODYPageNavigationPolicy)page:(ODYPage*)page
     decidePolicyForNavigationToURL:(NSURL*)url
                        disposition:(nullable NSNumber*)disposition;

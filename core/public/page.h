@@ -66,6 +66,9 @@ enum class NavigationPolicy {
   // As ArcCore's split view answer: a new page, which the app puts beside this
   // one, and this one stays where it is.
   kSplitView,
+  // As ArcCore's answer 0: the page neither navigates nor opens one, and the
+  // app opens the address itself where it wants it.
+  kIgnore,
 };
 
 enum class StyleSheetResult {
@@ -375,8 +378,8 @@ class Page {
     // as ArcCore's CanExternallyNavigate: whether the app can go there itself.
     virtual bool OnPageCanNavigateExternally(NavigationDirection direction) = 0;
     // As ArcCore's decidePolicyForNavigationAction: asked before a link the
-    // page made navigates it, with no `disposition`, and before it opens a
-    // background page. A new page comes through OnPageOpenedPage.
+    // page made navigates it, with no `disposition`, and before the engine
+    // makes any page it opens. A new page comes through OnPageOpenedPage.
     virtual NavigationPolicy OnPageDecideNavigationPolicy(
         const std::string& url,
         std::optional<OpenDisposition> disposition) = 0;

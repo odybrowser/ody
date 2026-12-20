@@ -326,10 +326,11 @@ class PageImpl : public Page,
   void NotifyStateChanged();
   void NotifyClosed(std::optional<SessionID> session_id);
   // As ArcCore, which asks the app from OpenURLFromTab and AddNewContents
-  // alike: a little window answer goes on to Chromium as a popup, which makes
-  // the page's Browser and waits for the app. Blink sends a ⌘⌥ click as
+  // alike, before the page is made or is the app's: an ignore answer opens
+  // nothing, and a little window answer goes on to Chromium as a popup, which
+  // makes the page's Browser and waits for the app. Blink sends a ⌘⌥ click as
   // kNewSplitView, a background page here as in ArcCore.
-  bool OpensInLittleWindow(WindowOpenDisposition disposition, const GURL& url);
+  NavigationPolicy DecideOpen(const GURL& url, OpenDisposition disposition);
 
   base::WeakPtr<WindowBrowser> window_browser_;
   raw_ptr<Page::Observer> observer_;
