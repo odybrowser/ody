@@ -105,8 +105,9 @@ struct ToastView: View {
         case .zoomChanged(let text), .capture(let text):
             label(text)
                 .padding(.horizontal, 12)
-        case .backgroundTabCreated:
-            label("New Tab Created")
+        // Arc's words, from its binary.
+        case .backgroundTabCreated(_, let space):
+            label(space.map { "New Tab Created in \($0)" } ?? "New Tab Created")
                 .padding(.horizontal, 12)
         // Arc's words, from its binary; its toast has a `list.clipboard.fill` icon, not seen.
         case .copiedInfo:
@@ -227,7 +228,7 @@ private struct ToastSlot: View {
                 .onTapGesture {
                     switch toast.type {
                     case .tabUnarchived(let id, _), .itemsMoved(let id): model.viewRestored(id)
-                    case .backgroundTabCreated(let id): model.select(id)
+                    case .backgroundTabCreated(let id, _): model.show(id)
                     default: break
                     }
                 }
