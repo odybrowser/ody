@@ -2898,16 +2898,17 @@ final class WindowModel {
     /// live page with its history.
     func duplicate(_ tabID: UUID) {
         multiSelection = SidebarMultiSelection()
-        let page = livePage(for: tabID)
+        let holder = store.windows.first { $0.pages[tabID] != nil }
+        let page = holder?.pages[tabID]
         let left = state.tree.tab(tabID).flatMap { leftAddress($0, page: page) }.map { ($0, page?.title ?? "") }
         let spaceID = selectedSpaceID
         var copyID: UUID?
         store.edit { copyID = $0.duplicateTab(tabID, in: spaceID, leftAddress: left) }
         guard let copyID else { return }
         createdDates[copyID] = .now
-        guard let clone = page?.duplicate() else { return ensurePage(copyID) }
-        clone.move(toWindow: id)
-        install(clone, for: copyID)
+        guard let holder, let clone = page?.duplicate() else { return ensurePage(copyID) }
+        // As Arc's clone: unmoved, with the window holding the source page, and a window showing the copy takes it.
+        holder.install(clone, for: copyID)
         listen(to: clone)
     }
 
