@@ -60,6 +60,22 @@ public protocol BrowserApplication: AnyObject {
     /// Runs the windows' `beforeunload` handlers window by window, as quitting does, and stops at the first that keeps
     /// its page. Every page stays. On true, the windows hold their pages until they close.
     func askToLeave(windowIDs: [UUID]) async -> Bool
+    /// As ADK's `didCreateNewBrowser`: a popup browser the engine made itself, as for a page answered `littleWindow`.
+    /// It holds its pages until a window claims it with `browser(windowID:type:claiming:)`.
+    var createdBrowsers: AsyncStream<CreatedBrowser> { get }
+}
+
+/// As ADK's pending browser: one the engine made, waiting for a window.
+public struct CreatedBrowser: Sendable, Identifiable {
+    public let id: Int32
+    public let profileID: UUID
+    public let contextType: BrowserContextType
+
+    public init(id: Int32, profileID: UUID, contextType: BrowserContextType) {
+        self.id = id
+        self.profileID = profileID
+        self.contextType = contextType
+    }
 }
 
 extension BrowserApplication {
@@ -131,8 +147,10 @@ public protocol BrowserContext: AnyObject {
     var extensions: any Extensions { get }
     /// The app window's side in this profile, as ADK's `Browser`: one per window and profile, alive while the app
     /// holds it. As ADK's `ensureBrowserCreated`, a window asks for one in each profile as it appears: the engine's
-    /// browser is made then, and a profile's first starts the restore of its last session.
-    func browser(windowID: UUID, type: BrowserType) -> any Browser
+    /// browser is made then, and a profile's first starts the restore of its last session. As ADK's
+    /// `createBrowserIfNeeded` on a pending browser, a `created` one becomes the window's instead, and its pages come as
+    /// `opened` events.
+    func browser(windowID: UUID, type: BrowserType, claiming created: CreatedBrowser.ID?) -> any Browser
 }
 
 /// As ADK's browser type: a little window's browser is the engine's popup, which holds its pages like any other and
@@ -143,6 +161,10 @@ public enum BrowserType: Sendable {
 }
 
 extension BrowserContext {
+    public func browser(windowID: UUID, type: BrowserType) -> any Browser {
+        browser(windowID: windowID, type: type, claiming: nil)
+    }
+
     /// As Arc's `siteSearchDominantColor`: the dominant colour of the favicon of the newest page the history search
     /// finds for `host`, darkened. Nil without such a page, icon or colour. Asked each time, as Arc keeps no cache.
     public func siteSearchDominantColor(host: String) async -> NSColor? {
@@ -873,9 +895,10 @@ public protocol Page: AnyObject, Observable {
     var devTools: any PageDevTools { get }
     /// Why the renderer is gone, nil once a new one is ready, as after a reload.
     var crash: PageCrash? { get }
-    /// Asked before a link the page made navigates it, as ADK's `decidePolicyForNavigationAction`. A new page comes
-    /// as an `opened` event. The engine waits for the answer.
-    var navigationPolicy: ((URL) -> NavigationPolicy)? { get set }
+    /// Asked before a link the page made navigates it, with no disposition, and before it opens a background page, as
+    /// ADK's `decidePolicyForNavigationAction`. A new page comes as an `opened` event, a Little window's in a created
+    /// browser. The engine waits for the answer.
+    var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)? { get set }
     /// Asked when a history swipe finds nowhere to go that way in the page's own history: whether the app can go
     /// there itself, as ADK's `webContents:canExternallyNavigate:`. The engine waits for the answer.
     var canNavigateExternally: ((NavigationDirection) -> Bool)? { get set }
@@ -961,6 +984,9 @@ public enum NavigationDirection: Sendable {
 
 public enum NavigationPolicy: Sendable {
     case navigate, newPage
+    /// As ADK's `littleWindow` answer: the engine opens the page as a popup in a browser of its own, which comes as a
+    /// created browser.
+    case littleWindow
 }
 
 public enum PageEvent {

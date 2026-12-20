@@ -20,7 +20,11 @@ public final class StubBrowserApplication: BrowserApplication {
         }
     }
 
+    public let createdBrowsers: AsyncStream<CreatedBrowser>
+    private let createdContinuation: AsyncStream<CreatedBrowser>.Continuation
+
     public init(directory: URL) {
+        (createdBrowsers, createdContinuation) = AsyncStream<CreatedBrowser>.makeStream()
         adBlocker = AdBlocker(directory: directory, apply: { _ in true }, exclude: { _ in })
         profilesFile = directory.appendingPathComponent("StubProfiles.json")
         profiles = (try? JSONDecoder().decode([StubProfile].self, from: Data(contentsOf: profilesFile))) ?? []
@@ -44,7 +48,11 @@ public final class StubBrowserApplication: BrowserApplication {
     }
 
     public func browserContext(id: UUID, type: BrowserContextType) -> any BrowserContext {
-        let parent = contexts[id] ?? StubBrowserContext(id: id) { [weak self] in self?.name(id, $0) }
+        let parent =
+            contexts[id]
+            ?? StubBrowserContext(
+                id: id, name: { [weak self] in self?.name(id, $0) },
+                created: { [createdContinuation] in createdContinuation.yield($0) })
         contexts[id] = parent
         guard type == .incognito else { return parent }
         if let context = incognitoContexts[id] { return context }
@@ -110,6 +118,9 @@ final class StubBrowserContext: BrowserContext {
     let stubExtensions: StubExtensions
     var extensions: any Extensions { stubExtensions }
     private var browsers: [UUID: WeakBrowser] = [:]
+    private var createdBrowsers: [CreatedBrowser.ID: (windowID: UUID, page: StubPage)] = [:]
+    private static var lastCreatedID: CreatedBrowser.ID = 0
+    private let created: (CreatedBrowser) -> Void
     private var bookmarks: [BookmarkTreeNode] = []
 
     private let parent: StubBrowserContext?
@@ -118,9 +129,10 @@ final class StubBrowserContext: BrowserContext {
     private var visits: [HistoryEntry]
     private var visitCounts: [URL: Int] = [:]
 
-    init(id: UUID, name: @escaping (String) -> Void) {
+    init(id: UUID, name: @escaping (String) -> Void, created: @escaping (CreatedBrowser) -> Void) {
         self.id = id
         self.name = name
+        self.created = created
         parent = nil
         visits = StubAutocomplete.history.compactMap { page in
             URL(string: page.url).map { HistoryEntry(url: $0, title: page.title) }
@@ -138,6 +150,7 @@ final class StubBrowserContext: BrowserContext {
     init(sharingWith parent: StubBrowserContext) {
         id = parent.id
         name = parent.name
+        created = parent.created
         self.parent = parent
         visits = []
         stubDownloads = StubDownloads()
@@ -154,10 +167,24 @@ final class StubBrowserContext: BrowserContext {
         return (StubPage(id: UUID(), windowID: windowID, context: self), false)
     }
 
-    func browser(windowID: UUID, type: BrowserType) -> any Browser {
+    /// As the engine's popup for a Little window's page: a browser of its own, in a window of its own until one claims
+    /// it.
+    func makeCreatedBrowser(opening url: URL) {
+        let browserWindowID = UUID()
+        StubPage.popupWindowIDs.insert(browserWindowID)
+        let page = StubPage(id: UUID(), windowID: browserWindowID, context: self)
+        page.load(url)
+        Self.lastCreatedID += 1
+        createdBrowsers[Self.lastCreatedID] = (browserWindowID, page)
+        created(CreatedBrowser(id: Self.lastCreatedID, profileID: id, contextType: isIncognito ? .incognito : .normal))
+    }
+
+    func browser(windowID: UUID, type: BrowserType, claiming created: CreatedBrowser.ID?) -> any Browser {
         if let browser = browsers[windowID]?.browser { return browser }
         if type == .popup { StubPage.popupWindowIDs.insert(windowID) }
-        let browser = StubBrowser(windowID: windowID, context: self)
+        let claimed = created.flatMap { createdBrowsers.removeValue(forKey: $0) }
+        if let claimed { StubPage.claim(claimed.windowID, for: windowID) }
+        let browser = StubBrowser(windowID: windowID, context: self, pages: claimed.map { [$0.page] } ?? [])
         browsers = browsers.filter { $0.value.browser != nil }
         browsers[windowID] = WeakBrowser(browser: browser)
         return browser

@@ -32,7 +32,7 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var zoomFactor: Float = 1
     private(set) var isPageScaled = false
     private(set) var crash: PageCrash?
-    @ObservationIgnored var navigationPolicy: ((URL) -> NavigationPolicy)?
+    @ObservationIgnored var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)?
     @ObservationIgnored var canNavigateExternally: ((NavigationDirection) -> Bool)?
     let events: AsyncStream<PageEvent>
 
@@ -499,8 +499,12 @@ final class PageDelegate: NSObject, CorePageDelegate {
         content?.canNavigateExternally?(direction == 1 ? .forward : .back) ?? false
     }
 
-    func page(_ page: CorePage, decidePolicyForNavigationTo url: URL) -> Int {
-        content?.navigationPolicy?(url) == .newPage ? 1 : 0
+    func page(_ page: CorePage, decidePolicyForNavigationTo url: URL, disposition: NSNumber?) -> Int {
+        switch content?.navigationPolicy?(url, disposition.map { OpenDisposition(core: $0.intValue) }) {
+        case .newPage: 1
+        case .littleWindow: 2
+        case .navigate, nil: 0
+        }
     }
 
     func page(_ page: CorePage, willExternallyNavigate direction: Int) {

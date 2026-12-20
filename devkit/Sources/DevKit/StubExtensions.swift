@@ -96,12 +96,13 @@ final class StubBrowser: Browser {
     @ObservationIgnored private let windowID: UUID
     private var extensions: StubExtensions { context.stubExtensions }
 
-    init(windowID: UUID, context: StubBrowserContext) {
+    init(windowID: UUID, context: StubBrowserContext, pages: [StubPage] = []) {
         self.windowID = windowID
         self.context = context
         (events, continuation) = AsyncStream<BrowserEvent>.makeStream()
         // The stub keeps no session.
         continuation.yield(.restoredPages([]))
+        for page in pages { continuation.yield(.opened(page, isActive: true)) }
     }
 
     func runExtensionAction(_ id: ExtensionAction.ID) {
