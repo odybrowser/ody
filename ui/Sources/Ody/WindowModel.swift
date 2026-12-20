@@ -3867,19 +3867,37 @@ final class WindowModel {
         }
         // As seen in Arc: the link's page on the right of the one it came from, focused, a pinned tab or Favorite
         // going in as itself. Ody's own where that one can't take a pane: a tab.
-        editSplitView(taking: split ? [openerID] : []) {
+        // As seen in Arc: at its four panes a split takes no more, and the page opens behind it, after a toast.
+        let full = split && state.presentedTabIDs(with: openerID).count >= SidebarSplitViewData.maxNumberSplit
+        let splitSpaceID = split && !full ? routedSplitSpace(for: url, from: openerID) : nil
+        editSplitView(taking: split && !full ? [openerID] : []) {
             $0.openTab(tab, from: openerID, in: spaceID)
-            if split {
-                let index = $0.presentedTabIDs(with: openerID).firstIndex(of: openerID).map { $0 + 1 }
-                $0.openInSplitView(tab.id, beside: openerID, in: spaceID, at: index)
+            guard split, !full else { return }
+            // As seen in Arc: the new page is the last pane, also in a split the opener is already in.
+            $0.openInSplitView(tab.id, beside: openerID, in: spaceID)
+            if let splitSpaceID, let splitID = $0.splitViewID(containing: tab.id) {
+                $0.move(splitID, toSpace: splitSpaceID)
             }
         }
         createdDates[tab.id] = .now
         install(page, for: tab.id)
         listen(to: page)
+        if full { return present(.splitViewFull, at: .window) }
+        if splitSpaceID != nil { return show(tab.id) }
         guard state.isSelectable(tab.id, in: selectedSpaceID) else { return }
         if background { announceBackgroundTab(tab.id, from: insidePeek ? peeks[openerID] : pages[openerID]) }
         if inWindow { openWindow(tab.id) } else if !background { select(tab.id) }
+    }
+
+    /// As seen in Arc: a split a pinned tab or Favorite asks for, with a link its rules turn away, is made where a route
+    /// sends the link, and the window goes there. Ody's own for a route to another profile's Space, where Arc's split
+    /// keeps running the opener's pages: the split stays here, as a tab's page belongs to its Space's profile.
+    private func routedSplitSpace(for url: URL?, from openerID: UUID) -> UUID? {
+        guard let url, navigationPolicy(for: openerID, to: url) == .newPage,
+            let route = route(for: url, from: openerID),
+            route.inOwnProfile
+        else { return nil }
+        return route.spaceID
     }
 
     /// Ody's own: a new Peek replaces the tab's current one, archived at once.

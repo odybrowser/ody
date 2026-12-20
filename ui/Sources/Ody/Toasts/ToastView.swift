@@ -106,6 +106,10 @@ struct ToastView: View {
             label(text)
                 .padding(.horizontal, 12)
         // Arc's words, from its binary.
+        // As seen in Arc.
+        case .splitViewFull:
+            label("Cannot Add New Pane")
+                .padding(.horizontal, 12)
         case .backgroundTabCreated(_, let space):
             label(space.map { "New Tab Created in \($0)" } ?? "New Tab Created")
                 .padding(.horizontal, 12)

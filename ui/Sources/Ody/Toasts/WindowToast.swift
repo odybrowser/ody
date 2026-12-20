@@ -18,6 +18,8 @@ enum ToastType: Equatable {
     /// The end of a Safari import, as seen in Arc.
     case importSucceeded
     case copiedInfo
+    /// As seen in Arc: an ⌥-click in a split that has its four panes.
+    case splitViewFull
     case copiedQuote
     /// A full page capture, with the file its Save moves.
     case screenshotCopied(URL)
