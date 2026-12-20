@@ -121,11 +121,21 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         globalHotkey = GlobalHotkeyManager(keyBindings: store.keyBindings) { [weak self] in
             self?.createOrFocusLittleWindow(.globalHotkey, profileID: nil)
         }
-        // As Arc's `SharedAppFeature` on a browser the engine made for a Little window's page: a Little window on its
-        // profile claims it, and its page comes with it.
+        // As Arc's `SharedAppFeature` on a browser the engine made, for a Little window's page or an extension's window:
+        // a Little window on its profile claims it, and its page comes with it. Ody's own: an incognito one, as an
+        // extension's, goes to a new incognito window, where Arc's Little window claims no browser and its page runs
+        // unseen.
         Task { [weak self, engine] in
             for await created in engine.createdBrowsers {
-                self?.createOrFocusLittleWindow(.browserPopup, profileID: created.profileID, claiming: created)
+                guard let self else { continue }
+                if created.contextType == .incognito {
+                    openWindow(
+                        style: .standard(sidebarContext: .incognito), profileID: created.profileID, empty: true,
+                        claiming: created
+                    ).bringToFront()
+                } else {
+                    createOrFocusLittleWindow(.browserPopup, profileID: created.profileID, claiming: created)
+                }
             }
         }
         NSApplication.shared.activate(ignoringOtherApps: true)
