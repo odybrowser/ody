@@ -63,6 +63,9 @@ enum class NavigationPolicy {
   // As ArcCore's little window answer: Chromium opens the page as a popup, in
   // a Browser of its own that waits for the app (SetBrowserCreatedCallback).
   kLittleWindow,
+  // As ArcCore's split view answer: a new page, which the app puts beside this
+  // one, and this one stays where it is.
+  kSplitView,
 };
 
 enum class StyleSheetResult {

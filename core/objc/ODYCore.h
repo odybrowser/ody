@@ -49,6 +49,7 @@ typedef NS_ENUM(NSInteger, ODYPageNavigationPolicy) {
   ODYPageNavigationPolicyNavigate,
   ODYPageNavigationPolicyNewPage,
   ODYPageNavigationPolicyLittleWindow,
+  ODYPageNavigationPolicySplitView,
 };
 
 typedef NS_ENUM(NSInteger, ODYPageRendererExit) {
