@@ -500,9 +500,10 @@ final class PageDelegate: NSObject, CorePageDelegate {
     }
 
     func page(_ page: CorePage, decidePolicyForNavigationTo url: URL, disposition: NSNumber?) -> Int {
-        switch content?.navigationPolicy?(url, disposition.map { OpenDisposition(core: $0.intValue) }) {
+        switch content?.navigationPolicy?(url, .forRequest(disposition.map { OpenDisposition(core: $0.intValue) })) {
         case .newPage: 1
         case .littleWindow: 2
+        case .splitView: 3
         case .navigate, nil: 0
         }
     }
