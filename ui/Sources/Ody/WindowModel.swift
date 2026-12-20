@@ -3751,6 +3751,8 @@ final class WindowModel {
     /// As Arc's, asked before the engine makes a page: placement first, where a popup, a Shift-click, a split and a
     /// Little window are never routed, then the tab's own rules (`navigationAction(for:to:)`), then the route.
     private func decidePolicy(for pageID: UUID, to url: URL, disposition: OpenDisposition?) -> NavigationPolicy {
+        // As Arc, before placement: a page out of sight opens no page.
+        if disposition != nil, !isInSight(pageID) { return .ignore }
         switch disposition {
         case .backgroundTab:
             // As Arc's placement: ⌘⌥ a Little window, and with ⌥ among the keys held a split, made in `place`. Ody's
@@ -3780,18 +3782,22 @@ final class WindowModel {
     /// profile, the engine makes no page, and the address opens there afresh, with no Referer, once the engine has its
     /// answer.
     private func opensRouted(_ url: URL, from tabID: UUID, background: Bool) -> Bool {
-        guard let origin = spaceToShow(tabID), let spaceID = otherProfileSpace(for: url, from: origin) else {
-            return false
-        }
-        Task { [weak self] in self?.openRoutedLink(url, in: spaceID, background: background) }
+        guard let route = route(for: url, from: tabID), !route.inOwnProfile else { return false }
+        Task { [weak self] in self?.openRoutedLink(url, in: route.spaceID, background: background) }
         return true
     }
 
-    /// Arc asks its routes from the Space in front, where a page out of sight opens no tab. Ody's own: from the
-    /// opener's Space, so a page left loading behind another profile's Space keeps its link in its own profile.
-    private func otherProfileSpace(for url: URL, from origin: UUID) -> UUID? {
-        guard let spaceID = store.routedSpace(for: url, from: origin) else { return nil }
-        return state.space(spaceID)?.profileID == state.space(origin)?.profileID ? nil : spaceID
+    /// As Arc, from the Space in front. Ody's own: the profile compared is the opener's, which is the Space in front's
+    /// for any page in sight; for a page out of sight navigating itself, Arc's would put a page of one profile into a
+    /// Space of another.
+    private func route(for url: URL, from tabID: UUID) -> (spaceID: UUID, inOwnProfile: Bool)? {
+        guard let spaceID = store.routedSpace(for: url, from: selectedSpaceID) else { return nil }
+        return (spaceID, state.space(spaceID)?.profileID == profile(containing: tabID)?.id)
+    }
+
+    /// As Arc's `visibleWindowContentIDs`: the pages the window shows, its Peek's included.
+    private func isInSight(_ pageID: UUID) -> Bool {
+        peek?.id == pageID || presentedTabIDs.contains { pages[$0]?.id == pageID }
     }
 
     /// As Arc; a Shift-click arrives as the page's own new window, and the engine's, as its page menu's Open Link in
@@ -3844,10 +3850,9 @@ final class WindowModel {
         // As Arc's routed container: a link the pinned tab or Favorite turns away, routed to a Space of its own
         // profile, goes there when no Peek takes it, a background one too.
         if !insidePeek, !inWindow, !asksSplit, let url, navigationPolicy(for: openerID, to: url) == .newPage,
-            let routedID = store.routedSpace(for: url, from: spaceID),
-            state.space(routedID)?.profileID == state.space(spaceID)?.profileID
+            let route = route(for: url, from: openerID), route.inOwnProfile
         {
-            store.edit { $0.insertTab(tab, atTopOf: routedID) }
+            store.edit { $0.insertTab(tab, atTopOf: route.spaceID) }
             createdDates[tab.id] = .now
             install(page, for: tab.id)
             listen(to: page)
