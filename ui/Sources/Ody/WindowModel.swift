@@ -3852,8 +3852,10 @@ final class WindowModel {
         }
         let tab = makeTab(url: url, opener: openerID)
         // As Arc's routed container: a link the pinned tab or Favorite turns away, routed to a Space of its own
-        // profile, goes there when no Peek takes it, a background one too.
-        if !insidePeek, !inWindow, !asksSplit, let url, navigationPolicy(for: openerID, to: url) == .newPage,
+        // profile, goes there when no Peek takes it, a background one too. A popup is never routed, as Arc's
+        // placement.
+        if !insidePeek, !inWindow, !asksSplit, disposition != .popup, let url,
+            navigationPolicy(for: openerID, to: url) == .newPage,
             let route = route(for: url, from: openerID), route.inOwnProfile
         {
             store.edit { $0.insertTab(tab, atTopOf: route.spaceID) }
