@@ -3,6 +3,8 @@
 
 #include "ody/browser/browser_impl.h"
 
+#include <functional>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -37,10 +39,12 @@ class BrowserImpl : public Browser {
               const std::string& profile_id,
               BrowserContextType type,
               BrowserType browser_type,
+              std::optional<int32_t> created_id,
               Browser::Observer* observer)
       : window_id_(window_id),
         profile_id_(profile_id),
         browser_type_(browser_type),
+        created_id_(created_id),
         restores_(type == BrowserContextType::kNormal),
         observer_(observer) {
     AllBrowsers().push_back(this);
@@ -119,6 +123,9 @@ class BrowserImpl : public Browser {
     started_ = true;
     if (profile) {
       profile_ = profile->GetWeakPtr();
+      if (created_id_) {
+        WindowBrowser::Claim(*created_id_, window_id_, profile);
+      }
       // The profile's first Browser starts Chrome's restore of its session.
       WindowBrowser::GetOrCreate(window_id_, profile, browser_type_);
     }
@@ -142,6 +149,7 @@ class BrowserImpl : public Browser {
   const std::string window_id_;
   const std::string profile_id_;
   const BrowserType browser_type_;
+  const std::optional<int32_t> created_id_;
   const bool restores_;
   bool started_ = false;
   bool awaits_restored_pages_ = true;
@@ -150,7 +158,22 @@ class BrowserImpl : public Browser {
   base::WeakPtrFactory<BrowserImpl> weak_factory_{this};
 };
 
+std::function<void(CreatedBrowser)>& BrowserCreatedCallback() {
+  static base::NoDestructor<std::function<void(CreatedBrowser)>> callback;
+  return *callback;
+}
+
 }  // namespace
+
+void SetBrowserCreatedCallback(std::function<void(CreatedBrowser)> callback) {
+  BrowserCreatedCallback() = std::move(callback);
+}
+
+void NotifyBrowserCreated(CreatedBrowser browser) {
+  if (BrowserCreatedCallback()) {
+    BrowserCreatedCallback()(std::move(browser));
+  }
+}
 
 Browser::Observer* FindBrowserObserver(const std::string& window_id,
                                        Profile* profile) {
@@ -178,9 +201,10 @@ std::unique_ptr<Browser> ObserveBrowser(const std::string& window_id,
                                         const std::string& profile_id,
                                         BrowserContextType type,
                                         BrowserType browser_type,
+                                        std::optional<int32_t> created_id,
                                         Browser::Observer* observer) {
   return std::make_unique<BrowserImpl>(window_id, profile_id, type,
-                                       browser_type, observer);
+                                       browser_type, created_id, observer);
 }
 
 }  // namespace ody

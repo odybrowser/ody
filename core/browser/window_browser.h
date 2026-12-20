@@ -1,6 +1,7 @@
 #ifndef ODY_BROWSER_WINDOW_BROWSER_H_
 #define ODY_BROWSER_WINDOW_BROWSER_H_
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -38,6 +39,11 @@ class WindowBrowser : public TabStripModelObserver {
                                     Profile* profile,
                                     BrowserType type);
   static WindowBrowser* Find(const std::string& window_id, Profile* profile);
+  // As ADK's createBrowserIfNeeded on a pending browser: the popup Browser
+  // Chromium made itself, reported as `created_id`, becomes `window_id`'s.
+  static WindowBrowser* Claim(int32_t created_id,
+                              const std::string& window_id,
+                              Profile* profile);
   static void AttachWindow(const std::string& window_id, void* ns_window);
   // As ArcCore's Window::Close: a Browser that agreed to leave goes through
   // Chrome's unload controller; any other drops its pages.
@@ -107,6 +113,9 @@ class WindowBrowser : public TabStripModelObserver {
   // Hands a tab Chrome put in the strip itself to the app, as ArcCore's
   // browser delegate hears of one.
   void AdoptInserted(base::WeakPtr<content::WebContents> contents);
+  // As ArcCore's didCreateNewBrowser, for a popup Chromium made with no window
+  // of the app's, as for a little window answer.
+  void ReportIfCreated();
 
   const raw_ptr<BrowserWindowInterface> browser_;
   std::unique_ptr<ExtensionsContainerImpl> extensions_container_;

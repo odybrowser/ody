@@ -56,10 +56,13 @@ enum class NavigationDirection {
   kForward,
 };
 
-// The app's answer before a link navigates a page.
+// The app's answer before a link navigates a page or opens another.
 enum class NavigationPolicy {
   kNavigate,
   kNewPage,
+  // As ArcCore's little window answer: Chromium opens the page as a popup, in
+  // a Browser of its own that waits for the app (SetBrowserCreatedCallback).
+  kLittleWindow,
 };
 
 enum class StyleSheetResult {
@@ -369,9 +372,11 @@ class Page {
     // as ArcCore's CanExternallyNavigate: whether the app can go there itself.
     virtual bool OnPageCanNavigateExternally(NavigationDirection direction) = 0;
     // As ArcCore's decidePolicyForNavigationAction: asked before a link the
-    // page made navigates it. A new page comes through OnPageOpenedPage.
+    // page made navigates it, with no `disposition`, and before it opens a
+    // background page. A new page comes through OnPageOpenedPage.
     virtual NavigationPolicy OnPageDecideNavigationPolicy(
-        const std::string& url) = 0;
+        const std::string& url,
+        std::optional<OpenDisposition> disposition) = 0;
     // A swipe the app allowed has ended, as ArcCore's WillExternallyNavigate.
     virtual void OnPageWillNavigateExternally(
         NavigationDirection direction) = 0;

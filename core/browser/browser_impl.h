@@ -16,6 +16,8 @@ namespace ody {
 Browser::Observer* FindBrowserObserver(const std::string& window_id,
                                        Profile* profile);
 
+void NotifyBrowserCreated(CreatedBrowser browser);
+
 // As ADK's handleRestorationDone: each of the app's Browsers gets the pages
 // parked in it, the restored ones in one batch.
 void HandOffRestoredPages();

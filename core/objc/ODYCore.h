@@ -48,6 +48,7 @@ typedef NS_ENUM(NSInteger, ODYPageNavigationDirection) {
 typedef NS_ENUM(NSInteger, ODYPageNavigationPolicy) {
   ODYPageNavigationPolicyNavigate,
   ODYPageNavigationPolicyNewPage,
+  ODYPageNavigationPolicyLittleWindow,
 };
 
 typedef NS_ENUM(NSInteger, ODYPageRendererExit) {
@@ -285,9 +286,12 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
 - (void)page:(ODYPage*)page
     willExternallyNavigate:(ODYPageNavigationDirection)direction;
 // As ArcCore's decidePolicyForNavigationAction: asked before a link the page
-// made navigates it. A new page comes as the page's opened page.
+// made navigates it, with no `disposition` (an ODYPageOpenDisposition), and
+// before it opens a background page. A new page comes as the page's opened
+// page; a little window's, in a Browser the engine's delegate hears of.
 - (ODYPageNavigationPolicy)page:(ODYPage*)page
-    decidePolicyForNavigationToURL:(NSURL*)url;
+    decidePolicyForNavigationToURL:(NSURL*)url
+                       disposition:(nullable NSNumber*)disposition;
 - (void)pageDidCancelClose:(ODYPage*)page;
 // `sessionID` is -1 when Chrome kept no record of the tab.
 - (void)page:(ODYPage*)page didCloseWithSessionID:(int32_t)sessionID;
@@ -818,9 +822,11 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (ODYAutocomplete*)makeAutocomplete;
 // Loads the profile if needed and reports to `delegate`, held weakly, until
 // the result is released. The app keeps one per window and profile. A little
-// window's is a `popup`, as ADK's.
+// window's is a `popup`, as ADK's, or the created Browser it claims
+// (`createdBrowserIdentifier`, -1 for none), whose pages come as opened pages.
 - (ODYBrowser*)browserInWindow:(NSString*)windowIdentifier
                          popup:(BOOL)popup
+      createdBrowserIdentifier:(int32_t)createdBrowserIdentifier
                       delegate:(id<ODYBrowserDelegate>)delegate;
 // Creates a page in the window's Browser for this profile, loading the profile
 // first if needed. The page starts in the background with nothing loaded, or
@@ -835,7 +841,16 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (void)setUserVisibleName:(NSString*)name;
 @end
 
+@protocol ODYEngineDelegate <NSObject>
+// As ArcCore's didCreateNewBrowser: a popup Browser Chromium made itself, as
+// for a little window answer. It holds its pages until a window claims it.
+- (void)engineDidCreateBrowser:(int32_t)browserIdentifier
+             profileIdentifier:(NSString*)profileIdentifier
+                     incognito:(BOOL)incognito;
+@end
+
 @interface ODYEngine : NSObject
+@property(nonatomic, weak, nullable) id<ODYEngineDelegate> delegate;
 - (void)setBlockLists:(NSArray<NSString*>*)lists
            completion:(void (^)(BOOL success))completion;
 - (void)setAdBlockExcludedHosts:(NSArray<NSString*>*)hosts;
