@@ -849,8 +849,15 @@ final class WindowModel {
         select(tab.id)
     }
 
-    /// As seen in Arc: a new tab every time, even where one is at that URL.
-    func openRoutedLink(_ url: URL, in spaceID: UUID) {
+    /// As seen in Arc: a new tab every time, even where one is at that URL. Ody's own for a background one, whose
+    /// selection in Arc wasn't read: it stays behind, and the window where it is.
+    func openRoutedLink(_ url: URL, in spaceID: UUID, background: Bool = false) {
+        guard !background else {
+            let tab = makeTab(url: url)
+            store.edit { $0.insertTab(tab, atTopOf: spaceID) }
+            createdDates[tab.id] = .now
+            return ensurePage(tab.id)
+        }
         exitLibrary()
         if spaceID != selectedSpaceID { selectSpace(spaceID) }
         newTab(url)
@@ -3495,19 +3502,10 @@ final class WindowModel {
             }
             return window.tabID(of: pageID).map(window.canNavigateBackToReferrer) == true
         }
-        // As Arc's `decidePolicyForWebContentFrameNavigation`: by the page's tab in the window that holds it.
+        // As Arc's `decidePolicyForWebContentFrameNavigation`: by the window that holds the page.
         page.navigationPolicy = { [weak store] url, disposition in
-            guard let window = store?.windows.first(where: { $0.holds(pageID) }) else { return .navigate }
-            switch disposition {
-            case .backgroundTab: return window.backgroundPagePolicy
-            // As Arc's placement for a request ADK made a split view, with ⌥ held: a new page beside this one. Ody's
-            // own in a Little window, as its ⌘-click there: the page it shows goes there.
-            case .splitView: return window.isLittle ? .navigate : .splitView
-            case nil:
-                guard let tabID = window.tabID(of: pageID) else { return .navigate }
-                return window.navigationPolicy(for: tabID, to: url)
-            default: return .navigate
-            }
+            store?.windows.first { $0.holds(pageID) }?.decidePolicy(for: pageID, to: url, disposition: disposition)
+                ?? .navigate
         }
         Task {
             for await event in page.events {
@@ -3747,6 +3745,45 @@ final class WindowModel {
             && LittleBrowserPreferences.opensOnOptionCommandClick ? .littleWindow : .navigate
     }
 
+    /// As Arc's, asked before the engine makes a page: placement first, where a popup, a Shift-click, a split and a
+    /// Little window are never routed, then the tab's own rules (`navigationAction(for:to:)`), then the route.
+    private func decidePolicy(for pageID: UUID, to url: URL, disposition: OpenDisposition?) -> NavigationPolicy {
+        switch disposition {
+        case .backgroundTab:
+            // As Arc's placement: ⌘⌥ a Little window, and with ⌥ among the keys held a split, made in `place`. Ody's
+            // own in a Little window, as its ⌘-click there: the page it shows goes there.
+            let policy = backgroundPagePolicy
+            guard policy == .navigate, !isLittle, !NSEvent.modifierFlags.contains(.option),
+                let tabID = tabID(of: pageID), navigationPolicy(for: tabID, to: url) == .newPage
+            else { return policy }
+            return opensRouted(url, from: tabID, background: true) ? .ignore : .navigate
+        // As Arc's placement for a request ADK made a split view, with ⌥ held: a new page beside this one. Ody's own
+        // in a Little window, as its ⌘-click there: the page it shows goes there.
+        case .splitView: return isLittle ? .navigate : .splitView
+        case .foregroundTab:
+            guard let tabID = tabID(of: pageID), navigationPolicy(for: tabID, to: url) == .newPage else {
+                return .navigate
+            }
+            return opensRouted(url, from: tabID, background: false) ? .ignore : .navigate
+        case nil:
+            guard let tabID = tabID(of: pageID) else { return .navigate }
+            let policy = navigationPolicy(for: tabID, to: url)
+            return policy == .newPage && opensRouted(url, from: tabID, background: false) ? .ignore : policy
+        case .newWindow, .popup: return .navigate
+        }
+    }
+
+    /// As Arc's `.createNewTab(S)` for a link a pinned tab or Favorite turns away: routed to a Space of another
+    /// profile, the engine makes no page, and the address opens there afresh, with no Referer, once the engine has its
+    /// answer.
+    private func opensRouted(_ url: URL, from tabID: UUID, background: Bool) -> Bool {
+        guard let origin = spaceToShow(tabID), let spaceID = otherProfileSpace(for: url, from: origin) else {
+            return false
+        }
+        Task { [weak self] in self?.openRoutedLink(url, in: spaceID, background: background) }
+        return true
+    }
+
     /// Arc asks its routes from the Space in front, where a page out of sight opens no tab. Ody's own: from the
     /// opener's Space, so a page left loading behind another profile's Space keeps its link in its own profile.
     private func otherProfileSpace(for url: URL, from origin: UUID) -> UUID? {
@@ -3797,14 +3834,8 @@ final class WindowModel {
         let asksSplit = disposition == .splitView
         let split = asksSplit && spaceID == selectedSpaceID
         let fromKeptTab = !background && !asksSplit && state.keepsAddress(openerID)
-        if !insidePeek, !inWindow, disposition == .newWindow || fromKeptTab {
-            // As seen in Arc, with its Peek setting on or off: a link routed to another profile's Space is neither
-            // a Peek nor a tab here; it loads there afresh.
-            if let url, let destination = otherProfileSpace(for: url, from: spaceID) {
-                page.drop()
-                return openRoutedLink(url, in: destination)
-            }
-            if disposition == .newWindow || store.peekFromPinnedTabs { return peek(page, from: openerID) }
+        if !insidePeek, !inWindow, disposition == .newWindow || fromKeptTab && store.peekFromPinnedTabs {
+            return peek(page, from: openerID)
         }
         let tab = makeTab(url: url, opener: openerID)
         // As seen in Arc: the link's page on the right of the one it came from, focused, a pinned tab or Favorite
