@@ -1054,8 +1054,11 @@ final class WindowModel {
                 return peek.activate()
             }
             // As Arc's `navigateWindowContent`: an address given to a tab is judged as the tab's links are, and one
-            // turned away opens a tab.
-            if navigationPolicy(for: tabID, to: url) == .newPage { return newTab(url) }
+            // turned away opens a tab, which goes where a route sends it (`createTab`'s own lookup).
+            if navigationPolicy(for: tabID, to: url) == .newPage {
+                guard let spaceID = store.routedSpace(for: url, from: selectedSpaceID) else { return newTab(url) }
+                return openRoutedLink(url, in: spaceID)
+            }
             load(url, in: tabID)
         }
     }
