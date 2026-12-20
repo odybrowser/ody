@@ -1,12 +1,73 @@
 import DevKit
 import Foundation
 
+/// Arc's `PullRequest` live item, with the fields its folder reads.
 struct GitHubPullRequest: Codable, Hashable {
+    enum Status: String, Codable {
+        case open, draft, closed, merged
+    }
+
+    /// The searches Arc's `FetchType` names.
+    enum Source: String, Codable {
+        case createdByMe, requestingMyReview, approved, changesRequested
+    }
+
     let url: URL
     let title: String
+    var author: String?
+    var status: Status?
+    /// GitHub's `updatedAt`, which Arc takes as the date a PR was closed or merged.
+    var updatedAt: Date?
+    var createdByMe: Bool?
+    var sources: Set<Source>?
+    /// Arc's `LiveItem.lastModified`: when a refresh first saw the PR, or saw it change.
+    var lastModified: Date?
 
     static func repository(of url: URL) -> String {
         url.path.split(separator: "/").prefix(2).joined(separator: "/")
+    }
+
+    /// Arc's parsers leave `isAwaitingMyReview` false; a PR its review-request search returns is the only source
+    /// left for it, so this reads that search.
+    var isAwaitingMyReview: Bool { sources?.contains(.requestingMyReview) == true }
+
+    /// As Arc's `isResolved`: such a PR is never added, only kept while it already has a row.
+    var isResolved: Bool {
+        switch status {
+        case .closed, .merged: true
+        default: createdByMe != true && !isAwaitingMyReview
+        }
+    }
+
+    /// As Arc's `mayAppearInSidebar`: two minutes from GitHub's date for a closed or merged PR, fifteen from the
+    /// last change Ody saw for one that is neither yours nor waiting for your review.
+    func mayAppear(at now: Date) -> Bool {
+        switch status {
+        case .closed, .merged:
+            return updatedAt.map { now.timeIntervalSince($0) < 120 } ?? true
+        default:
+            if createdByMe == true || isAwaitingMyReview { return true }
+            return lastModified.map { now.timeIntervalSince($0) < 900 } ?? true
+        }
+    }
+
+    /// Ody's own: Arc's filter predicate wasn't traced, so a PR of yours follows Created by Me and any other the
+    /// review filters.
+    func matches(_ filters: Set<GitHubPullRequestFilter>) -> Bool {
+        if createdByMe == true { return filters.contains(.createdByMe) }
+        return !filters.isDisjoint(with: [.reviewRequests, .teamReviewRequests])
+    }
+
+    /// As Arc's PR row: the author, then Merged, Closed, or Approved for a PR no longer waiting for your review.
+    var subtitle: String? {
+        let state: String? =
+            switch status {
+            case .merged: "Merged"
+            case .closed: "Closed"
+            default: sources?.contains(.approved) == true && !isAwaitingMyReview ? "Approved" : nil
+            }
+        guard let author else { return state }
+        return state.map { "\(author) • \($0)" } ?? author
     }
 }
 
@@ -50,56 +111,59 @@ enum GitHubFolderError: Error, Codable, Hashable {
 enum GitHubPullRequests {
     private static let github = URL(string: "https://github.com")!
 
+    /// As Arc's refresh: one page of each search over the last 14 days, closed and merged PRs included. A folder with
+    /// no rows yet asks only for yours and your review requests.
     @MainActor
-    static func fetch(_ filters: Set<GitHubPullRequestFilter>, in context: any BrowserContext) async throws
-        -> [GitHubPullRequest]
+    static func fetch(_ filters: Set<GitHubPullRequestFilter>, initial: Bool, in context: any BrowserContext)
+        async throws -> [GitHubPullRequest]
     {
-        var seen = Set<URL>()
         var result: [GitHubPullRequest] = []
-        var searches: [(view: String, qualifier: String)] = []
-        if filters.contains(.createdByMe) { searches.append(("authored", "author:@me involves:@me")) }
+        var indexes: [URL: Int] = [:]
+        var searches: [(view: String, qualifier: String, source: GitHubPullRequest.Source)] = []
+        if filters.contains(.createdByMe) { searches.append(("authored", "author:@me involves:@me", .createdByMe)) }
         switch (filters.contains(.reviewRequests), filters.contains(.teamReviewRequests)) {
-        case (true, true): searches.append(("reviews", "review-requested:@me"))
-        case (true, false): searches.append(("reviews", "user-review-requested:@me involves:@me"))
-        case (false, true): searches.append(("reviews", "team-review-requested-user:@me"))
+        case (true, true): searches.append(("reviews", "review-requested:@me", .requestingMyReview))
+        case (true, false): searches.append(("reviews", "user-review-requested:@me involves:@me", .requestingMyReview))
+        case (false, true): searches.append(("reviews", "team-review-requested-user:@me", .requestingMyReview))
         case (false, false): break
         }
-        for (view, qualifier) in searches {
-            var path = "/pulls/" + view
-            for number in 1...10 {
-                try Task.checkCancellation()
-                var request = URLComponents(url: github, resolvingAgainstBaseURL: false)!
-                request.path = path
-                request.queryItems = [
-                    URLQueryItem(name: "q", value: "is:pr is:open sort:updated-desc \(qualifier)"),
-                    URLQueryItem(name: "page", value: String(number)),
-                ]
-                guard var response = await context.loadDocument(at: request.url!) else {
+        if !initial {
+            searches.append(("involves", "review:approved involves:@me", .approved))
+            searches.append(("involves", "review:changes_requested involves:@me", .changesRequested))
+        }
+        let since = Calendar.current.date(byAdding: .day, value: -14, to: .now) ?? .now
+        let day = since.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+        for (view, qualifier, source) in searches {
+            try Task.checkCancellation()
+            var request = URLComponents(url: github, resolvingAgainstBaseURL: false)!
+            request.path = "/pulls/" + view
+            request.queryItems = [
+                URLQueryItem(name: "q", value: "is:pr updated:>=\(day) sort:updated-desc \(qualifier)")
+            ]
+            guard var response = await context.loadDocument(at: request.url!) else {
+                throw GitHubFolderError.unavailable
+            }
+            // Older dashboards serve these searches at /pulls. Reissue the query if a redirect dropped it.
+            if response.url.host == github.host,
+                response.status == 404 || (response.status == 200 && response.url.path == "/pulls")
+            {
+                request.path = "/pulls"
+                guard let legacy = await context.loadDocument(at: request.url!) else {
                     throw GitHubFolderError.unavailable
                 }
-                // Older dashboards serve these searches at /pulls. Reissue the query if a redirect dropped it.
-                if path != "/pulls", response.url.host == github.host,
-                    response.status == 404 || (response.status == 200 && response.url.path == "/pulls")
-                {
-                    path = "/pulls"
-                    request.path = path
-                    guard let legacy = await context.loadDocument(at: request.url!) else {
-                        throw GitHubFolderError.unavailable
-                    }
-                    response = legacy
+                response = legacy
+            }
+            for var item in try await parse(response, path: request.path) {
+                if let index = indexes[item.url] {
+                    result[index].sources?.insert(source)
+                } else {
+                    item.sources = [source]
+                    indexes[item.url] = result.count
+                    result.append(item)
                 }
-                let page = try await parse(response, path: path, number: number)
-                result.append(contentsOf: page.items.filter { seen.insert($0.url).inserted })
-                if !page.hasNext { break }
-                guard number < 10 else { throw GitHubFolderError.unavailable }
             }
         }
         return result
-    }
-
-    private struct Page: Sendable {
-        var items: [GitHubPullRequest]
-        var hasNext: Bool
     }
 
     private struct Payload: Decodable {
@@ -134,13 +198,22 @@ enum GitHubPullRequests {
             var repoNameWithOwner: String
             var number: Int
             var title: String
+            var author: Author?
+            var displayState: String?
+            var isDraft: Bool?
+            var updatedAt: String?
+
+            struct Author: Decodable {
+                var login: String?
+                var displayLogin: String?
+            }
         }
         struct PageInfo: Decodable { var totalPages: Int }
     }
 
     private struct Embedded: Decodable { var payload: Payload }
 
-    private static func parse(_ response: ProfileDocument, path: String, number: Int) async throws -> Page {
+    private static func parse(_ response: ProfileDocument, path: String) async throws -> [GitHubPullRequest] {
         guard response.url.scheme == "https", response.url.host == "github.com" else {
             throw GitHubFolderError.unavailable
         }
@@ -186,11 +259,25 @@ enum GitHubPullRequests {
             throw signedOut.isEmpty ? GitHubFolderError.unavailable : GitHubFolderError.signedOut
         }
         if let content {
-            let rows = try content.results.map {
-                try row(path: "/\($0.repoNameWithOwner)/pull/\($0.number)", title: $0.title)
-            }
             guard let total = content.pageInfo?.totalPages, total >= 0 else { throw GitHubFolderError.unavailable }
-            return Page(items: rows, hasNext: total > number || !next.isEmpty)
+            // As Arc's dashboard parser, which skips a row without a date.
+            return try content.results.compactMap { result in
+                guard let updatedAt = result.updatedAt.flatMap({ try? Date($0, strategy: .iso8601) }) else {
+                    return nil
+                }
+                var item = try row(path: "/\(result.repoNameWithOwner)/pull/\(result.number)", title: result.title)
+                item.author = result.author.flatMap { $0.login ?? $0.displayLogin }
+                item.createdByMe = item.author == login
+                item.updatedAt = updatedAt
+                item.status =
+                    switch result.displayState {
+                    case "MERGED": .merged
+                    case "CLOSED": .closed
+                    case "DRAFT": .draft
+                    default: result.isDraft == true ? .draft : .open
+                    }
+                return item
+            }
         }
         // The Inbox also renders a blankslate. Only a legacy results page can use it as an empty search.
         guard !hasDashboardLayout, path == "/pulls" else { throw GitHubFolderError.unavailable }
@@ -200,7 +287,25 @@ enum GitHubPullRequests {
             guard let element = node as? XMLElement, let href = element.attribute(forName: "href")?.stringValue else {
                 return nil
             }
-            return try row(path: href, title: element.stringValue ?? "")
+            var item = try row(path: href, title: element.stringValue ?? "")
+            // As Arc's legacy list parser: the row's state icon, and its one relative time.
+            let line = "ancestor::*[starts-with(@id,'issue_')][1]"
+            func first(_ path: String) throws -> String? { try element.nodes(forXPath: line + path).first?.stringValue }
+            item.author = try first("//a[@data-hovercard-type='user']")?.trimmingCharacters(in: .whitespacesAndNewlines)
+            item.createdByMe = item.author == login
+            item.updatedAt = try first("//relative-time/@datetime").flatMap { try? Date($0, strategy: .iso8601) }
+            let icon = try first("//*[contains(@class,'octicon-git-')]/@class") ?? ""
+            item.status =
+                if icon.contains("octicon-git-merge") && !icon.contains("merge-queue") {
+                    .merged
+                } else if icon.contains("octicon-git-pull-request-closed") {
+                    .closed
+                } else if icon.contains("octicon-git-pull-request-draft") {
+                    .draft
+                } else {
+                    .open
+                }
+            return item
         }
         // An unfamiliar page must not empty a folder that was fetched successfully.
         if items.isEmpty {
@@ -214,7 +319,7 @@ enum GitHubPullRequests {
                     """)
             guard !list.isEmpty, !empty.isEmpty, next.isEmpty else { throw GitHubFolderError.unavailable }
         }
-        return Page(items: items, hasNext: !next.isEmpty)
+        return items
     }
 
     private static func row(path: String, title: String) throws -> GitHubPullRequest {
