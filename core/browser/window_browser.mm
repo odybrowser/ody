@@ -392,10 +392,13 @@ WindowBrowser::WindowBrowser(BrowserWindowInterface* browser)
 }
 
 void WindowBrowser::ReportIfCreated() {
+  BrowserWindowInterface::Type type = browser_->GetType();
   if (closing_ || !window_id_.empty() ||
-      browser_->GetType() != BrowserWindowInterface::TYPE_POPUP ||
-      BrowserInitState::From(browser_)->create_params().creation_source ==
-          BrowserWindowCreateParams::CreationSource::kSessionRestore) {
+      (type != BrowserWindowInterface::TYPE_NORMAL &&
+       type != BrowserWindowInterface::TYPE_POPUP &&
+       type != BrowserWindowInterface::TYPE_APP_POPUP) ||
+      BrowserInitState::From(browser_)->create_params().creation_source !=
+          BrowserWindowCreateParams::CreationSource::kUnknown) {
     return;
   }
   Profile* profile = browser_->GetProfile();

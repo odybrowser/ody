@@ -1321,13 +1321,23 @@ content::WebContents* PageImpl::OpenURLFromTab(
   if (params.disposition == WindowOpenDisposition::kCurrentTab) {
     // As ArcCore, which asks the app whatever made the request and whatever
     // the addresses are: the app holds the rules for which links leave a page.
-    if (!observer_ ||
-        observer_->OnPageDecideNavigationPolicy(
-            params.url.spec(), std::nullopt) != NavigationPolicy::kNewPage) {
+    // Ody's own: not for a page that has loaded nothing yet, as a window.open
+    // page's first address, which Arc's ⌥ rule splits away from that page and
+    // leaves it blank.
+    NavigationPolicy policy =
+        observer_ && source &&
+                !source->GetController().IsInitialBlankNavigation()
+            ? observer_->OnPageDecideNavigationPolicy(params.url.spec(),
+                                                      std::nullopt)
+            : NavigationPolicy::kNavigate;
+    if (policy == NavigationPolicy::kNewPage) {
+      disposition = OpenDisposition::kForegroundTab;
+    } else if (policy == NavigationPolicy::kSplitView) {
+      disposition = OpenDisposition::kSplitView;
+    } else {
       return ForwardingWebContentsDelegate::OpenURLFromTab(source, params,
                                                            std::move(callback));
     }
-    disposition = OpenDisposition::kForegroundTab;
   } else if (OpensInLittleWindow(params.disposition, params.url)) {
     content::OpenURLParams popup(params);
     popup.disposition = WindowOpenDisposition::kNewPopup;
