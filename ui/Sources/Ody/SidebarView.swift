@@ -968,6 +968,11 @@ struct TabRow: View {
         let pinned = model.state.isPinned(tab.id)
         let url = inCard ? nil : model.liveURL(of: tab.id)
         let developer = model.developerMode.isEnabled(for: url)
+        // As Arc's row: Developer Mode's host wins over a PR's author and state.
+        let subtitle =
+            developer
+            ? url?.host(percentEncoded: true).map { $0 + (url?.port.map { ":\($0)" } ?? "") }
+            : model.liveSubtitle(of: tab, at: url)
         let current = !inCard && model.selectedTabIDs[spaceID] == tab.id
         // As Arc: the New Tab row takes the selected look while the bar makes a tab.
         let selected = current && (spaceID != model.selectedSpaceID || model.commandBar?.destination != .newTab)
@@ -996,8 +1001,8 @@ struct TabRow: View {
                 } else {
                     VStack(alignment: .leading, spacing: 0) {
                         Text(inCard ? tab.displayTitle : model.title(for: tab))
-                        if developer, let host = url?.host(percentEncoded: true) {
-                            Text(host + (url?.port.map { ":\($0)" } ?? ""))
+                        if let subtitle {
+                            Text(subtitle)
                                 .font(.system(size: 11))
                                 .foregroundStyle(theme.addressText)
                                 .transition(.opacity.combined(with: .offset(y: -2)))
@@ -1006,7 +1011,7 @@ struct TabRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxHeight: .infinity)
-                    .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: developer)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: subtitle)
                 }
             }
             .font(.system(size: 14))
