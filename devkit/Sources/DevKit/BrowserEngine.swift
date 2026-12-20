@@ -896,7 +896,7 @@ public protocol Page: AnyObject, Observable {
     /// Why the renderer is gone, nil once a new one is ready, as after a reload.
     var crash: PageCrash? { get }
     /// Asked before a link the page made navigates it, with no disposition or `splitView` while ⌥ is held
-    /// (`OpenDisposition.forRequest`), and before it opens a background page, as ADK's
+    /// (`OpenDisposition.forRequest`), and before it makes any page the page opens, as ADK's
     /// `decidePolicyForNavigationAction`. A new page comes as an `opened` event, a Little window's in a created
     /// browser. The engine waits for the answer.
     var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)? { get set }
@@ -991,6 +991,8 @@ public enum NavigationPolicy: Sendable {
     /// As ADK's `splitView` answer: a new page, which comes as an `opened` event to go beside this one, and this one
     /// stays.
     case splitView
+    /// As ADK's `ignoreAction`: the page neither navigates nor opens one; the app opens the address itself.
+    case ignore
 }
 
 public enum PageEvent {

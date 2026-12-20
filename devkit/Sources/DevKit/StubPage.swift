@@ -420,8 +420,10 @@ final class StubPage: Page, MediaSession {
         components.path = "/opened-\(StubPage.openedCount)"
         components.query = nil
         guard let target = components.url else { return }
-        if disposition == .backgroundTab, navigationPolicy?(target, .backgroundTab) == .littleWindow {
-            return context.makeCreatedBrowser(opening: target)
+        switch navigationPolicy?(target, disposition) {
+        case .ignore: return
+        case .littleWindow where disposition == .backgroundTab: return context.makeCreatedBrowser(opening: target)
+        default: break
         }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
         opened.load(target)
@@ -450,10 +452,11 @@ final class StubPage: Page, MediaSession {
 
     fileprivate func follow(_ target: URL) {
         let held = NSEvent.modifierFlags.intersection([.shift, .command, .control, .option])
-        let policy = navigationPolicy?(target, .forRequest(nil))
-        guard held == .shift || held == [.command, .shift] || policy == .newPage || policy == .splitView else {
-            return load(target)
-        }
+        let opens = held == .shift || held == [.command, .shift]
+        let asked: OpenDisposition? = opens ? (held == .shift ? .newWindow : .foregroundTab) : .forRequest(nil)
+        let policy = navigationPolicy?(target, asked)
+        if policy == .ignore { return }
+        guard opens || policy == .newPage || policy == .splitView else { return load(target) }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
         opened.load(target)
         let disposition =

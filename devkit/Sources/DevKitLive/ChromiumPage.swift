@@ -504,6 +504,7 @@ final class PageDelegate: NSObject, CorePageDelegate {
         case .newPage: 1
         case .littleWindow: 2
         case .splitView: 3
+        case .ignore: 4
         case .navigate, nil: 0
         }
     }
