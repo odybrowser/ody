@@ -2088,7 +2088,8 @@ final class WindowModel {
 
     func toggleLiveFolderRepository(_ name: String, in id: UUID) {
         guard sidebarContext == .global, state.tree.folder(id)?.gitHub != nil else { return }
-        store.edit { $0.toggleLiveFolderRepository(name, in: id) }
+        let current = Set(store.windows.compactMap(\.selectedTabID))
+        store.edit { $0.toggleLiveFolderRepository(name, in: id, keeping: current) }
     }
 
     @discardableResult

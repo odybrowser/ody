@@ -77,6 +77,12 @@ extension SidebarState {
         }
     }
 
+    /// The PR behind a Live Folder's row.
+    func pullRequest(for tabID: UUID) -> GitHubPullRequest? {
+        guard let url = tree.tab(tabID)?.liveURL, let parentID = tree[tabID]?.parentID else { return nil }
+        return tree.folder(parentID)?.gitHub?.fetchedRequests?.first { $0.url == url }
+    }
+
     func liveFolderRepositories(in folderID: UUID) -> [String] {
         var seen = Set<String>()
         return cachedPullRequests(in: folderID).map { GitHubPullRequest.repository(of: $0.url) }
@@ -84,37 +90,62 @@ extension SidebarState {
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 
-    mutating func toggleLiveFolderRepository(_ name: String, in folderID: UUID) {
+    mutating func toggleLiveFolderRepository(_ name: String, in folderID: UUID, keeping current: Set<UUID>) {
         let requests = cachedPullRequests(in: folderID)
         updateLiveFolder(folderID) {
             $0.fetchedRequests = requests
             $0.toggleRepository(name)
         }
-        reconcilePullRequests(requests, in: folderID, repository: name)
+        reconcilePullRequests(requests, in: folderID, repository: name, keeping: current, at: .now)
     }
 
-    mutating func applyPullRequests(_ requests: [GitHubPullRequest], to folderID: UUID) {
+    /// `current` are the windows' current tabs, which keep their rows as Arc's do.
+    mutating func applyPullRequests(_ requests: [GitHubPullRequest], to folderID: UUID, keeping current: Set<UUID>) {
+        let now = Date.now
+        let cached = cachedPullRequests(in: folderID)
+        let previous = Dictionary(cached.map { ($0.url, $0) }) { first, _ in first }
+        // As Arc's upsert: a PR keeps the date it was first seen until its data changes.
+        var requests = requests.map { request in
+            var request = request
+            var earlier = previous[request.url]
+            let seen = earlier?.lastModified
+            earlier?.lastModified = nil
+            request.lastModified = earlier == request ? seen ?? now : now
+            return request
+        }
+        reconcilePullRequests(requests, in: folderID, keeping: current, at: now)
+        // Arc keeps every PR it has seen; a row the refresh left out keeps its PR here for its subtitle.
+        let fetched = Set(requests.map(\.url))
+        let kept = Set(tree.tabs(under: folderID).compactMap(\.liveURL))
+        requests += cached.filter { kept.contains($0.url) && !fetched.contains($0.url) }
         updateLiveFolder(folderID) { $0.fetchedRequests = requests }
-        reconcilePullRequests(requests, in: folderID)
     }
 
+    /// As Arc's Live Folder diff: the PRs that may still show, new ones first in the order GitHub gave them, then the
+    /// rows already there in their order. A row that is a window's current tab stays even when its PR doesn't.
     private mutating func reconcilePullRequests(
-        _ requests: [GitHubPullRequest], in folderID: UUID, repository: String? = nil
+        _ requests: [GitHubPullRequest], in folderID: UUID, repository: String? = nil, keeping current: Set<UUID>,
+        at now: Date
     ) {
         guard let live = tree.folder(folderID)?.gitHub else { return }
         func inScope(_ url: URL) -> Bool {
             repository.map { GitHubPullRequest.repository(of: url).caseInsensitiveCompare($0) == .orderedSame } ?? true
         }
-        let visible = requests.filter {
-            inScope($0.url) && live.includesRepository(GitHubPullRequest.repository(of: $0.url))
-                && !live.hidden.contains($0.url)
-        }
-        let urls = Set(visible.map(\.url))
         var existing: [URL: UUID] = [:]
         for id in tree[folderID]?.childIDs ?? [] {
             guard let url = tree.tab(id)?.liveURL, inScope(url) else { continue }
-            if urls.contains(url), existing[url] == nil { existing[url] = id } else { tree.remove(id) }
+            if existing[url] == nil { existing[url] = id } else { tree.remove(id) }
         }
+        let visible = requests.filter {
+            inScope($0.url) && live.includesRepository(GitHubPullRequest.repository(of: $0.url))
+                && !live.hidden.contains($0.url) && $0.matches(live.enabledFilters) && $0.mayAppear(at: now)
+                && (!$0.isResolved || existing[$0.url] != nil)
+        }
+        let urls = Set(visible.map(\.url))
+        // Arc deletes the row and leaves its page as it is. Ody's own: the page goes with the row, as a tab without a
+        // row has no page here.
+        for (url, id) in existing where !urls.contains(url) && !current.contains(id) { tree.remove(id) }
+        var index = 0
         for request in visible {
             if let id = existing[request.url] {
                 tree.update(id) { item in
@@ -124,7 +155,8 @@ extension SidebarState {
                 }
             } else {
                 let tab = SidebarTab(id: UUID(), title: request.title, url: request.url, liveURL: request.url)
-                tree.append(SidebarItem(id: tab.id, kind: .tab(tab)), to: folderID)
+                tree.insert(SidebarItem(id: tab.id, kind: .tab(tab)), into: folderID, at: index)
+                index += 1
             }
         }
     }
@@ -166,9 +198,10 @@ final class LiveFolderRefreshes {
                 jobs[id]?.waitingToRetry = false
                 let result: Result<[GitHubPullRequest], GitHubFolderError>
                 do {
+                    let initial = !store.state.tree.tabs(under: id).contains { $0.liveURL != nil }
                     result = .success(
                         try await GitHubPullRequests.fetch(
-                            live.enabledFilters, in: engine.browserContext(id: live.profileID)))
+                            live.enabledFilters, initial: initial, in: engine.browserContext(id: live.profileID)))
                 } catch {
                     result = .failure(error as? GitHubFolderError ?? .unavailable)
                 }
@@ -178,7 +211,10 @@ final class LiveFolderRefreshes {
                 else { break }
                 let now = Date.now
                 store.edit { state in
-                    if case .success(let requests) = result { state.applyPullRequests(requests, to: id) }
+                    if case .success(let requests) = result {
+                        state.applyPullRequests(
+                            requests, to: id, keeping: Set(store.windows.compactMap(\.selectedTabID)))
+                    }
                     state.updateLiveFolder(id) { data in
                         data.lastFetch = now
                         switch result {

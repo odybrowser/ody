@@ -354,12 +354,22 @@ final class StubBrowserContext: BrowserContext {
             let xml = "<feed xmlns=\"http://purl.org/atom/ns#\">" + entries + "</feed>"
             return ProfileDocument(url: url, status: 200, body: Data(xml.utf8))
         }
-        guard url.host == "github.com", ["/pulls/authored", "/pulls/reviews"].contains(url.path) else { return nil }
-        let direct = #"{"repoNameWithOwner":"example/project","number":2,"title":"Review the new layout"}"#
-        let team = #"{"repoNameWithOwner":"example/team","number":3,"title":"Review team changes"}"#
+        guard url.host == "github.com", ["/pulls/authored", "/pulls/reviews", "/pulls/involves"].contains(url.path)
+        else { return nil }
+        func row(_ repository: String, _ number: Int, _ title: String, by author: String) -> String {
+            let updated = Date.now.addingTimeInterval(-60).ISO8601Format()
+            return #"{"repoNameWithOwner":"\#(repository)","number":\#(number),"title":"\#(title)","#
+                + #""author":{"displayLogin":"\#(author)"},"displayState":"OPEN","updatedAt":"\#(updated)"}"#
+        }
+        let direct = row("example/project", 2, "Review the new layout", by: "octocat")
+        let team = row("example/team", 3, "Review team changes", by: "hubot")
         let rows: String
         if url.path == "/pulls/authored" {
-            rows = #"{"repoNameWithOwner":"example/project","number":1,"title":"Update the sidebar"}"#
+            rows = row("example/project", 1, "Update the sidebar", by: "example")
+        } else if url.path == "/pulls/involves" {
+            rows =
+                url.query?.contains("review:approved") == true
+                ? row("example/project", 4, "Ship it", by: "example") : ""
         } else if url.query?.contains("team-review-requested-user:") == true {
             rows = team
         } else if url.query?.contains("user-review-requested:") == true {
