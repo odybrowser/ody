@@ -1321,12 +1321,27 @@ content::WebContents* PageImpl::OpenURLFromTab(
   if (params.disposition == WindowOpenDisposition::kCurrentTab) {
     // As ArcCore, which asks the app whatever made the request and whatever
     // the addresses are: the app holds the rules for which links leave a page.
-    if (!observer_ || observer_->OnPageDecideNavigationPolicy(
-                          params.url.spec()) != NavigationPolicy::kNewPage) {
+    if (!observer_ ||
+        observer_->OnPageDecideNavigationPolicy(
+            params.url.spec(), std::nullopt) != NavigationPolicy::kNewPage) {
       return ForwardingWebContentsDelegate::OpenURLFromTab(source, params,
                                                            std::move(callback));
     }
     disposition = OpenDisposition::kForegroundTab;
+  } else if ((params.disposition == WindowOpenDisposition::kNewBackgroundTab ||
+              params.disposition == WindowOpenDisposition::kNewSplitView) &&
+             observer_ &&
+             observer_->OnPageDecideNavigationPolicy(
+                 params.url.spec(), OpenDisposition::kBackgroundTab) ==
+                 NavigationPolicy::kLittleWindow) {
+    // As ArcCore, which hands a little window answer on to Chromium as a
+    // popup: Chromium makes the page in a popup Browser of its own, which
+    // waits for the app. Blink sends a ⌘⌥ click as kNewSplitView, a
+    // background page here as in ArcCore.
+    content::OpenURLParams popup(params);
+    popup.disposition = WindowOpenDisposition::kNewPopup;
+    return ForwardingWebContentsDelegate::OpenURLFromTab(source, popup,
+                                                         std::move(callback));
   } else if (params.disposition == WindowOpenDisposition::kOffTheRecord) {
     if (observer_) {
       observer_->OnPageOpenLinkInIncognitoWindow(params.url.spec());

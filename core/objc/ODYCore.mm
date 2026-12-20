@@ -51,7 +51,9 @@
 - (void)pageFindMatches:(int)numberOfMatches
      activeMatchOrdinal:(int)activeMatchOrdinal;
 - (BOOL)pageCanNavigateExternally:(ody::NavigationDirection)direction;
-- (ody::NavigationPolicy)pageDecideNavigationPolicy:(const std::string&)url;
+- (ody::NavigationPolicy)
+    pageDecideNavigationPolicy:(const std::string&)url
+                   disposition:(std::optional<ody::OpenDisposition>)disposition;
 - (void)pageWillNavigateExternally:(ody::NavigationDirection)direction;
 - (void)pageCloseCancelled;
 - (void)setPage:(std::unique_ptr<ody::Page>)page;
@@ -150,6 +152,7 @@
                        profileIdentifier:(NSString*)profileIdentifier
                                     type:(ody::BrowserContextType)type
                                    popup:(BOOL)popup
+                createdBrowserIdentifier:(int32_t)createdBrowserIdentifier
                                 delegate:(id<ODYBrowserDelegate>)delegate;
 - (id<ODYBrowserDelegate>)target;
 @end
@@ -351,8 +354,9 @@ class PageObserverBridge : public ody::Page::Observer {
     return [page_ pageCanNavigateExternally:direction];
   }
   ody::NavigationPolicy OnPageDecideNavigationPolicy(
-      const std::string& url) override {
-    return [page_ pageDecideNavigationPolicy:url];
+      const std::string& url,
+      std::optional<ody::OpenDisposition> disposition) override {
+    return [page_ pageDecideNavigationPolicy:url disposition:disposition];
   }
   void OnPageWillNavigateExternally(
       ody::NavigationDirection direction) override {
@@ -1548,13 +1552,27 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
        canExternallyNavigate:ToNavigationDirection(direction)];
 }
 
-- (ody::NavigationPolicy)pageDecideNavigationPolicy:(const std::string&)url {
+- (ody::NavigationPolicy)
+    pageDecideNavigationPolicy:(const std::string&)url
+                   disposition:
+                       (std::optional<ody::OpenDisposition>)disposition {
   NSURL* target = [NSURL URLWithString:ToNSString(url)];
-  return target && [self.delegate page:self
-                       decidePolicyForNavigationToURL:target] ==
-                       ODYPageNavigationPolicyNewPage
-             ? ody::NavigationPolicy::kNewPage
-             : ody::NavigationPolicy::kNavigate;
+  if (!target) {
+    return ody::NavigationPolicy::kNavigate;
+  }
+  switch ([self.delegate page:self
+      decidePolicyForNavigationToURL:target
+                         disposition:disposition
+                                         ? @(ToDisposition(*disposition))
+                                         : nil]) {
+    case ODYPageNavigationPolicyNavigate:
+      return ody::NavigationPolicy::kNavigate;
+    case ODYPageNavigationPolicyNewPage:
+      return ody::NavigationPolicy::kNewPage;
+    case ODYPageNavigationPolicyLittleWindow:
+      return ody::NavigationPolicy::kLittleWindow;
+  }
+  return ody::NavigationPolicy::kNavigate;
 }
 
 - (void)pageWillNavigateExternally:(ody::NavigationDirection)direction {
@@ -2360,6 +2378,7 @@ class BrowserObserverBridge : public ody::Browser::Observer {
                        profileIdentifier:(NSString*)profileIdentifier
                                     type:(ody::BrowserContextType)type
                                    popup:(BOOL)popup
+                createdBrowserIdentifier:(int32_t)createdBrowserIdentifier
                                 delegate:(id<ODYBrowserDelegate>)delegate {
   if ((self = [super init])) {
     _delegate = delegate;
@@ -2367,6 +2386,9 @@ class BrowserObserverBridge : public ody::Browser::Observer {
     _browser = ody::ObserveBrowser(
         windowIdentifier.UTF8String ?: "", profileIdentifier.UTF8String ?: "",
         type, popup ? ody::BrowserType::kPopup : ody::BrowserType::kNormal,
+        createdBrowserIdentifier < 0
+            ? std::nullopt
+            : std::optional<int32_t>(createdBrowserIdentifier),
         _observer.get());
   }
   return self;
@@ -2485,11 +2507,13 @@ class BrowserObserverBridge : public ody::Browser::Observer {
 
 - (ODYBrowser*)browserInWindow:(NSString*)windowIdentifier
                          popup:(BOOL)popup
+      createdBrowserIdentifier:(int32_t)createdBrowserIdentifier
                       delegate:(id<ODYBrowserDelegate>)delegate {
   return [[ODYBrowser alloc] initWithWindowIdentifier:windowIdentifier
                                     profileIdentifier:_identifier
                                                  type:_type
                                                 popup:popup
+                             createdBrowserIdentifier:createdBrowserIdentifier
                                              delegate:delegate];
 }
 
@@ -2641,6 +2665,8 @@ class BrowserObserverBridge : public ody::Browser::Observer {
   NSMutableDictionary<NSString*, ODYProfile*>* _incognitoProfiles;
 }
 
+@synthesize delegate = _delegate;
+
 + (ODYEngine*)sharedEngine {
   static ODYEngine* engine = [[ODYEngine alloc] initShared];
   return engine;
@@ -2650,6 +2676,15 @@ class BrowserObserverBridge : public ody::Browser::Observer {
   if ((self = [super init])) {
     _profiles = [[NSMutableDictionary alloc] init];
     _incognitoProfiles = [[NSMutableDictionary alloc] init];
+    __weak ODYEngine* weakSelf = self;
+    ody::SetBrowserCreatedCallback([weakSelf](ody::CreatedBrowser browser) {
+      ODYEngine* engine = weakSelf;
+      [engine.delegate
+          engineDidCreateBrowser:browser.id
+               profileIdentifier:ToNSString(browser.profile_id)
+                       incognito:browser.type ==
+                                 ody::BrowserContextType::kIncognito];
+    });
   }
   return self;
 }

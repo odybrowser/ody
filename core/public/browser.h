@@ -5,7 +5,9 @@
 #define ODY_PUBLIC_BROWSER_H_
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -88,14 +90,25 @@ enum class BrowserType {
   kPopup,
 };
 
+// As ArcCore's didCreateNewBrowser: a popup Browser Chromium made itself, as
+// for a little window answer. It holds its pages until the app claims it.
+struct CreatedBrowser {
+  int32_t id;
+  std::string profile_id;
+  BrowserContextType type;
+};
+void SetBrowserCreatedCallback(std::function<void(CreatedBrowser)> callback);
+
 // Loads the app profile `profile_id` if needed, makes `window_id`'s Browser
-// of `browser_type` for its context of `type`, and reports that Browser to
-// `observer` until the result is destroyed. As Arc's, the Browser stays while
-// the result does, with pages or without.
+// of `browser_type` for its context of `type`, or claims the created Browser
+// `created_id` for it, and reports that Browser to `observer` until the
+// result is destroyed. A claimed Browser's pages come as opened pages. As
+// Arc's, the Browser stays while the result does, with pages or without.
 std::unique_ptr<Browser> ObserveBrowser(const std::string& window_id,
                                         const std::string& profile_id,
                                         BrowserContextType type,
                                         BrowserType browser_type,
+                                        std::optional<int32_t> created_id,
                                         Browser::Observer* observer);
 
 }  // namespace ody

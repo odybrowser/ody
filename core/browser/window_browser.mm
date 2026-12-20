@@ -35,6 +35,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "ody/browser/browser_impl.h"
 #include "ody/browser/page_impl.h"
+#include "ody/browser/profile_services.h"
 #include "ody/browser/session_restoration.h"
 #include "ody/browser/ui/browser_window_impl.h"
 #include "ody/browser/ui/extensions_container_impl.h"
@@ -206,6 +207,33 @@ WindowBrowser* WindowBrowser::Find(const std::string& window_id,
 }
 
 // static
+WindowBrowser* WindowBrowser::Claim(int32_t created_id,
+                                    const std::string& window_id,
+                                    Profile* profile) {
+  for (WindowBrowser* window_browser : AllWindowBrowsers()) {
+    if (window_browser->closing_ || !window_browser->window_id_.empty() ||
+        window_browser->browser_->GetSessionID().id() != created_id ||
+        window_browser->browser_->GetProfile() != profile) {
+      continue;
+    }
+    window_browser->window_id_ = window_id;
+    WindowMetadataController::From(window_browser->browser_)
+        ->SetWindowUserTitle(window_id);
+    // Its tabs went in before it had an observer.
+    TabStripModel* model = window_browser->browser_->GetTabStripModel();
+    for (int index = 0; index < model->count(); ++index) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE,
+          base::BindOnce(&WindowBrowser::AdoptInserted,
+                         window_browser->weak_factory_.GetWeakPtr(),
+                         model->GetWebContentsAt(index)->GetWeakPtr()));
+    }
+    return window_browser;
+  }
+  return nullptr;
+}
+
+// static
 WindowBrowser* WindowBrowser::GetOrCreate(const std::string& window_id,
                                           Profile* profile,
                                           BrowserType type) {
@@ -355,6 +383,26 @@ WindowBrowser::WindowBrowser(BrowserWindowInterface* browser)
       window_id_(WindowMetadataController::From(browser)->user_title()) {
   browser_->GetTabStripModel()->AddObserver(this);
   AllWindowBrowsers().push_back(this);
+  if (window_id_.empty()) {
+    // Once Chromium has finished making it and put its first tab in.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&WindowBrowser::ReportIfCreated,
+                                  weak_factory_.GetWeakPtr()));
+  }
+}
+
+void WindowBrowser::ReportIfCreated() {
+  if (closing_ || !window_id_.empty() ||
+      browser_->GetType() != BrowserWindowInterface::TYPE_POPUP ||
+      BrowserInitState::From(browser_)->create_params().creation_source ==
+          BrowserWindowCreateParams::CreationSource::kSessionRestore) {
+    return;
+  }
+  Profile* profile = browser_->GetProfile();
+  NotifyBrowserCreated(
+      {browser_->GetSessionID().id(), GetBrowserProfileIdentifier(profile),
+       profile->IsOffTheRecord() ? BrowserContextType::kIncognito
+                                 : BrowserContextType::kNormal});
 }
 
 WindowBrowser::~WindowBrowser() {
