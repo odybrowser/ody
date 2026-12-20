@@ -3838,6 +3838,19 @@ final class WindowModel {
             return peek(page, from: openerID)
         }
         let tab = makeTab(url: url, opener: openerID)
+        // As Arc's routed container: a link the pinned tab or Favorite turns away, routed to a Space of its own
+        // profile, goes there when no Peek takes it, a background one too.
+        if !insidePeek, !inWindow, !asksSplit, let url, navigationPolicy(for: openerID, to: url) == .newPage,
+            let routedID = store.routedSpace(for: url, from: spaceID),
+            state.space(routedID)?.profileID == state.space(spaceID)?.profileID
+        {
+            store.edit { $0.insertTab(tab, atTopOf: routedID) }
+            createdDates[tab.id] = .now
+            install(page, for: tab.id)
+            listen(to: page)
+            if !background { show(tab.id) }
+            return
+        }
         // As seen in Arc: the link's page on the right of the one it came from, focused, a pinned tab or Favorite
         // going in as itself. Ody's own where that one can't take a pane: a tab.
         editSplitView(taking: split ? [openerID] : []) {
