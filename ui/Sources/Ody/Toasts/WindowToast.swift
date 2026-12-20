@@ -13,7 +13,8 @@ enum ToastType: Equatable {
     case itemsMoved(UUID)
     case zoomChanged(String)
     case capture(String)
-    case backgroundTabCreated(UUID)
+    /// The new tab, and the name of its Space when the window doesn't show it.
+    case backgroundTabCreated(UUID, space: String?)
     /// The end of a Safari import, as seen in Arc.
     case importSucceeded
     case copiedInfo

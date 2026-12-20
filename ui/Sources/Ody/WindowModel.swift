@@ -851,12 +851,13 @@ final class WindowModel {
 
     /// As seen in Arc: a new tab every time, even where one is at that URL. Ody's own for a background one, whose
     /// selection in Arc wasn't read: it stays behind, and the window where it is.
-    func openRoutedLink(_ url: URL, in spaceID: UUID, background: Bool = false) {
+    func openRoutedLink(_ url: URL, in spaceID: UUID, background: Bool = false, from opener: (any Page)? = nil) {
         guard !background else {
             let tab = makeTab(url: url)
             store.edit { $0.insertTab(tab, atTopOf: spaceID) }
             createdDates[tab.id] = .now
-            return ensurePage(tab.id)
+            ensurePage(tab.id)
+            return announceBackgroundTab(tab.id, from: opener)
         }
         exitLibrary()
         if spaceID != selectedSpaceID { selectSpace(spaceID) }
@@ -1836,14 +1837,16 @@ final class WindowModel {
         return hoversToast
     }
 
-    /// As Arc's background tab affordance: only with the sidebar hidden.
+    /// As Arc's background tab affordance: only with the sidebar hidden. Ody's own: also with it shown for a tab in
+    /// a Space the window doesn't show, as a routed link's, whose row is out of sight.
     private func announceBackgroundTab(_ tabID: UUID, from page: (any Page)?) {
-        guard sidebarMode == .noChrome else { return }
+        let space = state.space(containing: tabID).flatMap { $0.id == selectedSpaceID ? nil : $0 }
+        guard sidebarMode == .noChrome || space != nil else { return }
         let location: WindowToast.Location =
             if let page, page.id != self.page?.id || splitViewPanes.count > 1 { .windowContent(page.id) } else {
                 .contentCard
             }
-        present(.backgroundTabCreated(tabID), at: location)
+        present(.backgroundTabCreated(tabID, space: space?.name), at: location)
     }
 
     /// The wait ends with the toast, as Arc's does.
@@ -3783,7 +3786,8 @@ final class WindowModel {
     /// answer.
     private func opensRouted(_ url: URL, from tabID: UUID, background: Bool) -> Bool {
         guard let route = route(for: url, from: tabID), !route.inOwnProfile else { return false }
-        Task { [weak self] in self?.openRoutedLink(url, in: route.spaceID, background: background) }
+        let opener = pages[tabID]
+        Task { [weak self] in self?.openRoutedLink(url, in: route.spaceID, background: background, from: opener) }
         return true
     }
 
@@ -3856,7 +3860,7 @@ final class WindowModel {
             createdDates[tab.id] = .now
             install(page, for: tab.id)
             listen(to: page)
-            if !background { show(tab.id) }
+            if background { announceBackgroundTab(tab.id, from: pages[openerID]) } else { show(tab.id) }
             return
         }
         // As seen in Arc: the link's page on the right of the one it came from, focused, a pinned tab or Favorite
