@@ -960,6 +960,7 @@ struct TabRow: View {
     @State private var heldMembers: [UUID] = []
     @Environment(\.theme) private var theme
     @Environment(\.sidebarDrag) private var drag
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let inCard = place == .card
@@ -999,10 +1000,13 @@ struct TabRow: View {
                             Text(host + (url?.port.map { ":\($0)" } ?? ""))
                                 .font(.system(size: 11))
                                 .foregroundStyle(theme.addressText)
+                                .transition(.opacity.combined(with: .offset(y: -2)))
                         }
                     }
                     .lineLimit(1)
                     .truncationMode(.tail)
+                    .frame(maxHeight: .infinity)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: developer)
                 }
             }
             .font(.system(size: 14))
