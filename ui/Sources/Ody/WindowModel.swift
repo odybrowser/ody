@@ -3498,9 +3498,16 @@ final class WindowModel {
         // As Arc's `decidePolicyForWebContentFrameNavigation`: by the page's tab in the window that holds it.
         page.navigationPolicy = { [weak store] url, disposition in
             guard let window = store?.windows.first(where: { $0.holds(pageID) }) else { return .navigate }
-            if disposition == .backgroundTab { return window.backgroundPagePolicy }
-            guard disposition == nil, let tabID = window.tabID(of: pageID) else { return .navigate }
-            return window.navigationPolicy(for: tabID, to: url)
+            switch disposition {
+            case .backgroundTab: return window.backgroundPagePolicy
+            // As Arc's placement for a request ADK made a split view, with ⌥ held: a new page beside this one. Ody's
+            // own in a Little window, as its ⌘-click there: the page it shows goes there.
+            case .splitView: return window.isLittle ? .navigate : .splitView
+            case nil:
+                guard let tabID = window.tabID(of: pageID) else { return .navigate }
+                return window.navigationPolicy(for: tabID, to: url)
+            default: return .navigate
+            }
         }
         Task {
             for await event in page.events {
@@ -3731,12 +3738,12 @@ final class WindowModel {
 
     private var allowsShiftClickToPeek: Bool { store.peekOnShiftClick && !isLittle }
 
-    /// As Arc's placement for a background page, asked before the engine makes it: with ⌘⌥ held and its switch on, a
-    /// Little window, whose page the engine makes in a browser of its own. Ody's own: not from an incognito window,
-    /// where Arc's Little window claims no browser and its page runs unseen.
+    /// As Arc's placement for a background page, asked before the engine makes it: with ⌘⌥ among the keys held and
+    /// its switch on, a Little window, whose page the engine makes in a browser of its own. Ody's own: not from an
+    /// incognito window, where Arc's Little window claims no browser and its page runs unseen.
     private var backgroundPagePolicy: NavigationPolicy {
         let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
-        return held == [.command, .option] && sidebarContext != .incognito
+        return held.isSuperset(of: [.command, .option]) && sidebarContext != .incognito
             && LittleBrowserPreferences.opensOnOptionCommandClick ? .littleWindow : .navigate
     }
 
@@ -3755,7 +3762,7 @@ final class WindowModel {
         insidePeek: Bool
     ) {
         // As Arc's policy for a background page, with ⌘⌥ answered before the engine made it
-        // (`backgroundPagePolicy`): with ⌥ held, as an ⌥-clicked link, a split.
+        // (`backgroundPagePolicy`): with ⌥ among the keys held, as an ⌥-clicked link, a split.
         let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
         // As seen in Arc: a ⌘-click or middle click in a Little window loads in the page it shows.
         if isLittle, disposition == .backgroundTab || disposition == .splitView {
@@ -3763,7 +3770,7 @@ final class WindowModel {
             if let url { frontPage?.load(url) }
             return
         }
-        let splits = held == .option || held == [.command, .option]
+        let splits = held.contains(.option)
         let disposition = disposition == .backgroundTab && splits ? .splitView : disposition
         // As seen in Arc, in any window: a Shift-click inside a Peek opens no second Peek but a window.
         // A Little window has no Peek, as Arc's: its Shift-click is a window too.
