@@ -3,7 +3,13 @@ import AppKit
 // Swift's view of OdyCore's Objective-C classes (`core/objc/ODYCore.h`). The framework is loaded at run time, so these
 // protocols name the same selectors and instances are cast with `unsafeBitCast`. Keep both sides in step.
 
+@MainActor @objc protocol CoreEngineDelegate: NSObjectProtocol {
+    @objc(engineDidCreateBrowser:profileIdentifier:incognito:)
+    func engineDidCreateBrowser(_ browserIdentifier: Int32, profileIdentifier: String, incognito: Bool)
+}
+
 @MainActor @objc protocol CoreEngine: NSObjectProtocol {
+    var delegate: CoreEngineDelegate? { get set }
     @objc(setBlockLists:completion:) func setBlockLists(_ lists: [String], completion: @escaping (Bool) -> Void)
     @objc(setAdBlockExcludedHosts:) func setAdBlockExcludedHosts(_ hosts: [String])
     @objc(profileWithIdentifier:incognito:) func profile(identifier: String, incognito: Bool) -> CoreProfile
@@ -230,8 +236,10 @@ import AppKit
     var downloads: CoreDownloads { get }
     var preferences: CorePreferences { get }
     var extensions: CoreExtensions { get }
-    @objc(browserInWindow:popup:delegate:)
-    func browser(inWindow windowIdentifier: String, popup: Bool, delegate: CoreBrowserDelegate) -> CoreBrowser
+    @objc(browserInWindow:popup:createdBrowserIdentifier:delegate:)
+    func browser(
+        inWindow windowIdentifier: String, popup: Bool, createdBrowserIdentifier: Int32, delegate: CoreBrowserDelegate
+    ) -> CoreBrowser
     /// `ODYSiteSetting`s, which Swift can't check against `CoreSiteSetting`.
     @objc(changedSiteSettingsForURL:) func changedSiteSettings(for url: URL) -> [NSObject]?
     @objc(setSiteSetting:to:forURL:) func setSiteSetting(_ type: Int, to value: Int, for url: URL)
@@ -457,8 +465,8 @@ import AppKit
     func page(_ page: CorePage, didFindMatches numberOfMatches: Int32, activeMatchOrdinal: Int32)
     @objc(page:canExternallyNavigate:) func page(_ page: CorePage, canExternallyNavigate direction: Int) -> Bool
     @objc(page:willExternallyNavigate:) func page(_ page: CorePage, willExternallyNavigate direction: Int)
-    @objc(page:decidePolicyForNavigationToURL:)
-    func page(_ page: CorePage, decidePolicyForNavigationTo url: URL) -> Int
+    @objc(page:decidePolicyForNavigationToURL:disposition:)
+    func page(_ page: CorePage, decidePolicyForNavigationTo url: URL, disposition: NSNumber?) -> Int
     @objc(pageDidCancelClose:) func pageDidCancelClose(_ page: CorePage)
     @objc(page:didCloseWithSessionID:) func page(_ page: CorePage, didCloseWithSessionID sessionID: Int32)
 }

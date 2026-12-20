@@ -13,6 +13,8 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     /// As ADK's `deletedProfiles`: Chromium still lists a profile until it has unloaded it.
     private var deletedProfiles: Set<UUID> = []
     private let dataDirectory: URL
+    public let createdBrowsers: AsyncStream<CreatedBrowser>
+    private let engineDelegate = EngineDelegate()
     public let incognitoDisabled = UserDefaults.standard.integer(forKey: "IncognitoModeAvailability") == 1
     public let chromiumVersion =
         Bundle.main.privateFrameworksURL.flatMap {
@@ -52,6 +54,9 @@ public final class ChromiumBrowserApplication: BrowserApplication {
 
     private init(main: CoreMain, userDataDirectory: URL) {
         self.main = main
+        let created: AsyncStream<CreatedBrowser>.Continuation
+        (createdBrowsers, created) = AsyncStream<CreatedBrowser>.makeStream()
+        engineDelegate.created = { created.yield($0) }
         dataDirectory = userDataDirectory.deletingLastPathComponent()
         arguments = CommandLine.arguments + ["--user-data-dir=\(userDataDirectory.path)"]
     }
@@ -194,8 +199,20 @@ public final class ChromiumBrowserApplication: BrowserApplication {
 
         func engineDidStart(_ engine: AnyObject) {
             application.engine = unsafeBitCast(engine, to: CoreEngine.self)
+            application.engine?.delegate = application.engineDelegate
             ready()
         }
+    }
+}
+
+@MainActor
+private final class EngineDelegate: NSObject, CoreEngineDelegate {
+    var created: (CreatedBrowser) -> Void = { _ in }
+
+    func engineDidCreateBrowser(_ browserIdentifier: Int32, profileIdentifier: String, incognito: Bool) {
+        guard let profileID = UUID(uuidString: profileIdentifier) else { return }
+        created(
+            CreatedBrowser(id: browserIdentifier, profileID: profileID, contextType: incognito ? .incognito : .normal))
     }
 }
 
@@ -242,9 +259,9 @@ final class ChromiumBrowserContext: BrowserContext {
 
     func setUserVisibleName(_ name: String) { profile()?.setUserVisibleName(name) }
 
-    func browser(windowID: UUID, type: BrowserType) -> any Browser {
+    func browser(windowID: UUID, type: BrowserType, claiming created: CreatedBrowser.ID?) -> any Browser {
         if let browser = browsers[windowID]?.browser { return browser }
-        let browser = ChromiumBrowser(profile: profile(), windowID: windowID, type: type)
+        let browser = ChromiumBrowser(profile: profile(), windowID: windowID, type: type, claiming: created)
         browsers = browsers.filter { $0.value.browser != nil }
         browsers[windowID] = WeakBrowser(browser: browser)
         return browser

@@ -43,7 +43,7 @@ final class StubPage: Page, MediaSession {
     private(set) var selectedText = ""
     private(set) var zoomFactor: Float = 1
     private(set) var isPageScaled = false
-    var navigationPolicy: ((URL) -> NavigationPolicy)?
+    var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)?
     var canNavigateExternally: ((NavigationDirection) -> Bool)?
     /// A video with sound, playing: what the engine's media session reports as active audio and video.
     var isPlayingVideo = false {
@@ -265,6 +265,13 @@ final class StubPage: Page, MediaSession {
         if let window = hostingView.window, window.isKeyWindow { window.makeFirstResponder(hostingView) }
     }
 
+    /// A created browser's pages become the claiming window's, as its tab strip does.
+    static func claim(_ browserWindowID: UUID, for windowID: UUID) {
+        for page in arrivals.compactMap(\.page) where page.windowID == browserWindowID { page.windowID = windowID }
+        activePages[windowID] = activePages.removeValue(forKey: browserWindowID)
+        popupWindowIDs.remove(browserWindowID)
+    }
+
     @discardableResult
     func move(toWindow windowID: UUID) -> Bool {
         guard windowID != self.windowID else { return true }
@@ -413,6 +420,9 @@ final class StubPage: Page, MediaSession {
         components.path = "/opened-\(StubPage.openedCount)"
         components.query = nil
         guard let target = components.url else { return }
+        if disposition == .backgroundTab, navigationPolicy?(target, .backgroundTab) == .littleWindow {
+            return context.makeCreatedBrowser(opening: target)
+        }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
         opened.load(target)
         continuation?.yield(.opened(opened, url: target, disposition: .withModifiers(disposition), byPage: byPage))
@@ -440,7 +450,7 @@ final class StubPage: Page, MediaSession {
 
     fileprivate func follow(_ target: URL) {
         let held = NSEvent.modifierFlags.intersection([.shift, .command, .control, .option])
-        guard held == .shift || held == [.command, .shift] || navigationPolicy?(target) == .newPage else {
+        guard held == .shift || held == [.command, .shift] || navigationPolicy?(target, nil) == .newPage else {
             return load(target)
         }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)

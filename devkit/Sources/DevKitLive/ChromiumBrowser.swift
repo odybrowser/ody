@@ -14,10 +14,12 @@ final class ChromiumBrowser: Browser {
     @ObservationIgnored private let delegate = BrowserDelegate()
     @ObservationIgnored private var core: CoreBrowser?
 
-    init(profile: CoreProfile?, windowID: UUID, type: BrowserType) {
+    init(profile: CoreProfile?, windowID: UUID, type: BrowserType, claiming created: CreatedBrowser.ID?) {
         (events, continuation) = AsyncStream<BrowserEvent>.makeStream()
         delegate.browser = self
-        core = profile?.browser(inWindow: windowID.uuidString, popup: type == .popup, delegate: delegate)
+        core = profile?.browser(
+            inWindow: windowID.uuidString, popup: type == .popup, createdBrowserIdentifier: created ?? -1,
+            delegate: delegate)
     }
 
     func runExtensionAction(_ id: ExtensionAction.ID) { core?.executeExtensionAction(id) }
