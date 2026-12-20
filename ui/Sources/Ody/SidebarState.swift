@@ -606,12 +606,13 @@ struct SidebarState {
     }
 
     /// As Arc: after the opener's last descendant; a pinned opener's group sits at the top of the unpinned section,
-    /// a Favorite's at the top of the shown Space's.
+    /// a Favorite's at the top of the shown Space's, and a split pane's after its split, as seen in Arc.
     mutating func openTab(_ tab: SidebarTab, from openerID: UUID, in shownSpaceID: UUID) {
         guard let space = space(containing: openerID) ?? space(shownSpaceID) else { return }
         let siblings = tree[space.unpinnedRootID]?.childIDs ?? []
-        var group: Set<UUID> = [openerID]
-        var index = siblings.firstIndex(of: openerID).map { $0 + 1 } ?? 0
+        let anchorID = splitViewID(containing: openerID) ?? openerID
+        var group: Set<UUID> = [openerID, anchorID]
+        var index = siblings.firstIndex(of: anchorID).map { $0 + 1 } ?? 0
         while index < siblings.count, let parent = tree.tab(siblings[index])?.openerID, group.contains(parent) {
             group.insert(siblings[index])
             index += 1
