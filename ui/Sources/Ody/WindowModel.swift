@@ -2912,16 +2912,21 @@ final class WindowModel {
 
     /// The switcher's W. As seen in Arc, a pinned tab or Favorite is not closed as ⌘W closes it: whether or not the
     /// window shows it, it is deselected and its page dropped, nothing takes its place and ⇧⌘T has nothing to
-    /// select again, and its card keeps its picture. Ody's own: a pane of a split closes as ⌘W, what Arc does with
-    /// one wasn't traced.
+    /// select again, and its card keeps its picture. A window that shows it too keeps it selected and has its page.
+    /// Ody's own: a pane of a split closes as ⌘W, what Arc does with one wasn't traced.
     func closeModalItemSwitcherItem(_ tabID: UUID) {
         guard state.isPinned(tabID) || state.isFavorite(tabID), state.splitViewID(containing: tabID) == nil else {
             return close(tabID)
         }
         modalItemSwitcher?.keptSnapshots[tabID] = state.tree.tab(tabID).flatMap(snapshot(for:))
-        for window in store.windows {
-            window.placeholders[tabID] = nil
-            window.release(tabID)?.drop()
+        if store.windows.contains(where: { $0 !== self && $0.presentedTabIDs.contains(tabID) }) {
+            placeholders[tabID] = nil
+            handOff(tabID)
+        } else {
+            for window in store.windows {
+                window.placeholders[tabID] = nil
+                window.release(tabID)?.drop()
+            }
         }
         deselectedTabIDs.insert(tabID)
         for (spaceID, selected) in selectedTabIDs where selected == tabID {
