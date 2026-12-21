@@ -3807,14 +3807,11 @@ final class WindowModel {
     }
 
     /// As seen in Arc, for a link in a Little window's page: no route takes it out of the window. One routed to Little
-    /// Arc opens another Little window, on this one's profile, and one routed to a Space a new page in front here.
-    /// Ody's own: the other window opens on the address, where Arc's page is LIKELY the engine's, with its Referer.
+    /// Arc opens another Little window, whose page the engine makes in a browser of its own, and one routed to a Space
+    /// a new page in front here.
     private func littleLinkPolicy(for url: URL) -> NavigationPolicy {
         if opensInAnotherApp(url) { return .navigate }
-        if store.routesInAppLinkToLittleWindow(url) {
-            Task { [weak self] in self?.openLittleWindow(.internalLink(url), self?.shownProfileID) }
-            return .ignore
-        }
+        if store.routesInAppLinkToLittleWindow(url) { return .littleWindow }
         return store.routedSpace(for: url, from: selectedSpaceID) == nil ? .navigate : .newPage
     }
 
