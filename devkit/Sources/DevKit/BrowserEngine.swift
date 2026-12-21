@@ -875,6 +875,10 @@ public protocol Page: AnyObject, Observable {
     var isRecording: Bool { get }
     /// While the page plays sound, as ADK's `isAudible`, muted or not.
     var isAudible: Bool { get }
+    /// The tab's active alerts in the engine, as ADK's `tabTraits`.
+    var tabTraits: Set<TabTrait> { get }
+    /// As ADK's `onShareThisTabStateChanged`: a tab share could switch to this page, or shares it.
+    var canShareThisTab: Bool { get }
     /// As ADK's `setWebContentsMuted`; kept across navigations.
     var isMuted: Bool { get set }
     /// While the page has the keyboard, as ADK's `hasFocus`: false again once its window isn't key.
@@ -934,6 +938,10 @@ public protocol Page: AnyObject, Observable {
     func cast()
     func stopLoading()
     func activate()
+    /// As ADK's `shareThisTab` and `stopSharingThisTab`: the share switches to this page, or stops. Nothing unless
+    /// `canShareThisTab`.
+    func shareThisTab()
+    func stopSharingThisTab()
     /// As ADK's `performFindInPage`: never case-sensitive, scrolling to the active match, its results as `findResult`
     /// events. Empty text clears the find.
     func find(_ text: String, direction: FindDirection, findMatch: Bool)
@@ -1460,6 +1468,24 @@ public enum PageCrash: Sendable, Equatable {
 public enum NavigationResult: Sendable, Equatable {
     case loaded
     case failed
+}
+
+/// Chrome's tab alerts, by their values in the engine, as Arc's `TabTrait`.
+public enum TabTrait: Int, Sendable {
+    case mediaRecording
+    case tabCapturing
+    case audioPlaying
+    case audioMuting
+    case bluetoothConnected
+    case bluetoothScanActive
+    case usbConnected
+    case hidConnected
+    case serialConnected
+    case pipPlaying
+    case desktopCapturing
+    case vrPresentingInHeadset
+    case audioRecording
+    case videoRecording
 }
 
 public enum SecurityLevel: Sendable, Equatable {

@@ -25,6 +25,8 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var isMicrophoneOn = false
     private(set) var isRecording = false
     private(set) var isAudible = false
+    private(set) var tabTraits: Set<TabTrait> = []
+    private(set) var canShareThisTab = false
     private var muted = false
     private(set) var hasFocus = false
     var isTextFieldActive: Bool { page?.isTextFieldActive ?? false }
@@ -117,6 +119,8 @@ final class ChromiumPage: Page, MediaSession {
     func exitFullscreen() { page?.exitFullscreen() }
     func stopLoading() { page?.stopLoading() }
     func activate() { page?.activate() }
+    func shareThisTab() { page?.shareThisTab() }
+    func stopSharingThisTab() { page?.stopSharingThisTab() }
     func find(_ text: String, direction: FindDirection, findMatch: Bool) {
         page?.find(text, forward: direction != .backward, findMatch: findMatch)
     }
@@ -207,6 +211,9 @@ final class ChromiumPage: Page, MediaSession {
         if page.isMicrophoneOn != isMicrophoneOn { isMicrophoneOn = page.isMicrophoneOn }
         if page.isRecording != isRecording { isRecording = page.isRecording }
         if page.isAudible != isAudible { isAudible = page.isAudible }
+        let traits = Set(page.tabTraits.compactMap(TabTrait.init(rawValue:)))
+        if traits != tabTraits { tabTraits = traits }
+        if page.canShareThisTab != canShareThisTab { canShareThisTab = page.canShareThisTab }
         if page.muted != muted { muted = page.muted }
         if page.hasFocus != hasFocus { hasFocus = page.hasFocus }
         let state = MediaSessionState.Status(core: page.mediaSessionStatus).map {
