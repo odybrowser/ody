@@ -2544,7 +2544,8 @@ final class WindowModel {
     }
 
     /// As Arc's `unarchiveAndPutBackItem`: a route to another Space than the shown one wins; else back to the Space it
-    /// came from, else the shown one. The Default doesn't apply, and the tab isn't selected.
+    /// came from, else the shown one. The Default doesn't apply, and the tab isn't selected but loads at once, a fresh
+    /// page of the saved URL, even in a hidden Space.
     func restoreArchived(_ id: UUID) {
         guard let entry = state.archive.first(where: { $0.id == id }) else { return }
         let origin = entry.spaceID.flatMap { state.isGlobal($0) || $0 == selectedSpaceID ? $0 : nil } ?? selectedSpaceID
@@ -2552,6 +2553,7 @@ final class WindowModel {
         store.edit { $0.restoreArchived(id, in: spaceID) }
         guard let space = state.space(containing: id) else { return }
         createdDates[id] = .now
+        if !store.windows.contains(where: { $0.pages[id] != nil || $0.creating[id] != nil }) { ensurePage(id) }
         present(.tabUnarchived(id, location: space.name), at: .window)
     }
 
