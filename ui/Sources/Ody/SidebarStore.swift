@@ -41,7 +41,8 @@ final class SidebarStore {
     /// As Arc's `WebContentState`, by page ID: the address a page was last seen at and its lock.
     @ObservationIgnored var urlLocks: [UUID: (url: URL?, state: URLLockState)] = [:]
     @ObservationIgnored var archivingPins: Set<UUID> = []
-    @ObservationIgnored var deletingSpace: ClosingSpace?
+    /// By Space ID: each Space being deleted waits for its own pages.
+    @ObservationIgnored var deletingSpaces: [UUID: ClosingSpace] = [:]
     @ObservationIgnored let commandBarPicks: CommandBarPicks
     @ObservationIgnored let commandBarProfileStates = CommandBarProfileStates()
     /// One for the app, as Arc's.
