@@ -1078,12 +1078,11 @@ final class WindowModel {
                 peek.load(url)
                 return peek.activate()
             }
-            // As Arc's `navigateWindowContent`: an address given to a tab is judged as the tab's links are, and one
-            // turned away opens a tab, which goes where a route sends it (`createTab`'s own lookup).
-            if navigationPolicy(for: tabID, to: url) == .newPage {
-                guard let spaceID = store.routedSpace(for: url, from: selectedSpaceID) else { return newTab(url) }
-                return openRoutedLink(url, in: spaceID)
-            }
+            // As Arc's `navigateWindowContent`: an address given to a tab is judged as the tab's links are. A routed
+            // one opens where its route sends it, and one a pinned tab or Favorite turns away opens a tab.
+            if routesToLittleWindow(url, from: tabID) { return openLittleWindow(.internalLink(url), nil) }
+            if let route = route(for: url, from: tabID) { return openRoutedLink(url, in: route.spaceID) }
+            if navigationPolicy(for: tabID, to: url) == .newPage { return newTab(url) }
             load(url, in: tabID)
         }
     }
