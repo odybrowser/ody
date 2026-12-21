@@ -2349,7 +2349,7 @@ final class WindowModel {
     /// after another, and any that stays keeps the Space. Its Peeks go without asking or an entry; Arc runs their
     /// handlers and unloads them, Ody drops them. Then this window moves to the neighbor above, else below.
     func deleteSpace(_ spaceID: UUID) {
-        guard state.spaces.count > 1, state.space(spaceID) != nil, store.deletingSpace == nil else { return }
+        guard state.spaces.count > 1, state.space(spaceID) != nil, store.deletingSpaces[spaceID] == nil else { return }
         let tabIDs = state.tabs(in: spaceID).map(\.id)
         for window in store.windows {
             for tabID in tabIDs {
@@ -2362,7 +2362,7 @@ final class WindowModel {
         let live = store.windows.flatMap { window in tabIDs.compactMap { window.pages[$0] } }
         guard !live.isEmpty else { return removeSpace(spaceID) }
         // As Arc: the window stays where it is, and a page that asks to leave comes forward itself.
-        store.deletingSpace = ClosingSpace(id: spaceID, window: self, closing: Set(live.map(\.id)))
+        store.deletingSpaces[spaceID] = ClosingSpace(id: spaceID, window: self, closing: Set(live.map(\.id)))
         for page in live { page.close() }
     }
 
@@ -3779,12 +3779,11 @@ final class WindowModel {
     }
 
     private func spaceDeletionEnded(_ pageID: UUID, kept: Bool) {
-        guard var deletion = store.deletingSpace, deletion.closing.remove(pageID) != nil else { return }
+        guard var deletion = store.deletingSpaces.values.first(where: { $0.closing.contains(pageID) }) else { return }
+        deletion.closing.remove(pageID)
         deletion.kept = deletion.kept || kept
-        store.deletingSpace = deletion.closing.isEmpty ? nil : deletion
-        if deletion.closing.isEmpty, !deletion.kept {
-            deletion.window.removeSpace(deletion.id)
-        }
+        store.deletingSpaces[deletion.id] = deletion.closing.isEmpty ? nil : deletion
+        if deletion.closing.isEmpty, !deletion.kept { deletion.window.removeSpace(deletion.id) }
     }
 
     /// A Peek the user closed leaves an entry under its tab's Space, as Arc does; one that closed itself, or showed
@@ -4115,7 +4114,7 @@ final class WindowModel {
             for window in store.windows { window.placeholders[tabID] = nil }
             if let request { archive(tabID, reason: .manual, closedBy: request, sessionID: sessionID) }
             deselect(tabID)
-        } else if store.deletingSpace?.closing.contains(page.id) == true {
+        } else if store.deletingSpaces.values.contains(where: { $0.closing.contains(page.id) }) {
             release(tabID)
         } else {
             let reason: SidebarArchivedTab.Reason = request == .auto ? .auto : .manual
