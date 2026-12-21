@@ -447,7 +447,7 @@ final class StubPage: Page, MediaSession {
         guard let target = components.url else { return }
         switch navigationPolicy?(target, disposition) {
         case .ignore: return
-        case .littleWindow where disposition == .backgroundTab: return context.makeCreatedBrowser(opening: target)
+        case .littleWindow: return context.makeCreatedBrowser(opening: target)
         default: break
         }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
