@@ -211,9 +211,11 @@ new-tab link or a ⌘-click, and the tab it came from keeps its page. A Space of
 another profile loads the address afresh in that profile, with no Referer. The
 window switches to the routed Space, except for a ⌘-click: its tab stays in the
 background, Ody's own choice where Arc's wasn't seen. An address typed into the
-tab is routed the same way. A link or typed address routed to Little Ody opens
-a Little window, from a pinned tab or Favorite too once its own rules turn the
-link away. As seen in Arc, a popup routed to a Space of the tab's profile opens
+tab is routed the same way. A link routed to Little Ody opens a Little window,
+from a pinned tab or Favorite too once its own rules turn the link away: as in
+Arc the engine makes its page in the tab's profile with the link's Referer, and
+the tab keeps its own. A typed address routed there opens a Little window on
+the address. As seen in Arc, a popup routed to a Space of the tab's profile opens
 there as a tab too, with its opener kept and no Peek; routed to another
 profile's Space it stays where it is, Ody's own. ⇧-clicks and an ordinary tab's
 ⌥-click splits aren't routed.
