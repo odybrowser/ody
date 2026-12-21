@@ -237,6 +237,8 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
 - (void)page:(ODYPage*)page openLinkInLittleWindow:(NSURL*)url;
 - (void)page:(ODYPage*)page rendererGone:(ODYPageRendererExit)exit;
 - (void)pageRendererReady:(ODYPage*)page;
+// As ArcCore's webContents:onShareThisTabStateChanged:.
+- (void)page:(ODYPage*)page onShareThisTabStateChanged:(BOOL)shareable;
 - (void)page:(ODYPage*)page didRequestDialog:(ODYPageDialog*)dialog;
 - (void)page:(ODYPage*)page didDismissDialog:(ODYPageDialog*)dialog;
 - (void)page:(ODYPage*)page
@@ -339,7 +341,7 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 @property(nonatomic, readonly, getter=isAudible) BOOL audible;
 // Chrome's active tab alert values, as ArcCore's tabTraits.
 @property(nonatomic, readonly) NSIndexSet* tabTraits;
-// As ArcCore's onShareThisTabStateChanged.
+// As ArcCore's shareable.
 @property(nonatomic, readonly) BOOL canShareThisTab;
 // Kept until the page is set, as ADK's initiallyMuted.
 @property(nonatomic, getter=isMuted) BOOL muted;

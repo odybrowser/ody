@@ -343,6 +343,9 @@ class Page {
     virtual void OnPageRendererGone(RendererExit exit) = 0;
     // Also after a reload of a page whose renderer was gone.
     virtual void OnPageRendererReady() = 0;
+    // As ArcCore's OnShareThisTabStateChanged: true each time a tab share
+    // takes the page, false once when sharing stops.
+    virtual void OnShareThisTabStateChanged(bool shareable) = 0;
     // The reply is safe to call after the dialog was dismissed; it is ignored.
     virtual void OnPageDialog(const Dialog& dialog, DialogReply reply) = 0;
     // The engine closed the dialog: a navigation, a tab switch, a close.
@@ -458,7 +461,7 @@ class Page {
   // The tab's active Chrome alerts, as ArcCore's tabTraits.
   virtual std::vector<TabTrait> GetTabTraits() const = 0;
   // While a tab share in a capturable profile could switch to this page, or
-  // shares it, as ArcCore's share-this-tab state.
+  // shares it, as ArcCore's shareable.
   virtual bool CanShareThisTab() const = 0;
   // While the page's main widget has the keyboard, as ArcCore's hasFocus: its
   // view is the window's first responder and the window is key.

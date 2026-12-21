@@ -107,8 +107,9 @@ class PageImpl : public Page,
   // watches the page to show it.
   bool NotifyWebDialog(const WebDialog& dialog, void* ns_view);
   void NotifyWebDialogClosed(const WebDialog& dialog);
-  // From Chrome's tab share, through the embedder's hooks; null clears.
+  // From Chrome's tab share, through the embedder's hooks.
   void SetTabSharingUI(base::WeakPtr<TabSharingUI> ui);
+  void ClearTabSharingUI();
   base::WeakPtr<PageImpl> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 
   // Page:

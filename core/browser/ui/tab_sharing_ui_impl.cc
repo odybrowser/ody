@@ -15,6 +15,6 @@ void SetTabSharingUI(content::WebContents* contents,
 
 void ClearTabSharingUI(content::WebContents* contents) {
   if (ody::PageImpl* page = ody::PageImpl::FromWebContents(contents)) {
-    page->SetTabSharingUI(nullptr);
+    page->ClearTabSharingUI();
   }
 }
