@@ -19,6 +19,8 @@ with a sidebar container of its own that holds its pages and never shows.
 - **Links from other apps**, while "Links from other apps open in Little Ody" is
   on, which is Arc's default. A route in Air Traffic Control wins over the
   switch, and a route or the default can name Little Ody itself.
+- **A link in a page, or an address typed into a tab,** that a route sends to
+  Little Ody, as in Arc.
 
 A window opened on a link is the last Little window's size (1185 × 832 until one
 has been moved or resized) and sits 30 pt right and down of the newest other
@@ -208,8 +210,9 @@ opens its own window. Blink's ⌘⌥-click reaches the app as a background page.
   makes none.
 - Open Link in Little Ody inside a Little window opens another.
 - The Library and Downloads menu items are off in a Little window.
-- A link inside the app that Air Traffic Control routes to Little Ody opens
-  where Most Recent Space would.
+- Peek Expand and Archive Restore on an address that Air Traffic Control routes
+  to Little Ody go where Most Recent Space would. A page's own link opens a
+  Little window, as in Arc.
 - The profile chip's glyph: Arc draws the profile's own icon, and Ody's
   profiles have none yet.
 - The Open in list is never narrower than 244 pt; Arc's was only seen under a

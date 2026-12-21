@@ -210,8 +210,10 @@ Space opens a new tab at the top of that Space, whether it was a plain click, a
 new-tab link or a ⌘-click, and the tab it came from keeps its page. A Space of
 another profile loads the address afresh in that profile, with no Referer. The
 window switches to the routed Space, except for a ⌘-click: its tab stays in the
-background, Ody's own choice where Arc's wasn't seen. Popups, ⇧-clicks and
-⌥-click splits aren't routed this way.
+background, Ody's own choice where Arc's wasn't seen. An address typed into the
+tab is routed the same way. A link or typed address routed to Little Ody opens
+a Little window, from a pinned tab or Favorite too once its own rules turn the
+link away. Popups, ⇧-clicks and an ordinary tab's ⌥-click splits aren't routed.
 
 Related: [UI architecture](../../architecture/ui/README.md) · [Sidebar state](../sidebar/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
