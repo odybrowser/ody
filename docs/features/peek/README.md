@@ -213,7 +213,10 @@ window switches to the routed Space, except for a ⌘-click: its tab stays in th
 background, Ody's own choice where Arc's wasn't seen. An address typed into the
 tab is routed the same way. A link or typed address routed to Little Ody opens
 a Little window, from a pinned tab or Favorite too once its own rules turn the
-link away. Popups, ⇧-clicks and an ordinary tab's ⌥-click splits aren't routed.
+link away. As seen in Arc, a popup routed to a Space of the tab's profile opens
+there as a tab too, with its opener kept and no Peek; routed to another
+profile's Space it stays where it is, Ody's own. ⇧-clicks and an ordinary tab's
+⌥-click splits aren't routed.
 
 Related: [UI architecture](../../architecture/ui/README.md) · [Sidebar state](../sidebar/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
