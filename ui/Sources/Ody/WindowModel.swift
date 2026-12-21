@@ -2551,9 +2551,11 @@ final class WindowModel {
         let origin = entry.spaceID.flatMap { state.isGlobal($0) || $0 == selectedSpaceID ? $0 : nil } ?? selectedSpaceID
         let spaceID = store.routedSpace(for: entry.url, from: selectedSpaceID) ?? origin
         // Ody's own, as Arc's wasn't seen: a page can't change profile, so a tab an undone Delete Space brought back
-        // drops its page when the restore takes it into a Space of another profile, and loads again there.
+        // drops its page, and its split's, when the restore takes it into a Space of another profile, and loads
+        // again there.
         if let profileID = state.profile(containing: id)?.id, profileID != state.space(spaceID)?.profileID {
-            for window in store.windows { window.dropPages(of: [id]) }
+            let tabIDs = state.splitViewID(containing: id).map { state.tree.tabs(under: $0).map(\.id) } ?? [id]
+            for window in store.windows { window.dropPages(of: tabIDs) }
         }
         store.edit { $0.restoreArchived(id, in: spaceID) }
         guard let space = state.space(containing: id) else { return }
