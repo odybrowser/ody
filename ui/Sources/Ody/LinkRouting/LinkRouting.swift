@@ -48,8 +48,8 @@ enum LinkDestination: Codable, Hashable {
     case space(ProfileDestination)
     case littleArc(ProfileDestination)
 
-    /// A link from another app routed to `littleArc` opens a Little window; one inside the app, Ody's own, opens
-    /// where the inner destination would.
+    /// A link from another app or from a page routed to `littleArc` opens a Little window; Peek Expand and Archive
+    /// Restore, Ody's own, go where the inner destination would.
     var target: ProfileDestination {
         switch self {
         case .space(let destination), .littleArc(let destination): destination

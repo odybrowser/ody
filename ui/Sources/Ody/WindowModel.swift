@@ -3809,6 +3809,11 @@ final class WindowModel {
     /// As Arc's `.createNewTab(S)`: routed to a Space of another profile, the engine makes no page, and the address
     /// opens there afresh, with no Referer, once the engine has its answer.
     private func opensRouted(_ url: URL, from tabID: UUID, background: Bool) -> Bool {
+        // As Arc's `.createNewTabInLittleArc`: a Little window on the address, as its page menu's opens one.
+        if routesToLittleWindow(url, from: tabID) {
+            Task { [weak self] in self?.openLittleWindow(.internalLink(url), nil) }
+            return true
+        }
         guard let route = route(for: url, from: tabID), !route.inOwnProfile else { return false }
         let opener = pages[tabID]
         Task { [weak self] in self?.openRoutedLink(url, in: route.spaceID, background: background, from: opener) }
@@ -3816,14 +3821,23 @@ final class WindowModel {
     }
 
     /// As Arc's `navigationAction(for:to:)`: a tab that doesn't keep its address, or any tab in a split view, asks the
-    /// route for every link, and a pinned tab or Favorite for one its rules turn away. As Arc, from the Space in
-    /// front. Ody's own: the profile compared is the opener's, which is the Space in front's for any page in sight; for
-    /// a page out of sight navigating itself, Arc's would put a page of one profile into a Space of another. Ody's own
-    /// too: no route from a Little or incognito window, where Arc's wasn't read.
-    private func route(for url: URL, from tabID: UUID) -> (spaceID: UUID, inOwnProfile: Bool)? {
+    /// route for every link, and a pinned tab or Favorite for one its rules turn away. Ody's own: no route from a
+    /// Little or incognito window, where Arc's wasn't read.
+    private func asksRoute(for url: URL, from tabID: UUID) -> Bool {
+        guard !isLittle, sidebarContext != .incognito else { return false }
         let asksItsRules = state.keepsAddress(tabID) && state.splitViewID(containing: tabID) == nil
-        guard !isLittle, sidebarContext != .incognito,
-            asksItsRules ? navigationPolicy(for: tabID, to: url) == .newPage : !opensInAnotherApp(url),
+        return asksItsRules ? navigationPolicy(for: tabID, to: url) == .newPage : !opensInAnotherApp(url)
+    }
+
+    private func routesToLittleWindow(_ url: URL, from tabID: UUID) -> Bool {
+        asksRoute(for: url, from: tabID) && store.routesInAppLinkToLittleWindow(url)
+    }
+
+    /// As Arc, from the Space in front. Ody's own: the profile compared is the opener's, which is the Space in front's
+    /// for any page in sight; for a page out of sight navigating itself, Arc's would put a page of one profile into a
+    /// Space of another. A route to Little Arc is none here, as Arc's for a page the engine has made.
+    private func route(for url: URL, from tabID: UUID) -> (spaceID: UUID, inOwnProfile: Bool)? {
+        guard asksRoute(for: url, from: tabID), !store.routesInAppLinkToLittleWindow(url),
             let spaceID = store.routedSpace(for: url, from: selectedSpaceID)
         else { return nil }
         return (spaceID, state.space(spaceID)?.profileID == profile(containing: tabID)?.id)
