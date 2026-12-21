@@ -205,6 +205,14 @@ choice is to ask from the Space of the page that opened the link, so a pinned
 tab or Favorite still loading behind another profile's Space keeps its link:
 the Peek waits on its tab, and a tab it opens joins its own Space.
 
+An ordinary tab's links follow routes too, as in Arc. A link routed to another
+Space opens a new tab at the top of that Space, whether it was a plain click, a
+new-tab link or a ⌘-click, and the tab it came from keeps its page. A Space of
+another profile loads the address afresh in that profile, with no Referer. The
+window switches to the routed Space, except for a ⌘-click: its tab stays in the
+background, Ody's own choice where Arc's wasn't seen. Popups, ⇧-clicks and
+⌥-click splits aren't routed this way.
+
 Related: [UI architecture](../../architecture/ui/README.md) · [Sidebar state](../sidebar/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
 Return to the [feature inventory](../README.md).
