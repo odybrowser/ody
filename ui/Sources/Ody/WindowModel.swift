@@ -1894,7 +1894,7 @@ final class WindowModel {
 
     /// Nothing for a tab without a page, as Arc's card for an unloaded tab is blank.
     func snapshot(for tab: SidebarTab) -> NSImage? {
-        livePage(for: tab.id).flatMap(store.contentSnapshots.snapshot(of:))
+        livePage(for: tab.id).flatMap(store.contentSnapshots.snapshot(of:)) ?? modalItemSwitcher?.keptSnapshots[tab.id]
     }
 
     func peekSnapshot(for tab: SidebarTab) -> NSImage? {
@@ -2908,6 +2908,25 @@ final class WindowModel {
         }
         store.closing[page.id] = request
         page.close()
+    }
+
+    /// The switcher's W. As seen in Arc, a pinned tab or Favorite is not closed as ⌘W closes it: whether or not the
+    /// window shows it, it is deselected and its page dropped, nothing takes its place and ⇧⌘T has nothing to
+    /// select again, and its card keeps its picture. Ody's own: a pane of a split closes as ⌘W, what Arc does with
+    /// one wasn't traced.
+    func closeModalItemSwitcherItem(_ tabID: UUID) {
+        guard state.isPinned(tabID) || state.isFavorite(tabID), state.splitViewID(containing: tabID) == nil else {
+            return close(tabID)
+        }
+        modalItemSwitcher?.keptSnapshots[tabID] = state.tree.tab(tabID).flatMap(snapshot(for:))
+        for window in store.windows {
+            window.placeholders[tabID] = nil
+            window.release(tabID)?.drop()
+        }
+        deselectedTabIDs.insert(tabID)
+        for (spaceID, selected) in selectedTabIDs where selected == tabID {
+            show(nil, after: tabID, in: spaceID)
+        }
     }
 
     /// A pinned row's ✕, which archives it as a Today row's does, as Arc's close button does.

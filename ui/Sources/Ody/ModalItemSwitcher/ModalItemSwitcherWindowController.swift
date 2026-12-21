@@ -95,7 +95,7 @@ final class ModalItemSwitcherWindowController {
         case kVK_RightArrow: switcher.focusAdjacentItem(1)
         case kVK_LeftArrow: switcher.focusAdjacentItem(-1)
         case kVK_Escape: complete(selecting: false)
-        case kVK_ANSI_W: model.close(switcher.focusedItemID)
+        case kVK_ANSI_W: model.closeModalItemSwitcherItem(switcher.focusedItemID)
         default: break
         }
     }
