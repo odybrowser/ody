@@ -274,10 +274,12 @@ struct Color {
 // As ADK's KeyEventType.
 enum class KeyEventType { kRawKeyDown, kKeyDown, kKeyUp, kChar };
 
-// Chrome's tab alerts up to video recording, with their values, as ArcCore's
-// tab traits.
+// As ArcCore's tab traits: Chrome's alerts up to VR presenting, one up, and
+// the rest unknown. ArcCore's own WebRTC alert gives `kWebRtcConnected`; Ody's
+// Chrome has none.
 enum class TabTrait {
-  kMediaRecording = 0,
+  kUnknown = 0,
+  kMediaRecording,
   kTabCapturing,
   kAudioPlaying,
   kAudioMuting,
@@ -289,8 +291,7 @@ enum class TabTrait {
   kPipPlaying,
   kDesktopCapturing,
   kVrPresentingInHeadset,
-  kAudioRecording,
-  kVideoRecording,
+  kWebRtcConnected,
 };
 
 class Page {
