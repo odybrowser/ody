@@ -17,8 +17,6 @@ final class ModalItemSwitcher {
     /// One more than is shown, as Arc builds it, so the next tab is at hand when a card closes.
     private(set) var itemIDs: [UUID]
     private(set) var focusedItemID: UUID
-    /// Tabs closed from the cards. A pinned tab or a Favorite outlives its close, and stays out while this is up.
-    var closedItemIDs: Set<UUID> = []
     let presentationRequestTime = Date()
 
     var visibleItemIDs: [UUID] { Array(itemIDs.prefix(Self.maxNumberOfItemsToDisplay)) }

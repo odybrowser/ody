@@ -1767,6 +1767,8 @@ final class WindowModel {
             tabIDs.removeAll { $0 == selectedTabID }
             tabIDs.insert(selectedTabID, at: 0)
         }
+        // As Arc's list: a pinned tab or Favorite closed here stays out until it is selected again.
+        tabIDs.removeAll(where: deselectedTabIDs.contains)
         // As Arc's filter, which keeps the items that are their own selectable root: a split is one card, here the
         // pane this window focuses in it.
         var cards = Set<UUID>()
@@ -1799,11 +1801,11 @@ final class WindowModel {
     }
 
     /// As Arc's `updateModalItemSwitcher(confirmedItemIDsToClose:)`: once a tab has closed, the list is built again
-    /// without it, and the switcher goes with its last card.
+    /// without it, and the switcher goes with its last card. Only its close path calls it, so the card of a pinned
+    /// tab or Favorite that was only deselected stays until then.
     private func updateModalItemSwitcher(closing tabID: UUID) {
         guard let switcher = modalItemSwitcher else { return }
-        switcher.closedItemIDs.insert(tabID)
-        let tabIDs = recentTabIDs.filter { !switcher.closedItemIDs.contains($0) }
+        let tabIDs = recentTabIDs.filter { $0 != tabID }
         if tabIDs.isEmpty { dismissModalItemSwitcher() } else { switcher.update(itemIDs: tabIDs) }
     }
 
@@ -2897,8 +2899,7 @@ final class WindowModel {
             if let tab = state.tree.tab(tabID), let url = tab.url, let page = pages[tabID], !tab.isAt(page.url) {
                 page.load(url)
             }
-            deselect(tabID)
-            return updateModalItemSwitcher(closing: tabID)
+            return deselect(tabID)
         }
         let page = store.windows.lazy.compactMap { $0.pages[tabID] }.first
         let request: CloseRequest = reason == .auto ? .auto : .window(id, group: group)
@@ -3331,7 +3332,7 @@ final class WindowModel {
         if wasSelected { show(next, after: deselecting ? tabID : nil, in: spaceID) }
         // Ody's own: a referrer in another Space is shown there. What Arc's close does with it wasn't traced.
         if wasSelected, let referrer, referrer != next { show(referrer) }
-        for window in store.windows { window.updateModalItemSwitcher(closing: tabID) }
+        if !deselecting { for window in store.windows { window.updateModalItemSwitcher(closing: tabID) } }
     }
 
     /// A close the user asked for goes on the stack of the window they asked in, as Arc's does. The session ID
