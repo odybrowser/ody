@@ -689,12 +689,15 @@ struct SidebarState {
     }
 
     /// To the top of the Space's unpinned tabs, as Arc's Restore. A tab an undone Delete Space brought back still
-    /// has its row, and moves there as it is.
+    /// has its row, and moves there as it is; one in a split takes its split whole, as Ody's other moves do, Arc's
+    /// not seen here.
     mutating func restoreArchived(_ id: UUID, in spaceID: UUID) {
         guard let index = archive.firstIndex(where: { $0.id == id }) else { return }
         let entry = archive.remove(at: index)
         guard let space = space(spaceID) else { return }
-        if tree.tab(id) != nil { return tree.move(id, into: space.unpinnedRootID, at: 0) }
+        if tree.tab(id) != nil {
+            return tree.move(splitViewID(containing: id) ?? id, into: space.unpinnedRootID, at: 0)
+        }
         let tab = SidebarTab(id: entry.id, title: entry.title, url: entry.url, viewedAt: .now)
         tree.insert(SidebarItem(id: tab.id, kind: .tab(tab)), into: space.unpinnedRootID, at: 0)
     }
