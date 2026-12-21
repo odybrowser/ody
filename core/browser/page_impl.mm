@@ -37,6 +37,8 @@
 #include "chrome/browser/ui/browser_live_tab_context.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
+#include "chrome/browser/ui/tab_sharing/tab_sharing_ui.h"
+#include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
@@ -588,6 +590,51 @@ bool PageImpl::IsAudible() const {
 
 bool PageImpl::IsMuted() const {
   return web_contents() && web_contents()->IsAudioMuted();
+}
+
+// Read when asked: Chrome reports a change of the tab's alerts through
+// NavigationStateChanged, which notifies, as ArcCore recomputes them there.
+std::vector<TabTrait> PageImpl::GetTabTraits() const {
+  tabs::TabInterface* tab =
+      web_contents() ? tabs::TabInterface::MaybeGetFromContents(web_contents())
+                     : nullptr;
+  tabs::TabAlertController* alerts =
+      tab ? tabs::TabAlertController::From(tab) : nullptr;
+  std::vector<TabTrait> traits;
+  if (!alerts) {
+    return traits;
+  }
+  for (tabs::TabAlert alert : alerts->GetAllActiveAlerts()) {
+    if (alert >= tabs::TabAlert::kMediaRecording &&
+        alert <= tabs::TabAlert::kVideoRecording) {
+      traits.push_back(static_cast<TabTrait>(alert));
+    }
+  }
+  return traits;
+}
+
+bool PageImpl::CanShareThisTab() const {
+  return !!tab_sharing_ui_;
+}
+
+void PageImpl::SetTabSharingUI(base::WeakPtr<TabSharingUI> ui) {
+  const bool could_share = CanShareThisTab();
+  tab_sharing_ui_ = std::move(ui);
+  if (CanShareThisTab() != could_share) {
+    NotifyStateChanged();
+  }
+}
+
+void PageImpl::ShareThisTab() {
+  if (tab_sharing_ui_ && web_contents()) {
+    tab_sharing_ui_->StartSharing(web_contents());
+  }
+}
+
+void PageImpl::StopSharingThisTab() {
+  if (tab_sharing_ui_) {
+    tab_sharing_ui_->StopSharing("stopSharingThisTab");
+  }
 }
 
 // As the user's own mute, which Chrome's sound setting leaves alone when the

@@ -915,6 +915,20 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   return _page && _page->IsAudible();
 }
 
+- (NSIndexSet*)tabTraits {
+  NSMutableIndexSet* traits = [NSMutableIndexSet indexSet];
+  if (_page) {
+    for (ody::TabTrait trait : _page->GetTabTraits()) {
+      [traits addIndex:static_cast<NSUInteger>(trait)];
+    }
+  }
+  return traits;
+}
+
+- (BOOL)canShareThisTab {
+  return _page && _page->CanShareThisTab();
+}
+
 - (BOOL)isMuted {
   return _page ? _page->IsMuted() : _muted;
 }
@@ -1216,6 +1230,18 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 - (void)activate {
   if (_page) {
     _page->Activate();
+  }
+}
+
+- (void)shareThisTab {
+  if (_page) {
+    _page->ShareThisTab();
+  }
+}
+
+- (void)stopSharingThisTab {
+  if (_page) {
+    _page->StopSharingThisTab();
   }
 }
 

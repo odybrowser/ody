@@ -337,6 +337,10 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 // alert.
 @property(nonatomic, readonly, getter=isRecording) BOOL recording;
 @property(nonatomic, readonly, getter=isAudible) BOOL audible;
+// Chrome's active tab alert values, as ArcCore's tabTraits.
+@property(nonatomic, readonly) NSIndexSet* tabTraits;
+// As ArcCore's onShareThisTabStateChanged.
+@property(nonatomic, readonly) BOOL canShareThisTab;
 // Kept until the page is set, as ADK's initiallyMuted.
 @property(nonatomic, getter=isMuted) BOOL muted;
 @property(nonatomic, readonly) BOOL hasFocus;
@@ -386,6 +390,8 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 - (BOOL)cast;
 - (void)stopLoading;
 - (void)activate;
+- (void)shareThisTab;
+- (void)stopSharingThisTab;
 // As ArcCore's find:forward:matchCase:findMatch:, never case-sensitive.
 - (void)findText:(NSString*)text
          forward:(BOOL)forward

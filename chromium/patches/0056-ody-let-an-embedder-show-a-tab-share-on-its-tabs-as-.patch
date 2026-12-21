@@ -1,0 +1,229 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Sun, 20 Dec 2026 16:44:16 -0700
+Subject: [PATCH] ody: let an embedder show a tab share on its tabs, as ArcCore
+ does
+
+---
+ .../ui/tab_sharing/mock_tab_sharing_ui.h      |  2 +-
+ .../tab_sharing_infobar_delegate.cc           |  3 +-
+ .../browser/ui/tab_sharing/tab_sharing_ui.h   | 14 +++-
+ .../views/tab_sharing/tab_sharing_ui_views.cc | 80 ++++++-------------
+ .../views/tab_sharing/tab_sharing_ui_views.h  |  2 +-
+ 5 files changed, 38 insertions(+), 63 deletions(-)
+
+diff --git a/chrome/browser/ui/tab_sharing/mock_tab_sharing_ui.h b/chrome/browser/ui/tab_sharing/mock_tab_sharing_ui.h
+index f1b90ca604efd36581836765687adf0d9db167c5..6330e1136e2cdfcb277bb601e7001d4e6554d986 100644
+--- a/chrome/browser/ui/tab_sharing/mock_tab_sharing_ui.h
++++ b/chrome/browser/ui/tab_sharing/mock_tab_sharing_ui.h
+@@ -15,7 +15,7 @@ class MockTabSharingUI : public TabSharingUI {
+   MockTabSharingUI();
+   ~MockTabSharingUI() override;
+ 
+-  MOCK_METHOD(void, StartSharing, (infobars::InfoBar * infobar));
++  MOCK_METHOD(void, StartSharing, (content::WebContents * shared_tab));
+   MOCK_METHOD(void, StopSharing, (std::string_view));
+ 
+   gfx::NativeViewId OnStarted(
+diff --git a/chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.cc b/chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.cc
+index fde55960652e0693dfbd3b05a65ff9dbc034dc73..9095f8df88c7ab248646151903f32a54c6523435 100644
+--- a/chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.cc
++++ b/chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.cc
+@@ -107,7 +107,8 @@ class TabSharingInfoBarDelegate::ShareTabInsteadButton
+   void Click(infobars::InfoBar* infobar) override {
+     CHECK(ui_, base::NotFatalUntil::M162);  // Not verified in ctor to keep
+                                             // tests simple.
+-    ui_->StartSharing(infobar);
++    ui_->StartSharing(
++        infobars::ContentInfoBarManager::WebContentsFromInfoBar(infobar));
+   }
+ 
+   std::u16string GetLabel() const override {
+diff --git a/chrome/browser/ui/tab_sharing/tab_sharing_ui.h b/chrome/browser/ui/tab_sharing/tab_sharing_ui.h
+index 7fb67eea8f60d087d120dfdfc1630da1a1e1b332..63ee76e049a1ca48b8bdd1c6784d64dbc61f1048 100644
+--- a/chrome/browser/ui/tab_sharing/tab_sharing_ui.h
++++ b/chrome/browser/ui/tab_sharing/tab_sharing_ui.h
+@@ -7,14 +7,15 @@
+ 
+ #include <string>
+ 
++#include "base/memory/weak_ptr.h"
+ #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
+ #include "chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.h"
+ #include "content/public/browser/global_routing_id.h"
+ 
+ class ScreensharingControlsHistogramLogger;
+ 
+-namespace infobars {
+-class InfoBar;
++namespace content {
++class WebContents;
+ }
+ 
+ class TabSharingUI : public MediaStreamUI {
+@@ -30,10 +31,17 @@ class TabSharingUI : public MediaStreamUI {
+       TabSharingInfoBarDelegate::TabShareType capture_type,
+       bool captured_surface_control_active);
+ 
+-  virtual void StartSharing(infobars::InfoBar* infobar) = 0;
++  virtual void StartSharing(content::WebContents* shared_tab) = 0;
+   virtual void StopSharing(std::string_view reason) = 0;
+   virtual ScreensharingControlsHistogramLogger& GetUmaLogger() = 0;
+   virtual bool IsSharedTabBlocked() const = 0;
+ };
+ 
++// The embedder defines these and shows its own control on the tab, as ArcCore
++// does, in place of Chrome's infobar: set on the shared tab and on each tab it
++// may switch to, cleared on every tab when sharing stops.
++void SetTabSharingUI(content::WebContents* contents,
++                     base::WeakPtr<TabSharingUI> ui);
++void ClearTabSharingUI(content::WebContents* contents);
++
+ #endif  // CHROME_BROWSER_UI_TAB_SHARING_TAB_SHARING_UI_H_
+diff --git a/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc b/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc
+index 3f1e4fa9c8a5d5f0591d49206ec42e1fdcf7a26e..e3873ee375df5f2c5ce17d80993c67ad0115c89f 100644
+--- a/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc
++++ b/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc
+@@ -153,18 +153,6 @@ url::Origin GetOriginFromId(GlobalRenderFrameHostId rfh_id) {
+   return rfh->GetLastCommittedOrigin();
+ }
+ 
+-TabRole GetTabRole(bool is_capturing_tab, bool is_captured_tab) {
+-  if (is_capturing_tab && is_captured_tab) {
+-    return TabRole::kSelfCapturingTab;
+-  } else if (is_capturing_tab) {
+-    return TabRole::kCapturingTab;
+-  } else if (is_captured_tab) {
+-    return TabRole::kCapturedTab;
+-  } else {
+-    return TabRole::kOtherTab;
+-  }
+-}
+-
+ bool IsTabSharingBlockedByEnterprise(content::WebContents* contents) {
+ #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+   if (!contents ||
+@@ -285,16 +273,13 @@ void TabSharingUIViews::OnRegionCaptureRectChanged(
+   helper->OnRegionCaptureRectChanged(capture_session_id_, region_capture_rect);
+ }
+ 
+-void TabSharingUIViews::StartSharing(infobars::InfoBar* infobar) {
++void TabSharingUIViews::StartSharing(WebContents* shared_tab) {
+   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
+   if (source_callback_.is_null()) {
+     return;
+   }
+ 
+-  WebContents* shared_tab =
+-      infobars::ContentInfoBarManager::WebContentsFromInfoBar(infobar);
+   CHECK(shared_tab, base::NotFatalUntil::M162);
+-  CHECK_EQ(infobars_[shared_tab], infobar, base::NotFatalUntil::M162);
+ 
+   RenderFrameHost* main_frame = shared_tab->GetPrimaryMainFrame();
+   CHECK(main_frame, base::NotFatalUntil::M162);
+@@ -502,17 +487,6 @@ void TabSharingUIViews::CreateInfobarForWebContents(WebContents* contents) {
+     return;
+   }
+ 
+-  infobars::InfoBar* old_infobar = nullptr;
+-  auto infobars_entry = infobars_.find(contents);
+-  if (infobars_entry != infobars_.end()) {
+-    old_infobar = infobars_entry->second;
+-    if (old_infobar->owner()) {
+-      old_infobar->owner()->RemoveObserver(this);
+-    }
+-    infobars_.erase(infobars_entry);
+-  }
+-
+-  const bool is_capturing_tab = (GetGlobalId(contents) == capturer_);
+   const bool is_captured_tab = (contents == shared_tab_);
+   const bool is_share_instead_button_possible =
+       IsShareInsteadButtonPossible(contents);
+@@ -565,35 +539,18 @@ void TabSharingUIViews::CreateInfobarForWebContents(WebContents* contents) {
+           ? TabSharingInfoBarDelegate::ButtonState::ENABLED
+           : TabSharingInfoBarDelegate::ButtonState::DISABLED;
+ 
+-  const TabRole role = GetTabRole(is_capturing_tab, is_captured_tab);
+-  infobars::InfoBar* infobar =
+-      infobars::IsInfoBarMigrated(
+-          infobars::InfoBarDelegate::TAB_SHARING_INFOBAR_DELEGATE)
+-          ? CreateMigratedInfobarForWebContents(
+-                contents, old_infobar, role,
+-                share_this_tab_instead_button_state)
+-          : TabSharingInfoBarDelegate::Create(
+-                infobar_manager, old_infobar, GetGlobalId(shared_tab_),
+-                capturer_, shared_tab_name_, capturer_name_, contents, role,
+-                share_this_tab_instead_button_state,
+-                captured_surface_control_active_, this, capture_type_);
+-
+-  // Avoid creating entries with null infobar pointer. This happens when Chrome
+-  // for Testing or Chrome Headless Mode are running with infobars disabled
+-  // using --disable-infobars switch. See http://crbug.com/483918494.
+-  if (infobar) {
+-    infobars_[contents] = infobar;
+-    infobar_manager->AddObserver(this);
+-#if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+-    if (!screenshot_allowed_subscriptions_.contains(contents)) {
+-      RegisterScreenshotProtectionObserver(contents);
+-    }
+-#endif
+-  } else {
++  // As ArcCore: the embedder's control on the shared tab and on the tabs it may
++  // switch to, and nothing on the others.
++  if (!is_captured_tab && share_this_tab_instead_button_state !=
++                              TabSharingInfoBarDelegate::ButtonState::ENABLED) {
++    return;
++  }
++  SetTabSharingUI(contents, weak_factory_.GetWeakPtr());
+ #if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+-    screenshot_allowed_subscriptions_.erase(contents);
+-#endif
++  if (!screenshot_allowed_subscriptions_.contains(contents)) {
++    RegisterScreenshotProtectionObserver(contents);
+   }
++#endif
+ }
+ 
+ infobars::InfoBar* TabSharingUIViews::CreateMigratedInfobarForWebContents(
+@@ -694,9 +651,8 @@ infobars::InfoBar* TabSharingUIViews::CreateMigratedInfobarForWebContents(
+           if (!ui || !web_contents) {
+             return;
+           }
+-          auto it = ui->infobars_.find(web_contents);
+-          if (it != ui->infobars_.end()) {
+-            ui->StartSharing(it->second);
++          if (ui->infobars_.contains(web_contents)) {
++            ui->StartSharing(web_contents);
+           }
+         },
+         weak_this, uma_logger);
+@@ -751,6 +707,16 @@ void TabSharingUIViews::RefreshAllTabSharingInfoBars(bool recreate_shared_tab) {
+ void TabSharingUIViews::RemoveInfobarsForAllTabs() {
+   browser_collection_observer_.Reset();
+   TabStripModelObserver::StopObservingAll(this);
++  // As ArcCore: every tab of every browser, whichever capture set it.
++  GlobalBrowserCollection::GetInstance()->ForEach(
++      [](BrowserWindowInterface* browser) {
++        TabStripModel* const tab_strip_model = browser->GetTabStripModel();
++        for (int i = 0; i < tab_strip_model->count(); i++) {
++          ClearTabSharingUI(tab_strip_model->GetWebContentsAt(i));
++        }
++        return true;
++      },
++      BrowserCollection::Order::kCreation);
+ 
+   auto* browser_infobar_manager =
+       (!infobars_.empty() && g_browser_process &&
+diff --git a/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.h b/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.h
+index dcd4c375f35de465500aaf65da287052c4cd5dbf..e166df30b0939e8ba023de9c15c008582cf44537 100644
+--- a/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.h
++++ b/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.h
+@@ -78,7 +78,7 @@ class TabSharingUIViews : public TabSharingUI,
+   // Runs |source_callback_| to start sharing the tab containing |infobar|.
+   // Removes infobars on all tabs; OnStarted() will recreate the infobars with
+   // updated title and buttons.
+-  void StartSharing(infobars::InfoBar* infobar) override;
++  void StartSharing(content::WebContents* shared_tab) override;
+ 
+   // Runs |stop_callback_| to stop sharing |shared_tab_|. Removes infobars on
+   // all tabs.

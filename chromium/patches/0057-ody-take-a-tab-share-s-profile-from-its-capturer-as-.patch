@@ -1,0 +1,47 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Sun, 20 Dec 2026 16:58:05 -0700
+Subject: [PATCH] ody: take a tab share's profile from its capturer, as ArcCore
+ does
+
+---
+ .../views/tab_sharing/tab_sharing_ui_views.cc | 19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc b/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc
+index e3873ee375df5f2c5ce17d80993c67ad0115c89f..8d0cb70d66c0eb714b845747868f1929f572193d 100644
+--- a/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc
++++ b/chrome/browser/ui/views/tab_sharing/tab_sharing_ui_views.cc
+@@ -166,6 +166,23 @@ bool IsTabSharingBlockedByEnterprise(content::WebContents* contents) {
+ #endif
+ }
+ 
++// As ArcCore: the capturer's profile, else the shared tab's, and the last used
++// one only without either. An embedder's own windows don't keep the last used
++// profile.
++Profile* GetCapturerProfile(GlobalRenderFrameHostId capturer,
++                            const content::DesktopMediaID& media_id) {
++  WebContents* contents = WebContentsFromId(capturer);
++  if (!contents) {
++    contents = WebContents::FromRenderFrameHost(
++        RenderFrameHost::FromID(media_id.web_contents_id.render_process_id,
++                                media_id.web_contents_id.main_render_frame_id));
++  }
++  Profile* profile =
++      contents ? Profile::FromBrowserContext(contents->GetBrowserContext())
++               : ProfileManager::GetLastUsedProfileAllowedByPolicy();
++  return profile ? profile->GetOriginalProfile() : nullptr;
++}
++
+ }  // namespace
+ 
+ uint32_t TabSharingUIViews::next_capture_session_id_ = 0;
+@@ -191,7 +208,7 @@ TabSharingUIViews::TabSharingUIViews(
+     TabSharingInfoBarDelegate::TabShareType capture_type,
+     bool captured_surface_control_active)
+     : capture_session_id_(next_capture_session_id_++),
+-      profile_(ProfileManager::GetLastUsedProfileAllowedByPolicy()),
++      profile_(GetCapturerProfile(capturer, media_id)),
+       capturer_(capturer),
+       capturer_origin_(GetOriginFromId(capturer)),
+       can_focus_capturer_(GetOriginFromId(capturer).scheme() !=

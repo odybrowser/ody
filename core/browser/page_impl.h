@@ -27,6 +27,7 @@
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
 
+class TabSharingUI;
 class ThumbnailTabHelper;
 
 namespace cc {
@@ -106,6 +107,8 @@ class PageImpl : public Page,
   // watches the page to show it.
   bool NotifyWebDialog(const WebDialog& dialog, void* ns_view);
   void NotifyWebDialogClosed(const WebDialog& dialog);
+  // From Chrome's tab share, through the embedder's hooks; null clears.
+  void SetTabSharingUI(base::WeakPtr<TabSharingUI> ui);
   base::WeakPtr<PageImpl> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 
   // Page:
@@ -132,6 +135,8 @@ class PageImpl : public Page,
   bool IsRecording() const override;
   bool IsAudible() const override;
   bool IsMuted() const override;
+  std::vector<TabTrait> GetTabTraits() const override;
+  bool CanShareThisTab() const override;
   bool HasFocus() const override;
   std::optional<MediaSessionState> GetMediaSessionState() const override;
   std::optional<MediaPosition> GetMediaSessionPosition() const override;
@@ -152,6 +157,8 @@ class PageImpl : public Page,
   bool Cast() override;
   void Stop() override;
   void Activate() override;
+  void ShareThisTab() override;
+  void StopSharingThisTab() override;
   void Find(const std::string& text, bool forward, bool find_match) override;
   void StopFinding() override;
   void SetMuted(bool muted) override;
@@ -367,6 +374,7 @@ class PageImpl : public Page,
   bool observing_thumbnails_ = false;
   std::unique_ptr<ThumbnailImage::Subscription> thumbnail_subscription_;
   std::unique_ptr<DevToolsImpl> devtools_;
+  base::WeakPtr<TabSharingUI> tab_sharing_ui_;
   base::WeakPtrFactory<PageImpl> weak_factory_{this};
 };
 
