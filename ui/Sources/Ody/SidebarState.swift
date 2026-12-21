@@ -659,7 +659,7 @@ struct SidebarState {
         if let url = tab.liveURL, let parent = tree[id]?.parentID { updateLiveFolder(parent) { $0.hidden.insert(url) } }
         let source = archiveSource(space(containing: id)?.id)
         tree.remove(id)
-        file(
+        replaceArchiveRow(
             SidebarArchivedTab(
                 id: id, title: tab.customTitle ?? tab.title, url: tab.url, source: source, archivedAt: date,
                 reason: reason))
@@ -667,14 +667,14 @@ struct SidebarState {
 
     /// A page without a row, a Peek's.
     mutating func archivePage(id: UUID, title: String, url: URL?, in spaceID: UUID?, at date: Date = .now) {
-        file(
+        replaceArchiveRow(
             SidebarArchivedTab(
                 id: id, title: title, url: url, source: archiveSource(spaceID), archivedAt: date, reason: .manual))
     }
 
     /// Arc keys its Archive by the item's ID: a tab an undone Delete Space brought back, archived again, replaces its
     /// row, which moves to the newest end as the list keeps archive order.
-    private mutating func file(_ entry: SidebarArchivedTab) {
+    private mutating func replaceArchiveRow(_ entry: SidebarArchivedTab) {
         archive.removeAll { $0.id == entry.id }
         archive.append(entry)
     }
