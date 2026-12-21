@@ -44,6 +44,15 @@ struct ClosedFolder {
     var id: UUID { root.id }
 }
 
+/// A deleted Space kept for Undo, as Arc's `undoDeleteSpace` holds it: its containers and everything under them
+/// in sidebar order, where it was among the Spaces, and whether the deleting window was showing it.
+struct ClosedSpace {
+    let space: SidebarSpace
+    let index: Int
+    let items: [SidebarItem]
+    let wasFocused: Bool
+}
+
 /// Arc's `CloseItemsCompletionToast`.
 enum CloseItemsCompletionToast {
     case clearedTabs
