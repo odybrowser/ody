@@ -1383,6 +1383,13 @@ content::WebContents* PageImpl::OpenURLFromTab(
       disposition = OpenDisposition::kSplitView;
     } else if (policy == NavigationPolicy::kIgnore) {
       return nullptr;
+    } else if (policy == NavigationPolicy::kLittleWindow) {
+      // As seen in Arc for a link routed to Little Arc: the page is made in a
+      // popup browser, with the request's referrer, and this one stays.
+      content::OpenURLParams popup(params);
+      popup.disposition = WindowOpenDisposition::kNewPopup;
+      return ForwardingWebContentsDelegate::OpenURLFromTab(source, popup,
+                                                           std::move(callback));
     } else {
       return ForwardingWebContentsDelegate::OpenURLFromTab(source, params,
                                                            std::move(callback));
