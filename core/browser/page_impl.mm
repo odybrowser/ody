@@ -605,10 +605,10 @@ std::vector<TabTrait> PageImpl::GetTabTraits() const {
     return traits;
   }
   for (tabs::TabAlert alert : alerts->GetAllActiveAlerts()) {
-    if (alert >= tabs::TabAlert::kMediaRecording &&
-        alert <= tabs::TabAlert::kVideoRecording) {
-      traits.push_back(static_cast<TabTrait>(alert));
-    }
+    traits.push_back(alert >= tabs::TabAlert::kMediaRecording &&
+                             alert <= tabs::TabAlert::kVrPresentingInHeadset
+                         ? static_cast<TabTrait>(static_cast<int>(alert) + 1)
+                         : TabTrait::kUnknown);
   }
   return traits;
 }
