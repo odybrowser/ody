@@ -438,6 +438,7 @@ enum CloseRequest: Equatable {
 struct ClosingSpace {
     let id: UUID
     let window: WindowModel
+    let wasFocused: Bool
     var closing: Set<UUID>
     var kept = false
 }

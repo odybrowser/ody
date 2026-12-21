@@ -10,6 +10,8 @@ enum UndoAction {
     case updateSpaceTheme(spaceID: UUID, theme: WindowTheme?)
     case restoreFolder(ClosedFolder)
     case deleteFolder(UUID)
+    case undoDeleteSpace(ClosedSpace)
+    case deleteSpace(UUID)
 }
 
 /// Arc's names for what Edit ▸ Undo takes back.
@@ -18,6 +20,7 @@ enum UndoStrings {
     static let archiveTabs = "Archive Tabs"
     static let closePeek = "Close Peek"
     static let deleteFolder = "Delete Folder"
+    static let deleteSpace = "Delete Space"
     static let updateTheme = "Update Theme"
     static func clearTabs(_ count: Int) -> String { count == 1 ? "Clear Tab" : "Clear Tabs" }
 }

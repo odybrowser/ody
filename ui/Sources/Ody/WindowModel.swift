@@ -2350,6 +2350,9 @@ final class WindowModel {
     /// handlers and unloads them, Ody drops them. Then this window moves to the neighbor above, else below.
     func deleteSpace(_ spaceID: UUID) {
         guard state.spaces.count > 1, state.space(spaceID) != nil, store.deletingSpace == nil else { return }
+        // Ody's own: read before the switch below, which Arc doesn't make; Arc reads it once the pages have closed,
+        // and the two differ only when a page asks and comes forward.
+        let wasFocused = selectedSpaceID == spaceID
         let tabIDs = state.tabs(in: spaceID).map(\.id)
         for window in store.windows {
             for tabID in tabIDs {
@@ -2360,17 +2363,21 @@ final class WindowModel {
             }
         }
         let live = store.windows.flatMap { window in tabIDs.compactMap { window.pages[$0] } }
-        guard !live.isEmpty else { return removeSpace(spaceID) }
+        guard !live.isEmpty else { return removeSpace(spaceID, wasFocused: wasFocused) }
         if selectedSpaceID != spaceID { selectSpace(spaceID) }
-        store.deletingSpace = ClosingSpace(id: spaceID, window: self, closing: Set(live.map(\.id)))
+        store.deletingSpace = ClosingSpace(
+            id: spaceID, window: self, wasFocused: wasFocused, closing: Set(live.map(\.id)))
         for page in live { page.close() }
     }
 
-    private func removeSpace(_ spaceID: UUID) {
+    /// As Arc: the step is this window's alone, and the toast shows on a redo too.
+    private func removeSpace(_ spaceID: UUID, wasFocused: Bool) {
+        guard let closed = state.closedSpace(spaceID, wasFocused: wasFocused) else { return }
         let spaces = state.spaces
-        let index = spaces.firstIndex { $0.id == spaceID }!
-        if selectedSpaceID == spaceID { selectSpace(spaces[index == 0 ? 1 : index - 1].id) }
+        if selectedSpaceID == spaceID { selectSpace(spaces[closed.index == 0 ? 1 : closed.index - 1].id) }
         store.edit { $0.removeSpace(spaceID) }
+        undoManager?.registerUndos([.undoDeleteSpace(closed)], UndoStrings.deleteSpace)
+        present(.undo("Space deleted"), at: .window)
     }
 
     func togglePin() {
@@ -2748,6 +2755,23 @@ final class WindowModel {
             undoManager?.registerUndos([.deleteFolder(closed.id)], UndoStrings.deleteFolder)
         case .deleteFolder(let folderID):
             deleteFolder(folderID)
+        // As Arc: the window shows the Space only if it was showing it at the delete, no tab is selected and
+        // nothing loads.
+        case .undoDeleteSpace(let closed):
+            store.edit { $0.restoreSpace(closed) }
+            guard state.space(closed.space.id) != nil else { return }
+            if closed.wasFocused { selectSpace(closed.space.id) }
+            undoManager?.registerUndos([.deleteSpace(closed.space.id)], UndoStrings.deleteSpace)
+        // As Arc: a redo is a delete again, so a Space with tabs asks again.
+        case .deleteSpace(let spaceID):
+            guard let space = state.space(spaceID) else { return }
+            SpaceDeletion.confirm(space, in: self)
+            // Ody's own: a redo that ends with the Space still there, cancelled or waiting for its pages, files a
+            // step to take away once the redo is over. Arc's leaves one that does nothing.
+            guard state.space(spaceID) != nil else { return }
+            let pending = UUID().uuidString
+            undoManager?.registerUndos([.deleteSpace(spaceID)], UndoStrings.deleteSpace, pending)
+            Task { [weak self] in self?.undoManager?.removeUndos(pending) }
         case .undoCloseItems(let groupID):
             guard let index = closedGroups.firstIndex(where: { $0.id == groupID }) else { return }
             let group = closedGroups.remove(at: index)
@@ -3743,7 +3767,9 @@ final class WindowModel {
         guard var deletion = store.deletingSpace, deletion.closing.remove(pageID) != nil else { return }
         deletion.kept = deletion.kept || kept
         store.deletingSpace = deletion.closing.isEmpty ? nil : deletion
-        if deletion.closing.isEmpty, !deletion.kept { deletion.window.removeSpace(deletion.id) }
+        if deletion.closing.isEmpty, !deletion.kept {
+            deletion.window.removeSpace(deletion.id, wasFocused: deletion.wasFocused)
+        }
     }
 
     /// A Peek the user closed leaves an entry under its tab's Space, as Arc does; one that closed itself, or showed

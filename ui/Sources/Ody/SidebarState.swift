@@ -600,6 +600,33 @@ struct SidebarState {
         tree.removeRoot(space.unpinnedRootID)
     }
 
+    func closedSpace(_ id: UUID, wasFocused: Bool) -> ClosedSpace? {
+        guard spaces.count > 1, let index = spaces.firstIndex(where: { $0.id == id }) else { return nil }
+        let space = spaces[index]
+        let items = [space.pinnedRootID, space.unpinnedRootID].compactMap { $0 }.flatMap { rootID in
+            tree[rootID].map { [$0] + tree.descendants(of: rootID) } ?? []
+        }
+        return ClosedSpace(space: space, index: index, items: items, wasFocused: wasFocused)
+    }
+
+    /// The snapshot is in sidebar order, so every parent is back before its children. As Arc: a Space with the ID
+    /// takes the record in place, and the Archive rows the delete made stay.
+    mutating func restoreSpace(_ closed: ClosedSpace) {
+        if let index = spaces.firstIndex(where: { $0.id == closed.space.id }) {
+            spaces[index] = closed.space
+        } else {
+            spaces.insert(closed.space, at: min(closed.index, spaces.count))
+        }
+        for var item in closed.items where tree[item.id] == nil {
+            item.childIDs = []
+            if let container = item.container {
+                tree.addRoot(container, id: item.id)
+            } else if let parentID = item.parentID {
+                tree.append(item, to: parentID)
+            }
+        }
+    }
+
     mutating func appendTab(_ tab: SidebarTab, in spaceID: UUID) {
         guard let space = space(spaceID) else { return }
         tree.append(SidebarItem(id: tab.id, kind: .tab(tab)), to: space.unpinnedRootID)
@@ -654,11 +681,13 @@ struct SidebarState {
         return .standaloneSidebar
     }
 
-    /// To the top of the Space's unpinned tabs, as Arc's Restore.
+    /// To the top of the Space's unpinned tabs, as Arc's Restore. A tab an undone Delete Space brought back still
+    /// has its row, and moves there as it is.
     mutating func restoreArchived(_ id: UUID, in spaceID: UUID) {
         guard let index = archive.firstIndex(where: { $0.id == id }) else { return }
         let entry = archive.remove(at: index)
         guard let space = space(spaceID) else { return }
+        if tree.tab(id) != nil { return tree.move(id, into: space.unpinnedRootID, at: 0) }
         let tab = SidebarTab(id: entry.id, title: entry.title, url: entry.url, viewedAt: .now)
         tree.insert(SidebarItem(id: tab.id, kind: .tab(tab)), into: space.unpinnedRootID, at: 0)
     }
