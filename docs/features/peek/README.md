@@ -218,6 +218,13 @@ there as a tab too, with its opener kept and no Peek; routed to another
 profile's Space it stays where it is, Ody's own. ⇧-clicks and an ordinary tab's
 ⌥-click splits aren't routed.
 
+Inside a Little window no route takes a link out of the window, as seen in Arc.
+A plain click on a link routed to a Space opens it as a new page in front in the
+same Little window, with Back returning to the page it came from. A plain click
+on a link routed to Little Ody opens another Little window and the first keeps
+its page; Ody opens that window on the address, where Arc's page likely keeps
+its Referer. New-tab links and ⌘-clicks there behave as with no route.
+
 Related: [UI architecture](../../architecture/ui/README.md) · [Sidebar state](../sidebar/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
 Return to the [feature inventory](../README.md).
