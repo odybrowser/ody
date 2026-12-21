@@ -291,6 +291,10 @@ class PageObserverBridge : public ody::Page::Observer {
     [page_ pageRendererGone:exit];
   }
   void OnPageRendererReady() override { [page_ pageRendererReady]; }
+  void OnShareThisTabStateChanged(bool shareable) override {
+    ODYPage* page = page_;
+    [page.delegate page:page onShareThisTabStateChanged:shareable];
+  }
   void OnPageDialog(const ody::Dialog& dialog,
                     ody::Page::DialogReply reply) override {
     [page_ pageDialog:dialog reply:std::move(reply)];

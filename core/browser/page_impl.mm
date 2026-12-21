@@ -617,11 +617,23 @@ bool PageImpl::CanShareThisTab() const {
   return !!tab_sharing_ui_;
 }
 
+// As ArcCore's setter, which tells its delegate on every set.
 void PageImpl::SetTabSharingUI(base::WeakPtr<TabSharingUI> ui) {
-  const bool could_share = CanShareThisTab();
   tab_sharing_ui_ = std::move(ui);
-  if (CanShareThisTab() != could_share) {
-    NotifyStateChanged();
+  if (observer_) {
+    observer_->OnShareThisTabStateChanged(true);
+  }
+}
+
+// As ArcCore's clearer: only a page that was told of a share is told of its
+// end, also when the share went away before its clear.
+void PageImpl::ClearTabSharingUI() {
+  if (!tab_sharing_ui_ && !tab_sharing_ui_.WasInvalidated()) {
+    return;
+  }
+  tab_sharing_ui_ = nullptr;
+  if (observer_) {
+    observer_->OnShareThisTabStateChanged(false);
   }
 }
 
