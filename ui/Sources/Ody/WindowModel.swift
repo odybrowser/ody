@@ -807,7 +807,7 @@ final class WindowModel {
                 let owner = store.sessionRestoration.owner(
                     ofTab: entry.lastSessionID, contextID: profileID, windowID: id),
                 state.tree.tab(owner.itemId) != nil,
-                !store.windows.contains(where: { $0.pages[owner.itemId] != nil || $0.creating[owner.itemId] != nil })
+                !hasPage(for: owner.itemId)
             else {
                 entry.page.drop()
                 continue
@@ -1945,9 +1945,7 @@ final class WindowModel {
     /// On becoming key, the selected tab takes its page back from the window that holds or is making it.
     func showSelected() {
         for tabID in presentedTabIDs
-        where pages[tabID] == nil
-            && store.windows.contains(where: { $0 !== self && ($0.pages[tabID] != nil || $0.creating[tabID] != nil) })
-        {
+        where pages[tabID] == nil && hasPage(for: tabID) {
             ensurePage(tabID)
         }
     }
@@ -2560,7 +2558,7 @@ final class WindowModel {
         store.edit { $0.restoreArchived(id, in: spaceID) }
         guard let space = state.space(containing: id) else { return }
         createdDates[id] = .now
-        if !store.windows.contains(where: { $0.pages[id] != nil || $0.creating[id] != nil }) { ensurePage(id) }
+        if !hasPage(for: id) { ensurePage(id) }
         present(.tabUnarchived(id, location: space.name), at: .window)
     }
 
@@ -3445,6 +3443,11 @@ final class WindowModel {
 
     /// As Arc's ingest, in one step: the last window to select a tab takes its page from the window that holds it, or
     /// the page still being made from the window making it.
+    /// Whether any window holds the tab's page or is making it.
+    private func hasPage(for tabID: UUID) -> Bool {
+        store.windows.contains { $0.pages[tabID] != nil || $0.creating[tabID] != nil }
+    }
+
     private func ensurePage(_ tabID: UUID, restoring sessionID: PageSessionID? = nil) {
         guard pages[tabID] == nil, creating[tabID] == nil else { return }
         let holder = store.windows.first { $0 !== self && $0.pages[tabID] != nil }
