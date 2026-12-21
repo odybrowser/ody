@@ -3789,17 +3789,17 @@ final class WindowModel {
             guard policy == .navigate, !isLittle, !NSEvent.modifierFlags.contains(.option),
                 let tabID = tabID(of: pageID)
             else { return policy }
-            return opensRouted(url, from: tabID, background: true) ? .ignore : .navigate
+            return routedPolicy(for: url, from: tabID, background: true) ?? .navigate
         // As Arc's placement for a request ADK made a split view, with ⌥ held: a new page beside this one. Ody's own
         // in a Little window, as its ⌘-click there: the page it shows goes there.
         case .splitView: return isLittle ? .navigate : .splitView
         case .foregroundTab:
             guard let tabID = tabID(of: pageID) else { return .navigate }
-            return opensRouted(url, from: tabID, background: false) ? .ignore : .navigate
+            return routedPolicy(for: url, from: tabID, background: false) ?? .navigate
         case nil:
             guard let tabID = tabID(of: pageID) else { return .navigate }
             if isLittle { return littleLinkPolicy(for: url) }
-            if opensRouted(url, from: tabID, background: false) { return .ignore }
+            if let policy = routedPolicy(for: url, from: tabID, background: false) { return policy }
             // As Arc's `.createNewTab(S)`, which makes a link in the tab a new page in front: the tab keeps its own.
             return route(for: url, from: tabID) == nil ? navigationPolicy(for: tabID, to: url) : .newPage
         case .newWindow, .popup: return .navigate
@@ -3817,16 +3817,14 @@ final class WindowModel {
 
     /// As Arc's `.createNewTab(S)`: routed to a Space of another profile, the engine makes no page, and the address
     /// opens there afresh, with no Referer, once the engine has its answer.
-    private func opensRouted(_ url: URL, from tabID: UUID, background: Bool) -> Bool {
-        // As Arc's `.createNewTabInLittleArc`: a Little window on the address, as its page menu's opens one.
-        if routesToLittleWindow(url, from: tabID) {
-            Task { [weak self] in self?.openLittleWindow(.internalLink(url), nil) }
-            return true
-        }
-        guard let route = route(for: url, from: tabID), !route.inOwnProfile else { return false }
+    private func routedPolicy(for url: URL, from tabID: UUID, background: Bool) -> NavigationPolicy? {
+        // As Arc's `.createNewTabInLittleArc`, answered `littleWindow` whatever the request: the engine makes the
+        // page in a browser of its own, with the request's Referer.
+        if routesToLittleWindow(url, from: tabID) { return .littleWindow }
+        guard let route = route(for: url, from: tabID), !route.inOwnProfile else { return nil }
         let opener = pages[tabID]
         Task { [weak self] in self?.openRoutedLink(url, in: route.spaceID, background: background, from: opener) }
-        return true
+        return .ignore
     }
 
     /// As Arc's `navigationAction(for:to:)`: a tab that doesn't keep its address, or any tab in a split view, asks the
