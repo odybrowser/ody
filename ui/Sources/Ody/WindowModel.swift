@@ -3200,13 +3200,7 @@ final class WindowModel {
         guard state.keepsAddress(tabID), state.splitViewID(containing: tabID) == nil,
             let saved = state.tree.tab(tabID)?.url
         else { return .navigate }
-        // As Arc, which hands a link another app opens to that app before it asks these rules. Here the engine hands
-        // it over once the link navigates.
-        if let scheme = target.scheme, !["http", "https", "file"].contains(scheme),
-            NSWorkspace.shared.urlForApplication(toOpen: target) != nil
-        {
-            return .navigate
-        }
+        if opensInAnotherApp(target) { return .navigate }
         let page = pages[tabID]
         if let page {
             updateURLLock(of: page, for: tabID)
@@ -3217,6 +3211,13 @@ final class WindowModel {
         let current = page?.committedURL ?? saved
         if target.host == current.host || target.host == saved.host { return .navigate }
         return target.isKnownAuthFlowURL(from: current) ? .navigate : .newPage
+    }
+
+    /// As Arc, which hands a link another app opens to that app before it asks the tab's rules or the route. Here the
+    /// engine hands it over once the link navigates.
+    private func opensInAnotherApp(_ url: URL) -> Bool {
+        guard let scheme = url.scheme, !["http", "https", "file"].contains(scheme) else { return false }
+        return NSWorkspace.shared.urlForApplication(toOpen: url) != nil
     }
 
     /// As Arc's `onWebContentURLUpdated`: the lock follows the page's committed address, from the one it leaves, and
@@ -3787,28 +3788,26 @@ final class WindowModel {
             // own in a Little window, as its ⌘-click there: the page it shows goes there.
             let policy = backgroundPagePolicy
             guard policy == .navigate, !isLittle, !NSEvent.modifierFlags.contains(.option),
-                let tabID = tabID(of: pageID), navigationPolicy(for: tabID, to: url) == .newPage
+                let tabID = tabID(of: pageID)
             else { return policy }
             return opensRouted(url, from: tabID, background: true) ? .ignore : .navigate
         // As Arc's placement for a request ADK made a split view, with ⌥ held: a new page beside this one. Ody's own
         // in a Little window, as its ⌘-click there: the page it shows goes there.
         case .splitView: return isLittle ? .navigate : .splitView
         case .foregroundTab:
-            guard let tabID = tabID(of: pageID), navigationPolicy(for: tabID, to: url) == .newPage else {
-                return .navigate
-            }
+            guard let tabID = tabID(of: pageID) else { return .navigate }
             return opensRouted(url, from: tabID, background: false) ? .ignore : .navigate
         case nil:
             guard let tabID = tabID(of: pageID) else { return .navigate }
-            let policy = navigationPolicy(for: tabID, to: url)
-            return policy == .newPage && opensRouted(url, from: tabID, background: false) ? .ignore : policy
+            if opensRouted(url, from: tabID, background: false) { return .ignore }
+            // As Arc's `.createNewTab(S)`, which makes a link in the tab a new page in front: the tab keeps its own.
+            return route(for: url, from: tabID) == nil ? navigationPolicy(for: tabID, to: url) : .newPage
         case .newWindow, .popup: return .navigate
         }
     }
 
-    /// As Arc's `.createNewTab(S)` for a link a pinned tab or Favorite turns away: routed to a Space of another
-    /// profile, the engine makes no page, and the address opens there afresh, with no Referer, once the engine has its
-    /// answer.
+    /// As Arc's `.createNewTab(S)`: routed to a Space of another profile, the engine makes no page, and the address
+    /// opens there afresh, with no Referer, once the engine has its answer.
     private func opensRouted(_ url: URL, from tabID: UUID, background: Bool) -> Bool {
         guard let route = route(for: url, from: tabID), !route.inOwnProfile else { return false }
         let opener = pages[tabID]
@@ -3816,11 +3815,17 @@ final class WindowModel {
         return true
     }
 
-    /// As Arc, from the Space in front. Ody's own: the profile compared is the opener's, which is the Space in front's
-    /// for any page in sight; for a page out of sight navigating itself, Arc's would put a page of one profile into a
-    /// Space of another.
+    /// As Arc's `navigationAction(for:to:)`: a tab that doesn't keep its address, or any tab in a split view, asks the
+    /// route for every link, and a pinned tab or Favorite for one its rules turn away. As Arc, from the Space in
+    /// front. Ody's own: the profile compared is the opener's, which is the Space in front's for any page in sight; for
+    /// a page out of sight navigating itself, Arc's would put a page of one profile into a Space of another. Ody's own
+    /// too: no route from a Little or incognito window, where Arc's wasn't read.
     private func route(for url: URL, from tabID: UUID) -> (spaceID: UUID, inOwnProfile: Bool)? {
-        guard let spaceID = store.routedSpace(for: url, from: selectedSpaceID) else { return nil }
+        let asksItsRules = state.keepsAddress(tabID) && state.splitViewID(containing: tabID) == nil
+        guard !isLittle, sidebarContext != .incognito,
+            asksItsRules ? navigationPolicy(for: tabID, to: url) == .newPage : !opensInAnotherApp(url),
+            let spaceID = store.routedSpace(for: url, from: selectedSpaceID)
+        else { return nil }
         return (spaceID, state.space(spaceID)?.profileID == profile(containing: tabID)?.id)
     }
 
@@ -3876,11 +3881,9 @@ final class WindowModel {
             return peek(page, from: openerID)
         }
         let tab = makeTab(url: url, opener: openerID)
-        // As Arc's routed container: a link the pinned tab or Favorite turns away, routed to a Space of its own
-        // profile, goes there when no Peek takes it, a background one too. A popup is never routed, as Arc's
-        // placement.
+        // As Arc's routed container: a link routed to a Space of the opener's profile goes there when no Peek takes
+        // it, a background one too. A popup is never routed, as Arc's placement.
         if !insidePeek, !inWindow, !asksSplit, disposition != .popup, let url,
-            navigationPolicy(for: openerID, to: url) == .newPage,
             let route = route(for: url, from: openerID), route.inOwnProfile
         {
             store.edit { $0.insertTab(tab, atTopOf: route.spaceID) }
