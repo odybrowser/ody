@@ -440,6 +440,7 @@ import AppKit
     @objc(page:openLinkInLittleWindow:) func page(_ page: CorePage, openLinkInLittleWindow url: URL)
     @objc(page:rendererGone:) func page(_ page: CorePage, rendererGone exit: Int)
     @objc(pageRendererReady:) func pageRendererReady(_ page: CorePage)
+    @objc(page:onShareThisTabStateChanged:) func page(_ page: CorePage, onShareThisTabStateChanged shareable: Bool)
     @objc(page:didRequestDialog:) func page(_ page: CorePage, didRequestDialog dialog: CorePageDialog)
     @objc(page:didDismissDialog:) func page(_ page: CorePage, didDismissDialog dialog: CorePageDialog)
     @objc(page:didRequestPermission:)
