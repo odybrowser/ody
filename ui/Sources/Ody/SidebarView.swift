@@ -943,6 +943,36 @@ private struct ShareThisTabButton: View {
     }
 }
 
+/// Arc's `TabHighlightView`: two 2 pt rings on the card inset by 1, the second dashed and at 0.8 opacity, yellow
+/// under black for Developer Mode and yellow under yellow for a shared tab.
+private struct TabHighlightRing: View {
+    enum State {
+        case developerTab
+        case tabCapturing
+    }
+
+    let state: State
+
+    var body: some View {
+        GeometryReader { proxy in
+            let rect = CGRect(origin: .zero, size: proxy.size).insetBy(dx: 1, dy: 1)
+            let path = Path(roundedRect: rect, cornerRadius: 11)
+            // As Arc: equal dash and gap, the rounded rect's perimeter over 60, 80 or 100 by its width.
+            let count: CGFloat = rect.width < 210 ? 60 : rect.width < 346 ? 80 : 100
+            let dash = (2 * rect.width + 2 * rect.height - 88 + 22 * .pi) / count
+            ZStack {
+                path.stroke(Color(nsColor: .systemYellow), lineWidth: 2)
+                path.stroke(
+                    state == .developerTab ? .black : Color(nsColor: .systemYellow),
+                    style: StrokeStyle(lineWidth: 2, dash: [dash, dash])
+                )
+                .opacity(0.8)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 /// Arc's tab cell: a 40 pt row with a 36 pt card, selected on mouse-down, its button only under the pointer.
 /// Reads the model itself, so a change to its tab's page, Peek or selection re-renders the row alone.
 struct TabRow: View {
@@ -1004,7 +1034,18 @@ struct TabRow: View {
         let combining = !inCard && drag?.target?.combine == tab.id
         let showsButton = hovering && !dragged && !combining
         let showsShareButton = showsButton && peek == nil && !inCard && model.canShareThisTab(tab)
-        let capturing = !inCard && model.isTabCapturing(tab)
+        // As Arc's `tabHighlightState`: a shared tab's ring, selected or not, wins over Developer Mode's, which shows
+        // only on the current row or one the window shows.
+        let highlight: TabHighlightRing.State? =
+            if inCard {
+                nil
+            } else if model.isTabCapturing(tab) {
+                .tabCapturing
+            } else if developer && (current || model.presentedTabIDs.contains(tab.id)) {
+                .developerTab
+            } else {
+                nil
+            }
         let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
         HStack(spacing: 0) {
             if model.isRecording(tab) { RecordingDot().padding(.trailing, 2) }
@@ -1049,13 +1090,7 @@ struct TabRow: View {
             .shadow(color: selected ? theme.selectedShadow : .clear, radius: 1, y: 1)
         }
         .overlay {
-            // As Arc's TabHighlightState: a shared tab's ring, selected or not, wins over Developer Mode's.
-            if capturing {
-                card.strokeBorder(Color(.displayP3, red: 248 / 255, green: 216 / 255, blue: 73 / 255), lineWidth: 2)
-            } else if selected && developer {
-                card.strokeBorder(.black, lineWidth: 2)
-                card.strokeBorder(.yellow, style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
-            }
+            if let highlight { TabHighlightRing(state: highlight) }
         }
         .opacity(combining ? 0 : 1)
         .overlay {
