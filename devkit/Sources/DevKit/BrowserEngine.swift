@@ -1470,8 +1470,9 @@ public enum NavigationResult: Sendable, Equatable {
     case failed
 }
 
-/// Chrome's tab alerts, by their values in the engine, as Arc's `TabTrait`.
+/// Arc's `TabTrait`, by its values in the engine.
 public enum TabTrait: Int, Sendable {
+    case unknown
     case mediaRecording
     case tabCapturing
     case audioPlaying
@@ -1484,8 +1485,7 @@ public enum TabTrait: Int, Sendable {
     case pipPlaying
     case desktopCapturing
     case vrPresentingInHeadset
-    case audioRecording
-    case videoRecording
+    case webRtcConnected
 }
 
 public enum SecurityLevel: Sendable, Equatable {
