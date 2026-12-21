@@ -189,6 +189,9 @@ final class WindowModel {
     @ObservationIgnored private var previousExpiry: Task<Void, Never>?
     /// Arc's `deselectedItemIDs`: pinned tabs closed and Favorites deselected here, until selected again.
     @ObservationIgnored private var deselectedTabIDs: Set<UUID> = []
+    /// Arc's `reopenableItemID`: the pinned tab or Favorite whose close left this window's selection, until the next
+    /// selection. ⇧⌘T selects it again before it takes anything off the stack.
+    @ObservationIgnored private var reopenableTabID: UUID?
     /// Arc's `referrerPool`: the tabs of the opener group being worked through here.
     @ObservationIgnored private var openerPool: Set<UUID> = []
     /// Arc's `nextItemToSelect` of a close back to the referrer, by the closing tab.
@@ -505,7 +508,7 @@ final class WindowModel {
             }
         }
     }
-    var canRestoreLastClosed: Bool { closedGroups.contains { !$0.steps.isEmpty } }
+    var canRestoreLastClosed: Bool { reopenableTabID != nil || closedGroups.contains { !$0.steps.isEmpty } }
     /// As Arc's sweep reads a Little window: every page was last active before `date`, and none plays or records.
     func isLittleIdle(since date: Date) -> Bool {
         let tabs = state.tabs(in: selectedSpaceID)
@@ -1222,6 +1225,7 @@ final class WindowModel {
     private func noteSelection(of tabID: UUID, after current: UUID?) {
         let presented = state.presentedTabIDs(with: tabID)
         deselectedTabIDs.subtract(presented)
+        reopenableTabID = nil
         if !openerPool.contains(tabID) {
             openerPool = []
         } else if state.isPinned(tabID) || state.isFavorite(tabID) {
@@ -2713,6 +2717,10 @@ final class WindowModel {
     /// As Arc's `reopenLastClosedTab`: the newest step of this window's newest close. A tab that is open again is
     /// selected; one that is gone returns where it was with its history. Restore and the Archive Peek load fresh.
     func restoreLastClosed() {
+        if let tabID = reopenableTabID {
+            reopenableTabID = nil
+            return show(tabID)
+        }
         guard let index = closedGroups.lastIndex(where: { !$0.steps.isEmpty }) else { return }
         let closed = closedGroups[index].steps.removeLast()
         let group = closedGroups[index]
@@ -3202,6 +3210,8 @@ final class WindowModel {
         for (spaceID, tabID) in selectedTabIDs where !state.isSelectable(tabID, in: spaceID) {
             selectedTabIDs.removeValue(forKey: spaceID)
         }
+        // As seen in Arc: a closed pin that is archived before the press comes back off the stack instead.
+        if let tabID = reopenableTabID, state.tree.tab(tabID) == nil { reopenableTabID = nil }
         for tabID in Array(pages.keys) where state.tree.tab(tabID) == nil { release(tabID)?.drop() }
         for (ownerID, page) in peeks where ownerID != archivePeekID && state.tree.tab(ownerID) == nil {
             peeks[ownerID] = nil
@@ -3317,6 +3327,7 @@ final class WindowModel {
         if let page { finish(page, pinned) }
         if closesWindow { Task { [weak window] in window?.close() } }
         if deselecting { deselectedTabIDs.insert(tabID) }
+        if deselecting, wasSelected, spaceID == selectedSpaceID { reopenableTabID = tabID }
         if wasSelected { show(next, after: deselecting ? tabID : nil, in: spaceID) }
         // Ody's own: a referrer in another Space is shown there. What Arc's close does with it wasn't traced.
         if wasSelected, let referrer, referrer != next { show(referrer) }
@@ -3381,6 +3392,7 @@ final class WindowModel {
     private func deselect(_ tabID: UUID) {
         guard selectedTabID == tabID else { return }
         deselectedTabIDs.insert(tabID)
+        reopenableTabID = tabID
         show(nextSelection(closing: tabID, deselecting: true, in: selectedSpaceID), after: tabID, in: selectedSpaceID)
     }
 
