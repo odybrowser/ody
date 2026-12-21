@@ -3890,16 +3890,20 @@ final class WindowModel {
         let asksSplit = disposition == .splitView
         let split = asksSplit && spaceID == selectedSpaceID
         let fromKeptTab = !background && !asksSplit && state.keepsAddress(openerID)
-        if !insidePeek, !inWindow, disposition == .newWindow || fromKeptTab && store.peekFromPinnedTabs {
+        // As Arc's routed container: a link routed to a Space of the opener's profile goes there when no Peek takes
+        // it, a background one too. As seen in Arc: a popup goes there as well, a pinned tab's or Favorite's with no
+        // Peek. Ody's own for a popup routed to another profile's Space, where Arc's wasn't seen: it stays here.
+        let routedSpaceID =
+            insidePeek || inWindow || asksSplit
+            ? nil : url.flatMap { route(for: $0, from: openerID) }.flatMap { $0.inOwnProfile ? $0.spaceID : nil }
+        let peeksFromKeptTab =
+            fromKeptTab && store.peekFromPinnedTabs && !(disposition == .popup && routedSpaceID != nil)
+        if !insidePeek, !inWindow, disposition == .newWindow || peeksFromKeptTab {
             return peek(page, from: openerID)
         }
         let tab = makeTab(url: url, opener: openerID)
-        // As Arc's routed container: a link routed to a Space of the opener's profile goes there when no Peek takes
-        // it, a background one too. A popup is never routed, as Arc's placement.
-        if !insidePeek, !inWindow, !asksSplit, disposition != .popup, let url,
-            let route = route(for: url, from: openerID), route.inOwnProfile
-        {
-            store.edit { $0.insertTab(tab, atTopOf: route.spaceID) }
+        if let routedSpaceID {
+            store.edit { $0.insertTab(tab, atTopOf: routedSpaceID) }
             createdDates[tab.id] = .now
             install(page, for: tab.id)
             listen(to: page)
