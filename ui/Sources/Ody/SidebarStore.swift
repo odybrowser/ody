@@ -208,6 +208,11 @@ final class SidebarStore {
         return id
     }
 
+    /// As Arc's lookup for a page already in the app: a matching route to Little Arc, whatever its inner destination.
+    func routesInAppLinkToLittleWindow(_ url: URL?) -> Bool {
+        if case .littleArc = linkRouting.state.rule(for: url)?.destination { true } else { false }
+    }
+
     func setSavedPage(_ tabID: UUID, title: String?, url: URL?) {
         state.setSavedPage(tabID, title: title, url: url)
     }
