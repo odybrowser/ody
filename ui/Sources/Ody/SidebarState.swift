@@ -659,7 +659,7 @@ struct SidebarState {
         if let url = tab.liveURL, let parent = tree[id]?.parentID { updateLiveFolder(parent) { $0.hidden.insert(url) } }
         let source = archiveSource(space(containing: id)?.id)
         tree.remove(id)
-        archive.append(
+        file(
             SidebarArchivedTab(
                 id: id, title: tab.customTitle ?? tab.title, url: tab.url, source: source, archivedAt: date,
                 reason: reason))
@@ -667,9 +667,19 @@ struct SidebarState {
 
     /// A page without a row, a Peek's.
     mutating func archivePage(id: UUID, title: String, url: URL?, in spaceID: UUID?, at date: Date = .now) {
-        archive.append(
+        file(
             SidebarArchivedTab(
                 id: id, title: title, url: url, source: archiveSource(spaceID), archivedAt: date, reason: .manual))
+    }
+
+    /// Arc keys its Archive by the item's ID: a tab an undone Delete Space brought back, archived again, takes over
+    /// its row where it is.
+    private mutating func file(_ entry: SidebarArchivedTab) {
+        if let index = archive.firstIndex(where: { $0.id == entry.id }) {
+            archive[index] = entry
+        } else {
+            archive.append(entry)
+        }
     }
 
     /// As Arc picks it by the window's style: a Blank Window's items are filed under its sidebar and a Little
