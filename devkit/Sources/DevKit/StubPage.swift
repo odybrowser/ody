@@ -481,6 +481,7 @@ final class StubPage: Page, MediaSession {
         let asked: OpenDisposition? = opens ? (held == .shift ? .newWindow : .foregroundTab) : .forRequest(nil)
         let policy = navigationPolicy?(target, asked)
         if policy == .ignore { return }
+        if policy == .littleWindow { return context.makeCreatedBrowser(opening: target) }
         guard opens || policy == .newPage || policy == .splitView else { return load(target) }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
         opened.load(target)
