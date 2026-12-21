@@ -26,7 +26,7 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var isRecording = false
     private(set) var isAudible = false
     private(set) var tabTraits: Set<TabTrait> = []
-    private(set) var canShareThisTab = false
+    fileprivate(set) var canShareThisTab = false
     private var muted = false
     private(set) var hasFocus = false
     var isTextFieldActive: Bool { page?.isTextFieldActive ?? false }
@@ -94,6 +94,8 @@ final class ChromiumPage: Page, MediaSession {
         (events, continuation) = AsyncStream<PageEvent>.makeStream()
         delegate.content = self
         page.delegate = delegate
+        // A share that took the page before it had a delegate; from here the engine tells, as Arc's.
+        canShareThisTab = page.canShareThisTab
         stateChanged()
     }
 
@@ -213,7 +215,6 @@ final class ChromiumPage: Page, MediaSession {
         if page.isAudible != isAudible { isAudible = page.isAudible }
         let traits = Set(page.tabTraits.compactMap(TabTrait.init(rawValue:)))
         if traits != tabTraits { tabTraits = traits }
-        if page.canShareThisTab != canShareThisTab { canShareThisTab = page.canShareThisTab }
         if page.muted != muted { muted = page.muted }
         if page.hasFocus != hasFocus { hasFocus = page.hasFocus }
         let state = MediaSessionState.Status(core: page.mediaSessionStatus).map {
@@ -446,6 +447,10 @@ final class PageDelegate: NSObject, CorePageDelegate {
     func page(_ page: CorePage, rendererGone exit: Int) { content?.rendererGone(exit) }
 
     func pageRendererReady(_ page: CorePage) { content?.rendererReady() }
+
+    func page(_ page: CorePage, onShareThisTabStateChanged shareable: Bool) {
+        if content?.canShareThisTab != shareable { content?.canShareThisTab = shareable }
+    }
 
     func page(_ page: CorePage, didRequestDialog dialog: CorePageDialog) { content?.dialogRequested(dialog) }
 

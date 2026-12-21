@@ -877,7 +877,8 @@ public protocol Page: AnyObject, Observable {
     var isAudible: Bool { get }
     /// The tab's active alerts in the engine, as ADK's `tabTraits`.
     var tabTraits: Set<TabTrait> { get }
-    /// As ADK's `onShareThisTabStateChanged`: a tab share could switch to this page, or shares it.
+    /// As Arc's `shareable`, from the engine's `onShareThisTabStateChanged`: a tab share could switch to this page,
+    /// or shares it.
     var canShareThisTab: Bool { get }
     /// As ADK's `setWebContentsMuted`; kept across navigations.
     var isMuted: Bool { get set }
