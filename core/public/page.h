@@ -274,6 +274,25 @@ struct Color {
 // As ADK's KeyEventType.
 enum class KeyEventType { kRawKeyDown, kKeyDown, kKeyUp, kChar };
 
+// Chrome's tab alerts up to video recording, with their values, as ArcCore's
+// tab traits.
+enum class TabTrait {
+  kMediaRecording = 0,
+  kTabCapturing,
+  kAudioPlaying,
+  kAudioMuting,
+  kBluetoothConnected,
+  kBluetoothScanActive,
+  kUsbConnected,
+  kHidConnected,
+  kSerialConnected,
+  kPipPlaying,
+  kDesktopCapturing,
+  kVrPresentingInHeadset,
+  kAudioRecording,
+  kVideoRecording,
+};
+
 class Page {
  public:
   using StyleSheetCallback = std::function<void(StyleSheetResult)>;
@@ -435,6 +454,11 @@ class Page {
   virtual bool IsRecording() const = 0;
   virtual bool IsAudible() const = 0;
   virtual bool IsMuted() const = 0;
+  // The tab's active Chrome alerts, as ArcCore's tabTraits.
+  virtual std::vector<TabTrait> GetTabTraits() const = 0;
+  // While a tab share in a capturable profile could switch to this page, or
+  // shares it, as ArcCore's share-this-tab state.
+  virtual bool CanShareThisTab() const = 0;
   // While the page's main widget has the keyboard, as ArcCore's hasFocus: its
   // view is the window's first responder and the window is key.
   virtual bool HasFocus() const = 0;
@@ -480,6 +504,10 @@ class Page {
   virtual bool Cast() = 0;
   virtual void Stop() = 0;
   virtual void Activate() = 0;
+  // As ArcCore's shareThisTab and stopSharingThisTab: Chrome's Share this tab
+  // instead and Stop. Nothing unless CanShareThisTab().
+  virtual void ShareThisTab() = 0;
+  virtual void StopSharingThisTab() = 0;
   // As ArcCore's find: through Chrome's find tab helper, never case-sensitive,
   // scrolling to the active match. Empty text clears the find and reports no
   // matches at once.

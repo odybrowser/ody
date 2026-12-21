@@ -69,6 +69,7 @@ source_set("ody") {
     "browser/ui/suspicious_site_ui.cc",
     "browser/ui/tab_dialogs_impl.cc",
     "browser/ui/tab_dialogs_impl.h",
+    "browser/ui/tab_sharing_ui_impl.cc",
     "browser/ui/video_overlay_window_impl.h",
     "browser/ui/video_overlay_window_impl.mm",
     "browser/ui/web_dialog_impl.h",
