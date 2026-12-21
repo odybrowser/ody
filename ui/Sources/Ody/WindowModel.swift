@@ -637,10 +637,10 @@ final class WindowModel {
         livePage(for: tab.id)?.canShareThisTab == true
     }
 
-    /// As Arc: the share switches to the tab and the tab is selected.
+    /// As Arc's `onDidClickShareThisTabButton`: the tab is selected, then the share switches to it.
     func shareThisTab(_ tabID: UUID) {
-        livePage(for: tabID)?.shareThisTab()
         select(tabID)
+        livePage(for: tabID)?.shareThisTab()
     }
 
     func noteFocusedSpace() {
