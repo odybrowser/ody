@@ -2765,7 +2765,7 @@ final class WindowModel {
         case .deleteSpace(let spaceID):
             guard let space = state.space(spaceID) else { return }
             SpaceDeletion.confirm(space, in: self)
-            // Ody's own: a redo that ends with the Space still there, cancelled or waiting for its pages, files a
+            // Ody's own: a redo that ends with the Space still there, waiting for the dialog or its pages, files a
             // step to take away once the redo is over. Arc's leaves one that does nothing.
             guard state.space(spaceID) != nil else { return }
             let pending = UUID().uuidString
