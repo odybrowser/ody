@@ -195,7 +195,7 @@ matching edge cases or rule-priority semantics.
 | Create, edit and remove routes | ✅ | ✅ |
 | URL matching: Is equal to / Contains | ✅ | ✅ |
 | Route matching links to a chosen Space | ✅ | ✅ |
-| Route matching links to Little Arc | ✅ | External links |
+| Route matching links to Little Arc | ✅ | ✅ |
 | Most Recent Space as an individual rule destination | ✅ | ✅ |
 | Default destination: chosen Space / Most Recent Space | ✅ | ✅ |
 | Default destination: Little Arc | ✅ | External links |
