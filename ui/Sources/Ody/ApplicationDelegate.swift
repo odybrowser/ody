@@ -147,19 +147,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
     }
 
-    /// Arc's alert, with its words and its second's wait after the windows are back.
+    /// With Arc's second's wait after the windows are back.
     @objc private func warnAboutMissingProfiles() {
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Missing Profile!"
-        alert.informativeText = """
-            Looks like one or more of your Profiles is missing from this computer. \(name) has reverted to using \
-            your Default profile for space(s):
-
-            \(spaceNamesWithMissingProfiles.joined(separator: ", "))
-            """
-        alert.runModal()
+        MissingProfileAlert.show(for: spaceNamesWithMissingProfiles)
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
@@ -656,5 +646,23 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             }
         }
         return controller.model
+    }
+}
+
+/// Arc's alert, with its words.
+@MainActor
+enum MissingProfileAlert {
+    static func show(for spaceNames: [String]) {
+        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Missing Profile!"
+        alert.informativeText = """
+            Looks like one or more of your Profiles is missing from this computer. \(name) has reverted to using \
+            your Default profile for space(s):
+
+            \(spaceNames.joined(separator: ", "))
+            """
+        alert.runModal()
     }
 }

@@ -2757,8 +2757,17 @@ final class WindowModel {
         // As Arc: the window shows the Space only if it was showing it at the delete, no tab is selected and
         // nothing loads.
         case .undoDeleteSpace(let closed):
-            store.edit { $0.restoreSpace(closed) }
-            guard state.space(closed.space.id) != nil else { return }
+            // Ody's own timing: Arc brings the Space back on its deleted profile, crashes once one of its tabs loads,
+            // and moves it to the default profile with this alert at the next launch.
+            var profileMissing = false
+            store.edit { state in
+                state.restoreSpace(closed)
+                guard state.profile(closed.space.profileID) == nil else { return }
+                profileMissing = true
+                state.setProfile(SidebarProfile.defaultID, forSpaces: [closed.space.id])
+            }
+            guard let space = state.space(closed.space.id) else { return }
+            if profileMissing { DispatchQueue.main.async { MissingProfileAlert.show(for: [space.name]) } }
             if closed.wasFocused { selectSpace(closed.space.id) }
             undoManager?.registerUndos([.deleteSpace(closed.space.id)], UndoStrings.deleteSpace)
         // As Arc: a redo is a delete again, so a Space with tabs asks again.
