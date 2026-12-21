@@ -3798,11 +3798,24 @@ final class WindowModel {
             return opensRouted(url, from: tabID, background: false) ? .ignore : .navigate
         case nil:
             guard let tabID = tabID(of: pageID) else { return .navigate }
+            if isLittle { return littleLinkPolicy(for: url) }
             if opensRouted(url, from: tabID, background: false) { return .ignore }
             // As Arc's `.createNewTab(S)`, which makes a link in the tab a new page in front: the tab keeps its own.
             return route(for: url, from: tabID) == nil ? navigationPolicy(for: tabID, to: url) : .newPage
         case .newWindow, .popup: return .navigate
         }
+    }
+
+    /// As seen in Arc, for a link in a Little window's page: no route takes it out of the window. One routed to Little
+    /// Arc opens another Little window, on this one's profile, and one routed to a Space a new page in front here.
+    /// Ody's own: the other window opens on the address, where Arc's page is LIKELY the engine's, with its Referer.
+    private func littleLinkPolicy(for url: URL) -> NavigationPolicy {
+        if opensInAnotherApp(url) { return .navigate }
+        if store.routesInAppLinkToLittleWindow(url) {
+            Task { [weak self] in self?.openLittleWindow(.internalLink(url), self?.shownProfileID) }
+            return .ignore
+        }
+        return store.routedSpace(for: url, from: selectedSpaceID) == nil ? .navigate : .newPage
     }
 
     /// As Arc's `.createNewTab(S)`: routed to a Space of another profile, the engine makes no page, and the address
@@ -3820,8 +3833,8 @@ final class WindowModel {
     }
 
     /// As Arc's `navigationAction(for:to:)`: a tab that doesn't keep its address, or any tab in a split view, asks the
-    /// route for every link, and a pinned tab or Favorite for one its rules turn away. Ody's own: no route from a
-    /// Little or incognito window, where Arc's wasn't read.
+    /// route for every link, and a pinned tab or Favorite for one its rules turn away. Ody's own: no route from an
+    /// incognito window, where Arc's wasn't read. A Little window's links have their own rules (`littleLinkPolicy`).
     private func asksRoute(for url: URL, from tabID: UUID) -> Bool {
         guard !isLittle, sidebarContext != .incognito else { return false }
         let asksItsRules = state.keepsAddress(tabID) && state.splitViewID(containing: tabID) == nil
