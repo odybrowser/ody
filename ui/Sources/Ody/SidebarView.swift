@@ -926,6 +926,23 @@ private struct TabMuteButton: View {
     }
 }
 
+/// Arc's `shareTabButton`, before the close button while a tab share could switch to the tab.
+private struct ShareThisTabButton: View {
+    let action: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "rectangle.inset.filled.and.person.filled")
+                .font(.system(size: 14))
+                .foregroundStyle(theme.icon)
+        }
+        .buttonStyle(CellButtonStyle())
+        .accessibilityIdentifier("shareTabButton")
+        .odyToolTip("Share this tab instead", priority: 1)
+    }
+}
+
 /// Arc's tab cell: a 40 pt row with a 36 pt card, selected on mouse-down, its button only under the pointer.
 /// Reads the model itself, so a change to its tab's page, Peek or selection re-renders the row alone.
 struct TabRow: View {
@@ -986,6 +1003,8 @@ struct TabRow: View {
         let dragged = !inCard && drag?.entry?.id == tab.id
         let combining = !inCard && drag?.target?.combine == tab.id
         let showsButton = hovering && !dragged && !combining
+        let showsShareButton = showsButton && peek == nil && !inCard && model.canShareThisTab(tab)
+        let capturing = !inCard && model.isTabCapturing(tab)
         let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
         HStack(spacing: 0) {
             if model.isRecording(tab) { RecordingDot().padding(.trailing, 2) }
@@ -1020,7 +1039,7 @@ struct TabRow: View {
             Spacer(minLength: 0)
         }
         .padding(.leading, 6)
-        .padding(.trailing, showsButton || peek != nil ? 31 : 10)
+        .padding(.trailing, showsShareButton ? 55 : showsButton || peek != nil ? 31 : 10)
         .frame(height: 36)
         .background {
             card.fill(
@@ -1030,7 +1049,10 @@ struct TabRow: View {
             .shadow(color: selected ? theme.selectedShadow : .clear, radius: 1, y: 1)
         }
         .overlay {
-            if selected && developer {
+            // As Arc's TabHighlightState: a shared tab's ring, selected or not, wins over Developer Mode's.
+            if capturing {
+                card.strokeBorder(Color(.displayP3, red: 248 / 255, green: 216 / 255, blue: 73 / 255), lineWidth: 2)
+            } else if selected && developer {
                 card.strokeBorder(.black, lineWidth: 2)
                 card.strokeBorder(.yellow, style: StrokeStyle(lineWidth: 2, dash: [6, 6]))
             }
@@ -1102,10 +1124,11 @@ struct TabRow: View {
             size = $0
         }
         .overlay(alignment: .trailing) {
-            Group {
+            HStack(spacing: 0) {
                 if let peek {
                     PeekBadge(favicon: peek.favicon)
                 } else if showsButton {
+                    if showsShareButton { ShareThisTabButton { model.shareThisTab(tab.id) } }
                     SidebarCellButton(glyph: glyph) {
                         if glyph == .minus {
                             bounces += 1

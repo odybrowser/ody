@@ -629,6 +629,20 @@ final class WindowModel {
         return page.isCameraOn || page.isMicrophoneOn
     }
 
+    func isTabCapturing(_ tab: SidebarTab) -> Bool {
+        livePage(for: tab.id)?.tabTraits.contains(.tabCapturing) == true
+    }
+
+    func canShareThisTab(_ tab: SidebarTab) -> Bool {
+        livePage(for: tab.id)?.canShareThisTab == true
+    }
+
+    /// As Arc: the share switches to the tab and the tab is selected.
+    func shareThisTab(_ tabID: UUID) {
+        livePage(for: tabID)?.shareThisTab()
+        select(tabID)
+    }
+
     func noteFocusedSpace() {
         if sidebarContext == .global, window?.isKeyWindow == true { store.lastFocusedSpaceID = selectedSpaceID }
     }
