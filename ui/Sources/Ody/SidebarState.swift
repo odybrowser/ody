@@ -672,14 +672,11 @@ struct SidebarState {
                 id: id, title: title, url: url, source: archiveSource(spaceID), archivedAt: date, reason: .manual))
     }
 
-    /// Arc keys its Archive by the item's ID: a tab an undone Delete Space brought back, archived again, takes over
-    /// its row where it is.
+    /// Arc keys its Archive by the item's ID: a tab an undone Delete Space brought back, archived again, replaces its
+    /// row, which moves to the newest end as the list keeps archive order.
     private mutating func file(_ entry: SidebarArchivedTab) {
-        if let index = archive.firstIndex(where: { $0.id == entry.id }) {
-            archive[index] = entry
-        } else {
-            archive.append(entry)
-        }
+        archive.removeAll { $0.id == entry.id }
+        archive.append(entry)
     }
 
     /// As Arc picks it by the window's style: a Blank Window's items are filed under its sidebar and a Little
