@@ -291,6 +291,8 @@ import AppKit
     var isMicrophoneOn: Bool { get }
     var isRecording: Bool { get }
     var isAudible: Bool { get }
+    var tabTraits: IndexSet { get }
+    var canShareThisTab: Bool { get }
     var muted: Bool { @objc(isMuted) get set }
     var hasFocus: Bool { get }
     var isTextFieldActive: Bool { @objc(isTextFieldActive) get }
@@ -323,6 +325,8 @@ import AppKit
     func cast() -> Bool
     func stopLoading()
     func activate()
+    func shareThisTab()
+    func stopSharingThisTab()
     @objc(findText:forward:findMatch:) func find(_ text: String, forward: Bool, findMatch: Bool)
     func stopFinding()
     @objc(moveToWindowWithIdentifier:) func move(toWindowIdentifier identifier: String) -> Bool

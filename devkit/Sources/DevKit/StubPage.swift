@@ -57,6 +57,8 @@ final class StubPage: Page, MediaSession {
         }
     }
     var isAudible: Bool { isPlayingVideo }
+    private(set) var tabTraits: Set<TabTrait> = []
+    private(set) var canShareThisTab = false
     var isMuted = false
     private var volume = 1.0
     var mediaSession: any MediaSession { self }
@@ -147,6 +149,28 @@ final class StubPage: Page, MediaSession {
     private static func arrive(_ page: StubPage) {
         arrivals.removeAll { $0.page == nil || $0.page === page }
         arrivals.append(Arrival(page))
+        page.canShareThisTab = sharedPage != nil
+    }
+
+    /// A share as a page's `getDisplayMedia` with `preferCurrentTab` makes it: every page may take it.
+    private static weak var sharedPage: StubPage?
+
+    private static func share(_ shared: StubPage?) {
+        sharedPage = shared
+        for page in arrivals.compactMap(\.page) {
+            page.canShareThisTab = shared != nil
+            page.tabTraits = page === shared ? [.tabCapturing] : []
+        }
+    }
+
+    func toggleTabShare() { Self.share(Self.sharedPage == nil ? self : nil) }
+
+    func shareThisTab() {
+        if canShareThisTab { Self.share(self) }
+    }
+
+    func stopSharingThisTab() {
+        if canShareThisTab { Self.share(nil) }
     }
 
     static func askToLeave(windowIDs: [UUID]) async -> Bool {
@@ -400,6 +424,7 @@ final class StubPage: Page, MediaSession {
 
     func drop() {
         load?.cancel()
+        if Self.sharedPage === self { Self.share(nil) }
         if pictureInPictureController != nil {
             pictureInPictureController = nil
             continuation?.yield(.pictureInPicture(.destroyed))
@@ -931,6 +956,10 @@ private struct StubPageView: View {
                             Button("Send an address") { page.sendAddress() }
                             Button(page.isPlayingVideo ? "Pause the video" : "Play a video") { page.toggleVideo() }
                             Button("Ask for picture-in-picture") { _ = page.requestPictureInPicture() }
+                            Button(page.tabTraits.contains(.tabCapturing) ? "Stop sharing this tab" : "Share this tab")
+                            {
+                                page.toggleTabShare()
+                            }
                             Button("Pinch to zoom") { page.pinch() }
                         }
                     }
