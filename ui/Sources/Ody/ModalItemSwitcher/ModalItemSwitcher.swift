@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 /// Arc's `ModalItemSwitcher` state, the ⌃⇥ switcher's: a window's recent tabs as cards, one of them focused.
@@ -17,6 +17,8 @@ final class ModalItemSwitcher {
     /// One more than is shown, as Arc builds it, so the next tab is at hand when a card closes.
     private(set) var itemIDs: [UUID]
     private(set) var focusedItemID: UUID
+    /// The pictures of the cards whose pages this switcher's close dropped; a picture goes with its page otherwise.
+    var keptSnapshots: [UUID: NSImage] = [:]
     let presentationRequestTime = Date()
 
     var visibleItemIDs: [UUID] { Array(itemIDs.prefix(Self.maxNumberOfItemsToDisplay)) }
