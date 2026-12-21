@@ -432,6 +432,7 @@ Sources: Arc native General → Previews and Profiles settings;
 | Mute a tab from the browser UI | ✅ | ✅ |
 | [Play AAC, H.264 and Widevine-protected media](protected-media/README.md) | ✅ | Without Arc's Widevine host verification |
 | Cast a browser tab | ✅ | View ▸ Cast opens Chromium's Cast dialog for the page, by the call Arc's engine makes. Casting itself is Chromium's and unchecked. |
+| Switch a tab share to another tab from the sidebar | ✅ | [Share this tab instead on the row and the shared tab's ring](sidebar/README.md#tab-sharing) |
 | Automatically show Google Meet Picture-in-Picture † | ✅ | ☐ |
 | Open a notification's existing sender tab † | ✅ | ☐ |
 

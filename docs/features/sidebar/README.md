@@ -178,6 +178,23 @@ same way, so Ody raises the window for that too. Chromium grants the request
 only to a caller with a recent gesture or to the page's opener, so a page
 can't pull the selection to itself from the background.
 
+### Tab sharing
+
+While a page shares a tab, the shared tab's row has a solid yellow ring,
+selected or not, in place of Developer Mode's dashed one, as Arc's. It follows
+Chrome's own tab alert for a captured tab, which Core reads as the tab's
+traits, as Arc's engine does.
+
+Chrome's tab-sharing bar isn't drawn, as in Arc. Each tab Chrome would give
+"Share this tab instead" gets a button on its row under the pointer, before
+the close button, and so does the shared tab. A click switches the share to
+the tab and selects it. Which tabs get it is Chrome's rule: every other loaded
+tab in the capturing page's profile, the capturing tab only when the page asked
+for its own tab, and none that policy blocks or when the page asked not to
+switch. As in Arc's engine, the profile is the capturing page's, where Chrome
+takes the last used one. There is no stop button: the site stops its share, and
+closing the shared tab ends it.
+
 ### Folders
 
 Use **Tabs ▸ New Folder…** to name a folder in a Space’s pinned section.
