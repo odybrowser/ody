@@ -322,13 +322,19 @@ struct ContentPanelTopBar: View {
                     model: model, page: page, size: CGSize(width: 32, height: 24), spacing: 5,
                     showsReload: showsReload)
                 Spacer()
-                if showsReload {
+                if isFocused {
+                    // Ody's own, Arc's narrow pane wasn't seen: without the room the button stays unseen, for
+                    // the extensions picker to open from.
                     SiteControlsButton(
                         model: model, size: CGSize(width: 32, height: 28),
                         showingSiteControls: $showingSiteControls,
                         hostsPermissionPrompt: false
                     )
                     .buttonStyle(ChromeButtonStyle())
+                    .frame(width: showsReload ? 32 : 0)
+                    .opacity(showsReload ? 1 : 0)
+                    .allowsHitTesting(showsReload)
+                    .accessibilityHidden(!showsReload)
                 }
                 paneActions
             }
