@@ -14,9 +14,16 @@ sidebar.
 
 ## When it opens and closes
 
-The app decides, with Arc's rule in Arc's order, each time the page a window
-shows changes: another tab is selected, a new tab opens over it, the Space is
-switched. A page that moves between windows counts once the move has settled.
+The app decides, with Arc's rule in Arc's order, each time the pages a window
+shows change: another tab is selected, a new tab opens over it, the Space is
+switched, a pane leaves a split. A page that moves between windows counts once
+the move has settled.
+
+Every pane of a split is shown, as in Arc, so moving the focus from one pane to
+another changes nothing: a video stays in its pane and no mini player appears.
+The split's pages leave together when another tab is selected. As seen in Arc,
+only one of them is then asked for picture-in-picture, the focused pane's
+first, and a video after it gets a mini player.
 
 Ody's own, by the author's choice: a window that is minimized, or whose app is
 hidden, shows nothing, so its playing page goes to picture-in-picture, and
