@@ -662,6 +662,18 @@ private struct FavoriteTile: View {
     @Environment(\.theme) private var theme
     @Environment(\.sidebarDrag) private var drag
 
+    /// As Arc's `onDidSelectAppTraySidebarCell`: a single press with ⌘ alone separates the page, any other selects.
+    private func press() {
+        let event = NSApp.currentEvent
+        let down = event?.type == .leftMouseDown
+        let flags = (down ? event?.modifierFlags ?? [] : NSEvent.modifierFlags)
+            .intersection([.command, .shift, .option, .control])
+        if flags == .command, !down || event?.clickCount == 1 {
+            model.separatePage(of: tab.id)
+        } else {
+            model.select(tab.id)
+        }
+    }
     var body: some View {
         let selected = model.selectedTabID == tab.id
         let gmail = isShown ? model.gmailInbox(for: tab.id) : nil
@@ -730,7 +742,7 @@ private struct FavoriteTile: View {
                 .onChanged { value in
                     if !pressed {
                         pressed = true
-                        model.select(tab.id)
+                        press()
                     }
                     drag?.update(
                         .tab(tab), from: .favorites, glyph: .close, at: value.location, start: value.startLocation,

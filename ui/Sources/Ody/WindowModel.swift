@@ -2142,6 +2142,25 @@ final class WindowModel {
         if let tab = selectedTab, let url = tab.url { livePage(for: tab.id)?.load(url) }
     }
 
+    /// As Arc's `resetTabToSavedURL(_:shouldSelect:shouldSeparateCurrent:)` with both set, a tile's ⌘-click: the page
+    /// this window holds leaves for a new tab at the top of the shown Space, named after it as Arc's is, and the
+    /// Favorite loads its saved address again. One with no page here is only selected. The toast shows with the
+    /// sidebar too, as Arc's does on this path.
+    func separatePage(of tabID: UUID) {
+        guard state.tree.tab(tabID)?.url != nil else { return }
+        if let peek = peeks[tabID] { close(peek: peek, inArchive: false) }
+        if pages[tabID] != nil, let page = release(tabID) {
+            placeholders[tabID] = nil
+            var tab = SidebarTab(id: UUID(), url: page.url)
+            if !page.title.isEmpty { tab.customTitle = page.title }
+            store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
+            createdDates[tab.id] = .now
+            install(page, for: tab.id)
+            present(.backgroundTabCreated(tab.id, space: nil), at: .contentCard)
+        }
+        if presentedTabIDs.contains(tabID) { ensurePresentedPages() } else { select(tabID) }
+    }
+
     /// As Arc's `WindowData.recursivelyExpandParents(for:)`: expands every enclosing folder (and uncollapses the
     /// Space's pinned section) so `id` is directly visible.
     func expandAncestors(of id: UUID) {
