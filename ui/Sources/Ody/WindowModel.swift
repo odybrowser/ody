@@ -2904,7 +2904,7 @@ final class WindowModel {
         let page = store.windows.lazy.compactMap { $0.pages[tabID] }.first
         let request: CloseRequest = reason == .auto ? .auto : .window(id, group: group)
         guard let page, !state.isPinned(tabID) else {
-            return end(tabID, reason: reason, closedBy: request) { page, _ in page.drop() }
+            return end(tabID, reason: reason, closedBy: request, leavingPage: true) { page, _ in page.drop() }
         }
         store.closing[page.id] = request
         page.close()
@@ -2919,10 +2919,7 @@ final class WindowModel {
             return close(tabID)
         }
         modalItemSwitcher?.keptSnapshots[tabID] = state.tree.tab(tabID).flatMap(snapshot(for:))
-        if store.windows.contains(where: { $0 !== self && $0.presentedTabIDs.contains(tabID) }) {
-            placeholders[tabID] = nil
-            handOff(tabID)
-        } else {
+        if !leavePage(of: tabID) {
             for window in store.windows {
                 window.placeholders[tabID] = nil
                 window.release(tabID)?.drop()
@@ -3320,7 +3317,7 @@ final class WindowModel {
 
     private func end(
         _ tabID: UUID, reason: SidebarArchivedTab.Reason, closedBy request: CloseRequest?,
-        sessionID: PageSessionID? = nil, _ finish: (any Page, Bool) -> Void
+        sessionID: PageSessionID? = nil, leavingPage: Bool = false, _ finish: (any Page, Bool) -> Void
     ) {
         guard let spaceID = state.space(containing: tabID)?.id else { return }
         let pinned = state.isPinned(tabID)
@@ -3333,9 +3330,10 @@ final class WindowModel {
             wasSelected && request?.group == nil
             ? referrer.flatMap { state.isSelectable($0, in: spaceID) ? $0 : nil }
                 ?? nextSelection(closing: tabID, deselecting: deselecting, in: spaceID) : nil
-        let page = store.windows.compactMap { $0.release(tabID) }.first
+        let left = leavingPage && deselecting && leavePage(of: tabID)
+        let page = left ? nil : store.windows.compactMap { $0.release(tabID) }.first
         for window in store.windows {
-            window.placeholders[tabID] = nil
+            if !left { window.placeholders[tabID] = nil }
             // As Arc's close: a pinned tab keeps when a window last showed it, not when one made it.
             window.createdDates[tabID] = nil
         }
@@ -3516,6 +3514,15 @@ final class WindowModel {
             }
             for window in store.windows where window !== owner { window.keepFrameLater(of: page, for: tabID) }
         }
+    }
+
+    /// As seen in Arc: the page of a pinned tab or Favorite deselected here stays with a window that still shows it,
+    /// and that window keeps it selected. False with no such window.
+    private func leavePage(of tabID: UUID) -> Bool {
+        guard store.windows.contains(where: { $0 !== self && $0.presentedTabIDs.contains(tabID) }) else { return false }
+        placeholders[tabID] = nil
+        handOff(tabID)
+        return true
     }
 
     /// As Arc's eject on deselection, a page still being made goes too.
