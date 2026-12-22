@@ -464,6 +464,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
     @objc func duplicate(_ sender: Any?) { model.duplicateSelection() }
     @objc func resetTab(_ sender: Any?) { model.resetSelectedTab() }
+    @objc func openExtensionsPicker(_ sender: Any?) { model.openExtensionsPicker() }
     @objc func collapseAllFolders(_ sender: Any?) { model.setAllFoldersExpanded(false) }
     @objc func expandAllFolders(_ sender: Any?) { model.setAllFoldersExpanded(true) }
     @objc func toggleFavorite(_ sender: Any?) { model.toggleFavorite() }
@@ -712,7 +713,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
                 #selector(clearTabs(_:)), #selector(toggleSidebarMode(_:)), #selector(toggleArchive(_:)),
                 #selector(restoreLastClosed(_:)), #selector(toggleLibrary(_:)), #selector(toggleDownloads(_:)),
                 #selector(selectTab(_:)), #selector(revealCurrentTabInSidebar(_:)), #selector(viewMedia(_:)),
-                #selector(rename(_:)), #selector(duplicate(_:)),
+                #selector(rename(_:)), #selector(duplicate(_:)), #selector(openExtensionsPicker(_:)),
             ]
             if model.isLittle, little.contains(action) { return false }
             // As seen in Arc: an incognito window's menus have Extensions, Library, Downloads, Archive and Clear
@@ -835,6 +836,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(duplicate(_:)):
             model.selectedTabID != nil && model.multiSelectedItemIDs.count == model.multiSelectedTabIDs.count
         case #selector(resetTab(_:)): model.canResetSelectedTab
+        // Ody's own, as its Site Controls button; Arc's wasn't read.
+        case #selector(openExtensionsPicker(_:)): model.canShowSiteControls
         case #selector(restoreLastClosed(_:)): model.canRestoreLastClosed
         case #selector(clearTabs(_:)): model.canClearTabs
         case #selector(resetVisiblePinnedTabs(_:)): model.canResetPinnedTabs

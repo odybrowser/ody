@@ -11,6 +11,7 @@ struct SiteControlsButton: View {
     /// One button of the window hangs the permission prompt: Arc's split has two, and its prompt goes with the
     /// first one to close.
     var hostsPermissionPrompt = true
+    var inToolbar = true
 
     var body: some View {
         // As Arc: the page whose address sits beside it, a Peek's while one is up.
@@ -23,7 +24,8 @@ struct SiteControlsButton: View {
                 .frame(width: size.width, height: size.height)
         }
         .accessibilityLabel("Site Control Center")
-        .disabled(!["http", "https", "chrome"].contains(page?.url?.scheme))
+        .disabled(!model.canShowSiteControls)
+        .modifier(ExtensionPickerHost(model: model, showingSiteControls: $showingSiteControls, inToolbar: inToolbar))
         // As Arc: another tab or another site closes it, a navigation within the site doesn't. Where Arc draws
         // the site's edge is unknown; the host is Ody's own.
         .onChange(of: [page?.id.uuidString, page?.url?.host()]) { showingSiteControls = false }
@@ -46,6 +48,66 @@ struct SiteControlsButton: View {
                 }
             }
         }
+    }
+}
+
+/// Arc's `extensionPickerMonitor`, on the Site Controls button that shows the picker.
+struct ExtensionPickerHost: ViewModifier {
+    let model: WindowModel
+    @Binding var showingSiteControls: Bool
+    /// Ody's own, Arc's wasn't seen without its toolbar: the sidebar's button takes the picker only when no
+    /// toolbar's does.
+    var inToolbar = true
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.extensionPicker?.id) {
+                guard $1 != nil else { return }
+                if inToolbar { host() } else { DispatchQueue.main.async(execute: host) }
+            }
+            .onChange(of: showingSiteControls) { if !$1 { end() } }
+            .onDisappear(perform: end)
+    }
+
+    private func host() {
+        guard model.extensionPicker?.isHosted == false else { return }
+        model.extensionPicker?.isHosted = true
+        showingSiteControls = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged], handler: handle)
+        // ⌘ can be up before the monitor is.
+        if !NSEvent.modifierFlags.contains(.command) { select() }
+    }
+
+    /// As Arc's: ⌘ let go or Return picks, E and the arrows move.
+    private func handle(_ event: NSEvent) -> NSEvent? {
+        guard event.modifierFlags.contains(.command) else {
+            select()
+            return nil
+        }
+        guard event.type == .keyDown else { return event }
+        switch event.keyCode {
+        case 123, 126: model.moveExtensionPickerFocus(by: -1)
+        case 124, 125, 14: model.moveExtensionPickerFocus(by: 1)
+        case 36: select()
+        // Arc sends a cancel here, yet seen live Escape and other keys change nothing.
+        default: break
+        }
+        return nil
+    }
+
+    private func select() {
+        let id = model.extensionPicker?.focusedExtension
+        showingSiteControls = false
+        end()
+        if let id { model.runExtension(id) }
+    }
+
+    private func end() {
+        guard let monitor else { return }
+        NSEvent.removeMonitor(monitor)
+        self.monitor = nil
+        model.extensionPicker = nil
     }
 }
 

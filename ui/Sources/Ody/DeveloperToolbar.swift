@@ -31,6 +31,7 @@ struct DeveloperToolbar<Trailing: View>: View {
             .onChange(of: model.frontPage?.id) {
                 if model.frontPage?.id != page.id { showingSiteControls = false }
             }
+            .modifier(ExtensionPickerHost(model: model, showingSiteControls: $showingSiteControls))
             .popover(isPresented: $showingSiteControls, arrowEdge: .bottom) {
                 SiteControlsView(
                     model: model, page: page, isSecure: page.securityLevel == .secure,

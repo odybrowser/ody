@@ -263,6 +263,12 @@ private struct ExtensionActionTile: View {
             ExtensionActionIcon(action: action)
         }
         .onHover { overTile = $0 }
+        // As seen in Arc's picker.
+        .overlay {
+            if model.extensionPicker?.focusedExtension == action.id {
+                RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.9), lineWidth: 2)
+            }
+        }
         .overlay(alignment: .bottomTrailing) {
             PinBadge(pinned: pinned) { model.togglePin(of: action) }
                 .onHover { overPin = $0 }
