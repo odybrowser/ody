@@ -882,6 +882,38 @@ struct SidebarState {
         return folder
     }
 
+    /// As Arc's `duplicateItem` reads: a copy right below with the folder's name and icon, holding copies of
+    /// everything in it, nested folders and splits too.
+    mutating func duplicateFolder(_ id: UUID) {
+        guard tree.folder(id) != nil, let place = tree.location(of: id) else { return }
+        copyItem(id, into: place.parentID, at: place.index + 1)
+    }
+
+    @discardableResult
+    private mutating func copyItem(_ id: UUID, into parentID: UUID, at index: Int = .max) -> UUID? {
+        guard let item = tree[id] else { return nil }
+        let copyID = UUID()
+        var kind = item.kind
+        if let tab = item.tab {
+            kind = .tab(
+                SidebarTab(
+                    id: copyID, title: tab.title, url: tab.url, viewedAt: .now, customTitle: tab.customTitle,
+                    icon: tab.icon))
+        } else if let folder = tree.folder(id) {
+            kind = .folder(SidebarFolder(id: copyID, title: folder.title, icon: folder.icon))
+        }
+        tree.insert(SidebarItem(id: copyID, kind: kind), into: parentID, at: index)
+        let copies = item.childIDs.map { ($0, copyItem($0, into: copyID)) }
+        if case .splitView(var data) = kind {
+            data.itemWidthFactors = Dictionary(
+                uniqueKeysWithValues: copies.compactMap { old, new in
+                    new.flatMap { new in data.itemWidthFactors[old].map { (new, $0) } }
+                })
+            tree.update(copyID) { $0.kind = .splitView(data) }
+        }
+        return copyID
+    }
+
     /// As Arc's `createFolderFromItems`: wraps `itemIDs` in a new folder in `spaceID`'s pinned section (or their
     /// shared parent folder when all live in one), appending at the end.
     @discardableResult
