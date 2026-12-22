@@ -491,6 +491,29 @@ final class WindowModel {
     }
 
     var extensionActions: [ExtensionAction] { browser?.extensionActions ?? [] }
+
+    /// Arc's `ExtensionPickerState`, plus which Site Controls button took it.
+    struct ExtensionPicker {
+        let id = UUID()
+        var focusedExtension: ExtensionAction.ID?
+        var isHosted = false
+    }
+    var extensionPicker: ExtensionPicker?
+    var canShowSiteControls: Bool { ["http", "https", "chrome"].contains(frontPage?.url?.scheme) }
+
+    /// As seen in Arc: Site Controls with the first extension ringed.
+    func openExtensionsPicker() {
+        guard canShowSiteControls else { return }
+        extensionPicker = ExtensionPicker(focusedExtension: extensionActions.first?.id)
+    }
+
+    /// As Arc's: the neighbour, round the ends, and the first with none ringed.
+    func moveExtensionPickerFocus(by step: Int) {
+        let ids = extensionActions.map(\.id)
+        guard let picker = extensionPicker, !ids.isEmpty else { return }
+        let index = picker.focusedExtension.flatMap(ids.firstIndex)
+        extensionPicker?.focusedExtension = ids[index.map { ($0 + step + ids.count) % ids.count } ?? 0]
+    }
     var pinnedExtensionActions: [ExtensionAction] { pinnedExtensionActions(for: profileID) }
 
     func pinnedExtensionActions(for profileID: UUID?) -> [ExtensionAction] {

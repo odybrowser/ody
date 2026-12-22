@@ -529,6 +529,9 @@ final class MainMenu {
             item("Duplicate", #selector(BrowserWindowController.duplicate(_:)), id: "duplicate"),
             item("Rename Current Item", #selector(BrowserWindowController.rename(_:)), id: "rename"),
             item("Reset Tab to Original URL", #selector(BrowserWindowController.resetTab(_:)), id: "resetTab"),
+            item(
+                "Open Extensions", #selector(BrowserWindowController.openExtensionsPicker(_:)), key: "e",
+                id: "openExtensionsPicker"),
         ]
         for position in 1...MainMenu.lastTabTag {
             let go = item(

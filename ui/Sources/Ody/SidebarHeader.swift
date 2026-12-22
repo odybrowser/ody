@@ -167,7 +167,7 @@ struct SidebarAddressField: View {
                     } else {
                         SiteControlsButton(
                             model: model, size: CGSize(width: 28, height: 28),
-                            showingSiteControls: $showingSiteControls)
+                            showingSiteControls: $showingSiteControls, inToolbar: false)
                     }
                 }
                 .buttonStyle(CellButtonStyle(size: 28, cornerRadius: 9))

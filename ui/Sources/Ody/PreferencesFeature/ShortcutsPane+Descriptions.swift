@@ -116,6 +116,7 @@ extension ShortcutsPane {
         case "duplicate": "Duplicates selected tabs."
         case "rename": "Rename the current tab."
         case "resetTab": "Reset tab to original URL."
+        case "openExtensionsPicker": "Open pinned extensions picker."
         case "showLittleArcOpenInMenu": "Presents the Little Ody “Open In” Menu"
         case "newSpace": "Creates a new Space — for your work tabs, personal tabs, or otherwise."
         case "openSpaceManager":
