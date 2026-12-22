@@ -2944,7 +2944,7 @@ final class WindowModel {
 
     var canClearTabs: Bool { !unpinnedTabs.isEmpty }
 
-    /// As Arc's Clear: the Space's unpinned tabs but the selected one, which goes too when it is the last.
+    /// As Arc's Clear: the Space's unpinned tabs but the selected row, which goes too when it is the last.
     /// ⇧⌘T brings the last selected back first, as Arc's did.
     /// A Library card's takes them all, as Arc's builds the card with no selection.
     func clearTabs(in spaceID: UUID? = nil, all: Bool = false) {
@@ -2954,10 +2954,12 @@ final class WindowModel {
         closeTogether(tabIDs.sorted { lastActiveDates[$0] ?? .distantPast < lastActiveDates[$1] ?? .distantPast })
     }
 
-    /// Arc's `clearTabAction`: Clear keeps the window's selected tab only when it is one of several Today tabs.
+    /// Arc's `clearTabAction`: Clear keeps the window's selected row only when it is one of several in Today, a split
+    /// counting as one.
     func clearsAllTabs(in spaceID: UUID) -> Bool {
-        let tabIDs = state.tabs(in: spaceID, pinned: false).map(\.id)
-        return tabIDs.count == 1 || !(selectedTabID.map(tabIDs.contains) ?? false)
+        let rowIDs = state.entries(in: spaceID, pinned: false).map(\.id)
+        let selectedID = selectedTabID.map { state.splitViewID(containing: $0) ?? $0 }
+        return rowIDs.count == 1 || !(selectedID.map(rowIDs.contains) ?? false)
     }
 
     /// As Arc's: the unpinned tabs below this one, the selected one included; ⇧⌘T brings them back from the top.
