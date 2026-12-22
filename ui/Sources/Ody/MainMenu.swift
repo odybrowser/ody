@@ -521,6 +521,14 @@ final class MainMenu {
             item(
                 "Show Little Ody “Open In” Menu", #selector(BrowserWindowController.showLittleMoveMenu(_:)), key: "o",
                 modifiers: [.command, .shift], id: "showLittleArcOpenInMenu"),
+            item(
+                "Collapse All Folders", #selector(BrowserWindowController.collapseAllFolders(_:)),
+                id: "collapseAllFolders"),
+            item(
+                "Expand All Folders", #selector(BrowserWindowController.expandAllFolders(_:)), id: "expandAllFolders"),
+            item("Duplicate", #selector(BrowserWindowController.duplicate(_:)), id: "duplicate"),
+            item("Rename Current Item", #selector(BrowserWindowController.rename(_:)), id: "rename"),
+            item("Reset Tab to Original URL", #selector(BrowserWindowController.resetTab(_:)), id: "resetTab"),
         ]
         for position in 1...MainMenu.lastTabTag {
             let go = item(

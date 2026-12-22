@@ -457,6 +457,15 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
     /// As seen in Arc: the row scrolls into view where the sidebar shows, and a hidden sidebar stays away.
     @objc func revealCurrentTabInSidebar(_ sender: Any?) { model.revealSelectedRow() }
+    /// As seen in Arc: the row's own field, in a hidden sidebar brought out for it.
+    @objc func rename(_ sender: Any?) {
+        model.renameSelectedRow()
+        layout?.revealCurrentTab()
+    }
+    @objc func duplicate(_ sender: Any?) { model.duplicateSelection() }
+    @objc func resetTab(_ sender: Any?) { model.resetSelectedTab() }
+    @objc func collapseAllFolders(_ sender: Any?) { model.setAllFoldersExpanded(false) }
+    @objc func expandAllFolders(_ sender: Any?) { model.setAllFoldersExpanded(true) }
     @objc func toggleFavorite(_ sender: Any?) { model.toggleFavorite() }
 
     /// As Arc's Tabs ▸ New Folder… (`0x102bb03c0`): modal sheet with Create disabled while empty.
@@ -703,6 +712,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
                 #selector(clearTabs(_:)), #selector(toggleSidebarMode(_:)), #selector(toggleArchive(_:)),
                 #selector(restoreLastClosed(_:)), #selector(toggleLibrary(_:)), #selector(toggleDownloads(_:)),
                 #selector(selectTab(_:)), #selector(revealCurrentTabInSidebar(_:)), #selector(viewMedia(_:)),
+                #selector(rename(_:)), #selector(duplicate(_:)),
             ]
             if model.isLittle, little.contains(action) { return false }
             // As seen in Arc: an incognito window's menus have Extensions, Library, Downloads, Archive and Clear
@@ -819,6 +829,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(revealCurrentTabInSidebar(_:)): model.selectedTabID != nil && model.peek == nil
         // As Arc's: only among several Spaces.
         case #selector(toggleSpaceManager(_:)): model.spaces.count > 1
+        // Ody's own: off on a Favorite, which has no row; Arc's wasn't read there.
+        case #selector(rename(_:)): model.selectedTabID.map { !model.state.isFavorite($0) } ?? false
+        // As Arc's: off while the selection holds a folder.
+        case #selector(duplicate(_:)):
+            model.selectedTabID != nil && model.multiSelectedItemIDs.count == model.multiSelectedTabIDs.count
+        case #selector(resetTab(_:)): model.canResetSelectedTab
         case #selector(restoreLastClosed(_:)): model.canRestoreLastClosed
         case #selector(clearTabs(_:)): model.canClearTabs
         case #selector(resetVisiblePinnedTabs(_:)): model.canResetPinnedTabs

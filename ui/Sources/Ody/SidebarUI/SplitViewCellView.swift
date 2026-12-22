@@ -144,6 +144,11 @@ struct SplitViewCellView: View {
         .onPagedHover { hovering = $0 }
         .sidebarDragFrame { drag?.rows[splitID] = SidebarDrag.RowFrame(rect: $0, spaceID: spaceID) }
         .onDisappear { drag?.rows[splitID] = nil }
+        .onChange(of: model.renamingItemID, initial: true) { _, id in
+            guard id == splitID, spaceID == model.selectedSpaceID else { return }
+            model.renamingItemID = nil
+            renaming = true
+        }
         .sidebarMenuExclusion()
         .contextMenu {
             Button("Share Split View…") {}.disabled(true)
