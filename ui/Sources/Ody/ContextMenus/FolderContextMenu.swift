@@ -79,7 +79,8 @@ struct FolderContextMenu {
             MenuActionItem("Rename…", rename),
             .separator(),
             MenuActionItem("Duplicate") { [model, folder] in model.duplicateFolder(folder.id) },
-            MenuActionItem("Move to", submenu: NSMenu(), enabled: false),
+            // As Arc's builder reads: the tabs' submenu.
+            TabContextMenu.move([folder.id], from: model.state.space(containingItem: folder.id)?.id, in: model),
             .separator(),
             MenuActionItem("Delete") { [model, folder] in FolderDeletion.confirm(folder, in: model) },
         ]

@@ -206,16 +206,21 @@ struct TabContextMenu {
             submenu.addItem(MenuActionItem("Profile", submenu: profiles))
             return MenuActionItem("Move to", submenu: submenu)
         }
-        let spaceID = model.state.space(containing: tab.id)?.id
+        return Self.move(tabIDs, from: model.state.space(containing: tab.id)?.id, in: model)
+    }
+
+    static func move(_ itemIDs: [UUID], from spaceID: UUID?, in model: WindowModel) -> NSMenuItem {
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
         for space in model.state.spaces {
-            let item = MenuActionItem(space.name) { [model] in model.moveItems(tabIDs, toSpace: space.id) }
+            let item = MenuActionItem(space.name) { [model] in model.moveItems(itemIDs, toSpace: space.id) }
             item.state = space.id == spaceID ? .on : .off
             submenu.addItem(item)
         }
         submenu.addItem(.separator())
         submenu.addItem(
             MenuActionItem("New Space…") { [model] in
-                model.beginSpaceCreation(after: model.selectedSpaceID, moving: tabIDs)
+                model.beginSpaceCreation(after: model.selectedSpaceID, moving: itemIDs)
             })
         return MenuActionItem("Move to", submenu: submenu)
     }

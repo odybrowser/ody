@@ -1532,8 +1532,8 @@ final class WindowModel {
         }
     }
 
-    /// As seen in Arc: Move to ▸ takes a tab or a split whole to the top of that Space's list, a pinned one staying
-    /// pinned. A shown one takes the window to that Space with it; one that isn't leaves the window where it is and its
+    /// As seen in Arc: Move to ▸ takes a tab, a split or a folder whole to that Space, a pinned one staying pinned.
+    /// A shown one takes the window to that Space with it; one that isn't leaves the window where it is and its
     /// page running. A Space of another profile asks first, and as a page can't change profile, the item's pages close
     /// and load again in that profile, at once when the window follows and once selected otherwise, with nothing of
     /// the old profile's.
@@ -1541,7 +1541,7 @@ final class WindowModel {
         moveItems([itemID], toSpace: spaceID)
     }
 
-    /// As seen in Arc: several items land at the top of the list in their order, and without the shown tab among
+    /// As seen in Arc: several items land in their order, and without the shown tab among
     /// them the window stays and says where they went.
     ///
     /// From a Blank Window, as Arc's `moveItemsToGlobalDestination`: the items keep their IDs and live pages and go
@@ -1553,9 +1553,10 @@ final class WindowModel {
         let standalone = sidebarContext == .standalone || isLittle
         let itemIDs = itemIDs.filter { canMoveItem($0, toSpace: spaceID) }
         guard !itemIDs.isEmpty, let space = state.space(spaceID), !standalone || state.isGlobal(spaceID) else { return }
-        let tabIDs = itemIDs.flatMap { state.splitView($0) != nil ? state.tree[$0]?.childIDs ?? [] : [$0] }
+        let tabIDs = itemIDs.flatMap { id in state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id) }
         let focused = presentedTabIDs.contains(where: tabIDs.contains) ? selectedTabID : nil
-        let crossesProfile = profile(containing: tabIDs[0])?.id != space.profileID
+        // Ody's own, as Arc's wasn't seen: a folder with no tabs has nothing to load again, so it isn't asked about.
+        let crossesProfile = tabIDs.first.map { profile(containing: $0)?.id != space.profileID } ?? false
         let sourceSpaceID = selectedSpaceID
         guard let destination = standalone ? globalWindow(spaceID) : self else { return }
         let move = { [weak self, weak destination] in
@@ -1579,7 +1580,7 @@ final class WindowModel {
             } else if standalone {
                 for tabID in tabIDs { destination.takePage(of: tabID, from: self) }
             }
-            store.edit { state in for itemID in itemIDs.reversed() { state.move(itemID, toSpace: spaceID) } }
+            store.edit { $0.move(itemIDs, toSpace: spaceID) }
             if let focused {
                 selectedTabIDs[sourceSpaceID] = nil
                 destination.selectSpace(spaceID)
@@ -1626,10 +1627,8 @@ final class WindowModel {
     }
 
     func canMoveItem(_ itemID: UUID, toSpace spaceID: UUID) -> Bool {
-        let tabID = state.splitView(itemID) != nil ? state.tree[itemID]?.childIDs.first : itemID
-        guard let tabID, state.tree.tab(tabID) != nil, state.space(spaceID) != nil
-        else { return false }
-        return state.space(containing: tabID)?.id != spaceID
+        guard state.tree[itemID]?.container == nil, state.space(spaceID) != nil else { return false }
+        return state.space(containingItem: itemID)?.id != spaceID
     }
 
     /// As seen in Arc: the tab is selected, alone, right after the split it left.
@@ -4109,7 +4108,7 @@ final class WindowModel {
             // As seen in Arc: the new page is the last pane, also in a split the opener is already in.
             $0.openInSplitView(tab.id, beside: openerID, in: spaceID)
             if let splitSpaceID, let splitID = $0.splitViewID(containing: tab.id) {
-                $0.move(splitID, toSpace: splitSpaceID)
+                $0.move([splitID], toSpace: splitSpaceID)
             }
         }
         createdDates[tab.id] = .now
