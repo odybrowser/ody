@@ -230,6 +230,11 @@ private struct SidebarSpacePage: View {
                 guard let id, space.id == model.selectedSpaceID else { return }
                 withAnimation(.easeOut(duration: 0.16)) { proxy.scrollTo(id, anchor: .center) }
             }
+            // As seen in Arc: only as far as the row's edge, and not at all for a row in view.
+            .onChange(of: model.sidebarReveals) {
+                guard let id = model.selectedRowID, space.id == model.selectedSpaceID else { return }
+                withAnimation(.easeOut(duration: 0.16)) { proxy.scrollTo(id) }
+            }
             .overlay(alignment: .bottom) {
                 if canScrollDown, !showsDownloads, !hidesScrollIndicators {
                     ScrollToBottomButton {

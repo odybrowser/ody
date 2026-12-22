@@ -81,6 +81,8 @@ final class WindowModel {
     private(set) var expandedFolderIDs: Set<UUID> = []
     /// Folder currently in inline rename (set when created inline so it focuses and scrolls into view).
     var editingFolderID: UUID?
+    /// Counts the asks to bring the selected tab's row into view.
+    private(set) var sidebarReveals = 0
     private(set) var liveFolderReveal: (id: UUID, start: Date)?
     /// Tabs kept peeked under collapsed folders for 100 ms after selection leaves them, as Arc's
     /// `reparentPeekingIfNecessary(for:requiresDelay:)`.
@@ -2062,6 +2064,15 @@ final class WindowModel {
     func setFolderExpanded(_ id: UUID, _ expanded: Bool) {
         let changed = expanded ? expandedFolderIDs.insert(id).inserted : expandedFolderIDs.remove(id) != nil
         if changed { store.windowStateChanged() }
+    }
+
+    /// The selected tab's row, which is its split's for a pane.
+    var selectedRowID: UUID? { selectedTabID.map { state.splitViewID(containing: $0) ?? $0 } }
+
+    func revealSelectedRow() {
+        guard let id = selectedRowID else { return }
+        expandAncestors(of: id)
+        sidebarReveals += 1
     }
 
     /// As Arc's `WindowData.recursivelyExpandParents(for:)`: expands every enclosing folder (and uncollapses the

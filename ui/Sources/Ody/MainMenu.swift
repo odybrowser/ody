@@ -128,9 +128,10 @@ final class MainMenu {
                         "Screenshot",
                     ]))
         file.addItem(
-            item("Capture in Portrait Mode", #selector(BrowserWindowController.capturePrettyScreenshot(_:)))
-                .typeTravel(
-                    "capturePrettyScreenshot", icon: "camera.macro", triggers: ["Capture Portrait", "Screenshot"]))
+            item(
+                "Capture in Portrait Mode", #selector(BrowserWindowController.capturePrettyScreenshot(_:)),
+                id: "capturePrettyScreenshot"
+            ).typeTravel("capturePrettyScreenshot", icon: "camera.macro", triggers: ["Capture Portrait", "Screenshot"]))
         file.addItem(
             item(
                 "Save Page As", #selector(BrowserWindowController.savePageAs(_:)), key: "s",
@@ -300,8 +301,10 @@ final class MainMenu {
                 modifiers: [.command, .shift], id: "forceReloadPage"
             ).typeTravel("forceReloadPage", icon: "arrow.clockwise", triggers: ["Force Reload", "Force Refresh"]))
         view.addItem(
-            item("Clear Cookies and Refresh", #selector(BrowserWindowController.clearCookiesAndRefresh(_:)))
-                .typeTravel("clearCookies", icon: "trash", triggers: ["Clear Cookies"]))
+            item(
+                "Clear Cookies and Refresh", #selector(BrowserWindowController.clearCookiesAndRefresh(_:)),
+                id: "clearCookies"
+            ).typeTravel("clearCookies", icon: "trash", triggers: ["Clear Cookies"]))
         view.addItem(
             item("Clear Cache and Refresh", #selector(BrowserWindowController.clearCacheAndRefresh(_:)))
                 .typeTravel("clearCache", icon: "trash", triggers: ["Clear Cache"]))
@@ -468,7 +471,9 @@ final class MainMenu {
         spacesMainMenuProvider = SpacesMainMenuProvider(menu: spaces, after: spaceItems, store: store)
         spaces.addItem(.separator())
         spaces.addItem(
-            item("Manage Spaces…", #selector(BrowserWindowController.toggleSpaceManager(_:))).typeTravel(
+            item(
+                "Manage Spaces…", #selector(BrowserWindowController.toggleSpaceManager(_:)), id: "openSpaceManager"
+            ).typeTravel(
                 "openSpaceManager", icon: "rectangle.portrait.on.rectangle.portrait",
                 triggers: ["Space Management", "Organize", "Toggle Space Manager", "View Spaces"]))
 
@@ -534,7 +539,10 @@ final class MainMenu {
             tabs.addItem(item)
         }
         tabs.addItem(
-            item("Reveal Tab in Sidebar", #selector(BrowserWindowController.revealCurrentTabInSidebar(_:))).typeTravel(
+            item(
+                "Reveal Tab in Sidebar", #selector(BrowserWindowController.revealCurrentTabInSidebar(_:)),
+                id: "revealTabInSidebar"
+            ).typeTravel(
                 "revealTabInSidebar", icon: "arrow.left.circle",
                 triggers: ["Show Tab in Sidebar", "Reveal in Sidebar", "Go to Current Tab"]))
         tabs.addItem(.separator())
