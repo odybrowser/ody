@@ -452,11 +452,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func cycleToPreviousRecentTab(_ sender: Any?) { model.highlightAdjacentRecentTab(.previous) }
     @objc func togglePin(_ sender: Any?) { model.togglePin() }
     @objc func focusSidebar(_ sender: Any?) {
-        if let tabID = model.selectedTabID { model.expandAncestors(of: tabID) }
+        model.revealSelectedRow()
         layout?.revealCurrentTab()
     }
-    /// Arc's Tabs ▸ Reveal Tab in Sidebar. Ody's own: it does what ⌃Space does, as Arc's two weren't told apart.
-    @objc func revealCurrentTabInSidebar(_ sender: Any?) { focusSidebar(sender) }
+    /// As seen in Arc: the row scrolls into view where the sidebar shows, and a hidden sidebar stays away.
+    @objc func revealCurrentTabInSidebar(_ sender: Any?) { model.revealSelectedRow() }
     @objc func toggleFavorite(_ sender: Any?) { model.toggleFavorite() }
 
     /// As Arc's Tabs ▸ New Folder… (`0x102bb03c0`): modal sheet with Create disabled while empty.
@@ -817,6 +817,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(selectTab(_:)): tabIndex(for: item) != nil
         // As seen in Arc: off while a Peek shows.
         case #selector(revealCurrentTabInSidebar(_:)): model.selectedTabID != nil && model.peek == nil
+        // As Arc's: only among several Spaces.
+        case #selector(toggleSpaceManager(_:)): model.spaces.count > 1
         case #selector(restoreLastClosed(_:)): model.canRestoreLastClosed
         case #selector(clearTabs(_:)): model.canClearTabs
         case #selector(resetVisiblePinnedTabs(_:)): model.canResetPinnedTabs

@@ -50,6 +50,7 @@ extension ShortcutsPane {
         case "archiveTab": "Closes the tab or window that’s in focus."
         case "reopenLastClosedTab": "Reopens the most recently closed tab."
         case "reloadPage": "Refreshes the current page."
+        case "clearCookies": "Clear cookies and refresh the current page."
         case "forceReloadPage": "Refreshes the page and clears any local caching."
         case "printPage": "Prints the current page, or save it as a PDF."
         case "savePageAs": "Save the current page’s HTML, CSS, images, etc."
@@ -72,6 +73,7 @@ extension ShortcutsPane {
             i.e. [Page Title](www.arc.net).
             """
         case "captureFullPage": "Capture full page."
+        case "capturePrettyScreenshot": "Capture in Portrait Mode."
         case "cast": "Casts your current tab to an external screen."
         case "copyCurrentURLAsQuote":
             "Copies the current URL to your clipboard without any trackers as a quote with the current selected text."
@@ -93,7 +95,7 @@ extension ShortcutsPane {
         case "switchToPreviousWindowPane": "Jumps to the previous Split View page in your current window."
         case "goBack", "goBack_Alternate": "Goes back to the last page you visited in this tab."
         case "goForward", "goForward_Alternate": "Goes forward to page you had previously visited in this tab."
-        case "focusSidebar": "Reveals the current tab in your Sidebar."
+        case "focusSidebar", "revealTabInSidebar": "Reveals the current tab in your Sidebar."
         case "viewHistory": "Opens your History in a new Today tab."
         case "viewArchive": "Opens the Archive, where all your closed tabs live."
         case "clearArchive": "Clears all tabs in the Archive."
@@ -111,6 +113,8 @@ extension ShortcutsPane {
         case "newFolder": "Creates a new folder in the current Space."
         case "showLittleArcOpenInMenu": "Presents the Little Ody “Open In” Menu"
         case "newSpace": "Creates a new Space — for your work tabs, personal tabs, or otherwise."
+        case "openSpaceManager":
+            "Opens the Space Manager, where you can rearrange your Spaces, folders, tabs, and more."
         case "focusNextSpace": "Slides to the next Space in your Sidebar."
         case "focusPreviousSpace": "Slides to the previous Space in your Sidebar."
         case "minimize": "Minimizes the current window."
