@@ -2203,6 +2203,21 @@ final class WindowModel {
         store.edit { $0.toggleLiveFolderRepository(name, in: id, keeping: current) }
     }
 
+    /// As Arc's `newSpaceFromFolder(itemID:)` reads: the window goes to the new Space, with no toast and nothing for
+    /// Undo. Ody's own, as Arc's wasn't seen: a tab shown from the folder stays shown there.
+    func newSpaceFromFolder(_ folderID: UUID) {
+        let tabIDs = state.tree.tabs(under: folderID).map(\.id)
+        let focused = presentedTabIDs.contains(where: tabIDs.contains) ? selectedTabID : nil
+        let sourceSpaceID = selectedSpaceID
+        var created: SidebarSpace?
+        store.edit { created = $0.newSpaceFromFolder(folderID) }
+        guard let created else { return }
+        multiSelection = SidebarMultiSelection()
+        if focused != nil { selectedTabIDs[sourceSpaceID] = nil }
+        selectSpace(created.id)
+        if let focused { select(focused) }
+    }
+
     /// As Arc's folder Duplicate reads: nothing in the copy is opened, and nothing is registered for Undo.
     func duplicateFolder(_ folderID: UUID) {
         store.edit { $0.duplicateFolder(folderID) }

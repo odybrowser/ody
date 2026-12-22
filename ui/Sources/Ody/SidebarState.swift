@@ -980,6 +980,18 @@ struct SidebarState {
         tree.remove(id)
     }
 
+    /// As Arc's `newSpaceFromFolder(itemID:)` reads: a Space with the folder's name, in its profile and last in the
+    /// dock, takes what the folder held as its pinned items, and the folder goes.
+    mutating func newSpaceFromFolder(_ id: UUID) -> SidebarSpace? {
+        guard let folder = tree.folder(id), folder.gitHub == nil, let profileID = space(containingItem: id)?.profileID
+        else { return nil }
+        let space = addSpace(name: folder.title, profileID: profileID)
+        guard let pinnedRootID = space.pinnedRootID else { return nil }
+        for childID in tree[id]?.childIDs ?? [] { tree.move(childID, into: pinnedRootID) }
+        tree.remove(id)
+        return space
+    }
+
     /// Captures a folder's hierarchy for Undo before its tabs are closed or removed.
     func closedFolder(_ id: UUID) -> ClosedFolder? {
         guard let root = tree[id], root.folder != nil, let place = tree.location(of: id),
