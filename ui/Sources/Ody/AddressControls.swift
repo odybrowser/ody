@@ -58,6 +58,7 @@ struct ExtensionPickerHost: ViewModifier {
     /// Ody's own, Arc's wasn't seen without its toolbar: the sidebar's button takes the picker only when no
     /// toolbar's does.
     var inToolbar = true
+    var isFront = true
     @State private var monitor: Any?
 
     func body(content: Content) -> some View {
@@ -71,7 +72,7 @@ struct ExtensionPickerHost: ViewModifier {
     }
 
     private func host() {
-        guard model.extensionPicker?.isHosted == false else { return }
+        guard isFront, model.extensionPicker?.isHosted == false else { return }
         model.extensionPicker?.isHosted = true
         showingSiteControls = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged], handler: handle)

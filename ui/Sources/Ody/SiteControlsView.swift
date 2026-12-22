@@ -265,7 +265,7 @@ private struct ExtensionActionTile: View {
         .onHover { overTile = $0 }
         // As seen in Arc's picker.
         .overlay {
-            if model.extensionPicker?.focusedExtension == action.id {
+            if let picker = model.extensionPicker, picker.isHosted, picker.focusedExtension == action.id {
                 RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.9), lineWidth: 2)
             }
         }
