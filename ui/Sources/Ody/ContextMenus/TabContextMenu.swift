@@ -184,18 +184,7 @@ struct TabContextMenu {
         }
     }
 
-    /// As Arc's: the system's sharing services for the address without its trackers, each with its own title and
-    /// image, and no "More…".
-    private func share(_ url: URL) -> NSMenuItem {
-        let shared = url.withTrackingRemoved.url
-        let submenu = NSMenu()
-        for service in (NSSharingService.self as SharingServiceList.Type).sharingServices(forItems: [shared]) {
-            let item = MenuActionItem(service.menuItemTitle) { service.perform(withItems: [shared]) }
-            item.image = service.image
-            submenu.addItem(item)
-        }
-        return MenuActionItem("Share", submenu: submenu)
-    }
+    private func share(_ url: URL) -> NSMenuItem { MenuActionItem("Share", submenu: .sharing(url)) }
 
     /// Every global Space, the tab's own ticked, then New Space…, which does nothing in a Blank Window as Arc's
     /// `showSpaceCreationFlow` there; for a Favorite, as Arc's, a Profile submenu of every profile with a Space, its
@@ -273,6 +262,21 @@ private protocol SharingServiceList {
 }
 
 extension NSSharingService: SharingServiceList {}
+
+extension NSMenu {
+    /// Arc's `ShareMenu`: the system's sharing services for the address without its trackers, each with its own
+    /// title and image, and no "More…".
+    static func sharing(_ url: URL) -> NSMenu {
+        let shared = url.withTrackingRemoved.url
+        let menu = NSMenu()
+        for service in (NSSharingService.self as SharingServiceList.Type).sharingServices(forItems: [shared]) {
+            let item = MenuActionItem(service.menuItemTitle) { service.perform(withItems: [shared]) }
+            item.image = service.image
+            menu.addItem(item)
+        }
+        return menu
+    }
+}
 
 extension NSMenuItem {
     func shortcut(_ key: String, _ modifiers: NSEvent.ModifierFlags) {

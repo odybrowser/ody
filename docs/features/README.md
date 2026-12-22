@@ -389,7 +389,7 @@ Sources: Arc native Settings → Profiles; [2022][arc22], [2023][arc23],
 | Enable JavaScript Boosts separately on each device † | ✅ | ☐ |
 | Boost gallery and Boost sharing | ✅ | ☐ |
 | Custom application icons | ✅ | ☐ |
-| Share a page URL through the system share sheet | ✅ | System sharing services in the tab menu |
+| Share a page URL through the system share sheet | ✅ | System sharing services in the tab menu, File ▸ Share… and Site Controls |
 | Hosted sharing of Spaces, folders and Split Views | ✅ | ☐ |
 | Read-only Easel sharing / viewing in other browsers † | ✅ | ☐ |
 | Export an Easel as PNG | ✅ | ☐ |

@@ -1,4 +1,5 @@
 import AppKit
+import DevKit
 
 extension WindowModel {
     func copyCapture(_ png: Data?, for pageID: UUID) {
@@ -38,6 +39,14 @@ extension WindowModel {
     func copyURL(of tabID: UUID) {
         let shown = presentedTabIDs.contains(tabID)
         copy([(nil, liveURL(of: tabID))], toastOn: shown ? pages[tabID]?.id : nil, toast: shown)
+    }
+
+    /// Site Controls' Copy URL, for the page the popover is on.
+    func copyURL(of page: any Page) { copy([(nil, page.url)], toastOn: page.id) }
+
+    /// As Arc's `canCopyItemURLs` for sharing, as seen there: a web address, and not this Mac's own.
+    static func canShare(_ url: URL?) -> Bool {
+        ["http", "https"].contains(url?.scheme) && url?.host() != "localhost"
     }
 
     /// As Arc's `copyItemURLs`. As seen in Arc's Copy Links: one line each in row order, as plain text, with no

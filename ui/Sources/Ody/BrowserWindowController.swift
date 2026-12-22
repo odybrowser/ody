@@ -403,7 +403,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let page = model.frontPage { model.startRegionCapture(on: page) }
     }
 
-    @objc func captureFullPage(_ sender: Any?) { model.captureFullPage() }
+    @objc func captureFullPage(_ sender: Any?) {
+        if let page = model.frontPage { model.captureFullPage(of: page) }
+    }
     @objc func capturePrettyScreenshot(_ sender: Any?) {
         if let page = model.frontPage { model.portraitCapture.capture(page: page, in: model, quick: false) }
     }
