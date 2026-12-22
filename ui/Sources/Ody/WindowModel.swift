@@ -2196,6 +2196,11 @@ final class WindowModel {
         store.edit { $0.toggleLiveFolderRepository(name, in: id, keeping: current) }
     }
 
+    /// As Arc's folder Duplicate reads: nothing in the copy is opened, and nothing is registered for Undo.
+    func duplicateFolder(_ folderID: UUID) {
+        store.edit { $0.duplicateFolder(folderID) }
+    }
+
     @discardableResult
     func createNestedFolder(in parentID: UUID) -> UUID? {
         guard state.canCreateFolder(in: parentID), let spaceID = state.space(containingItem: parentID)?.id else {

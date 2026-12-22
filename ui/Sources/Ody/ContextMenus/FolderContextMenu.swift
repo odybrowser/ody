@@ -78,7 +78,7 @@ struct FolderContextMenu {
             MenuActionItem("Change Icon…", changeIcon),
             MenuActionItem("Rename…", rename),
             .separator(),
-            MenuActionItem("Duplicate"),
+            MenuActionItem("Duplicate") { [model, folder] in model.duplicateFolder(folder.id) },
             MenuActionItem("Move to", submenu: NSMenu(), enabled: false),
             .separator(),
             MenuActionItem("Delete") { [model, folder] in FolderDeletion.confirm(folder, in: model) },
