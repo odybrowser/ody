@@ -14,8 +14,9 @@ enum UndoAction {
     case deleteSpace(UUID)
     case undoTurnSpaceIntoFolder(SpaceTurnedIntoFolder)
     case turnSpaceIntoFolder(UUID, destinationID: UUID)
-    /// As Arc's move undo holds `SidebarItemAndLocation`s: the moved items and where each was.
-    case moveItems([(id: UUID, parentID: UUID, index: Int)])
+    /// As Arc's move undo holds `SidebarItemAndLocation`s, with a pane's `tabGroupAncestor`: the moved items, where
+    /// each was, and the splits panes were taken from.
+    case moveItems([(id: UUID, parentID: UUID, index: Int)], splits: [ClosedSplitView])
 }
 
 /// Arc's names for what Edit ▸ Undo takes back.
