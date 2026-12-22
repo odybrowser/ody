@@ -42,7 +42,11 @@ Favorite's Peek under no Space chip; its Expand and its `target=_blank` tabs go
 to the top of the shown Space's unpinned section, after earlier children. Close
 Tab ⌘W on a Favorite only deselects it, returning to the previous live tab, and
 when the page has left the saved URL it first reloads that URL in the
-background, as Arc does; the page stays alive. A page that ends on its own
+background, as Arc does; the page stays alive. A ⌘-click on a tile whose page
+is live in the window moves that page, as it is, to a new tab at the top of the
+shown Space's unpinned section, loads the Favorite's saved URL afresh, selects
+the Favorite and shows New Tab Created, as Arc does; with no page there it only
+selects. A page that ends on its own
 leaves the tile without one. Closing a Space's last tab falls back to the first
 Favorite when no earlier tab is live, Ody's own. New windows and new Spaces start
 with nothing selected, as in Arc. ⌘1–⌘9 count Favorites first, then pinned,
