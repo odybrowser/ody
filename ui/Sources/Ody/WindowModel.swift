@@ -2723,32 +2723,46 @@ final class WindowModel {
             reopenableTabID = nil
             return show(tabID)
         }
-        guard let index = closedGroups.lastIndex(where: { !$0.steps.isEmpty }) else { return }
-        let closed = closedGroups[index].steps.removeLast()
+        guard let index = closedGroups.lastIndex(where: { !$0.steps.isEmpty }),
+            let closed = closedGroups[index].removeLast()
+        else { return }
         let group = closedGroups[index]
         // As Arc's `removeUndos` after the last step: ⌘Z has nothing left of this close to bring back.
         if group.steps.isEmpty {
             closedGroups.remove(at: index)
             undoManager?.removeUndos(group.id.uuidString)
         }
-        reopen(closed, of: group, selecting: true)
+        reopen(closed.steps, of: group, selecting: closed.selectedID)
     }
 
-    /// One step back where it was. Selected, a tab comes with its history; unselected, it is a row without a page.
-    private func reopen(_ closed: ClosedPage, of group: ClosedGroup, selecting: Bool) {
-        guard case .tab(let parentID, let index) = closed.place else { return reopenPeek(closed) }
-        var sessionID: PageSessionID?
-        if state.tree.tab(closed.id) == nil {
-            let present = state.tree[parentID]?.childIDs ?? []
-            let index = group.index(of: closed.id, among: present) ?? index
-            store.edit { $0.reopenTab(closed.reopenedTab, in: parentID, at: index, else: selectedSpaceID) }
-            createdDates[closed.id] = .now
-            sessionID = closed.sessionID
+    /// Steps back where they were, a split closed whole as one. The selected tab comes with its history; the others
+    /// are rows without a page.
+    private func reopen(_ steps: [ClosedPage], of group: ClosedGroup, selecting selectedID: UUID?) {
+        let missing = steps.filter { state.tree.tab($0.id) == nil }
+        store.edit { state in
+            for split in group.splitViews {
+                let tabs = split.tabIDs.compactMap { id in missing.first { $0.id == id }?.reopenedTab }
+                guard tabs.count == split.tabIDs.count else { continue }
+                let present = state.tree[split.parentID]?.childIDs ?? []
+                state.restoreSplitView(split, tabs: tabs, at: group.index(of: split.id, among: present) ?? split.index)
+            }
+            for step in missing.reversed() where state.tree.tab(step.id) == nil {
+                guard case .tab(let parentID, let index) = step.place else { continue }
+                let present = state.tree[parentID]?.childIDs ?? []
+                state.reopenTab(
+                    step.reopenedTab, in: parentID, at: group.index(of: step.id, among: present) ?? index,
+                    else: selectedSpaceID)
+            }
         }
-        guard selecting else { return }
-        if let spaceID = state.space(containing: closed.id)?.id { selectSpace(spaceID) }
-        library = nil
-        select(closed.id, restoring: sessionID)
+        for step in missing where state.tree.tab(step.id) != nil { createdDates[step.id] = .now }
+        if let selectedID, state.tree.tab(selectedID) != nil {
+            if let spaceID = state.space(containing: selectedID)?.id { selectSpace(spaceID) }
+            library = nil
+            select(selectedID, restoring: missing.first { $0.id == selectedID }?.sessionID)
+        }
+        for step in steps.reversed() {
+            if case .peek = step.place { reopenPeek(step) }
+        }
     }
 
     /// As Arc replays what its undo manager sends back. An undone close returns whole, the tab the window was
@@ -2811,20 +2825,8 @@ final class WindowModel {
                 }
                 undoManager?.registerUndos([.deleteFolder(folder.id)], group.undoPrompt)
                 return
-            } else if let split = group.splitView, state.tree[split.id] == nil {
-                // As seen in Arc: the split comes back whole, with its ID, where it was.
-                let steps = Dictionary(group.steps.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                let tabs = split.tabIDs.compactMap { steps[$0]?.reopenedTab }
-                store.edit { $0.restoreSplitView(split, tabs: tabs) }
-                for tab in tabs { createdDates[tab.id] = .now }
-                if let focused = group.focusedTabID, state.tree.tab(focused) != nil {
-                    select(focused, restoring: steps[focused]?.sessionID)
-                }
-            } else {
-                for closed in group.steps.reversed() {
-                    reopen(closed, of: group, selecting: closed.id == group.focusedTabID)
-                }
             }
+            reopen(group.steps, of: group, selecting: group.focusedTabID)
             if case .peek(let ownerID)? = group.steps.first?.place {
                 undoManager?.registerUndos([.closePeek(ownerID: ownerID)], group.undoPrompt)
             } else {
@@ -2833,14 +2835,13 @@ final class WindowModel {
             }
         case .closeItems(let tabIDs, let undoPrompt):
             let tabIDs = tabIDs.filter { state.tree.tab($0) != nil }
-            guard let first = tabIDs.first, let parentID = state.tree.location(of: first)?.parentID else { return }
+            guard let first = tabIDs.first else { return }
             // Ody's own: on the stack before its pages have closed, so the step is filed while the redo runs and
             // the other redos stay. Arc files it when they have, and a redone close of a loaded tab leaves a
             // second step that does nothing.
-            var group = ClosedGroup(
-                undoPrompt: undoPrompt, order: tabIDs, siblings: state.tree[parentID]?.childIDs ?? [])
-            // A split's close again closes it whole, so its undo brings it back again.
-            if Set(state.tree[parentID]?.childIDs ?? []) == Set(tabIDs) { group.splitView = closedSplitView(parentID) }
+            let group = ClosedGroup(
+                undoPrompt: undoPrompt, splitViews: closedSplitViews(among: tabIDs), order: tabIDs,
+                siblings: closedSiblings(of: tabIDs))
             push(group)
             // A Favorite and a pinned tab are archived one at a time, by their own closes.
             if state.isFavorite(first) {
@@ -3077,32 +3078,39 @@ final class WindowModel {
 
     /// As seen in Arc: a split's ✕ archives its tabs in one step, "Archive Tabs" to undo.
     func closeSplitView(_ splitID: UUID) {
-        guard let closed = closedSplitView(splitID) else { return }
-        closeTogether(closed.tabIDs.reversed(), splitView: closed)
+        guard state.splitView(splitID) != nil else { return }
+        closeTogether(
+            state.tree.tabs(under: splitID).map(\.id).reversed(), undoPrompt: UndoStrings.archiveTabs,
+            completionToast: nil)
     }
 
-    private func closedSplitView(_ splitID: UUID) -> ClosedSplitView? {
-        guard let data = state.splitView(splitID), let place = state.tree.location(of: splitID) else { return nil }
-        return ClosedSplitView(
-            id: splitID, data: data, parentID: place.parentID, index: place.index,
-            tabIDs: state.tree[splitID]?.childIDs ?? [])
+    private func closedSplitViews(among tabIDs: [UUID]) -> [ClosedSplitView] {
+        Set(tabIDs.compactMap(state.splitViewID(containing:))).compactMap { splitID in
+            guard let data = state.splitView(splitID), let place = state.tree.location(of: splitID),
+                let paneIDs = state.tree[splitID]?.childIDs, Set(paneIDs).isSubset(of: tabIDs)
+            else { return nil }
+            return ClosedSplitView(
+                id: splitID, data: data, parentID: place.parentID, index: place.index, tabIDs: paneIDs,
+                focusedTabID: focusedTabID(of: splitID))
+        }
+    }
+
+    private func closedSiblings(of tabIDs: [UUID]) -> [UUID] {
+        Set(tabIDs.compactMap(state.tree.rootID(of:))).flatMap { state.tree.descendants(of: $0).map(\.id) }
     }
 
     /// One close of several tabs from this window, one entry on its stack, the steps going back from the last.
     private func closeTogether(
         _ tabIDs: [UUID], undoPrompt: String? = nil, completionToast: CloseItemsCompletionToast? = .clearedTabs,
-        splitView: ClosedSplitView? = nil, folder: ClosedFolder? = nil, selectingInstead keptID: UUID? = nil
+        folder: ClosedFolder? = nil, selectingInstead keptID: UUID? = nil
     ) {
         guard !tabIDs.isEmpty else { return }
-        let asSplitView = splitView != nil
         let closing = Set(tabIDs)
-        var group = ClosedGroup(
-            undoPrompt: undoPrompt ?? (asSplitView ? UndoStrings.archiveTabs : UndoStrings.clearTabs(tabIDs.count)),
+        let group = ClosedGroup(
+            undoPrompt: undoPrompt ?? UndoStrings.clearTabs(tabIDs.count),
             focusedTabID: selectedTabID.flatMap { closing.contains($0) ? $0 : nil },
-            completionToast: asSplitView ? nil : completionToast, order: tabIDs,
-            siblings: state.tabs(in: selectedSpaceID).map(\.id))
-        group.splitView = splitView
-        group.folder = folder
+            completionToast: completionToast, splitViews: folder == nil ? closedSplitViews(among: tabIDs) : [],
+            folder: folder, order: tabIDs, siblings: closedSiblings(of: tabIDs))
         // AppKit needs the inverse during redo, even when live pages report their closes later.
         if window?.undoManager?.isRedoing == true { push(group) }
         if let selected = selectedTabID, closing.contains(selected) {

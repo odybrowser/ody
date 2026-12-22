@@ -31,6 +31,7 @@ struct ClosedSplitView {
     let parentID: UUID
     let index: Int
     let tabIDs: [UUID]
+    let focusedTabID: UUID?
 }
 
 /// A deleted folder subtree kept for Undo, so ⌘Z puts its nested folders, splits and tabs back in order.
@@ -67,13 +68,14 @@ struct ClosedGroup: Equatable {
     /// As Arc's `focusedTabItemID`: the tab the window was showing, which an undo shows again.
     var focusedTabID: UUID?
     var completionToast: CloseItemsCompletionToast?
-    /// A split closed whole, which an undo rebuilds with its ID, as Arc's does.
-    var splitView: ClosedSplitView?
+    /// The splits closed whole, which an undo or ⇧⌘T rebuilds with their IDs, as Arc's do.
+    var splitViews: [ClosedSplitView] = []
     /// A folder deleted whole, which an undo rebuilds with its hierarchy and tabs.
     var folder: ClosedFolder?
     /// The tabs of a close of several, in the order their steps go on, whatever order their pages end in.
     var order: [UUID] = []
-    /// Their list as it was before the close, so each goes back between its old neighbours in any order.
+    /// The items of their lists as they were before the close, so each goes back between its old neighbours in any
+    /// order.
     var siblings: [UUID] = []
     var steps: [ClosedPage] = []
 
@@ -83,6 +85,18 @@ struct ClosedGroup: Equatable {
         let order = order
         let rank = { (id: UUID) in order.firstIndex(of: id) ?? order.count }
         steps.insert(step, at: steps.firstIndex { rank($0.id) > rank(step.id) } ?? steps.count)
+    }
+
+    /// As seen in Arc, a split closed whole is one step.
+    mutating func removeLast() -> (steps: [ClosedPage], selectedID: UUID)? {
+        guard let last = steps.last else { return nil }
+        let split = splitViews.first { split in
+            split.tabIDs.contains(last.id) && split.tabIDs.allSatisfy { id in steps.contains { $0.id == id } }
+        }
+        let ids = split?.tabIDs ?? [last.id]
+        let removed = steps.filter { ids.contains($0.id) }
+        steps.removeAll { ids.contains($0.id) }
+        return (removed, split?.focusedTabID ?? last.id)
     }
 
     /// Where a step goes back: after the nearest of its old neighbours above that is there again, else at the top.

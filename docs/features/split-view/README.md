@@ -197,6 +197,9 @@ order, and each pane is an ordinary tab with its own page.
 - **Closing and separating.** ⌘W and a pane's ✕ close that pane's tab, and the
   next pane takes the focus. A split left with one tab is that tab again, where
   the split was. A separated tab is selected, alone, right after the split.
+- **Clear.** A split is one row: the selected one stays whole beside other Today
+  rows and goes whole when it is the only one. Undo, or one ⇧⌘T, brings it back
+  with its panes.
 - **Windows.** A split's pages are in the window that showed it last, all of
   them. Another window on the same split keeps its panes and its own focused
   pane, with each page's last picture, and takes the pages when it becomes key.
@@ -230,10 +233,10 @@ Ody's own:
 - The focus outline is the theme palette's shaded entry in dark and its darkest
   in light, which gives Arc's blues on the default theme; other themes weren't
   measured.
-- ⇧⌘T after a split's ✕ brings its tabs back one at a time, as plain tabs;
-  only Edit ▸ Undo rebuilds the split. A pane's tab closed by its ✕ or ⌘W comes
-  back into its split while the split is there, else as a plain tab. Arc's
-  result for both wasn't seen.
+- ⇧⌘T after a split's ✕ brings the split back whole in one press, as it does
+  after a Clear in Arc; Arc's after the ✕ wasn't seen. A pane's tab closed by
+  its ✕ or ⌘W comes back into its split while the split is there, else as a
+  plain tab; Arc's wasn't seen.
 - Share Split View… is there but off: Ody has no sharing.
 - Change Icon… uses Ody's Space icon picker, SF Symbols and a short emoji list,
   where Arc's has its Ionicons and every emoji with a search; the icon is kept

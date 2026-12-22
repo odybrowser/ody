@@ -12,7 +12,7 @@ with the window.
 | Action | Edit ▸ Undo reads | Comes back |
 | --- | --- | --- |
 | Archive a tab: ⌘W, a row's ✕, Remove Favorite | Archive Tab | The tab where it was. The one the window was showing is shown again, with its history; any other is a row without a page |
-| Clear, Archive Tabs Below | Clear Tab, Clear Tabs | Every tab the close took, at once |
+| Clear, Archive Tabs Below | Clear Tab, Clear Tabs | Every tab the close took, at once, a split it took as that split |
 | Close a Peek | Close Peek | The Peek, over its tab |
 | A change in the [theme editor](../space-theme/README.md) | Update Theme | The Space's theme before it; an open editor starts over from it |
 
@@ -28,8 +28,9 @@ makes Redo: AppKit files a step registered during an undo on the redo side.
   that was showing, as in Arc.
 - **⌘Z and ⇧⌘T are one record.** A close is a group in the window's
   [closed tabs](../sidebar/README.md), and the undo step only names the group.
-  ⌘Z brings the whole group back; ⇧⌘T one tab at a time, and the press that
-  takes the last one removes the undo step. An undone close is gone from ⇧⌘T.
+  ⌘Z brings the whole group back; ⇧⌘T one tab at a time, a split closed whole
+  counting as one, and the press that takes the last one removes the undo step.
+  An undone close is gone from ⇧⌘T.
 - **Ten closes.** The window keeps its last ten. An older close still has its
   step, and that press does nothing, as in Arc.
 - **Typing in the command bar** has its own steps, as Arc's bar has, so ⌘Z
