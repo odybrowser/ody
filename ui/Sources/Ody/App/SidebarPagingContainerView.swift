@@ -498,6 +498,7 @@ struct ClearDivider: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
+        // As Arc's: a card's arrow always shows, though its Clear keeps the window's selected row too.
         let clearsAll = inCard || model.clearsAllTabs(in: spaceID)
         HStack(spacing: 8) {
             Rectangle()
@@ -505,7 +506,7 @@ struct ClearDivider: View {
                 .frame(height: 0.5)
             if showsClear {
                 Button {
-                    model.clearTabs(in: spaceID, all: inCard)
+                    model.clearTabs(in: spaceID)
                 } label: {
                     HStack(spacing: 4) {
                         if clearsAll { Image(systemName: "arrow.down") }

@@ -2946,11 +2946,10 @@ final class WindowModel {
 
     /// As Arc's Clear: the Space's unpinned tabs but the selected row, which goes too when it is the last.
     /// ⇧⌘T brings the last selected back first, as Arc's did.
-    /// A Library card's takes them all, as Arc's builds the card with no selection.
-    func clearTabs(in spaceID: UUID? = nil, all: Bool = false) {
+    func clearTabs(in spaceID: UUID? = nil) {
         let spaceID = spaceID ?? selectedSpaceID
         var tabIDs = state.tabs(in: spaceID, pinned: false).map(\.id)
-        if !all, !clearsAllTabs(in: spaceID) { tabIDs.removeAll(where: presentedTabIDs.contains) }
+        if !clearsAllTabs(in: spaceID) { tabIDs.removeAll(where: presentedTabIDs.contains) }
         closeTogether(tabIDs.sorted { lastActiveDates[$0] ?? .distantPast < lastActiveDates[$1] ?? .distantPast })
     }
 
