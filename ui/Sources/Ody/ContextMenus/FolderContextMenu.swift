@@ -56,6 +56,13 @@ struct FolderContextMenu {
             ]
             return menu
         }
+        let copyLinks = MenuActionItem("Copy All Links") { [model, folder] in model.copyAllLinks(in: folder.id) }
+        let copyMarkdown = MenuActionItem("Copy All Links as Markdown") { [model, folder] in
+            model.copyAllLinks(in: folder.id, asMarkdown: true)
+        }
+        // As Arc's builder reads: left out of an empty folder's menu.
+        copyLinks.isHidden = model.state.tree[folder.id]?.childIDs.isEmpty ?? true
+        copyMarkdown.isHidden = copyLinks.isHidden
         menu.items = [
             MenuActionItem("Share Folder…"),
             .separator(),
@@ -65,8 +72,8 @@ struct FolderContextMenu {
                 model.createNestedFolder(in: folder.id)
             },
             MenuActionItem("Turn “\(folder.displayTitle)” into Space"),
-            MenuActionItem("Copy All Links"),
-            .alternate(MenuActionItem("Copy All Links as Markdown")),
+            copyLinks,
+            .alternate(copyMarkdown),
             .separator(),
             MenuActionItem("Change Icon…", changeIcon),
             MenuActionItem("Rename…", rename),

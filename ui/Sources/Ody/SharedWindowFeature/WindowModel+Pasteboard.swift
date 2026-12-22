@@ -50,12 +50,17 @@ extension WindowModel {
     }
 
     /// As Arc's `copyItemURLs`. As seen in Arc's Copy Links: one line each in row order, as plain text, with no
-    /// toast. Ody's own, as Arc's weren't seen: ⇧⌘C's toast for several sits on the page in front, and their
-    /// Markdown lines are each as one page's.
+    /// toast. Ody's own, as Arc's wasn't seen: ⇧⌘C's toast for several sits on the page in front.
     func copyURLs(of tabIDs: [UUID], asMarkdown: Bool = false, toast: Bool = false) {
         copy(
             tabIDs.map { (asMarkdown ? liveTitle(of: $0) : nil, liveURL(of: $0)) }, toastOn: frontPage?.id,
             toast: toast)
+    }
+
+    /// As Arc's Copy All Links: `allRecursiveChildrenIDs` with an address, in the sidebar's order with nested
+    /// folders and splits flattened, through `copyItemURLs` with its toast.
+    func copyAllLinks(in folderID: UUID, asMarkdown: Bool = false) {
+        copyURLs(of: state.tree.tabs(under: folderID).map(\.id), asMarkdown: asMarkdown, toast: true)
     }
 
     /// As Arc's `copyArcInfo`, as seen there: its JSON object as plain text, keys sorted, with its toast. Ody's own:
@@ -84,7 +89,7 @@ extension WindowModel {
     }
 
     /// As Arc's writer: one URL with no title as its `writeURL` does, a URL and the same as text; a title or
-    /// several make plain text, line by line.
+    /// several make plain text, line by line, and several with titles a Markdown list.
     private func copy(_ items: [(title: String?, url: URL?)], toastOn pageID: UUID?, toast: Bool = true) {
         let items = items.compactMap { item in item.url.map { (title: item.title, result: $0.withTrackingRemoved) } }
         guard let first = items.first else { return }
@@ -93,9 +98,10 @@ extension WindowModel {
             NSPasteboard.general.writeObjects([first.result.url as NSURL])
             NSPasteboard.general.setString(first.result.url.absoluteString, forType: .string)
         } else {
+            let bullet = items.count == 1 ? "" : "- "
             let lines = items.map { item in
                 let url = item.result.url.absoluteString
-                return item.title.map { "[\($0)](\(url))" } ?? url
+                return item.title.map { "\(bullet)[\($0)](\(url))" } ?? url
             }
             NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
         }
