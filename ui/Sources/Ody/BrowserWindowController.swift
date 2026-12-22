@@ -812,8 +812,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         case #selector(capturePage(_:)), #selector(captureFullPage(_:)), #selector(capturePrettyScreenshot(_:)),
             #selector(savePageAs(_:)), #selector(printPage(_:)):
             model.frontPage != nil
-        // As seen in Arc: off in an incognito window.
-        case #selector(share(_:)): model.frontPage?.url != nil && model.sidebarContext != .incognito
+        case #selector(share(_:)): WindowModel.canShare(model.frontPage?.url)
         case #selector(viewSource(_:)): model.frontPage?.url != nil
         case #selector(cast(_:)): model.frontPage?.canCast ?? false
         case #selector(toggleDevTools(_:)), #selector(inspectElements(_:)), #selector(javaScriptConsole(_:)),
