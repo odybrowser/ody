@@ -34,8 +34,9 @@ final class SoftwareUpdate {
     }
 
     func setUp() {
-        showsUpdateSummary =
-            Self.launchFollowsUpdate(hasUpdater: !client.isDisabled()) || Self.launchFollowsAutomaticUpdate
+        // Read on every launch, whatever else is true, so the key never outlives the launch it was set for.
+        let followsAutomaticUpdate = Self.launchFollowsAutomaticUpdate
+        showsUpdateSummary = Self.launchFollowsUpdate(hasUpdater: !client.isDisabled()) || followsAutomaticUpdate
         guard !client.isDisabled() else { return }
         Task {
             for await action in client.delegate() {
@@ -52,6 +53,9 @@ final class SoftwareUpdate {
                     if isReadyToInstall, !willSimulateRestart {
                         availableUpdate = nil
                         isReadyToInstall = false
+                        // Ody's own: an install that failed before the quit is no restart under way.
+                        isRelaunching = false
+                        UserDefaults.standard.removeObject(forKey: Self.automaticUpdateWillRelaunchAppKey)
                     }
                 case .canCheckForUpdates(let canCheck):
                     canCheckForUpdates = canCheck
