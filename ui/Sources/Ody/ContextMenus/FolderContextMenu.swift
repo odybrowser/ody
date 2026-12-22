@@ -71,7 +71,9 @@ struct FolderContextMenu {
             ) { [model, folder] in
                 model.createNestedFolder(in: folder.id)
             },
-            MenuActionItem("Turn “\(folder.displayTitle)” into Space"),
+            MenuActionItem("Turn “\(folder.displayTitle)” into Space") { [model, folder] in
+                model.newSpaceFromFolder(folder.id)
+            },
             copyLinks,
             .alternate(copyMarkdown),
             .separator(),
