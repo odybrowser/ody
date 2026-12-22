@@ -303,6 +303,14 @@ window and kept across launches, under Arc's key `topBarURLEnabled`. A page's
 loading shows as Arc's pill, in the margin above the card; that place is Ody's
 own.
 
+Site Controls starts with Arc's row of page actions for the page it is on:
+Share, Copy URL, Capture a portion of this page and Capture the full page,
+which turns into Capture in Portrait Mode while ⌥ is held. As in Arc, Share
+opens the system's sharing services as a menu at the pointer and leaves Site
+Controls open, and is dimmed for a page that is not on the web or is on
+`localhost`; the other three close Site Controls first. Arc shows New Boost in
+place of Copy URL while its Boosts are on.
+
 Site Controls ends with the connection's state, Secure or Insecure, and a "…"
 menu. As in Arc, the state is a button either way: it closes Site Controls and
 shows the page's certificate in macOS's certificate panel, as a sheet on the

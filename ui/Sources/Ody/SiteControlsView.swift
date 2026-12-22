@@ -1,9 +1,9 @@
 import DevKit
 import SwiftUI
 
-/// Arc's Site Controls as open-arch E23 recorded it: the profile's extensions, the site's settings, each toggled
-/// between allowed and blocked in place, then whether the connection is secure and "…" for every setting of the site.
-/// Arc's page actions are left out until Ody has them.
+/// Arc's Site Controls as open-arch E23 recorded it: the page's actions, the profile's extensions, the site's
+/// settings, each toggled between allowed and blocked in place, then whether the connection is secure and "…" for
+/// every setting of the site.
 struct SiteControlsView: View {
     let model: WindowModel
     let page: (any Page)?
@@ -13,6 +13,10 @@ struct SiteControlsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            if let page {
+                PageActionsRow(model: model, page: page, dismiss: dismiss)
+                    .padding(.bottom, 10)
+            }
             ExtensionsSection(model: model, dismiss: dismiss)
                 .padding(.bottom, 15)
             SettingsSection(model: model, dismiss: dismiss)
@@ -96,6 +100,90 @@ private struct SiteControlsHitTestAnchor: NSViewRepresentable {
 
     func updateNSView(_ view: NSView, context: Context) {
         (browserWindow?.contentView as? KeyboardShortcutInterceptionView)?.siteControlsContent = view
+    }
+}
+
+/// Arc's row with its Boosts off: Share, Copy URL, Capture and Capture Full Page, which ⌥ turns into Capture in
+/// Portrait Mode. Share alone leaves the popover up, under its menu.
+private struct PageActionsRow: View {
+    let model: WindowModel
+    let page: any Page
+    let dismiss: () -> Void
+
+    var body: some View {
+        let shortcuts = model.keyBindings.state
+        HStack(spacing: 8) {
+            PageActionTile(title: "Share") {
+                if let url = page.url {
+                    NSMenu.sharing(url).popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+                }
+            } label: {
+                Image(systemName: "square.and.arrow.up")
+            }
+            .disabled(!WindowModel.canShare(page.url))
+            PageActionTile(title: "Copy URL", shortcut: shortcuts.shortcut(for: "copyCurrentURL")) {
+                dismiss()
+                model.copyURL(of: page)
+            } label: {
+                Image(systemName: "link")
+            }
+            .disabled(page.url == nil)
+            PageActionTile(
+                title: "Capture a portion of this page", shortcut: shortcuts.shortcut(for: "capturePage")
+            ) {
+                dismiss()
+                model.startRegionCapture(on: page)
+            } label: {
+                Image(systemName: "camera")
+            }
+            if ModifierFlagsObserver.shared.modifierFlags.contains(.option) {
+                PageActionTile(title: "Capture in Portrait Mode") {
+                    dismiss()
+                    model.portraitCapture.capture(page: page, in: model, quick: false)
+                } label: {
+                    Image(systemName: "camera.macro")
+                        .font(.system(size: 10))
+                        .frame(width: 17, height: 13)
+                        .overlay { RoundedRectangle(cornerRadius: 2.5).strokeBorder(lineWidth: 1.2) }
+                }
+            } else {
+                PageActionTile(
+                    title: "Capture the full page", shortcut: shortcuts.shortcut(for: "captureFullPage")
+                ) {
+                    dismiss()
+                    model.captureFullPage(of: page)
+                } label: {
+                    Image(systemName: "text.viewfinder")
+                }
+            }
+        }
+    }
+}
+
+/// Arc's raised tile, where an extension's is flat.
+private struct PageActionTile<Label: View>: View {
+    let title: String
+    var shortcut: ARCKeyboardShortcut?
+    let action: () -> Void
+    @ViewBuilder let label: Label
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8)
+        Button(action: action) {
+            label
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.primary.opacity(isEnabled ? 1 : 0.35))
+                .frame(width: 48, height: 32)
+                .background(scheme == .dark ? Color.black.opacity(0.3) : .white, in: shape)
+                .overlay { shape.strokeBorder(.primary.opacity(scheme == .dark ? 0.12 : 0.08), lineWidth: 0.5) }
+                .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.16), radius: 1.5, y: 1)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .odyToolTip(title, shortcut: shortcut)
     }
 }
 

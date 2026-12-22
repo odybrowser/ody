@@ -6,8 +6,7 @@ import DevKit
 /// profile's downloads and shows it in Finder. The name is one the downloads don't have yet, so a second capture
 /// before a Save replaces the first.
 extension WindowModel {
-    func captureFullPage() {
-        guard let page = frontPage else { return }
+    func captureFullPage(of page: any Page) {
         let pageID = page.id
         let title = page.title
         // Arc's toast for a capture that takes more than half a second.
