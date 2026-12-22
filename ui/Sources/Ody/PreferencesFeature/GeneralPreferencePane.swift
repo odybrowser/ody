@@ -4,6 +4,7 @@ import SwiftUI
 struct GeneralPreferencePane: View {
     let adBlocker: AdBlocker
     @Bindable var previews: PreviewPreferences
+    @Bindable var softwareUpdate: SoftwareUpdate
     @State private var showsPreviews = false
     let showProfiles: () -> Void
     @AppStorage(QuitWarning.key) private var warnsBeforeQuitting = QuitWarning.isOnByDefault
@@ -24,16 +25,26 @@ struct GeneralPreferencePane: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(.secondary)
                             .accessibilityLabel("About automatic updates")
+                            // Ody's own words, where Arc's button opens its help article.
                             .popover(isPresented: $showsUpdateInfo) {
-                                Text("Automatic updates are unavailable in this build of Ody.")
-                                    .padding()
+                                Text(
+                                    softwareUpdate.hasUpdater
+                                        ? "Ody restarts into a downloaded update while you are away from your Mac."
+                                        : "Automatic updates are unavailable in this build of Ody."
+                                )
+                                .padding()
                             }
                         }
                     } control: {
-                        Toggle("Automatically update my Ody", isOn: .constant(false))
-                            .labelsHidden()
-                            .controlSize(.mini)
-                            .disabled(true)
+                        // Ody's own: off and dimmed in a build that has no updater.
+                        Toggle(
+                            "Automatically update my Ody",
+                            isOn: softwareUpdate.hasUpdater
+                                ? $softwareUpdate.shouldAutomaticallyUpdate : .constant(false)
+                        )
+                        .labelsHidden()
+                        .controlSize(.mini)
+                        .disabled(!softwareUpdate.hasUpdater)
                     }
                     PreferenceRowDivider()
                     toggle("Warn before quitting", isOn: $warnsBeforeQuitting)

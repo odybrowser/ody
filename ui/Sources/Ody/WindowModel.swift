@@ -415,6 +415,11 @@ final class WindowModel {
     }
     var placeholder: NSImage? { selectedTabID.flatMap(placeholder(for:)) }
     var peek: (any Page)? { peekOwnerID.flatMap { peeks[$0] } }
+    var hasPagePreventingClosing: Bool {
+        [pages, peeks].contains {
+            $0.values.contains { !$0.tabTraits.isDisjoint(with: TabTrait.traitsPreventingClosing) }
+        }
+    }
     /// What the toolbar commands act on: the Peek while one is shown.
     var frontPage: (any Page)? { peek ?? page }
 

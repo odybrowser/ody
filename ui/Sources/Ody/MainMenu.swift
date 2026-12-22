@@ -420,6 +420,8 @@ final class MainMenu {
         // Arc's is in its own developer menu, under Sidebar Banner Simulation.
         developer.addItem(.separator())
         developer.addItem(item("Simulate Software Update", #selector(ApplicationDelegate.simulateSoftwareUpdate(_:))))
+        // Ody's own, as the user back from two minutes away: Arc's menu simulates only the banners.
+        developer.addItem(item("Simulate Time Away", #selector(ApplicationDelegate.simulateTimeAway(_:))))
         view.addItem(.separator())
         view.addItem(
             item(

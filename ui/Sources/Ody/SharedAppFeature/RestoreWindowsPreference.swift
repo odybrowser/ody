@@ -17,10 +17,11 @@ enum RestoreWindowsPreference {
         defaults.set(true, forKey: systemKey)
     }
 
-    /// As Arc's engine flag, set at launch: never with `ApplePersistenceIgnoreState`. Arc's update relaunch also
-    /// turns it on; Ody has no such relaunch.
+    /// As Arc's engine flag, set at launch: never with `ApplePersistenceIgnoreState`, and always on the relaunch
+    /// after an automatic update.
     static var restoresLastSession: Bool {
         let defaults = UserDefaults.standard
-        return !defaults.bool(forKey: "ApplePersistenceIgnoreState") && defaults.bool(forKey: key)
+        return !defaults.bool(forKey: "ApplePersistenceIgnoreState")
+            && (defaults.bool(forKey: key) || SoftwareUpdate.launchFollowsAutomaticUpdate)
     }
 }
