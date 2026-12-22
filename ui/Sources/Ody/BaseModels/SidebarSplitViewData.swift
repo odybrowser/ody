@@ -270,16 +270,15 @@ extension SidebarState {
         return copies.map(\.id)
     }
 
-    /// As seen in Arc: Move to ▸ puts the item at the top of the Space's list. A pinned one stays pinned, as seen
-    /// for a move to another profile's Space; the top of the pinned list is Ody's own.
-    mutating func move(_ id: UUID, toSpace spaceID: UUID) {
+    /// Move to ▸, the items in their order. As Arc's `moveItems` reads: pinned ones, folders among them, stay
+    /// pinned at the end of the Space's pinned list, and the others go to the top of Today.
+    mutating func move(_ ids: [UUID], toSpace spaceID: UUID) {
         guard let space = space(spaceID) else { return }
-        if tree.folder(id) != nil {
-            if let pinnedRootID = space.pinnedRootID { tree.move(id, into: pinnedRootID, at: 0) }
-            return
+        let pinned = ids.filter { id in
+            tree.folder(id) != nil || (splitView(id) != nil ? tree[id]?.childIDs.first : id).map(isPinned) == true
         }
-        guard let tabID = splitView(id) != nil ? tree[id]?.childIDs.first : id else { return }
-        tree.move(id, into: space.rootID(pinned: isPinned(tabID)) ?? space.unpinnedRootID, at: 0)
+        for id in pinned { tree.move(id, into: space.pinnedRootID ?? space.unpinnedRootID) }
+        for id in ids.reversed() where !pinned.contains(id) { tree.move(id, into: space.unpinnedRootID, at: 0) }
     }
 
     /// As seen in Arc: Reset Name and Icon clears both, and the cell shows the tabs again.
