@@ -496,8 +496,21 @@ replace, in `/Applications` on an account that is no administrator's, the banner
 shows once the update is downloaded and Restart and Update asks for an
 administrator's password first, Ody's own flow; the install after the password
 is unchecked. Checked with two test-signed builds and a local feed, on the stub
-and on the live engine; no feed is published yet.
-The Automatic Updates box changes nothing yet. [Updater](https://github.com/odybrowser/ody/pull/268)
+and on the live engine; no feed is published yet. [Updater](https://github.com/odybrowser/ody/pull/268)
+
+Automatic Updates in the banner's card and Automatically update my Ody in
+Settings ▸ General are one setting under Arc's key, off until turned on. With
+it on, Ody restarts into a staged update when you come back from more than two
+minutes away (sleep, display sleep, lock or screensaver), as Arc does. It holds
+back while a tab plays sound, records, is shared or is on a call, an Incognito
+window has pages, a sheet or dialog is open, the network is down or, Ody's own,
+a download runs. That launch brings the last session and Little Ody windows
+back whatever "restore windows" says. A page that asks to stay still asks;
+answered Cancel, the restart waits for the next time away. View ▸ Developer ▸
+Simulate Time Away runs the check at once. Checked on the stub, with a
+simulated update and a real one from a local feed, and on the live engine with
+a simulated one; the sleep, lock and screensaver notifications were not
+exercised. [Automatic updates](https://github.com/odybrowser/ody/pull/312)
 
 Check for Updates… in the Ody menu checks at once and answers in Arc's windows:
 up to date, or the newer version with Download, its progress and Install and
