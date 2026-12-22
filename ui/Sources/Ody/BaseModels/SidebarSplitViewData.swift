@@ -304,6 +304,16 @@ extension SidebarState {
         }
     }
 
+    /// A split that a move left with one tab, a split again where that tab is, around those of its tabs that are
+    /// still beside it.
+    mutating func remakeSplitView(_ closed: ClosedSplitView) {
+        guard tree[closed.id] == nil, tree[closed.parentID] != nil else { return }
+        let rest = closed.tabIDs.filter { tree[$0]?.parentID == closed.parentID }
+        let index = rest.first.flatMap { tree.location(of: $0)?.index } ?? closed.index
+        tree.insert(SidebarItem(id: closed.id, kind: .splitView(closed.data)), into: closed.parentID, at: index)
+        for tabID in rest { tree.move(tabID, into: closed.id) }
+    }
+
     /// As seen in Arc: a split left with one tab is that tab again, where the split was. One left with none goes,
     /// Arc's zombie split.
     mutating func dissolveSplitViews() {

@@ -1583,11 +1583,18 @@ final class WindowModel {
             let places = itemIDs.compactMap { id in
                 state.tree.location(of: id).map { (id: id, parentID: $0.parentID, index: $0.index) }
             }
+            let splits = Set(places.map(\.parentID)).compactMap { id -> ClosedSplitView? in
+                guard let data = state.splitView(id), let place = state.tree.location(of: id) else { return nil }
+                return ClosedSplitView(
+                    id: id, data: data, parentID: place.parentID, index: place.index,
+                    tabIDs: state.tree[id]?.childIDs ?? [], focusedTabID: nil)
+            }
             store.edit { $0.move(itemIDs, toSpace: spaceID) }
             // As Arc's `completeMoveItems` reads. Ody's own: not from a Blank or Little window, whose items leave it.
             if !standalone {
                 undoManager?.registerUndos(
-                    [.moveItems(places)], places.count == 1 ? UndoStrings.moveItem : UndoStrings.moveItems)
+                    [.moveItems(places, splits: splits)],
+                    places.count == 1 ? UndoStrings.moveItem : UndoStrings.moveItems)
             }
             if let focused {
                 selectedTabIDs[sourceSpaceID] = nil
@@ -2935,8 +2942,12 @@ final class WindowModel {
             turnSpaceIntoFolder(spaceID, in: destinationID)
         // As Arc's move undo reads: the items back where they were, and a redo moves them again. Ody's own, as
         // Arc's wasn't seen: the window follows the tab it shows, and pages that change profile load again.
-        case .moveItems(let places):
-            let places = places.filter { state.tree[$0.id] != nil && state.tree[$0.parentID] != nil }
+        case .moveItems(let places, let splits):
+            // A split the move left with one tab is gone, so a pane's place is read through where the split was.
+            func home(_ parentID: UUID) -> UUID {
+                state.tree[parentID] == nil ? splits.first { $0.id == parentID }?.parentID ?? parentID : parentID
+            }
+            let places = places.filter { state.tree[$0.id] != nil && state.tree[home($0.parentID)] != nil }
             let back = places.compactMap { place in
                 state.tree.location(of: place.id).map { (id: place.id, parentID: $0.parentID, index: $0.index) }
             }
@@ -2944,11 +2955,13 @@ final class WindowModel {
                 state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id)
             }
             let crossing = places.filter {
-                state.space(containingItem: $0.id)?.profileID != state.space(containingItem: $0.parentID)?.profileID
+                state.space(containingItem: $0.id)?.profileID
+                    != state.space(containingItem: home($0.parentID))?.profileID
             }.flatMap { tabIDs($0.id) }
             let shown = selectedTabID.flatMap { id in places.contains { tabIDs($0.id).contains(id) } ? id : nil }
             for window in store.windows { window.dropPages(of: crossing) }
             store.edit { state in
+                for split in splits { state.remakeSplitView(split) }
                 for place in places.sorted(by: { $0.index < $1.index }) {
                     state.tree.move(place.id, into: place.parentID, at: place.index)
                 }
@@ -2959,7 +2972,8 @@ final class WindowModel {
                 select(shown)
             }
             undoManager?.registerUndos(
-                [.moveItems(back)], back.count == 1 ? UndoStrings.moveItem : UndoStrings.moveItems)
+                [.moveItems(back, splits: splits)],
+                back.count == 1 ? UndoStrings.moveItem : UndoStrings.moveItems)
         // As Arc: the window shows the Space only if it was showing it at the delete, no tab is selected and
         // nothing loads.
         case .undoDeleteSpace(let closed):
