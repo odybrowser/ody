@@ -29,8 +29,8 @@ struct SidebarBannerView: View {
         switch softwareUpdate.sidebarBanner {
         case .updateAvailableV2(let state):
             UpdateAvailableBanner(
-                state: state, primaryAction: softwareUpdate.performUpdate,
-                toggleAutoUpdateAction: { softwareUpdate.autoUpdatesEnabled.toggle() })
+                state: state, primaryAction: { softwareUpdate.performUpdate(.manual) },
+                toggleAutoUpdateAction: { softwareUpdate.shouldAutomaticallyUpdate.toggle() })
         case .updateSummary(let state):
             // Ody's own: the click that opens the notes dismisses the banner too, where Arc's stays.
             UpdateSummaryBanner(

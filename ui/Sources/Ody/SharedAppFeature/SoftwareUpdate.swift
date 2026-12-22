@@ -15,10 +15,16 @@ final class SoftwareUpdate {
     /// Arc's `updateSummaryBannerEligibilityState`, held for this launch only: a launch the banner was left
     /// untouched in is its last. Ody's own, as Arc's rule isn't traced.
     private(set) var showsUpdateSummary = false
-    /// Ody's own key, as Arc's isn't traced. Nothing reads it until the unattended update is built.
-    var autoUpdatesEnabled = UserDefaults.standard.bool(forKey: "autoUpdatesEnabled") {
-        didSet { UserDefaults.standard.set(autoUpdatesEnabled, forKey: "autoUpdatesEnabled") }
+    /// Arc's key, which the banner's box and General's switch both hold: the app restarts into a staged update by
+    /// itself while the user is away. Off until turned on, as Arc's help article has it; what Arc registers is
+    /// unknown.
+    var shouldAutomaticallyUpdate = UserDefaults.standard.bool(forKey: "shouldAutomaticallyUpdateArc") {
+        didSet { UserDefaults.standard.set(shouldAutomaticallyUpdate, forKey: "shouldAutomaticallyUpdateArc") }
     }
+    /// Arc's `updateTerminationCanceled`: a restart into the update that was turned away is tried again after the
+    /// next time away, whatever the preference says.
+    private(set) var updateTerminationCanceled = false
+    @ObservationIgnored private var isRelaunching = false
     @ObservationIgnored private let client: SoftwareUpdaterClient
     @ObservationIgnored private let relaunch: () -> Void
 
@@ -28,7 +34,8 @@ final class SoftwareUpdate {
     }
 
     func setUp() {
-        showsUpdateSummary = Self.launchFollowsUpdate(hasUpdater: !client.isDisabled())
+        showsUpdateSummary =
+            Self.launchFollowsUpdate(hasUpdater: !client.isDisabled()) || Self.launchFollowsAutomaticUpdate
         guard !client.isDisabled() else { return }
         Task {
             for await action in client.delegate() {
@@ -54,11 +61,17 @@ final class SoftwareUpdate {
         client.setupScheduledUpdateCheck()
     }
 
-    func performUpdate() {
+    /// Arc's `performUpdate(.automatic / .manual)`.
+    enum UpdateKind { case manual, automatic }
+
+    func performUpdate(_ kind: UpdateKind) {
         guard isReadyToInstall else {
             availableUpdate = nil
             return client.downloadUpdate()
         }
+        if kind == .automatic { UserDefaults.standard.set(true, forKey: Self.automaticUpdateWillRelaunchAppKey) }
+        isRelaunching = true
+        updateTerminationCanceled = false
         guard willSimulateRestart else {
             Task { _ = await client.installAndQuit() }
             return
@@ -67,6 +80,22 @@ final class SoftwareUpdate {
         relaunch()
     }
 
+    /// Arc's `updateRelaunchCancelled`. Ody's own: the launch after a later quit is no update's relaunch.
+    func updateRelaunchCancelled() {
+        guard isRelaunching else { return }
+        isRelaunching = false
+        updateTerminationCanceled = true
+        UserDefaults.standard.removeObject(forKey: Self.automaticUpdateWillRelaunchAppKey)
+    }
+
+    /// Arc's first checks before an unattended restart: an update is staged, and the preference is on or an earlier
+    /// restart was turned away.
+    var canRestartUnattended: Bool {
+        isReadyToInstall && !isRelaunching && (shouldAutomaticallyUpdate || updateTerminationCanceled)
+    }
+
+    var hasUpdater: Bool { !client.isDisabled() }
+
     func dismissUpdateSummary() { showsUpdateSummary = false }
 
     /// Ody's own stand-in for Arc's release notes page.
@@ -74,6 +103,17 @@ final class SoftwareUpdate {
 
     private static let lastLaunchedBuildKey = "lastLaunchedBundleVersion"
     private static let simulatedUpdateKey = "simulatedUpdateCompleted"
+    nonisolated private static let automaticUpdateWillRelaunchAppKey = "automaticUpdateWillRelaunchApp"
+
+    /// Arc's key, set before an unattended restart: the launch that follows brings the last session and the Little
+    /// windows back, and clears it.
+    nonisolated static let launchFollowsAutomaticUpdate = takeAutomaticUpdateRelaunch()
+
+    nonisolated private static func takeAutomaticUpdateRelaunch() -> Bool {
+        let follows = UserDefaults.standard.bool(forKey: automaticUpdateWillRelaunchAppKey)
+        UserDefaults.standard.removeObject(forKey: automaticUpdateWillRelaunchAppKey)
+        return follows
+    }
 
     /// Ody's own rule, as Arc's isn't traced: this build's number is above the one the last launch recorded. A build
     /// from before the record leaves none, and neither does a fresh install; Sparkle's last check time, which only
@@ -126,6 +166,6 @@ final class SoftwareUpdate {
             .init(
                 title: "New \(name) Version Available",
                 primaryButtonTitle: isReadyToInstall ? "Restart and Update" : "Download Update",
-                autoUpdateEnabled: autoUpdatesEnabled, autoUpdateFeatureEnabled: true))
+                autoUpdateEnabled: shouldAutomaticallyUpdate, autoUpdateFeatureEnabled: true))
     }
 }

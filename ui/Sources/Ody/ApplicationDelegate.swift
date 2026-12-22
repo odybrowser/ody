@@ -1,5 +1,6 @@
 import AppKit
 import DevKit
+import Network
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {
@@ -12,11 +13,14 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private weak var importWindow: NSWindow?
     private lazy var restoreData = RestoreDataController(store: store) { Self.relaunch() }
     private lazy var settings = SettingsWindowController(
-        engine: engine, store: store, openSettings: { [weak self] in self?.openSettings($0, in: $1) },
+        engine: engine, store: store, softwareUpdate: softwareUpdate,
+        openSettings: { [weak self] in self?.openSettings($0, in: $1) },
         openHelp: { [weak self] in self?.openHelp($0) }, createProfile: { [weak self] in self?.createProfile() },
         frontProfile: { [weak self] in self?.frontWindows.first?.space?.profileID })
     private var globalHotkey: GlobalHotkeyManager?
     private let softwareUpdate = SoftwareUpdate(client: .live()) { ApplicationDelegate.relaunch() }
+    private var macLifecycle: MacLifecycle?
+    private var autoUpdateCheck: Task<Void, Never>?
     private let spaceNamesWithMissingProfiles: [String]
     private var askingToQuit = false
     private var isLaunching = true
@@ -66,8 +70,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         completionHandler: @escaping (NSWindow?, (any Error)?) -> Void
     ) {
         guard let current, let id = UUID(uuidString: identifier.rawValue) else { return completionHandler(nil, nil) }
-        // As Arc's: a Little window comes back only on the relaunch after an automatic update, which Ody hasn't.
-        guard !state.decodeBool(forKey: BrowserWindowController.isLittleArcKey) else {
+        // As Arc's: a Little window comes back only on the relaunch after an automatic update.
+        guard
+            !state.decodeBool(forKey: BrowserWindowController.isLittleArcKey)
+                || SoftwareUpdate.launchFollowsAutomaticUpdate
+        else {
             NSLog("Ody: Little Ody window %@ will not be restored.", id.uuidString)
             return completionHandler(nil, nil)
         }
@@ -113,6 +120,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         defaults.set(true, forKey: Self.restoresWindowsThroughAppKitKey)
         engine.finishedRestoringWindows()
         softwareUpdate.setUp()
+        macLifecycle = MacLifecycle { [weak self] in self?.inactiveLengthSatisfiedForAutoUpdate() }
         let offerImport = pendingLinks.isEmpty && !store.hasSavedSidebar && ArcImport.isAvailable
         openExternalLinks(pendingLinks)
         pendingLinks.removeAll()
@@ -203,8 +211,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         softwareUpdate.applicationWasAskedToQuit()
         Task {
-            guard await confirmsCancellingDownloads() else { return sender.reply(toApplicationShouldTerminate: false) }
-            guard await engine.askToLeave(windowIDs: windows.map(\.model.id)) else {
+            guard await confirmsCancellingDownloads(), await engine.askToLeave(windowIDs: windows.map(\.model.id))
+            else {
+                softwareUpdate.updateRelaunchCancelled()
                 return sender.reply(toApplicationShouldTerminate: false)
             }
             store.quitting = true
@@ -232,6 +241,56 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             return alert.runModal() == .alertFirstButtonReturn
         }
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+    }
+
+    /// Arc's `auto-update-required-idle-duration-in-seconds`, a remote value, as an install held it in December 2026.
+    private static let autoUpdateRequiredIdleDuration: TimeInterval = 2
+
+    /// As Arc's `AppState+AutoUpdate`: the app restarts into the staged update unless something would be
+    /// interrupted, and otherwise says nothing and waits for the next time away. The reasons carry the names of
+    /// Arc's `auto_update_flow_aborted`. Arc also holds back for a page with a form being filled in, which it has
+    /// turned off remotely and Ody leaves out. Running downloads are Ody's own reason: what Arc's quit asks during
+    /// this restart is unknown, and Ody's would ask about them with nobody there. A page that asks to stay still
+    /// does; answered Stay, the restart is turned away and tried again after the next time away, as Arc's.
+    private func inactiveLengthSatisfiedForAutoUpdate(ignoringUserIdle: Bool = false) {
+        guard softwareUpdate.canRestartUnattended, autoUpdateCheck == nil else { return }
+        autoUpdateCheck = Task {
+            defer { autoUpdateCheck = nil }
+            let models = windows.map(\.model)
+            let idle = CGEventSource.secondsSinceLastEventType(
+                .combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+            let reasons = [
+                ("active_tabs_blocked_update", models.contains(where: \.hasPagePreventingClosing)),
+                (
+                    "incognito_windows_with_web_contents_exist",
+                    models.contains { $0.sidebarContext == .incognito && !$0.pages.isEmpty }
+                ),
+                (
+                    "window_dialog_sheet_visible",
+                    NSApplication.shared.modalWindow != nil
+                        || NSApplication.shared.windows.contains { $0.attachedSheet != nil }
+                        || models.contains { $0.dialog != nil }
+                ),
+                ("downloads_in_progress", !downloads.running.isEmpty),
+                ("app_active", !ignoringUserIdle && idle < Self.autoUpdateRequiredIdleDuration),
+                ("internet_unreachable", !(await Self.isInternetReachable())),
+            ].filter(\.1).map(\.0)
+            guard reasons.isEmpty, softwareUpdate.canRestartUnattended else {
+                return NSLog("Ody: automatic update put off: %@", reasons.joined(separator: ", "))
+            }
+            // Arc retries a restart that was turned away through its own `retryUpdateTermination`, not read further.
+            // From the run loop, as any quit that may wait on a page: never inside this task.
+            RunLoop.main.perform { [softwareUpdate] in
+                MainActor.assumeIsolated { softwareUpdate.performUpdate(.automatic) }
+            }
+        }
+    }
+
+    private static func isInternetReachable() async -> Bool {
+        let monitor = NWPathMonitor()
+        defer { monitor.cancel() }
+        for await path in monitor { return path.status == .satisfied }
+        return false
     }
 
     @objc func newWindow(_ sender: Any?) { openWindow() }
@@ -385,11 +444,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         alert.addButton(withTitle: "Restart")
         alert.addButton(withTitle: "Cancel")
         guard let window = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow else {
-            if alert.runModal() == .alertFirstButtonReturn { softwareUpdate.performUpdate() }
+            if alert.runModal() == .alertFirstButtonReturn { softwareUpdate.performUpdate(.manual) }
             return
         }
         alert.beginSheetModal(for: window) { [softwareUpdate] response in
-            if response == .alertFirstButtonReturn { MainActor.assumeIsolated { softwareUpdate.performUpdate() } }
+            if response == .alertFirstButtonReturn {
+                MainActor.assumeIsolated { softwareUpdate.performUpdate(.manual) }
+            }
         }
     }
     func showSettingsPane(_ pane: SettingsPane, showAirTrafficControl: Bool = false) {
@@ -506,6 +567,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
 
     @objc func restoreData(_ sender: Any?) { restoreData.show() }
     @objc func simulateSoftwareUpdate(_ sender: Any?) { softwareUpdate.simulateUpdateAvailable() }
+    @objc func simulateTimeAway(_ sender: Any?) { inactiveLengthSatisfiedForAutoUpdate(ignoringUserIdle: true) }
 
     /// As Arc's help links in Settings: a new tab in the frontmost global window's Space, which comes forward while
     /// Settings stays open; as seen in Arc, a window with a sidebar of its own is passed over. A new window when none
