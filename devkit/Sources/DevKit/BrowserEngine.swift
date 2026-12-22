@@ -1487,6 +1487,12 @@ public enum TabTrait: Int, Sendable {
     case desktopCapturing
     case vrPresentingInHeadset
     case webRtcConnected
+
+    /// ADK's `traitsPreventingClosing`: a page with one of these is not closed behind the user's back.
+    public static let traitsPreventingClosing: Set<TabTrait> = [
+        .mediaRecording, .tabCapturing, .audioPlaying, .audioMuting, .pipPlaying, .desktopCapturing,
+        .vrPresentingInHeadset, .webRtcConnected,
+    ]
 }
 
 public enum SecurityLevel: Sendable, Equatable {
