@@ -1580,7 +1580,15 @@ final class WindowModel {
             } else if standalone {
                 for tabID in tabIDs { destination.takePage(of: tabID, from: self) }
             }
+            let places = itemIDs.compactMap { id in
+                state.tree.location(of: id).map { (id: id, parentID: $0.parentID, index: $0.index) }
+            }
             store.edit { $0.move(itemIDs, toSpace: spaceID) }
+            // As Arc's `completeMoveItems` reads. Ody's own: not from a Blank or Little window, whose items leave it.
+            if !standalone {
+                undoManager?.registerUndos(
+                    [.moveItems(places)], places.count == 1 ? UndoStrings.moveItem : UndoStrings.moveItems)
+            }
             if let focused {
                 selectedTabIDs[sourceSpaceID] = nil
                 destination.selectSpace(spaceID)
@@ -2864,6 +2872,33 @@ final class WindowModel {
             undoManager?.registerUndos([.deleteFolder(closed.id)], UndoStrings.deleteFolder)
         case .deleteFolder(let folderID):
             deleteFolder(folderID)
+        // As Arc's move undo reads: the items back where they were, and a redo moves them again. Ody's own, as
+        // Arc's wasn't seen: the window follows the tab it shows, and pages that change profile load again.
+        case .moveItems(let places):
+            let places = places.filter { state.tree[$0.id] != nil && state.tree[$0.parentID] != nil }
+            let back = places.compactMap { place in
+                state.tree.location(of: place.id).map { (id: place.id, parentID: $0.parentID, index: $0.index) }
+            }
+            func tabIDs(_ id: UUID) -> [UUID] {
+                state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id)
+            }
+            let crossing = places.filter {
+                state.space(containingItem: $0.id)?.profileID != state.space(containingItem: $0.parentID)?.profileID
+            }.flatMap { tabIDs($0.id) }
+            let shown = selectedTabID.flatMap { id in places.contains { tabIDs($0.id).contains(id) } ? id : nil }
+            for window in store.windows { window.dropPages(of: crossing) }
+            store.edit { state in
+                for place in places.sorted(by: { $0.index < $1.index }) {
+                    state.tree.move(place.id, into: place.parentID, at: place.index)
+                }
+            }
+            if let shown, let space = state.space(containing: shown) {
+                selectedTabIDs[selectedSpaceID] = nil
+                selectSpace(space.id)
+                select(shown)
+            }
+            undoManager?.registerUndos(
+                [.moveItems(back)], back.count == 1 ? UndoStrings.moveItem : UndoStrings.moveItems)
         // As Arc: the window shows the Space only if it was showing it at the delete, no tab is selected and
         // nothing loads.
         case .undoDeleteSpace(let closed):
