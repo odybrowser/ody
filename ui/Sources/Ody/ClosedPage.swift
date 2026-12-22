@@ -45,6 +45,16 @@ struct ClosedFolder {
     var id: UUID { root.id }
 }
 
+/// A Space turned into a folder, kept for Undo as Arc's `undoTurnSpaceIntoFolder(undoInfo:)` holds it: the Space
+/// to make again where it was, and the folders that took its pinned items and its Today tabs.
+struct SpaceTurnedIntoFolder {
+    let space: SidebarSpace
+    let index: Int
+    let destinationID: UUID
+    let folderID: UUID
+    let todayFolderID: UUID?
+}
+
 /// A deleted Space kept for Undo, as Arc's `undoDeleteSpace` holds it: its containers and everything under them
 /// in sidebar order, where it was among the Spaces, and whether the deleting window was showing it.
 struct ClosedSpace {

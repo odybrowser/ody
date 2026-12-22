@@ -600,6 +600,47 @@ struct SidebarState {
         tree.removeRoot(space.unpinnedRootID)
     }
 
+    /// As Arc's `turnSpaceIntoFolder` reads: a folder with the Space's name at the top of the destination's pinned
+    /// list takes the Space's pinned items, a "Today" folder last in it takes its Today tabs if it has any, and the
+    /// Space goes, with nothing archived.
+    mutating func turnSpaceIntoFolder(_ id: UUID, in destinationID: UUID) -> SpaceTurnedIntoFolder? {
+        guard id != destinationID, let index = spaces.firstIndex(where: { $0.id == id }),
+            let pinnedRootID = spaces[index].pinnedRootID, let destinationRootID = space(destinationID)?.pinnedRootID
+        else { return nil }
+        let space = spaces[index]
+        let folder = SidebarFolder(id: UUID(), title: space.name)
+        tree.insert(SidebarItem(id: folder.id, kind: .folder(folder)), into: destinationRootID, at: 0)
+        for itemID in tree[pinnedRootID]?.childIDs ?? [] { tree.move(itemID, into: folder.id) }
+        let todayIDs = tree[space.unpinnedRootID]?.childIDs ?? []
+        let today = todayIDs.isEmpty ? nil : SidebarFolder(id: UUID(), title: "Today")
+        if let today {
+            tree.append(SidebarItem(id: today.id, kind: .folder(today)), to: folder.id)
+            for itemID in todayIDs { tree.move(itemID, into: today.id) }
+        }
+        spaces.remove(at: index)
+        tree.removeRoot(pinnedRootID)
+        tree.removeRoot(space.unpinnedRootID)
+        return SpaceTurnedIntoFolder(
+            space: space, index: index, destinationID: destinationID, folderID: folder.id, todayFolderID: today?.id)
+    }
+
+    /// As Arc's `undoTurnSpaceIntoFolder(undoInfo:)` reads: the Space made again with its ID where it was, and what
+    /// the two folders hold now back in its lists.
+    mutating func undoTurnSpaceIntoFolder(_ turned: SpaceTurnedIntoFolder) {
+        guard tree.folder(turned.folderID) != nil, space(turned.space.id) == nil,
+            profile(turned.space.profileID) != nil, let pinnedRootID = turned.space.pinnedRootID
+        else { return }
+        spaces.insert(turned.space, at: min(turned.index, spaces.count))
+        tree.addRoot(.pinned, id: pinnedRootID)
+        tree.addRoot(.unpinned, id: turned.space.unpinnedRootID)
+        if let todayID = turned.todayFolderID, tree.folder(todayID) != nil {
+            for itemID in tree[todayID]?.childIDs ?? [] { tree.move(itemID, into: turned.space.unpinnedRootID) }
+            tree.remove(todayID)
+        }
+        for itemID in tree[turned.folderID]?.childIDs ?? [] { tree.move(itemID, into: pinnedRootID) }
+        tree.remove(turned.folderID)
+    }
+
     func closedSpace(_ id: UUID, wasFocused: Bool) -> ClosedSpace? {
         guard spaces.count > 1, let index = spaces.firstIndex(where: { $0.id == id }) else { return nil }
         let space = spaces[index]

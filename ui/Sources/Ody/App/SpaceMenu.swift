@@ -34,8 +34,17 @@ struct SpaceMenu {
             MenuActionItem("Share Space…"),
         ]
         if global {
-            menu.addItem(
-                MenuActionItem("Export “\(space.name)” into Folder", submenu: NSMenu(), enabled: false))
+            // As Arc's builder reads: only with another Space to take the folder.
+            let destinations = NSMenu()
+            for other in model.state.spaces where other.id != space.id {
+                destinations.addItem(
+                    MenuActionItem(other.name) { [model, space] in
+                        model.turnSpaceIntoFolder(space.id, in: other.id)
+                    })
+            }
+            if destinations.numberOfItems > 0 {
+                menu.addItem(MenuActionItem("Export “\(space.name)” into Folder", submenu: destinations))
+            }
         } else {
             menu.addItem(.separator())
             menu.addItem(MenuActionItem("Show Space Header"))
