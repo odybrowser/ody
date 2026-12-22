@@ -44,7 +44,7 @@ final class PictureInPicture {
     private var activeMediaControls: [MediaControl] = []
     @ObservationIgnored private var shownPageID: UUID?
     @ObservationIgnored private var player: ObservablePlayer?
-    @ObservationIgnored private var changedPages: [UUID: any Page] = [:]
+    @ObservationIgnored private var changedPages: [any Page] = []
     @ObservationIgnored private var unpresentedPageIDs: Set<UUID> = []
     @ObservationIgnored private lazy var window = PictureInPictureWindow(
         onBackToTab: { [weak self] in self?.backToTab() }, onMinimize: { [weak self] in self?.minimize() },
@@ -69,7 +69,7 @@ final class PictureInPicture {
     }
 
     private func visibilityChanged(of window: WindowModel) {
-        window.page.map(presentationChanged)
+        window.presentedPages.forEach(presentationChanged)
     }
 
     /// Ody's own by the author's choice: a window that is minimized, or whose app is hidden, presents nothing, so its
@@ -81,14 +81,17 @@ final class PictureInPicture {
 
     /// A window presents `page` or stopped presenting it. Answered once the change has settled: a page moving between
     /// windows is presented by neither for a moment.
+    /// As seen in Arc when a split's videos leave together: the first named, the focused pane's, gets
+    /// picture-in-picture, and one after it only a mini player.
     func presentationChanged(of page: any Page) {
         let isScheduled = !changedPages.isEmpty
-        changedPages[page.id] = page
+        if !changedPages.contains(where: { $0.id == page.id }) { changedPages.append(page) }
         guard !isScheduled else { return }
         Task {
-            let pages = changedPages.values
-            changedPages = [:]
-            pages.forEach(update)
+            let pages = changedPages
+            changedPages = []
+            var requested = false
+            for page in pages { requested = update(page, requesting: !requested) || requested }
         }
     }
 
@@ -138,41 +141,50 @@ final class PictureInPicture {
     }
 
     /// As Arc's visibility update: its `pictureInPictureEffect`, the rule's answer against what the page has, then
-    /// its `mediaControlsEffect`.
-    private func update(_ page: any Page) {
-        guard let holder = store.windows.first(where: { $0.page(id: page.id) != nil }) else { return }
-        let isPresented = store.windows.contains { $0.page?.id == page.id && isOnScreen($0) }
+    /// its `mediaControlsEffect`. True when the engine took a request for picture-in-picture, made only when
+    /// `requesting`.
+    private func update(_ page: any Page, requesting: Bool) -> Bool {
+        guard let holder = store.windows.first(where: { $0.page(id: page.id) != nil }) else { return false }
+        let isPresented = store.windows.contains { window in
+            isOnScreen(window) && window.presentedPages.contains { $0.id == page.id }
+        }
         // As Arc's updates, which name a page only as it stops or starts being shown: one left out of sight, as by
         // Minimize under a minimized window, isn't asked again while Ody hides around it.
-        guard isPresented == unpresentedPageIDs.contains(page.id) else { return }
+        guard isPresented == unpresentedPageIDs.contains(page.id) else { return false }
         if isPresented { unpresentedPageIDs.remove(page.id) } else { unpresentedPageIDs.insert(page.id) }
+        var requested = false
         if canAutoManage(page, in: holder) {
             let isActive = sessions[page.id]?.state.isActive ?? false
             let shows = shouldShow(page, isPresented: isPresented, isActive: isActive)
             if shows, !isActive {
-                requestPictureInPicture(for: page)
+                if requesting { requested = requestPictureInPicture(for: page) }
             } else if !shows, isActive {
                 exit(page, pausing: false, to: .pendingHidden)
-            } else if !isPresented, !isActive, !page.isMuted,
+            } else if requesting, !isPresented, !isActive, !page.isMuted,
                 let url = page.url, configuration.activatesWhenInaudible(url),
                 page.mediaSession.requestPictureInPictureForMutedVideo()
             {
                 sessions[page.id, default: Session(state: .pendingActive)].state = .pendingActive
+                requested = true
             }
         }
         let index = activeMediaControls.firstIndex { $0.page.id == page.id }
         if let type = mediaControlsType(for: page, isPresented: isPresented) {
-            guard index == nil else { return }
-            activeMediaControls.append(MediaControl(page: page, type: type))
-            activeMediaControls.removeFirst(max(0, activeMediaControls.count - Self.maxActiveMediaControls))
+            if index == nil {
+                activeMediaControls.append(MediaControl(page: page, type: type))
+                activeMediaControls.removeFirst(max(0, activeMediaControls.count - Self.maxActiveMediaControls))
+            }
         } else if let index {
             activeMediaControls.remove(at: index)
         }
+        return requested
     }
 
-    private func requestPictureInPicture(for page: any Page) {
+    @discardableResult
+    private func requestPictureInPicture(for page: any Page) -> Bool {
         let requested = page.mediaSession.requestPictureInPicture()
         sessions[page.id, default: Session(state: .pendingActive)].state = requested ? .pendingActive : .requestFailed
+        return requested
     }
 
     /// Arc's decision in `mediaControlsEffect`, in its order: a page that records is asked first, whatever it plays.

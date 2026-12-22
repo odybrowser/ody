@@ -170,7 +170,7 @@ final class WindowModel {
     @ObservationIgnored let downloads: DownloadsStore
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
-    @ObservationIgnored private var presentedPage: (any Page)?
+    @ObservationIgnored private var shownPages: [any Page] = []
     @ObservationIgnored private let engine: any BrowserApplication
     @ObservationIgnored private var calendarSignIns: [UUID: (schedule: GoogleCalendarSchedule, previous: UUID?)] = [:]
     @ObservationIgnored private let store: SidebarStore
@@ -408,6 +408,11 @@ final class WindowModel {
     /// pane order, or the tab alone.
     var presentedTabIDs: [UUID] { selectedTabID.map(state.presentedTabIDs(with:)) ?? [] }
     var page: (any Page)? { selectedTabID.flatMap { pages[$0] } }
+    /// The pages of the tabs the window shows, the focused pane's first.
+    var presentedPages: [any Page] {
+        let tabIDs = presentedTabIDs
+        return (tabIDs.filter { $0 == selectedTabID } + tabIDs.filter { $0 != selectedTabID }).compactMap { pages[$0] }
+    }
     var placeholder: NSImage? { selectedTabID.flatMap(placeholder(for:)) }
     var peek: (any Page)? { peekOwnerID.flatMap { peeks[$0] } }
     /// What the toolbar commands act on: the Peek while one is shown.
@@ -697,14 +702,17 @@ final class WindowModel {
         return context(for: profile.id).changedSiteSettings(for: url)?.first { $0.type == type }?.value
     }
 
-    /// As Arc's presentation updates, which its picture-in-picture rule answers: the page the window shows changed.
-    /// A page's thumbnails are observed from the first time a window shows it, as Arc starts when its view loads.
+    /// As Arc's presentation updates, which its picture-in-picture rule answers: the pages that left the ones the
+    /// window shows and those that joined them, so a pane that only lost the focus isn't named. The pane focused
+    /// before comes first. A page's thumbnails are observed from the first time a window shows it, as Arc starts when
+    /// its view loads.
     private func presentationChanged() {
-        let page = page
-        guard presentedPage?.id != page?.id else { return }
-        for changed in [presentedPage, page] { changed.map(pictureInPicture.presentationChanged) }
-        page?.startObservingThumbnails()
-        presentedPage = page
+        let pages = presentedPages
+        let left = shownPages.filter { shown in !pages.contains { $0.id == shown.id } }
+        let joined = pages.filter { page in !shownPages.contains { $0.id == page.id } }
+        shownPages = pages
+        (left + joined).forEach(pictureInPicture.presentationChanged)
+        joined.forEach { $0.startObservingThumbnails() }
     }
 
     private var siteContext: (any BrowserContext)? {
@@ -3267,6 +3275,7 @@ final class WindowModel {
         {
             splitViewLayout = nil
         }
+        presentationChanged()
     }
 
     /// Arc's `navigationAction(for:to:)` for a pinned tab or a Favorite: in a split view its links navigate freely,
