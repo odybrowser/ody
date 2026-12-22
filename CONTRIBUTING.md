@@ -92,8 +92,11 @@ eight hours, downloads a newer build in the background and then shows the new
 version banner. **Restart and Update** installs it and relaunches; quitting
 installs it too. **Check for Updates…** in the Ody menu checks at once and
 shows what it finds in a window. An update you put off there stays on offer in
-the banner, which downloads it. A `scripts/run.sh` build has no updater, and
-its menu item is dimmed.
+the banner, which downloads it. With **Automatically update my Ody** on in
+Settings ▸ General, Ody also restarts into a downloaded update after you have
+been away from the Mac; View ▸ Developer ▸ Simulate Time Away tries that at
+once. A `scripts/run.sh` build has no updater, and its menu item and that
+switch are dimmed.
 
 Updates are verified with an EdDSA key. Its public half is the default of
 `ODY_UPDATE_PUBLIC_KEY` in `scripts/package.sh`; the private half is in the
