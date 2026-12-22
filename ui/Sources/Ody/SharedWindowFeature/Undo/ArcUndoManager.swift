@@ -12,6 +12,8 @@ enum UndoAction {
     case deleteFolder(UUID)
     case undoDeleteSpace(ClosedSpace)
     case deleteSpace(UUID)
+    case undoTurnSpaceIntoFolder(SpaceTurnedIntoFolder)
+    case turnSpaceIntoFolder(UUID, destinationID: UUID)
     /// As Arc's move undo holds `SidebarItemAndLocation`s: the moved items and where each was.
     case moveItems([(id: UUID, parentID: UUID, index: Int)])
 }
@@ -25,6 +27,7 @@ enum UndoStrings {
     static let deleteSpace = "Delete Space"
     static let moveItem = "Move Item"
     static let moveItems = "Move Items"
+    static let turnIntoFolder = "Turn into Folder"
     static let updateTheme = "Update Theme"
     static func clearTabs(_ count: Int) -> String { count == 1 ? "Clear Tab" : "Clear Tabs" }
 }

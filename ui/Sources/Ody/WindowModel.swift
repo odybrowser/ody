@@ -2485,6 +2485,35 @@ final class WindowModel {
         present(.undo("Space deleted"), at: .window)
     }
 
+    /// As Arc's `turnSpaceIntoFolder` reads: a Space of another profile asks first, as a move does, the window goes
+    /// to the destination, and the toast and Undo follow. Ody's own, as Arc's wasn't seen: a tab shown from the
+    /// Space stays shown, and one that changes profile loads again.
+    func turnSpaceIntoFolder(_ spaceID: UUID, in destinationID: UUID) {
+        guard let space = state.space(spaceID), let destination = state.space(destinationID),
+            store.deletingSpaces[spaceID] == nil
+        else { return }
+        let tabIDs = state.tabs(in: spaceID).map(\.id)
+        let crossesProfile = space.profileID != destination.profileID && !tabIDs.isEmpty
+        let turn = { [self] in
+            let focused = presentedTabIDs.contains(where: tabIDs.contains) ? selectedTabID : nil
+            if crossesProfile { for window in store.windows { window.dropPages(of: tabIDs) } }
+            var turned: SpaceTurnedIntoFolder?
+            store.edit { turned = $0.turnSpaceIntoFolder(spaceID, in: destinationID) }
+            guard let turned else { return }
+            multiSelection = SidebarMultiSelection()
+            selectedTabIDs[spaceID] = nil
+            selectSpace(destinationID)
+            if let focused { select(focused) }
+            undoManager?.registerUndos([.undoTurnSpaceIntoFolder(turned)], UndoStrings.turnIntoFolder)
+            present(.undo("Space turned into folder"), at: .window)
+        }
+        if crossesProfile {
+            ProfileDialogUtils.confirmMove(tabCount: tabIDs.count, to: destination.name, in: self, proceed: turn)
+        } else {
+            turn()
+        }
+    }
+
     func togglePin() {
         guard let tabID = selectedTabID else { return }
         store.edit { $0.togglePin(tabID) }
@@ -2887,6 +2916,23 @@ final class WindowModel {
             undoManager?.registerUndos([.deleteFolder(closed.id)], UndoStrings.deleteFolder)
         case .deleteFolder(let folderID):
             deleteFolder(folderID)
+        // As Arc's `undoTurnSpaceIntoFolder` reads: the Space is back and the window goes to it. Ody's own, as
+        // Arc's wasn't seen: a tab shown from it stays shown, and one that changes profile loads again.
+        case .undoTurnSpaceIntoFolder(let turned):
+            let tabIDs = state.tree.tabs(under: turned.folderID).map(\.id)
+            let focused = presentedTabIDs.contains(where: tabIDs.contains) ? selectedTabID : nil
+            let crossesProfile = state.space(containingItem: turned.folderID)?.profileID != turned.space.profileID
+            store.edit { $0.undoTurnSpaceIntoFolder(turned) }
+            guard state.space(turned.space.id) != nil else { return }
+            if crossesProfile { for window in store.windows { window.dropPages(of: tabIDs) } }
+            if focused != nil { selectedTabIDs[selectedSpaceID] = nil }
+            selectSpace(turned.space.id)
+            if let focused { select(focused) }
+            undoManager?.registerUndos(
+                [.turnSpaceIntoFolder(turned.space.id, destinationID: turned.destinationID)],
+                UndoStrings.turnIntoFolder)
+        case .turnSpaceIntoFolder(let spaceID, let destinationID):
+            turnSpaceIntoFolder(spaceID, in: destinationID)
         // As Arc's move undo reads: the items back where they were, and a redo moves them again. Ody's own, as
         // Arc's wasn't seen: the window follows the tab it shows, and pages that change profile load again.
         case .moveItems(let places):
