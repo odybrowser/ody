@@ -111,6 +111,11 @@ extension ShortcutsPane {
         case "clearExplore": "Moves all your unpinned tabs to the Archive."
         case "openTabIn": "Opens your current Little Ody tab in the Space of your choosing."
         case "newFolder": "Creates a new folder in the current Space."
+        case "collapseAllFolders": "Collapse all folders in your current space."
+        case "expandAllFolders": "Expand all folders in your current space."
+        case "duplicate": "Duplicates selected tabs."
+        case "rename": "Rename the current tab."
+        case "resetTab": "Reset tab to original URL."
         case "showLittleArcOpenInMenu": "Presents the Little Ody “Open In” Menu"
         case "newSpace": "Creates a new Space — for your work tabs, personal tabs, or otherwise."
         case "openSpaceManager":

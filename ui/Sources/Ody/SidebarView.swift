@@ -1248,6 +1248,11 @@ struct TabRow: View {
         )
         .sidebarDragFrame { if !inCard { drag?.rows[tab.id] = SidebarDrag.RowFrame(rect: $0, spaceID: spaceID) } }
         .onDisappear { if !inCard { drag?.rows[tab.id] = nil } }
+        .onChange(of: model.renamingItemID, initial: true) { _, id in
+            guard !inCard, id == tab.id, spaceID == model.selectedSpaceID else { return }
+            model.renamingItemID = nil
+            beginRename()
+        }
         .platformContextMenu(
             isEnabled: inCard
                 ? model.library != nil

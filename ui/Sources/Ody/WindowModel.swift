@@ -81,6 +81,8 @@ final class WindowModel {
     private(set) var expandedFolderIDs: Set<UUID> = []
     /// Folder currently in inline rename (set when created inline so it focuses and scrolls into view).
     var editingFolderID: UUID?
+    /// The sidebar row asked to open its name field: a tab, or the split holding it.
+    var renamingItemID: UUID?
     /// Counts the asks to bring the selected tab's row into view.
     private(set) var sidebarReveals = 0
     private(set) var liveFolderReveal: (id: UUID, start: Date)?
@@ -1157,7 +1159,7 @@ final class WindowModel {
         case .duplicateCurrentTab:
             if let tabID = selectedTabID { duplicate(tabID) }
         case .resetCurrentTab:
-            if let tabID = selectedTabID, let url = state.tree.tab(tabID)?.url { livePage(for: tabID)?.load(url) }
+            resetSelectedTab()
         case .moveToFavorites, .removeFromFavorites:
             toggleFavorite()
         case .muteAllTabs:
@@ -2073,6 +2075,34 @@ final class WindowModel {
         guard let id = selectedRowID else { return }
         expandAncestors(of: id)
         sidebarReveals += 1
+    }
+
+    func renameSelectedRow() {
+        guard let id = selectedRowID else { return }
+        revealSelectedRow()
+        renamingItemID = id
+    }
+
+    /// As seen in Arc: every folder of the shown Space, nested ones too.
+    func setAllFoldersExpanded(_ expanded: Bool) {
+        guard let rootID = space?.pinnedRootID else { return }
+        let ids = Set(state.tree.descendants(of: rootID).compactMap(\.folder?.id))
+        let before = expandedFolderIDs
+        if expanded { expandedFolderIDs.formUnion(ids) } else { expandedFolderIDs.subtract(ids) }
+        if expandedFolderIDs != before { store.windowStateChanged() }
+    }
+
+    /// As Arc's `duplicate:`: the multi-selection, else the selected tab, or its split whole.
+    func duplicateSelection() {
+        let ids = multiSelectedItemIDs.isEmpty ? selectedRowID.map { [$0] } ?? [] : multiSelectedItemIDs
+        for id in ids {
+            if state.splitView(id) != nil { duplicateSplitView(id) } else if state.tree.tab(id) != nil { duplicate(id) }
+        }
+    }
+
+    var canResetSelectedTab: Bool { selectedTab.flatMap(liveLeftAddress) != nil }
+    func resetSelectedTab() {
+        if let tab = selectedTab, let url = tab.url { livePage(for: tab.id)?.load(url) }
     }
 
     /// As Arc's `WindowData.recursivelyExpandParents(for:)`: expands every enclosing folder (and uncollapses the
@@ -3285,6 +3315,7 @@ final class WindowModel {
         }
         expandedFolderIDs = expandedFolderIDs.filter { state.tree.folder($0) != nil }
         if let editingFolderID, state.tree.folder(editingFolderID) == nil { self.editingFolderID = nil }
+        if renamingItemID != selectedRowID { renamingItemID = nil }
         // Arc's `restorableSplitViewLayout` is for the panes it was made with.
         if let layout = splitViewLayout,
             Set(layout.itemWidthFactors.keys) != Set(state.tree[layout.splitID]?.childIDs ?? [])
