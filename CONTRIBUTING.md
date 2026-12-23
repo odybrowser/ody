@@ -151,8 +151,8 @@ and `jq`. In order, it:
 1. Stops unless `main` is clean and pushed, has a commit the last release
    lacks, and the official build was made from this commit's `core/` and
    `chromium/`. `scripts/build.sh` records what it built in the build's
-   directory as `.ody-source`. It also stops unless `ODY_GOOGLE_CALENDAR_CLIENT`
-   names the release's Google client.
+   directory as `.ody-source`. It also stops unless the release's Google client
+   is at `.local/GoogleCalendarClient.json`.
 2. Opens `.build/dist/notes-0.3.0.md` in your editor, with the commits since
    the last release listed for reference. A file that is already there is used
    as it is.
@@ -226,14 +226,15 @@ OAuth client and download its JSON. Save it as `GoogleCalendarClient.json` in
 `~/Library/Application Support/Ody/`. Restart Ody, hover a pinned Google Calendar
 tab and choose **Connect Calendar**. [Google desktop authorization guide](https://developers.google.com/identity/protocols/oauth2/native-app)
 
-A build for other people carries its client inside the app, as Arc's does. Set
-`ODY_GOOGLE_CALENDAR_CLIENT` to the JSON's path and `scripts/package.sh` or
-`scripts/run.sh` copies it into the bundle, where Ody looks before the data
-directory. `scripts/release.sh` stops without it. Keep the file outside the
-repository: it holds the client secret, which ends up in the download as any
-desktop app's does but which scanners report in a commit. A build without the
-file shows no Google or Notion Calendar preview unless the data directory has
-one.
+A build for other people carries its client inside the app, as Arc's does. Save
+the JSON as `.local/GoogleCalendarClient.json` in your Ody checkout, which git
+ignores, and `scripts/package.sh` or `scripts/run.sh` copies it into the bundle,
+where Ody looks before the data directory. `ODY_GOOGLE_CALENDAR_CLIENT` names
+another path, and set to nothing leaves the client out. `scripts/release.sh`
+stops without the file. Never commit it: it holds the client secret, which ends
+up in the download as any desktop app's does but which scanners report in a
+commit. A build without the file shows no Google or Notion Calendar preview
+unless the data directory has one.
 
 Google Calendar preview tokens are stored as unencrypted, owner-readable JSON under
 `GoogleCalendarPreviews/` in the Ody data directory. Exclude this folder when sharing a development profile.

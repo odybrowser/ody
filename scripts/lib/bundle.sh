@@ -55,15 +55,15 @@ finish_bundle() {
   plutil -replace OdyOutlookClientID -string \
     "${ODY_OUTLOOK_CLIENT_ID-${OA_OUTLOOK_CLIENT_ID-c5787d3e-5f9c-49af-aace-4f653aed9a5b}}" "$bundle/Contents/Info.plist"
   # As Arc, whose Google client is part of the app. Ody's is a file kept outside the repository.
-  local calendar_client="${ODY_GOOGLE_CALENDAR_CLIENT:-}"
-  if [[ -n "$calendar_client" ]]; then
+  local calendar_client="${ODY_GOOGLE_CALENDAR_CLIENT-$repo_root/.local/GoogleCalendarClient.json}"
+  if [[ -n "${ODY_GOOGLE_CALENDAR_CLIENT:-}" || -f "$calendar_client" ]]; then
     local client_id
     client_id="$(plutil -extract installed.client_id raw -o - "$calendar_client" 2>/dev/null || true)"
     [[ "$client_id" == *.apps.googleusercontent.com ]] ||
-      die "ODY_GOOGLE_CALENDAR_CLIENT must name the JSON of a Google Desktop app OAuth client: $calendar_client"
+      die "$calendar_client is not the JSON of a Google Desktop app OAuth client"
     install -m 644 "$calendar_client" "$bundle/Contents/Resources/GoogleCalendarClient.json"
   else
-    log "ODY_GOOGLE_CALENDAR_CLIENT is not set: the Calendar previews need the client in the data directory"
+    log "no Google client for this build: the Calendar previews need one in the data directory"
   fi
   # SwiftPM leaves Sparkle.framework beside the executable, which looks for it here.
   mkdir -p "$bundle/Contents/Frameworks"
