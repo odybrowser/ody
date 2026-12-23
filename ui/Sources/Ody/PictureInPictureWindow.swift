@@ -4,17 +4,15 @@ import SwiftUI
 /// Arc's video picture-in-picture window as read from its binary (arc-picture-in-picture-static.md §8): a
 /// non-activating resizable panel with no title bar, floating on every Space and beside full-screen windows, with 6 pt
 /// corners, at least 224×126, 320 pt wide at first, the video's aspect ratio kept, and dragged from its content. It
-/// opens at the frame it last closed with. Arc's place for it with nothing saved is unknown; the main screen's top
-/// right is Ody's own, at the 10 pt Arc keeps between the window and the screen's edges.
+/// opens where it last closed, the first time in the bottom right corner.
 @MainActor
 final class PictureInPictureWindow {
     private static let positionKey = "LastPiPPosition"
     private static let initialWidth: CGFloat = 320
     private static let minimumSize = NSSize(width: 224, height: 126)
-    private static let screenMargin: CGFloat = 10
 
     var videoSize = CGSize(width: 16, height: 9) {
-        didSet { if videoSize != oldValue, panel.isVisible { fit(motion.restingFrame) } }
+        didSet { if videoSize != oldValue, panel.isVisible { motion.place(at: fittedFrame(at: motion.position)) } }
     }
 
     private let panel: NSPanel
@@ -53,13 +51,14 @@ final class PictureInPictureWindow {
         }
         if let videoSize, videoSize.width > 0, videoSize.height > 0 { self.videoSize = videoSize }
         guard !panel.isVisible else { return }
-        fit(savedFrame ?? .zero)
+        let position = savedPosition ?? .screen(.bottomRight, nil, nil)
+        panel.setFrame(fittedFrame(at: position), display: true)
         panel.orderFrontRegardless()
     }
 
     func dismiss() {
         guard panel.isVisible else { return }
-        if let data = try? JSONEncoder().encode(WindowPosition.absolute(motion.restingFrame)) {
+        if let data = try? JSONEncoder().encode(motion.position) {
             UserDefaults.standard.set(String(decoding: data, as: UTF8.self), forKey: Self.positionKey)
         }
         motion.stop()
@@ -69,27 +68,30 @@ final class PictureInPictureWindow {
         videoView = nil
     }
 
-    private var savedFrame: NSRect? {
-        guard let json = UserDefaults.standard.string(forKey: Self.positionKey),
-            case .absolute(let frame)? = try? JSONDecoder().decode(WindowPosition.self, from: Data(json.utf8)),
-            NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) })
-        else { return nil }
-        return frame
+    private var savedPosition: WindowPosition? {
+        UserDefaults.standard.string(forKey: Self.positionKey)
+            .flatMap { try? JSONDecoder().decode(WindowPosition.self, from: Data($0.utf8)) }
     }
 
-    /// Keeps `frame`'s width and top left corner and takes the height from the video.
-    private func fit(_ frame: NSRect) {
+    /// Keeps the position's width, and its corner or top left, and takes the height from the video.
+    private func fittedFrame(at position: WindowPosition) -> NSRect {
         let ratio = videoSize.height / videoSize.width
         let minimumWidth = max(Self.minimumSize.width, Self.minimumSize.height / ratio)
         panel.contentAspectRatio = videoSize
         panel.contentMinSize = NSSize(width: minimumWidth, height: minimumWidth * ratio)
-        let width = max(frame.width > 0 ? frame.width : Self.initialWidth, minimumWidth)
-        var fitted = NSRect(x: frame.minX, y: frame.maxY - width * ratio, width: width, height: width * ratio)
-        if frame.isEmpty, let screen = NSScreen.main?.visibleFrame {
-            fitted.origin = NSPoint(
-                x: screen.maxX - Self.screenMargin - fitted.width, y: screen.maxY - Self.screenMargin - fitted.height)
+        func size(_ width: CGFloat) -> NSSize {
+            NSSize(width: max(width, minimumWidth), height: max(width, minimumWidth) * ratio)
         }
-        motion.place(at: fitted)
+        switch position {
+        case .screen(let corner, let saved, let index):
+            let screens = NSScreen.screens
+            let screen = index.flatMap { screens.indices.contains($0) ? screens[$0] : nil } ?? .main
+            return screen?.frame(at: corner, size: size(saved?.width ?? Self.initialWidth)) ?? .zero
+        case .absolute(let saved):
+            let size = size(saved.width)
+            let frame = NSRect(origin: NSPoint(x: saved.minX, y: saved.maxY - size.height), size: size)
+            return NSScreen.holding(frame).map { frame.moved(inside: $0.movableWindowBounds) } ?? frame
+        }
     }
 }
 

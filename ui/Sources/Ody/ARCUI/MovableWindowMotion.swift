@@ -23,6 +23,19 @@ final class MovableWindowMotion {
     /// The window's frame, or the one it is on its way to.
     var restingFrame: NSRect { spring?.target ?? window.frame }
 
+    var position: WindowPosition {
+        let frame = restingFrame
+        for (index, screen) in NSScreen.screens.enumerated() {
+            for corner in WindowPosition.Corner.allCases {
+                let resting = screen.frame(at: corner, size: frame.size)
+                if abs(resting.minX - frame.minX) < 1, abs(resting.minY - frame.minY) < 1 {
+                    return .screen(corner, frame.size, index)
+                }
+            }
+        }
+        return .absolute(frame)
+    }
+
     func place(at frame: NSRect) {
         drag?.size = frame.size
         if spring != nil { spring?.target = frame } else { window.setFrame(frame, display: true) }
