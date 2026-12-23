@@ -101,12 +101,16 @@ struct GeneralPreferencePane: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Show Ody Previews").font(.headline)
                 Toggle("Ody Folders", isOn: $previews.folders)
-                Toggle("Google Calendar", isOn: $previews.googleCalendar)
+                calendarToggle("Google Calendar", isOn: $previews.googleCalendar)
                 Toggle("Google Mail", isOn: $previews.gmail)
-                Toggle("Notion Calendar", isOn: $previews.notionCalendar)
+                calendarToggle("Notion Calendar", isOn: $previews.notionCalendar)
                 Toggle("Outlook Calendar", isOn: $previews.outlookCalendar)
                 Toggle("Outlook Mail", isOn: $previews.outlookMail)
                 Toggle("Recent pages on Linear, Notion, and Figma", isOn: $previews.recentPages)
+                if !previews.hasCalendarClient {
+                    Text("Google and Notion Calendar previews are unavailable in this build of Ody.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 HStack {
                     Spacer()
                     Button("Done") { showsPreviews = false }.keyboardShortcut(.defaultAction)
@@ -115,6 +119,12 @@ struct GeneralPreferencePane: View {
             .toggleStyle(.checkbox)
             .padding(24)
         }
+    }
+
+    /// Ody's own: off and dimmed in a build that has no Google client, as the update switch without an updater.
+    private func calendarToggle(_ title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: previews.hasCalendarClient ? isOn : .constant(false))
+            .disabled(!previews.hasCalendarClient)
     }
 
     private func listToggle(_ title: String, list: String) -> some View {

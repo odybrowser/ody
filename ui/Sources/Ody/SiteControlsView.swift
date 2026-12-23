@@ -292,13 +292,13 @@ private struct SettingsSection: View {
             }
             if GoogleCalendarAPI.matches(model.frontPage?.url), model.sidebarContext == .global {
                 let previews = model.previewPreferences
-                let on = previews.calendarEnabled
+                let on = previews.calendarEnabled && previews.hasCalendarClient
                 SiteSettingRow(
                     title: "Google Calendar Previews", value: on ? "On" : "Off", symbol: "eye.fill", isOn: on
                 ) {
                     previews.calendarSiteEnabled.toggle()
                 }
-                .disabled(!previews.googleCalendar)
+                .disabled(!previews.googleCalendar || !previews.hasCalendarClient)
             }
             if GmailAccount(url: model.frontPage?.url) != nil, model.sidebarContext == .global {
                 let previews = model.previewPreferences

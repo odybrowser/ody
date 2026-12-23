@@ -13,6 +13,8 @@ final class PreviewPreferences {
     }
     var calendarEnabled: Bool { googleCalendar && calendarSiteEnabled }
     var notionCalendar: Bool { didSet { defaults.set(notionCalendar, forKey: "cronPreviewEnabled") } }
+    /// Ody's own: Arc's Google client is part of the app, a build of Ody can be without one.
+    var hasCalendarClient = true
     var gmail: Bool { didSet { defaults.set(gmail, forKey: "gmailPreviewEnabled") } }
     var gmailSiteEnabled: Bool { didSet { defaults.set(!gmailSiteEnabled, forKey: "gmailSitePreviewDisabled") } }
     var gmailEnabled: Bool { gmail && gmailSiteEnabled }

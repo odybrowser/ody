@@ -101,6 +101,7 @@ final class SidebarStore {
     init(directory: URL, engine: any BrowserApplication) {
         outlookCredentials = OutlookCredentials(directory: directory)
         calendarDirectory = directory
+        previewPreferences.hasCalendarClient = GoogleCalendarAPI.Client.load(directory: directory) != nil
         persistence = SidebarPersistence(directory: directory)
         importProfiles = ImportProfiles(directory: directory, engine: engine)
         importHistory = ImportHistory(directory: directory, engine: engine)

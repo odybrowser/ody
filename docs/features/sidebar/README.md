@@ -223,13 +223,13 @@ restores the folder tree in order.
 
 Hover a pinned Google Calendar tab or Favorite and choose **Connect Calendar**. Sign in with Google in the new Ody tab. After you connect, Ody returns to your previous view. The card shows six hours of events from the primary calendars connected to this Ody profile. Click an event to open it in the pinned tab, **Join** to open its call in a new tab, or **+** to create an event. The preview refreshes automatically. Use the gear to sign out or add another account.
 
-Turn **Google Calendar** on or off in **Settings → General → Previews Settings…**. **Google Calendar Previews** in Site Controls toggles the site preview. Connecting an account requires a build configured with a Google desktop client.
+Turn **Google Calendar** on or off in **Settings → General → Previews Settings…**. **Google Calendar Previews** in Site Controls toggles the site preview. Released builds carry Ody’s Google client. In a build without one, the Google Calendar and Notion Calendar switches are off and dimmed.
 
 ### Notion Calendar previews
 
 Hover a pinned Notion Calendar tab or Favorite to see the same primary calendars connected to Google Calendar previews in this Ody profile. Use **Connect Calendar** or the gear to manage those accounts. Account changes apply to both previews. Click an event to open it in the source tab, **Join** to open its call in a new tab, or **+** to create an event in Notion Calendar.
 
-Turn **Notion Calendar** on or off independently in **Settings → General → Previews Settings…**. Connecting requires the same Google desktop client as the Google Calendar preview.
+Turn **Notion Calendar** on or off independently in **Settings → General → Previews Settings…**. It needs the same Google client as the Google Calendar preview.
 
 ### Gmail previews
 
