@@ -2143,16 +2143,15 @@ final class WindowModel {
     }
 
     /// As Arc's `resetTabToSavedURL(_:shouldSelect:shouldSeparateCurrent:)` with both set, a tile's ⌘-click: the page
-    /// this window holds leaves for a new tab at the top of the shown Space, named after it as Arc's is, and the
-    /// Favorite loads its saved address again. One with no page here is only selected. The toast shows with the
-    /// sidebar too, as Arc's does on this path.
+    /// this window holds leaves for a new tab at the top of the shown Space and the Favorite loads its saved address
+    /// again. One with no page here is only selected. The toast shows with the sidebar too, as Arc's does on this
+    /// path. Ody's own: the new tab's name follows its page, where Arc stores the page's title as the tab's own name.
     func separatePage(of tabID: UUID) {
         guard state.tree.tab(tabID)?.url != nil else { return }
         if let peek = peeks[tabID] { close(peek: peek, inArchive: false) }
         if pages[tabID] != nil, let page = release(tabID) {
             placeholders[tabID] = nil
-            var tab = SidebarTab(id: UUID(), url: page.url)
-            if !page.title.isEmpty { tab.customTitle = page.title }
+            let tab = SidebarTab(id: UUID(), title: page.title, url: page.url)
             store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
             createdDates[tab.id] = .now
             install(page, for: tab.id)
