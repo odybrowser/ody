@@ -1080,7 +1080,8 @@ final class WindowModel {
     }
 
     private func perform(_ action: CommandBar.Action, in destination: CommandBar.Destination) {
-        let paneIndex = emptySplitViewPaneIndex
+        // As seen in Arc: the bar over the sidebar's URL field opens a tab of its own and the empty pane goes unfilled.
+        let paneIndex = commandBar?.anchor == nil ? emptySplitViewPaneIndex : nil
         let orientation = emptySplitViewPaneOrientation
         endCommandBar()
         switch action {
