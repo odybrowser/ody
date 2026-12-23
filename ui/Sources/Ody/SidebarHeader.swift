@@ -76,6 +76,7 @@ struct SidebarAddressField: View {
     @State private var showingSiteControls = false
     @State private var hovering = false
     @State private var trailingWidth: CGFloat = 0
+    @State private var frame = CGRect.zero
     @Environment(\.theme) private var theme
     @Environment(\.sidebarRevealsControls) private var revealed
 
@@ -91,9 +92,9 @@ struct SidebarAddressField: View {
                 model.pinnedExtensionActions, sidebarWidth: layout.sidebarWidth,
                 hasFavorites: model.sidebarContext == .global && !model.favorites.isEmpty, staticButtons: 2)
             : []
-        // As Arc: the URL opens the command bar to edit it, rather than being edited in place.
+        // As Arc: the URL opens the command bar over it to edit it, rather than being edited in place.
         Button {
-            model.openCommandBar(.currentTab)
+            model.openCommandBar(.currentTab, over: frame)
         } label: {
             // While the Create a Space panel is in, the field shows its Space's, whose page it goes with. As seen
             // in Arc: the prompt while a split's empty pane waits for the command bar.
@@ -133,6 +134,11 @@ struct SidebarAddressField: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onGeometryChange(for: CGRect.self) {
+            $0.frame(in: .global)
+        } action: {
+            frame = $0
+        }
         .overlay(alignment: .trailing) {
             if hasPage {
                 // As Arc's `CommandBarPlaceholderButtonsView`: 28 pt buttons, radius 9.

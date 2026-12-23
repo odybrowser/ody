@@ -854,7 +854,8 @@ final class WindowLayoutController: NSViewController {
         {
             return .floating
         }
-        return floating && !holds.isEmpty ? .floating : .hidden
+        // As seen in Arc: the bar over the sidebar's URL field keeps the sidebar out.
+        return floating && (!holds.isEmpty || model.commandBar?.anchor != nil) ? .floating : .hidden
     }
 
     /// SwiftUI reads hover on a pointer event, and what the pager moved under a resting pointer has had none.

@@ -942,8 +942,9 @@ final class WindowModel {
     }
 
     /// As Arc: ⌘L edits the front page, the Peek included, and does nothing over a dialog; with no tab selected it
-    /// makes one as ⌘T does.
-    func openCommandBar(_ destination: CommandBar.Destination) {
+    /// makes one as ⌘T does. As Arc's `handleCommandBarPlaceholderClick`: from the sidebar's URL field the bar opens
+    /// over that field.
+    func openCommandBar(_ destination: CommandBar.Destination, over anchor: CGRect? = nil) {
         if destination == .currentTab, dialog != nil { return }
         let editing = destination == .currentTab && selectedTabID != nil
         let profileID = editing ? selectedTabID.flatMap { profile(containing: $0)?.id } : shownProfileID
@@ -951,7 +952,7 @@ final class WindowModel {
         commandBar?.autocomplete.stop()
         let context = context(for: profileID)
         let bar = CommandBar(
-            destination: editing ? .currentTab : .newTab, autocomplete: autocomplete(for: context),
+            destination: editing ? .currentTab : .newTab, anchor: anchor, autocomplete: autocomplete(for: context),
             currentURL: editing ? frontPage?.url ?? address : nil, context: context, picks: store.commandBarPicks,
             usesPicks: sidebarContext != .incognito, commands: CommandBarActions.snapshot(for: self),
             profile: store.commandBarProfileStates.state(for: context),
