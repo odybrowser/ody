@@ -20,6 +20,10 @@ enum AppEngine {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        // A development or test build uses a different encryption key, even when launched directly.
+        if let identifier = Bundle.main.bundleIdentifier, identifier.hasPrefix("org.odybrowser.Ody.") {
+            return support.appendingPathComponent(identifier, isDirectory: true)
+        }
         let current = support.appendingPathComponent("Ody", isDirectory: true)
         let legacy = support.appendingPathComponent("Oa", isDirectory: true)
         if !FileManager.default.fileExists(atPath: current.path),

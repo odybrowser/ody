@@ -44,9 +44,11 @@ at `/Applications/Xcode.app`. Open Xcode once to finish its setup.
    Without a Chromium build, `scripts/run.sh --stub` runs the app on placeholder
    pages, which is enough for most UI work.
 
-The checkout, build output and separate development profile live in
-`.local/chromium/` inside your Ody checkout. Each project keeps its own
-Chromium build, so your existing `~/chromium` setup is unaffected.
+The Chromium checkout and build output live in `.local/chromium/` inside
+your Ody checkout. Each project keeps its own Chromium build. The live and
+stub development apps keep separate profiles under
+`~/Library/Application Support/` named `org.odybrowser.Ody.dev` and
+`org.odybrowser.Ody.stub`. Use a disposable directory for overrides.
 
 `scripts/build.sh --check` checks prerequisites without downloading or building.
 The Chromium version and build flags are in `chromium/`.
@@ -77,12 +79,17 @@ development build instead. The image is ad-hoc signed and not notarized, so
 macOS blocks its first launch on another Mac. After trying to open Ody once,
 choose **Open Anyway** under System Settings ▸ Privacy & Security.
 
-Ody keeps the key for cookies and saved passwords in the login keychain as
-`Ody Safe Storage`. An ad-hoc signed build is new to that item each time, so
-the first launch of each build asks for your login keychain password, an
-update included. Builds
-before this one used a fixed key and no keychain item. Their cookies and saved
-passwords can't be read, so sites sign you out once.
+Ody stores the key for cookies and saved passwords in the login keychain
+under `Ody Browser Safe Storage`. The account combines the signing team
+and the app's signing identifier. Keep both stable across Developer ID
+updates. Ad-hoc builds use a separate account and can prompt after a rebuild.
+Never run an ad-hoc package on a signed release's profile.
+
+The first Developer ID release keeps the existing Ody data directory and
+`sidebar.json`, including Spaces, folders and tabs. It leaves the old
+`Ody Safe Storage` item untouched. Before updating, make sure you have a
+separate copy of any passwords you need. Expect to sign in again and
+re-enter saved passwords and payment details.
 
 ### Updates
 
@@ -132,10 +139,10 @@ give both builds another bundle identifier and an `ODY_DATA_DIRECTORY` under
 `LSEnvironment`: the older one in a copy, signed again, and the newer one
 inside its archive. Unpack the archive, change and sign the bundle, pack it
 with `ditto -c -k --sequesterRsrc --keepParent`, and put what `sign_update`
-prints for the new archive into `updates.xml`. The newer build still asks for
-your own `Ody Safe Storage` keychain item, whatever its identifier: answer
-Deny. A `scripts/run.sh --stub` bundle with a higher build number, served as
-the newer build, has no engine and asks nothing.
+prints for the new archive into `updates.xml`. Use the same test identifier
+for both builds, for example `org.odybrowser.Ody.upgradeTest`. For a legacy
+build that still shares `Ody Safe Storage`, launch the old copy with
+`--use-mock-keychain` to keep the test away from your real keychain item.
 
 ### Release
 

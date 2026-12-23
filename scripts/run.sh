@@ -2,7 +2,7 @@
 # Build the app and run it: on Chromium (default), on the stub engine (--stub), or launch bare Chromium (--chromium).
 #
 # Environment:
-#   ODY_DATA_DIRECTORY  Run against a separate data directory; Chromium's profile goes in its Chromium/ folder.
+#   ODY_DATA_DIRECTORY  Override the development build's separate data directory.
 #   ODY_ASSEMBLE_ONLY=1 Assemble the bundle without launching it.
 #   ODY_GOOGLE_CALENDAR_CLIENT  A Google Desktop app OAuth client's JSON, put in the bundle for the Calendar previews.
 #                               Default: .local/GoogleCalendarClient.json, when it is there.
@@ -47,6 +47,7 @@ executable="$(build_app debug)"
 rm -rf "$bundle"
 if [[ "$mode" == live ]]; then
   assemble_live_bundle "$executable" "$bundle"
+  plutil -replace CFBundleIdentifier -string org.odybrowser.Ody.dev "$bundle/Contents/Info.plist"
 else
   log "assembling $bundle on the stub engine"
   mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"

@@ -1,6 +1,7 @@
 #include "ody/public/engine.h"
 
 #import <AppKit/AppKit.h>
+#import <Security/Security.h>
 #import <objc/message.h>
 
 #include <functional>
@@ -11,6 +12,8 @@
 #include <variant>
 #include <vector>
 
+#include "base/apple/foundation_util.h"
+#include "base/apple/scoped_cftyperef.h"
 #include "base/barrier_closure.h"
 #include "base/base_switches.h"
 #include "base/command_line.h"
@@ -23,6 +26,7 @@
 #include "base/sampling_heap_profiler/poisson_allocation_sampler.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/sys_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/app/chrome_main_delegate.h"
@@ -118,6 +122,31 @@ struct EngineState {
 EngineState& State() {
   static base::NoDestructor<EngineState> state;
   return *state;
+}
+
+// Leave the pre-1.0 ad-hoc item's access list alone. The team and signing
+// identifier survive updates and certificate renewals, unlike a build hash.
+bool ConfigureSafeStorage() {
+  base::apple::ScopedCFTypeRef<SecCodeRef> code;
+  base::apple::ScopedCFTypeRef<CFDictionaryRef> info;
+  if (SecCodeCopySelf(kSecCSDefaultFlags, code.InitializeInto()) !=
+          errSecSuccess ||
+      SecCodeCopySigningInformation(code.get(), kSecCSSigningInformation,
+                                    info.InitializeInto()) != errSecSuccess) {
+    return false;
+  }
+  auto identifier = base::apple::GetValueFromDictionary<CFStringRef>(
+      info.get(), kSecCodeInfoIdentifier);
+  if (!identifier) {
+    return false;
+  }
+  auto team = base::apple::GetValueFromDictionary<CFStringRef>(
+      info.get(), kSecCodeInfoTeamIdentifier);
+  KeychainPassword::GetServiceName() = "Ody Browser Safe Storage";
+  KeychainPassword::GetAccountName() =
+      base::StrCat({team ? base::SysCFStringRefToUTF8(team) : "adhoc", ".",
+                    base::SysCFStringRefToUTF8(identifier)});
+  return true;
 }
 
 // Arc's switches are field-trial overrides, registered after the command line,
@@ -274,9 +303,10 @@ int RunEngine(int argc, const char** argv, ReadyCallback ready, void* context) {
     command_line.AppendSwitchASCII(switches::kProfileDirectory,
                                    chrome::kInitialProfile);
   }
-  // As Arc's is "Arc Safe Storage", account "Arc".
-  KeychainPassword::GetServiceName() = "Ody Safe Storage";
-  KeychainPassword::GetAccountName() = "Ody";
+  if (!ConfigureSafeStorage()) {
+    LOG(ERROR) << "Cannot determine the signing identity for Ody Safe Storage";
+    return 1;
+  }
 
   // ArcCore's compiled overrides on 159 (arc-startup-features.md), without its
   // blink study; its omnibox one is below. Arc adds the occluded-window auto
