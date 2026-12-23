@@ -78,18 +78,22 @@ final class PictureInPictureWindow {
         let minimumWidth = max(Self.minimumSize.width, Self.minimumSize.height / ratio)
         panel.contentAspectRatio = videoSize
         panel.contentMinSize = NSSize(width: minimumWidth, height: minimumWidth * ratio)
-        func size(_ width: CGFloat) -> NSSize {
-            NSSize(width: max(width, minimumWidth), height: max(width, minimumWidth) * ratio)
+        func size(_ width: CGFloat, on screen: NSScreen) -> NSSize {
+            panel.contentMaxSize = screen.largestMovableWindow(like: videoSize)
+            let width = max(min(width, panel.contentMaxSize.width), minimumWidth)
+            return NSSize(width: width, height: width * ratio)
         }
         switch position {
         case .screen(let corner, let saved, let index):
             let screens = NSScreen.screens
-            let screen = index.flatMap { screens.indices.contains($0) ? screens[$0] : nil } ?? .main
-            return screen?.frame(at: corner, size: size(saved?.width ?? Self.initialWidth)) ?? .zero
+            guard let screen = index.flatMap({ screens.indices.contains($0) ? screens[$0] : nil }) ?? .main
+            else { return .zero }
+            return screen.frame(at: corner, size: size(saved?.width ?? Self.initialWidth, on: screen))
         case .absolute(let saved):
-            let size = size(saved.width)
-            let frame = NSRect(origin: NSPoint(x: saved.minX, y: saved.maxY - size.height), size: size)
-            return NSScreen.holding(frame).map { frame.moved(inside: $0.movableWindowBounds) } ?? frame
+            guard let screen = NSScreen.holding(saved) else { return saved }
+            let size = size(saved.width, on: screen)
+            return NSRect(origin: NSPoint(x: saved.minX, y: saved.maxY - size.height), size: size)
+                .moved(inside: screen.movableWindowBounds)
         }
     }
 }

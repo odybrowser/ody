@@ -37,6 +37,12 @@ extension NSScreen {
         return screens.max { overlap($0) < overlap($1) }.flatMap { overlap($0) > 0 ? $0 : nil } ?? main
     }
 
+    /// Arc's largest movable window: 61.7 % of the screen's width, and no taller than its bounds.
+    func largestMovableWindow(like size: NSSize) -> NSSize {
+        let scale = min(frame.width * 0.617 / size.width, movableWindowBounds.height / size.height)
+        return NSSize(width: size.width * scale, height: size.height * scale)
+    }
+
     func frame(at corner: WindowPosition.Corner, size: NSSize) -> NSRect {
         let bounds = movableWindowBounds
         return NSRect(

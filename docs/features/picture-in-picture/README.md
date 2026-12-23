@@ -73,7 +73,8 @@ One window for the app. It is Arc's as read from Arc 1.172.2 and 1.175.0:
 - a non-activating panel with no title bar, floating above other windows, on
   every Space and beside full-screen windows, with a shadow and 6 pt corners;
 - 320 pt wide at first, with the height from the video's own proportions,
-  which resizing keeps; never smaller than 224×126;
+  which resizing keeps; never smaller than 224×126, wider than 61.7 % of the
+  screen or taller than the space between the menu bar and the Dock;
 - dragged by the video, with resistance past the screens' edges;
 - where it last closed, saved as `LastPiPPosition` in the JSON Arc writes: a
   corner of a screen with the window's size, or a frame of its own.
@@ -82,11 +83,11 @@ Let go slowly, the window stays where it is, or springs back to 10 pt inside
 the screen it is on, clear of the menu bar and the Dock; it does the same
 after a resize. Let go at more than 350 pt a second, it flies to the corner it
 was thrown towards: the one whose direction from the pointer is closest to the
-throw's, within 45°. A throw that points at no corner ends where a slow drag
-would, and a throw never leaves its screen. The next drag catches the window on
-its way. With Reduce Motion on nothing is thrown. The rules are Arc 1.178.2's
-and the springs last as long as they were seen to in Arc. The pointer's speed
-over its last 50 ms is Ody's own measure.
+throw's, within 45°. A throw that points at no corner drifts on and springs
+back to where a slow drag would end, and a throw never leaves its screen. The
+next drag catches the window on its way. With Reduce Motion on nothing is
+thrown. The rules are Arc 1.178.2's and the springs last as long as they were
+seen to in Arc. The pointer's speed over its last 50 ms is Ody's own measure.
 
 A corner follows the menu bar, the Dock and the screen's size, and goes to the
 main screen when its own is gone. A frame comes back inside the screen it is
