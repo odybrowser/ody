@@ -4,6 +4,7 @@
 # Environment:
 #   ODY_DATA_DIRECTORY  Run against a separate data directory; Chromium's profile goes in its Chromium/ folder.
 #   ODY_ASSEMBLE_ONLY=1 Assemble the bundle without launching it.
+#   ODY_GOOGLE_CALENDAR_CLIENT  A Google Desktop app OAuth client's JSON, put in the bundle for the Calendar previews.
 set -euo pipefail
 # shellcheck source=lib/chromium.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/chromium.sh"

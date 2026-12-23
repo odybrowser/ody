@@ -18,8 +18,9 @@ question, publish it and deploy the website, which serves the feed that installe
 
 It stops before packaging when main is not clean and pushed, when nothing was committed since the last release, or
 when the official Chromium build was not made from this commit's core/ and chromium/, which scripts/build.sh
---official does. Nothing is public until the question is answered with y. A published release can't be taken back:
-a build that took it never goes to a lower build number.
+--official does, or when ODY_GOOGLE_CALENDAR_CLIENT does not name the release's Google client. Nothing is public
+until the question is answered with y. A published release can't be taken back: a build that took it never goes to a
+lower build number.
 
 The notes are .build/dist/notes-<version>.md. A file that is already there is used as it is.
 HELP
@@ -49,6 +50,9 @@ previous="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
 earlier="$(gh api "repos/$repo/releases?per_page=100" \
   --jq ".[] | select(.tag_name == \"$tag\") | if .draft then .id else \"published\" end")"
 [[ "$earlier" != *published* ]] || die "$tag is already published; a release is never replaced, so use the next version"
+# package.sh checks what the file holds. Without it the Calendar previews of an installed build never appear.
+[[ -f "${ODY_GOOGLE_CALENDAR_CLIENT:-}" ]] ||
+  die "set ODY_GOOGLE_CALENDAR_CLIENT to the JSON of Ody's Google Desktop app OAuth client"
 marker="$chromium_src/$chromium_out/.ody-source"
 [[ "$(engine_source)" == "$(cat "$marker" 2>/dev/null)" ]] ||
   die "$chromium_out was not built from this commit's core/ and chromium/; run scripts/build.sh --official"
