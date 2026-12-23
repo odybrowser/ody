@@ -29,7 +29,8 @@ Environment:
   ODY_UPDATE_FEED_URL    The feed the build checks. Default: https://odybrowser.com/updates.xml
   ODY_GOOGLE_CALENDAR_CLIENT
                          The JSON of the Google Desktop app OAuth client that the Google and Notion Calendar
-                         previews connect with, put in the bundle. Unset: the build has none.
+                         previews connect with, put in the bundle. Default: .local/GoogleCalendarClient.json;
+                         without that file, or set to nothing, the build has none.
 HELP
     exit 0
     ;;
