@@ -92,9 +92,10 @@ struct SidebarAddressField: View {
                 model.pinnedExtensionActions, sidebarWidth: layout.sidebarWidth,
                 hasFavorites: model.sidebarContext == .global && !model.favorites.isEmpty, staticButtons: 2)
             : []
-        // As Arc: the URL opens the command bar over it to edit it, rather than being edited in place.
+        // As Arc: the URL opens the command bar over it to edit it, rather than being edited in place. Ody's own: under
+        // the prompt of a split's empty pane it is that pane's empty bar; Arc's wasn't looked at there.
         Button {
-            model.openCommandBar(.currentTab, over: frame)
+            model.openCommandBar(model.emptySplitViewPaneIndex == nil ? .currentTab : .newTab, over: frame)
         } label: {
             // While the Create a Space panel is in, the field shows its Space's, whose page it goes with. As seen
             // in Arc: the prompt while a split's empty pane waits for the command bar.
