@@ -74,9 +74,19 @@ One window for the app. It is Arc's as read from Arc 1.172.2 and 1.175.0:
   every Space and beside full-screen windows, with a shadow and 6 pt corners;
 - 320 pt wide at first, with the height from the video's own proportions,
   which resizing keeps; never smaller than 224×126;
-- dragged by the video;
+- dragged by the video, with resistance past the screens' edges;
 - at the frame it had when it last closed, saved as `LastPiPPosition` in the
   JSON Arc writes.
+
+Let go slowly, the window stays where it is, or springs back to 10 pt inside
+the screen it is on, clear of the menu bar and the Dock; it does the same
+after a resize. Let go at more than 350 pt a second, it flies to the corner it
+was thrown towards: the one whose direction from the pointer is closest to the
+throw's, within 45°. A throw that points at no corner ends where a slow drag
+would, and a throw never leaves its screen. The next drag catches the window on
+its way. With Reduce Motion on nothing is thrown. The rules are Arc 1.178.2's
+and the springs last as long as they were seen to in Arc. The pointer's speed
+over its last 50 ms is Ody's own measure.
 
 With nothing saved it opens at the main screen's top right, 10 pt in. Arc's
 place for that case is unknown, so this one is Ody's own.
@@ -207,7 +217,6 @@ picture-in-picture shows a placeholder view over a one-minute clock that
 loops. A stub page that captures the camera and microphone declares both and
 handles their toggles.
 
-Not done yet: the per-site snooze, a refreshed site configuration, throwing
-the window to a corner and keeping it inside the screen, pinch and two-finger
-gestures, the window's keys, Document Picture-in-Picture and Google Meet with
-its meeting controls. Of the mini player: the notes on a Favorite's tile.
+Not done yet: the per-site snooze, a refreshed site configuration, pinch and
+two-finger gestures, the window's keys, Document Picture-in-Picture and Google
+Meet with its meeting controls. Of the mini player: the notes on a Favorite's tile.

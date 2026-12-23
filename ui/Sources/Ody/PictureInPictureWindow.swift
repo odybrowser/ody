@@ -13,17 +13,12 @@ final class PictureInPictureWindow {
     private static let minimumSize = NSSize(width: 224, height: 126)
     private static let screenMargin: CGFloat = 10
 
-    /// Arc's `WindowPosition` in the JSON its Codable writes. Ody saves `absolute`; Arc's corner cases wait for
-    /// snapping.
-    private enum WindowPosition: Codable {
-        case absolute(CGRect)
-    }
-
     var videoSize = CGSize(width: 16, height: 9) {
-        didSet { if videoSize != oldValue, panel.isVisible { fit(panel.frame) } }
+        didSet { if videoSize != oldValue, panel.isVisible { fit(motion.restingFrame) } }
     }
 
     private let panel: NSPanel
+    private let motion: MovableWindowMotion
     private let content: PictureInPictureContentView
     private var videoView: NSView?
 
@@ -43,7 +38,9 @@ final class PictureInPictureWindow {
         // Ody's own by the author's choice: the video stays up while Ody is hidden, where Arc's goes with the app.
         panel.canHide = false
         panel.acceptsMouseMovedEvents = true
-        content = PictureInPictureContentView(onBackToTab: onBackToTab, onMinimize: onMinimize, onClose: onClose)
+        motion = MovableWindowMotion(window: panel)
+        content = PictureInPictureContentView(
+            motion: motion, onBackToTab: onBackToTab, onMinimize: onMinimize, onClose: onClose)
         panel.contentView = content
     }
 
@@ -62,9 +59,10 @@ final class PictureInPictureWindow {
 
     func dismiss() {
         guard panel.isVisible else { return }
-        if let data = try? JSONEncoder().encode(WindowPosition.absolute(panel.frame)) {
+        if let data = try? JSONEncoder().encode(WindowPosition.absolute(motion.restingFrame)) {
             UserDefaults.standard.set(String(decoding: data, as: UTF8.self), forKey: Self.positionKey)
         }
+        motion.stop()
         content.dismiss()
         panel.orderOut(nil)
         videoView?.removeFromSuperview()
@@ -91,7 +89,7 @@ final class PictureInPictureWindow {
             fitted.origin = NSPoint(
                 x: screen.maxX - Self.screenMargin - fitted.width, y: screen.maxY - Self.screenMargin - fitted.height)
         }
-        panel.setFrame(fitted, display: true)
+        motion.place(at: fitted)
     }
 }
 
@@ -129,6 +127,7 @@ private final class PictureInPictureContentView: NSView {
     private var playback: PlaybackHostingView?
     private var player: ObservablePlayer?
     private var closeEnabled = true
+    private let motion: MovableWindowMotion
     private var isHovered = false
     private var showsControls = false
     private let onBackToTab: () -> Void
@@ -136,7 +135,11 @@ private final class PictureInPictureContentView: NSView {
     private let onClose: () -> Void
     private var hidesControls: Task<Void, Never>?
 
-    init(onBackToTab: @escaping () -> Void, onMinimize: @escaping () -> Void, onClose: @escaping () -> Void) {
+    init(
+        motion: MovableWindowMotion, onBackToTab: @escaping () -> Void, onMinimize: @escaping () -> Void,
+        onClose: @escaping () -> Void
+    ) {
+        self.motion = motion
         self.onBackToTab = onBackToTab
         self.onMinimize = onMinimize
         self.onClose = onClose
@@ -256,7 +259,17 @@ private final class PictureInPictureContentView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2 { onBackToTab() } else { window?.performDrag(with: event) }
+        if event.clickCount == 2 { onBackToTab() }
+    }
+    override func mouseDragged(with event: NSEvent) { motion.dragMoved() }
+    override func mouseUp(with event: NSEvent) { motion.dragEnded() }
+    override func viewWillStartLiveResize() {
+        super.viewWillStartLiveResize()
+        motion.stop()
+    }
+    override func viewDidEndLiveResize() {
+        super.viewDidEndLiveResize()
+        motion.settle()
     }
     override func mouseEntered(with event: NSEvent) {
         isHovered = true
