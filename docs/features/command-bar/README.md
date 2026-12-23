@@ -8,7 +8,18 @@ toolbar's URL, the sidebar's New Tab row and a new window all open the same
 card. It is drawn in the browser window, 766 pt wide and centred on the whole
 window, with five 50 pt rows showing before the list scrolls. Its top is
 169.5 pt above the window's middle, however many rows it has. Esc or a click
-outside closes it and leaves nothing behind.
+on the page area closes it and leaves nothing behind. A click on the sidebar
+leaves it open, as in Arc.
+
+A click on the sidebar's URL field, shown while the toolbar is hidden, opens
+the bar over that field instead, as Arc does. The card starts at the field's
+left edge, 2 pt above its top, and is as wide as the widest of the field,
+350 pt and the text with 110 pt around it, up to 720 pt and to 80 pt from the
+window's right edge. Its header is 50 pt in the field's 13 pt text with no
+hairline under it, its rows leave out their addresses, and its bottom stays
+24 pt inside the window. A floating sidebar stays out while this bar is open.
+Arc's look for a bar with no text and no rows, the field's own fill at the
+field's width, isn't built.
 
 The card and its text go by the app's light or dark, as Arc's do, not by the
 theme's content. The card is near-white or near-black and about 90% opaque, so
@@ -280,8 +291,7 @@ colour is known.
 Not done yet, as later slices: the pill's menu (remove, change, manage),
 Space as a trigger, and an empty scope's recent searches.
 
-Not done yet, as later slices: the sidebar's URL pill anchored bar and the
-onboarding rows.
+Not done yet, as a later slice: the onboarding rows.
 
 Related: [Sidebar state](../sidebar/README.md) · [Peek](../peek/README.md).
 

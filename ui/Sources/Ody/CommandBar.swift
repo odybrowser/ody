@@ -79,6 +79,9 @@ final class CommandBar {
     }
 
     let destination: Destination
+    /// As Arc's `overCommandBarPlaceholder`: the sidebar's URL field the bar opened from, in the window, which it
+    /// then covers; nil from ⌘L, ⌘T and the toolbar, whose bar is centred.
+    let anchor: CGRect?
     private(set) var autocomplete: any Autocomplete
     /// The page ⌘L edits. Its address fills the field, selected, and as seen in Arc isn't searched for: the rows
     /// stay the empty bar's until something is typed.
@@ -122,12 +125,13 @@ final class CommandBar {
     @ObservationIgnored var perform: (Action) -> Void = { _ in }
 
     init(
-        destination: Destination, autocomplete: any Autocomplete, currentURL: URL?, context: any BrowserContext,
-        picks: CommandBarPicks, usesPicks: Bool = true, commands: [CommandAction] = [],
+        destination: Destination, anchor: CGRect? = nil, autocomplete: any Autocomplete, currentURL: URL?,
+        context: any BrowserContext, picks: CommandBarPicks, usesPicks: Bool = true, commands: [CommandAction] = [],
         profile: CommandBarRanking.ProfileState = CommandBarRanking.ProfileState(),
         currentPage: @escaping () -> CommandBarRanking.Page? = { nil }, tabs: @escaping () -> [CommandBarRanking.Tab]
     ) {
         self.destination = destination
+        self.anchor = anchor
         self.autocomplete = autocomplete
         self.currentURL = currentURL
         self.context = context
@@ -464,12 +468,18 @@ struct CommandBarView: View {
     static let rowHeight: CGFloat = 50
     static let visibleRows = 5
     static let topAboveMiddle: CGFloat = 169.5
+    /// Arc's `CommandBarConstants`: a bar over the sidebar's URL field is at least `searchResultsMinimumWidth` and at
+    /// most `maxWidth` wide.
+    private static let anchoredWidths: ClosedRange<CGFloat> = 350...720
+    private static let anchoredFont = NSFont.systemFont(ofSize: 13, weight: .medium)
 
     let model: WindowModel
     let bar: CommandBar
     /// The window theme's `focus`, which Arc's bar draws a Site Search without a colour in.
     let themeFocus: Color
     var presentation = Presentation.window
+    /// How much of the window's left the sidebar covers, where a click leaves the bar open, as seen in Arc.
+    var sidebarWidth: CGFloat = 0
     @Environment(\.colorScheme) private var colorScheme
     @State private var bounces = 0.0
     @State private var glow: (id: UUID, color: Color)?
@@ -479,15 +489,26 @@ struct CommandBarView: View {
         let tabs = model.commandBarTabs
         GeometryReader { geometry in
             let fills = presentation == .littleBar
-            ZStack(alignment: .top) {
+            let anchor = anchor(in: geometry)
+            ZStack(alignment: anchor == nil ? .top : .topLeading) {
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { model.closeCommandBar() }
-                card(rows)
-                    .background { if let glow { SiteSearchGlow(color: glow.color).id(glow.id) } }
-                    .modifier(CommandBarBounce(count: fills ? 0 : bounces))
-                    .frame(width: fills ? geometry.size.width : min(presentation.width, geometry.size.width - 32))
-                    .padding(.top, fills ? 0 : max(geometry.size.height / 2 - Self.topAboveMiddle, 0))
+                    .padding(.leading, sidebarWidth)
+                if let anchor {
+                    card(rows, anchoredHeight: geometry.size.height - anchor.top)
+                        .background { if let glow { SiteSearchGlow(color: glow.color).id(glow.id) } }
+                        .modifier(CommandBarBounce(count: bounces))
+                        .frame(width: anchor.width)
+                        .padding(.top, anchor.top)
+                        .padding(.leading, anchor.left)
+                } else {
+                    card(rows)
+                        .background { if let glow { SiteSearchGlow(color: glow.color).id(glow.id) } }
+                        .modifier(CommandBarBounce(count: fills ? 0 : bounces))
+                        .frame(width: fills ? geometry.size.width : min(presentation.width, geometry.size.width - 32))
+                        .padding(.top, fills ? 0 : max(geometry.size.height / 2 - Self.topAboveMiddle, 0))
+                }
             }
         }
         // As Arc: the bar bounces whenever it enters or leaves a Site Search.
@@ -509,6 +530,20 @@ struct CommandBarView: View {
         .onChange(of: model.commandBarCurrentPage) { _, _ in bar.answered() }
     }
 
+    /// As Arc's constraints for `overCommandBarPlaceholder`, with what was measured there: the card starts at the
+    /// field's left, 2 pt above its top, and is as wide as the widest of the field, 350 pt and the text with
+    /// 110 pt around it, up to 720 pt and to 80 pt from the window's right.
+    private func anchor(in geometry: GeometryProxy) -> (left: CGFloat, top: CGFloat, width: CGFloat)? {
+        guard presentation == .window, let field = bar.anchor else { return nil }
+        let origin = geometry.frame(in: .global).origin
+        let left = field.minX - origin.x
+        let text = (bar.field.string as NSString).size(withAttributes: [.font: Self.anchoredFont]).width.rounded(.up)
+        let width = min(
+            max(field.width, Self.anchoredWidths.lowerBound, text + 3 + 110), Self.anchoredWidths.upperBound,
+            max(geometry.size.width - 80 - left, field.width))
+        return (left, field.minY - origin.y - 2, width)
+    }
+
     /// What Arc draws the pill and the scoped row in: its table's colour as it is, a favicon's colour as the
     /// `focus` of the theme that colour generates, and the window theme's `focus` without either.
     private var scopeFocus: Color {
@@ -520,10 +555,14 @@ struct CommandBarView: View {
 
     /// As measured on Arc 1.174 over three themes, light and dark: the card and its inks go by the app's appearance,
     /// not the theme's, and only the chosen row takes the theme, its `focus`.
-    private func card(_ rows: [CommandBar.Row]) -> some View {
+    ///
+    /// Over the sidebar's URL field, as measured on Arc 1.168: a 50 pt header in the field's 13 pt, its text 1 pt further from the icon, no hairline, rows
+    /// without their addresses, 10 pt under them, and the card's bottom at least 24 pt inside the window.
+    private func card(_ rows: [CommandBar.Row], anchoredHeight: CGFloat? = nil) -> some View {
         let isDark = colorScheme == .dark
+        let anchored = anchoredHeight != nil
         return VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: anchored ? 11 : 10) {
                 if let scope = bar.scope {
                     Image(systemName: "magnifyingglass")
                         .frame(width: 18)
@@ -543,8 +582,11 @@ struct CommandBarView: View {
                             .frame(width: 18)
                     }
                 }
-                CommandBarField(bar: bar, model: model, isUnderDialog: model.dialog != nil, isDark: isDark)
-                    .frame(height: 24)
+                CommandBarField(
+                    bar: bar, model: model, isUnderDialog: model.dialog != nil, isDark: isDark,
+                    font: anchored ? Self.anchoredFont : CommandBarField.font
+                )
+                .frame(height: anchored ? 18 : 24)
                 if let hint = bar.siteSearchHint {
                     SiteSearchHint(name: hint.name) { bar.enterScope(hint) }
                 }
@@ -566,8 +608,11 @@ struct CommandBarView: View {
             .foregroundStyle(isDark ? Color.white : .black)
             .padding(.leading, 23)
             .padding(.trailing, 16)
-            .frame(height: 64)
-            if !rows.isEmpty {
+            .frame(height: anchored ? 50 : 64)
+            if let anchoredHeight, !rows.isEmpty {
+                list(rows, showsAddress: false, maxHeight: max(anchoredHeight - 50 - 10 - 24, Self.rowHeight))
+                    .padding(.bottom, 10)
+            } else if !rows.isEmpty {
                 // A hairline 12 pt in from the card's sides, 6 pt above the first row's fill.
                 Rectangle()
                     .fill(CommandBarInk.color(isDark, 0.1, 0.1))
@@ -587,14 +632,16 @@ struct CommandBarView: View {
                 shadowColor: .black.opacity(presentation == .littleBar ? 0 : 0.5), shadowRadius: 48, shadowY: 24))
     }
 
-    private func list(_ rows: [CommandBar.Row]) -> some View {
+    private func list(_ rows: [CommandBar.Row], showsAddress: Bool = true, maxHeight: CGFloat = .infinity)
+        -> some View
+    {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         CommandBarRow(
                             row: row, icon: icon(for: row), favicon: favicon(for: row),
-                            selected: index == bar.selectedIndex, focus: scopeFocus
+                            selected: index == bar.selectedIndex, focus: scopeFocus, showsAddress: showsAddress
                         )
                         .id(index)
                         .onTapGesture {
@@ -605,7 +652,7 @@ struct CommandBarView: View {
                 }
                 .padding(.horizontal, 10)
             }
-            .frame(height: CGFloat(min(rows.count, Self.visibleRows)) * Self.rowHeight)
+            .frame(height: min(CGFloat(min(rows.count, Self.visibleRows)) * Self.rowHeight, maxHeight))
             .onChange(of: bar.selectedIndex) { _, index in proxy.scrollTo(index) }
         }
     }
@@ -652,6 +699,7 @@ private struct CommandBarRow: View {
     let selected: Bool
     /// As Arc: the chosen row is filled with the theme's `focus`, or a Site Search's colour, under white text.
     let focus: Color
+    var showsAddress = true
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -701,7 +749,7 @@ private struct CommandBarRow: View {
                 .frame(height: 22)
                 .background(selected ? Color.white.opacity(0.2) : CommandBarInk.color(isDark, 0.07, 0.12), in: box)
             }
-            if let address {
+            if showsAddress, let address {
                 Text("— " + address)
                     .lineLimit(1)
                     .foregroundStyle(faint)
@@ -862,10 +910,11 @@ private struct CommandBarField: NSViewRepresentable {
     /// As Arc: a JavaScript dialog keeps the keys while the bar is open behind it.
     let isUnderDialog: Bool
     let isDark: Bool
+    let font: NSFont
 
     func makeCoordinator() -> Coordinator { Coordinator(bar: bar, model: model) }
 
-    private static let font = NSFont.systemFont(ofSize: 18, weight: .medium)
+    static let font = NSFont.systemFont(ofSize: 18, weight: .medium)
 
     private var placeholder: String { bar.scope == nil ? "Search or Enter URL…" : "Search…" }
 
@@ -876,7 +925,7 @@ private struct CommandBarField: NSViewRepresentable {
         field.placeholderAttributedString = NSAttributedString(
             string: placeholder,
             attributes: [
-                .font: Self.font,
+                .font: font,
                 .foregroundColor: isDark ? NSColor.white.withAlphaComponent(0.55) : .black.withAlphaComponent(0.5),
             ])
     }
@@ -886,7 +935,7 @@ private struct CommandBarField: NSViewRepresentable {
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = Self.font
+        field.font = font
         style(field)
         field.cell?.usesSingleLineMode = true
         field.cell?.isScrollable = true

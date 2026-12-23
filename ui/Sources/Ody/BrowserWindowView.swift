@@ -147,8 +147,13 @@ struct BrowserWindowView: View {
         .windowToast(of: model)
         .overlay {
             if let bar = model.commandBar {
-                CommandBarView(model: model, bar: bar, themeFocus: theme.semanticColorPalette[colorScheme].focus.color)
-                    .id(ObjectIdentifier(bar))
+                CommandBarView(
+                    model: model, bar: bar, themeFocus: theme.semanticColorPalette[colorScheme].focus.color,
+                    sidebarWidth: locked
+                        ? layout.sidebarWidth
+                        : presentation == .floating ? layout.sidebarWidth + WindowLayoutController.floatingInset : 0
+                )
+                .id(ObjectIdentifier(bar))
             }
         }
         // As Arc: over the command bar, which ⌘T opens behind a dialog.
