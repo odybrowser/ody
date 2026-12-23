@@ -21,6 +21,11 @@ hairline under it, its rows leave out their addresses, and its bottom stays
 Arc's look for a bar with no text and no rows, the field's own fill at the
 field's width, isn't built.
 
+Under the prompt of a split's empty pane the field opens a new tab's bar, as
+seen in Arc: Return opens a tab of its own and the pane goes unfilled. Escape
+from it drops the empty pane with the bar, Ody's own by the author's choice:
+Arc leaves the empty pane standing there.
+
 The card and its text go by the app's light or dark, as Arc's do, not by the
 theme's content. The card is near-white or near-black and about 90% opaque, so
 the theme behind tints it. Titles are black or white at 80%, "Switch to Tab" at
