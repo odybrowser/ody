@@ -52,8 +52,7 @@ final class PictureInPictureWindow {
         if let videoSize, videoSize.width > 0, videoSize.height > 0 { self.videoSize = videoSize }
         guard !panel.isVisible else { return }
         let position = savedPosition ?? .screen(.bottomRight, nil, nil)
-        panel.setFrame(fittedFrame(at: position), display: true)
-        panel.orderFrontRegardless()
+        motion.open(at: position, frame: fittedFrame(at: position))
     }
 
     func dismiss() {

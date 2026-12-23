@@ -1,7 +1,7 @@
 import AppKit
 import simd
 
-/// How ARCUI's `MovableWindow` follows a drag and settles, as read from Arc 1.178.2. The springs' responses are
+/// How ARCUI's `MovableWindow` follows a drag, settles and opens, as read from Arc 1.178.2. The springs' responses are
 /// the ones measured in Arc: half of what its code asks for, since its display link runs two frames ahead.
 @MainActor
 final class MovableWindowMotion {
@@ -34,6 +34,25 @@ final class MovableWindowMotion {
             }
         }
         return .absolute(frame)
+    }
+
+    /// Grows a window with a frame of its own from 85 %, and slides one in a corner in from the side, or from above or
+    /// below where another screen is beside it.
+    func open(at position: WindowPosition, frame: NSRect) {
+        guard case .screen(let corner, _, _) = position, let screen = NSScreen.holding(frame) else {
+            window.setFrame(frame.insetBy(dx: frame.width * 0.075, dy: frame.height * 0.075), display: true)
+            window.orderFrontRegardless()
+            return move(to: frame, response: 0.325)
+        }
+        var start = frame.offsetBy(dx: (corner.isLeft ? -1 : 1) * (frame.width + 10), dy: 0)
+        if NSScreen.screens.contains(where: { $0.visibleFrame.minX < start.midX && start.midX < $0.visibleFrame.maxX })
+        {
+            start.origin = NSPoint(
+                x: frame.minX, y: corner.isTop ? screen.frame.maxY : screen.frame.minY - frame.height)
+        }
+        window.setFrame(start, display: true)
+        window.orderFrontRegardless()
+        move(to: frame, response: 0.425)
     }
 
     func place(at frame: NSRect) {
