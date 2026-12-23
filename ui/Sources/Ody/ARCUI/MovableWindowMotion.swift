@@ -99,17 +99,21 @@ final class MovableWindowMotion {
         settle(size: drag.size, velocity: isThrow ? velocity : nil)
     }
 
-    /// Into the corner it was thrown to, or inside its screen's edges.
+    /// Into the corner it was thrown to, or inside its screen's edges. Arc keeps the throw's speed with no corner to
+    /// go to as well, and its springs' clock, twice as fast as it asks for, doubles that speed.
     func settle(size: NSSize? = nil, velocity: CGVector? = nil) {
-        let frame = NSRect(origin: window.frame.origin, size: size ?? window.frame.size)
+        var frame = NSRect(origin: window.frame.origin, size: size ?? window.frame.size)
         guard let screen = window.screen ?? .holding(frame) else { return }
+        window.contentMaxSize = screen.largestMovableWindow(like: frame.size)
+        if frame.width > window.contentMaxSize.width { frame.size = window.contentMaxSize }
         let corner = velocity.flatMap {
             WindowPosition.Corner.thrown($0, from: NSEvent.mouseLocation, in: screen.frame)
         }
         let target =
             corner.map { screen.frame(at: $0, size: frame.size) } ?? frame.moved(inside: screen.movableWindowBounds)
         guard target != window.frame || velocity != nil else { return }
-        move(to: target, velocity: velocity ?? .zero, response: 0.45)
+        let speed = velocity ?? .zero
+        move(to: target, velocity: CGVector(dx: speed.dx * 2, dy: speed.dy * 2), response: 0.45)
     }
 
     func stop() {
