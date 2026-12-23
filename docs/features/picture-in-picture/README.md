@@ -75,8 +75,8 @@ One window for the app. It is Arc's as read from Arc 1.172.2 and 1.175.0:
 - 320 pt wide at first, with the height from the video's own proportions,
   which resizing keeps; never smaller than 224×126;
 - dragged by the video, with resistance past the screens' edges;
-- at the frame it had when it last closed, saved as `LastPiPPosition` in the
-  JSON Arc writes.
+- where it last closed, saved as `LastPiPPosition` in the JSON Arc writes: a
+  corner of a screen with the window's size, or a frame of its own.
 
 Let go slowly, the window stays where it is, or springs back to 10 pt inside
 the screen it is on, clear of the menu bar and the Dock; it does the same
@@ -88,8 +88,10 @@ its way. With Reduce Motion on nothing is thrown. The rules are Arc 1.178.2's
 and the springs last as long as they were seen to in Arc. The pointer's speed
 over its last 50 ms is Ody's own measure.
 
-With nothing saved it opens at the main screen's top right, 10 pt in. Arc's
-place for that case is unknown, so this one is Ody's own.
+A corner follows the menu bar, the Dock and the screen's size, and goes to the
+main screen when its own is gone. A frame comes back inside the screen it is
+on. With nothing saved the window opens in the main screen's bottom right
+corner.
 
 The controls show over a video dimmed by a third while the pointer is over
 the window and has moved 3 pt or more in the last 3 s. Three sit in the
