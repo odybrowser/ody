@@ -9,13 +9,24 @@ final class DisplayLinkTicker: NSObject {
     func start(in window: NSWindow, tick: @escaping () -> Void) {
         self.tick = tick
         guard link == nil else { return }
-        link = window.displayLink(target: self, selector: #selector(fire))
-        link?.add(to: .main, forMode: .common)
+        run(window.displayLink(target: self, selector: #selector(fire)))
+    }
+
+    /// A window's own link rests while the window is off screen.
+    func start(on screen: NSScreen, tick: @escaping () -> Void) {
+        stop()
+        self.tick = tick
+        run(screen.displayLink(target: self, selector: #selector(fire)))
     }
 
     func stop() {
         link?.invalidate()
         link = nil
+    }
+
+    private func run(_ link: CADisplayLink) {
+        link.add(to: .main, forMode: .common)
+        self.link = link
     }
 
     @objc private func fire() { tick() }
