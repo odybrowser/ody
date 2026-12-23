@@ -27,6 +27,9 @@ Environment:
                          build has no updater.
   ODY_UPDATE_KEY_FILE    The private key's file, to sign the update with. Default: the key in the login keychain.
   ODY_UPDATE_FEED_URL    The feed the build checks. Default: https://odybrowser.com/updates.xml
+  ODY_GOOGLE_CALENDAR_CLIENT
+                         The JSON of the Google Desktop app OAuth client that the Google and Notion Calendar
+                         previews connect with, put in the bundle. Unset: the build has none.
 HELP
     exit 0
     ;;
