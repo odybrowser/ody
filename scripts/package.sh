@@ -7,15 +7,24 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/chromium.sh"
 # shellcheck source=lib/bundle.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/bundle.sh"
 
+# shellcheck source=lib/update.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/update.sh"
+
+developer_id=false
+if [[ "${1:-}" == --developer-id ]]; then
+  developer_id=true
+  shift
+fi
 case "${1:-}" in
   -h|--help|'')
     cat <<'HELP'
-Usage: scripts/package.sh <version> [build]
+Usage: scripts/package.sh [--developer-id] <version> [build]
 
 Build the Swift app for release, assemble Ody.app around the official Chromium build (scripts/build.sh --official)
 and write .build/dist/Ody-<version>.dmg. The version is Ody's own, such as 0.1.0. The build number is what an update
 is compared by; it is the commit count unless given.
-The image is ad-hoc signed, so another Mac opens it only after Open Anyway in Privacy & Security settings.
+By default the image is ad-hoc signed for local use. --developer-id builds the signed input for release.sh
+in .build/dist/signed-<version>-<build>/input. It leaves the archive and feed until after notarization.
 
 The build checks the feed for newer builds, and the update that brings other builds to this one is written too:
 .build/dist/Ody-<version>-<build>.zip and its feed, .build/dist/updates.xml. Signing that update needs the private
@@ -45,12 +54,16 @@ build_number="${2:-$(git -C "$repo_root" rev-list --count HEAD)}"
   die "no $chromium_app; run scripts/build.sh --official, or set CHROMIUM_OUT=out/Release for the development build"
 
 output="$repo_root/.build/dist"
+if "$developer_id"; then
+  output="$output/signed-$app_version-$build_number/input"
+  signing_identity="$(security find-identity -v -p codesigning |
+    awk '/"Developer ID Application: .* \(U6U7U5CXA5\)"/ {print $2}')"
+  [[ "$signing_identity" =~ ^[a-fA-F0-9]{40}$ ]] || die "expected one Developer ID Application identity for U6U7U5CXA5"
+fi
 stage="$output/Ody"
 bundle="$stage/Ody.app"
 image="$output/Ody-$app_version.dmg"
 # As Arc's feed at releases.arc.net/updates.xml and its Arc-<version>-<build>.zip archives.
-# The release key's public half; the private one stays in the login keychain of the Mac that packages releases.
-public_key="${ODY_UPDATE_PUBLIC_KEY-eDjeBP2yYS9oZLs+pR28csRJvBvVy0/ezwVG9ave9oY=}"
 feed_url="${ODY_UPDATE_FEED_URL:-https://odybrowser.com/updates.xml}"
 archive="$output/Ody-$app_version-$build_number.zip"
 feed="$output/updates.xml"
@@ -80,7 +93,11 @@ fi
 log "signing"
 versioned="$bundle/Contents/Frameworks/Chromium Framework.framework/Versions/$version"
 for code in "$versioned"/Libraries/*.dylib "$versioned"/Helpers/*; do
-  sign "$code"
+  case "$code" in
+    *"GPU).app") sign --entitlements "$chromium_src/chrome/app/helper-gpu-entitlements.plist" "$code" ;;
+    *"Renderer).app") sign --entitlements "$chromium_src/chrome/app/helper-renderer-entitlements.plist" "$code" ;;
+    *) sign "$code" ;;
+  esac
 done
 sign "$bundle/Contents/Frameworks/Chromium Framework.framework"
 sparkle="$bundle/Contents/Frameworks/Sparkle.framework"
@@ -89,37 +106,16 @@ sign --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloade
 sign "$sparkle/Versions/B/Autoupdate"
 sign "$sparkle/Versions/B/Updater.app"
 sign "$sparkle"
-sign "$bundle"
+if "$developer_id"; then
+  sign --entitlements "$chromium_src/chrome/app/app-entitlements.plist" "$bundle"
+else
+  sign "$bundle"
+fi
 
-if [[ -n "$public_key" ]]; then
+if ! "$developer_id" && [[ -n "$public_key" ]]; then
   log "writing $archive and $feed"
   ditto -c -k --sequesterRsrc --keepParent "$bundle" "$archive"
-  # Prints the enclosure's sparkle:edSignature and length attributes.
-  signature="$("$repo_root/.build/swift/artifacts/sparkle/Sparkle/bin/sign_update" \
-    ${ODY_UPDATE_KEY_FILE:+--ed-key-file "$ODY_UPDATE_KEY_FILE"} "$archive")" ||
-    die "the update was not signed; without the private key, set ODY_UPDATE_PUBLIC_KEY= to package without the updater"
-  # sign_update signs with the key it finds and never compares it with the one the build verifies updates by.
-  swift "$repo_root/scripts/lib/update_signature.swift" "$public_key" \
-    "$(sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' <<< "$signature")" "$archive" || {
-    rm -f "$archive"
-    die "the update's signature does not verify with ODY_UPDATE_PUBLIC_KEY; it was signed with another key"
-  }
-  cat > "$feed" <<FEED
-<?xml version="1.0" encoding="utf-8"?>
-<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
-    <channel>
-        <title>New Version Available</title>
-        <item>
-            <title>New Version Available</title>
-            <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
-            <sparkle:version>$build_number</sparkle:version>
-            <sparkle:shortVersionString>$app_version ($build_number)</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/odybrowser/ody/releases/download/v$app_version/$(basename "$archive")" $signature type="application/octet-stream"/>
-        </item>
-    </channel>
-</rss>
-FEED
+  write_update_feed "$archive" "$feed" "$app_version" "$build_number"
 fi
 
 # hdiutil create -srcfolder mounts its volume where Finder and Spotlight see it, and fails when the volume is still
@@ -146,4 +142,9 @@ until hdiutil detach -quiet "$volume" 2>/dev/null; do
   sleep 2
 done
 hdiutil convert -quiet "$plain" -format ULMO -o "$image"
+if "$developer_id"; then
+  sign --identifier org.odybrowser.Ody.dmg "$image"
+  codesign --verify --strict "$image"
+  hdiutil verify -quiet "$image"
+fi
 log "done: $image ($(du -h "$image" | cut -f1))"

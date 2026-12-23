@@ -60,7 +60,7 @@ scripts/build.sh --official
 scripts/package.sh 0.1.0
 ```
 
-The build handed to other people runs on an official Chromium build, as Arc's
+Ody releases run on an official Chromium build, as Arc's
 does: optimised with Chrome's profile, stripped, and a `CHECK` that Chromium
 has not yet made fatal reports instead of crashing. `scripts/build.sh
 --official` builds it from `chromium/args.official.gn` into `out/Official`,
@@ -75,9 +75,9 @@ them, so copy `Chromium Framework.dSYM` aside for a build you hand out.
 `scripts/package.sh` builds the Swift app for release, assembles it around that
 build and writes `.build/dist/Ody-0.1.0.dmg` for Apple silicon Macs on macOS 14
 or newer. `CHROMIUM_OUT=out/Release scripts/package.sh 0.1.0` packages the
-development build instead. The image is ad-hoc signed and not notarized, so
-macOS blocks its first launch on another Mac. After trying to open Ody once,
-choose **Open Anyway** under System Settings ▸ Privacy & Security.
+development build instead. This command creates an ad-hoc build for local testing.
+Use `scripts/release.sh` for distribution. It calls `package.sh --developer-id`
+to sign the app, helpers and image and defers the update until after stapling.
 
 Ody stores the key for cookies and saved passwords in the login keychain
 under `Ody Browser Safe Storage`. The account combines the signing team
@@ -106,7 +106,7 @@ once. A `scripts/run.sh` build has no updater, and its menu item and that
 switch are dimmed.
 
 Updates are verified with an EdDSA key. Its public half is the default of
-`ODY_UPDATE_PUBLIC_KEY` in `scripts/package.sh`; the private half is in the
+`ODY_UPDATE_PUBLIC_KEY` in `scripts/lib/update.sh`; the private half is in the
 login keychain of the Mac that packages releases and never goes into the
 repository. `package.sh` also writes the update that brings other builds to
 this one: `.build/dist/Ody-0.2.0-<build>.zip` and its feed,
@@ -146,48 +146,52 @@ build that still shares `Ody Safe Storage`, launch the old copy with
 
 ### Release
 
+From a clean, pushed `main` on the signing Mac, choose a version newer than
+the latest release. Run one command, for example:
+
 ```sh
-scripts/build.sh --official   # after a change in core/ or chromium/
-scripts/release.sh 0.3.0
+scripts/release.sh 1.0.1
 ```
 
-`scripts/release.sh` releases `main` from the Mac that holds the update key. It
-needs `gh`, signed in with access to this repository and to `odybrowser/www`,
-and `jq`. In order, it:
+The Mac needs a valid Developer ID Application identity for team
+`U6U7U5CXA5`, the existing Sparkle key, a validated `notarytool` Keychain
+profile named `ody-notary` (or set `ODY_NOTARY_PROFILE`), the Google Calendar
+client, `jq` and a current `gh` signed in with release and Actions access to
+`odybrowser/ody` and deployment access to `odybrowser/www`. Keep credentials
+on the Mac. The GitHub workflow uses only its temporary repository token.
 
-1. Stops unless `main` is clean and pushed, has a commit the last release
-   lacks, and the official build was made from this commit's `core/` and
-   `chromium/`. `scripts/build.sh` records what it built in the build's
-   directory as `.ody-source`. It also stops unless the release's Google client
-   is at `.local/GoogleCalendarClient.json`.
-2. Opens `.build/dist/notes-0.3.0.md` in your editor, with the commits since
-   the last release listed for reference. A file that is already there is used
-   as it is.
-3. Runs `scripts/package.sh`, which asks for the update key in the keychain.
-4. Uploads the disk image, the archive and `updates.xml` to a draft release
-   and compares what GitHub holds with the files.
-5. Asks once, then publishes the release as the latest.
-6. Runs the website's Deploy workflow and checks that
-   `https://odybrowser.com/updates.xml` is this release's feed. The website
-   copies the feed from the latest release when it is built, so installed
-   builds see a release only after that.
+1. Edit `.build/dist/notes-1.0.1.md` when prompted. An existing file is reused.
+   The script builds the official engine incrementally, checks its source and
+   build flags, signs the app and disk image with the hardened runtime and
+   timestamps, and saves matching Chromium symbols in `.build/dist/symbols/`.
+2. The Mac submits the signed image once to Apple and checks the accepted
+   submission against the image checksum. The image contains the app, so
+   the approval covers both. The submission ID and log stay under
+   `.build/dist/signed-<version>-<build>/`.
+3. The script creates a GitHub draft and dispatches `staple.yml`. A hosted
+   Mac attaches Apple's tickets and checks Gatekeeper for both files.
+   This works when HTTPS inspection blocks local access to Apple's ticket
+   service. No Apple or Sparkle key is sent to the runner.
+4. The signing Mac checks the returned files against Apple's log and the
+   original app, signs the final ZIP with Sparkle and verifies its signature.
+   It checks the draft's three files and shows the release notes.
+5. Only `y` publishes. Any other answer keeps the verified draft for review.
+   Rerun the same command on the same commit to resume. After publication
+   the script deploys the website and verifies the live update feed.
 
-A release is always `out/Official` with the release key and feed: the script
-ignores `CHROMIUM_OUT`, `ODY_UPDATE_PUBLIC_KEY` and `ODY_UPDATE_FEED_URL`.
-`ODY_UPDATE_KEY_FILE` still names the private key's file. It also stops when
-the checkout or the Chromium build changes while it runs.
+For a rehearsal run `scripts/release.sh --test 1.0.1` with an unused version.
+It makes a real Apple submission and disposable GitHub draft, verifies the
+same files, deletes that draft and exits without publishing or deploying.
+Neither mode overwrites an unrelated or incomplete draft. If a run fails,
+inspect the reported Apple submission, workflow run or draft before retrying.
+Discard an incomplete draft only after confirming that it belongs to that run.
+If deployment fails after publication, retry only the website with
+`gh workflow run deploy.yml -R odybrowser/www --ref main`.
 
-Nothing is public before the question. Answer anything but `y` and the draft
-stays for the next run to replace. When the deploy fails after publishing, the
-script prints the command that runs it again; the website also deploys once a
-day.
-
-A published release can't be taken back, because a build never updates to a
-lower build number: fix it with the next version. For the same reason the
-script refuses a version that is already published. And never create a second
-update key: builds verify updates with the one they were packaged with, so a
-new key leaves every installed build without updates. `generate_keys -f <file>`
-restores the key from its backup on another Mac.
+Releases ignore `CHROMIUM_OUT`, `ODY_UPDATE_PUBLIC_KEY` and `ODY_UPDATE_FEED_URL`.
+`ODY_UPDATE_KEY_FILE` can name a private key file. Keep the same update key
+across releases. A published build cannot be replaced or rolled back through
+Sparkle. Publish a higher build number to fix it.
 
 ## Upgrading from Oa
 

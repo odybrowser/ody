@@ -3,9 +3,15 @@
 
 chromium_app="$chromium_src/$chromium_out/Chromium.app"
 
-# Ad-hoc until Ody has a Developer ID: its identity goes here, with the hardened runtime and timestamp that
-# notarization asks for.
-sign() { codesign --force --sign - "$@"; }
+# Only the release packager sets a Developer ID. Local development stays ad hoc.
+sign() {
+  if [[ -n "$signing_identity" ]]; then
+    codesign --force --timestamp --options runtime --sign "$signing_identity" "$@"
+  else
+    codesign --force --sign - "$@"
+  fi
+}
+signing_identity=
 
 # build_app <debug|release> prints the executable's path.
 build_app() {

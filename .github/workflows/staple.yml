@@ -1,0 +1,81 @@
+name: Staple Ody
+run-name: Staple draft ${{ inputs.draft }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: GitHub release ID
+        required: true
+        type: string
+      sha256:
+        description: SHA-256 of the disk image accepted by Apple
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency: staple-${{ inputs.draft }}
+
+jobs:
+  staple:
+    if: github.ref == 'refs/heads/main' && github.repository == 'odybrowser/ody'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      DRAFT: ${{ inputs.draft }}
+      SHA256: ${{ inputs.sha256 }}
+    steps:
+      - name: Fetch the signed image from this commit's draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$DRAFT" =~ ^[0-9]+$ && "$SHA256" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" > draft.json
+          jq -e --arg commit "$GITHUB_SHA" '.draft and .target_commitish == $commit' draft.json
+          id="$(jq -er --arg digest "sha256:$SHA256" '.assets[] | select(.name == "input.dmg" and .digest == $digest) | .id' draft.json)"
+          gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > input.dmg
+          echo "$SHA256  input.dmg" | shasum -a 256 -c -
+
+      - name: Attach tickets and check both distribution formats
+        run: |
+          set -euo pipefail
+          codesign --verify --strict -R '=identifier "org.odybrowser.Ody.dmg" and anchor apple generic and certificate leaf[subject.OU] = "U6U7U5CXA5"' input.dmg
+          hdiutil verify -quiet input.dmg
+          volume="$RUNNER_TEMP/ody-volume"
+          hdiutil attach -quiet -readonly -nobrowse -mountpoint "$volume" input.dmg
+          trap 'hdiutil detach -quiet "$volume"' EXIT
+          ditto "$volume/Ody.app" Ody.app
+          hdiutil detach -quiet "$volume"
+          trap - EXIT
+          codesign --verify --deep --strict -R '=identifier "org.odybrowser.Ody" and anchor apple generic and certificate leaf[subject.OU] = "U6U7U5CXA5"' Ody.app
+          version="$(plutil -extract CFBundleShortVersionString raw -o - Ody.app/Contents/Info.plist)"
+          build="$(plutil -extract CFBundleVersion raw -o - Ody.app/Contents/Info.plist)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$build" =~ ^[0-9]+$ ]]
+          [[ "$(jq -r .tag_name draft.json)" == "v$version" ]]
+          image="Ody-$version.dmg"
+          mv input.dmg "$image"
+          for item in Ody.app "$image"; do
+            xcrun stapler staple "$item"
+            xcrun stapler validate "$item"
+            codesign --verify --strict --deep "$item"
+          done
+          spctl --assess --type execute -vv Ody.app
+          spctl --assess --type open --context context:primary-signature -vv "$image"
+          ditto -c -k --sequesterRsrc --keepParent Ody.app "Ody-$version-$build.zip"
+
+      - name: Return the files to the unpublished draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/releases/$DRAFT" |
+            jq -e --arg commit "$GITHUB_SHA" '.draft and .target_commitish == $commit'
+          for file in Ody-*.dmg Ody-*.zip; do
+            gh api -X POST -H 'Content-Type: application/octet-stream' --input "$file" \
+              "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$DRAFT/assets?name=$file" |
+              jq -e --arg sha "sha256:$(shasum -a 256 "$file" | cut -d' ' -f1)" \
+                'select(.state == "uploaded" and .digest == $sha) | {id, name, digest}'
+          done

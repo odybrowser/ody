@@ -1,36 +1,41 @@
 #!/usr/bin/env bash
-# Package main as a release, publish it on GitHub and have the website serve its update feed.
+# Build and notarize on this Mac, staple on GitHub, then sign the update here.
 set -euo pipefail
-# A release is the official build with the release key and feed, whatever the shell has set for test builds.
 export CHROMIUM_OUT=out/Official
 unset ODY_UPDATE_PUBLIC_KEY ODY_UPDATE_FEED_URL
 # shellcheck source=lib/chromium.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib/chromium.sh"
+# shellcheck source=lib/update.sh
+source "$repo_root/scripts/lib/update.sh"
+# shellcheck source=lib/notarize.sh
+source "$repo_root/scripts/lib/notarize.sh"
 
 case "${1:-}" in
   -h|--help|'')
     cat <<'HELP'
-Usage: scripts/release.sh <version>
+Usage: scripts/release.sh [--test] <version>
 
-Release main as Ody <version>, such as 0.3.0: write the release notes in your editor, package with
-scripts/package.sh, upload the disk image, the update and its feed to a draft release on GitHub and, after a last
-question, publish it and deploy the website, which serves the feed that installed builds check.
+Release a clean, pushed main, for example scripts/release.sh 1.0.1. Prepare the notes, build the official
+engine and app, submit the signed disk image to Apple, staple on a GitHub Mac and sign the Sparkle update.
+Only an explicit y publishes the verified draft and deploys the website. Rerun to review a saved draft.
 
-It stops before packaging when main is not clean and pushed, when nothing was committed since the last release, or
-when the official Chromium build was not made from this commit's core/ and chromium/, which scripts/build.sh
---official does, or when the release's Google client is not at .local/GoogleCalendarClient.json or the path in
-ODY_GOOGLE_CALENDAR_CLIENT. Nothing is public until the question is answered with y. A published release can't be
-taken back: a build that took it never goes to a lower build number.
+--test   Use a disposable draft with real notarization. Delete it after verification and never publish or deploy.
 
-The notes are .build/dist/notes-<version>.md. A file that is already there is used as it is.
+Requires the Developer ID and Sparkle keys, the ody-notary Keychain profile (override with ODY_NOTARY_PROFILE),
+the Google Calendar client and gh access to odybrowser/ody and odybrowser/www.
 HELP
     exit 0
     ;;
 esac
-[[ $# -eq 1 ]] || die "too many arguments; use --help"
+rehearsal=false
+if [[ "$1" == --test ]]; then
+  rehearsal=true
+  shift
+fi
+[[ $# -eq 1 ]] || die "supply one version; use --help"
 app_version="$1"
-[[ "$app_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "the version must look like 0.1.0"
-for tool in gh jq curl; do
+[[ "$app_version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || die "expected a version like 1.0.1"
+for tool in gh jq curl rsync; do
   command -v "$tool" >/dev/null || die "$tool is missing"
 done
 repo=odybrowser/ody
@@ -39,44 +44,61 @@ feed_url=https://odybrowser.com/updates.xml
 tag="v$app_version"
 
 cd "$repo_root"
-[[ "$(git branch --show-current)" == main ]] || die "a release is made from main"
-[[ -z "$(git status --porcelain)" ]] || die "main has uncommitted changes"
-git fetch --quiet --tags origin
-[[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || die "main differs from origin/main; pull or push"
-previous="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
-[[ "$(git rev-list --count "$previous..HEAD")" -gt 0 ]] ||
-  die "nothing was committed since $previous; an update is offered only for a higher build number"
-# Drafts have no tag yet, so only the list shows one from an earlier run.
-earlier="$(gh api "repos/$repo/releases?per_page=100" \
-  --jq ".[] | select(.tag_name == \"$tag\") | if .draft then .id else \"published\" end")"
-[[ "$earlier" != *published* ]] || die "$tag is already published; a release is never replaced, so use the next version"
-# package.sh checks what the file holds. Without it the Calendar previews of an installed build never appear.
-[[ -f "${ODY_GOOGLE_CALENDAR_CLIENT-$repo_root/.local/GoogleCalendarClient.json}" ]] ||
-  die "no .local/GoogleCalendarClient.json, the JSON of Ody's Google Desktop app OAuth client"
-marker="$chromium_src/$chromium_out/.ody-source"
-[[ "$(engine_source)" == "$(cat "$marker" 2>/dev/null)" ]] ||
-  die "$chromium_out was not built from this commit's core/ and chromium/; run scripts/build.sh --official"
 commit="$(git rev-parse HEAD)"
-# The checkout is shared and the editor can stay open for long: what was checked has to be what is packaged.
+build_number="$(git rev-list --count "$commit")"
+output="$repo_root/.build/dist"
+work="$output/signed-$app_version-$build_number"
+image="$work/Ody-$app_version.dmg"
+archive="$work/Ody-$app_version-$build_number.zip"
+feed="$work/updates.xml"
+input="$work/input/Ody-$app_version.dmg"
+marker="$chromium_src/$chromium_out/.ody-source"
+
+check_main() {
+  [[ "$(git branch --show-current)" == main && "$(git rev-parse HEAD)" == "$commit" &&
+    -z "$(git status --porcelain)" ]] || die "release from a clean, unchanged main"
+  [[ "$(git rev-parse origin/main)" == "$commit" ]] || die "main differs from origin/main; pull or push"
+}
 unchanged() {
-  [[ "$(git rev-parse HEAD)" == "$commit" && -z "$(git status --porcelain)" &&
-    "$(engine_source)" == "$(cat "$marker" 2>/dev/null)" ]] ||
-    die "the checkout or the Chromium build changed since the release started; run the script again"
+  check_main
+  if [[ "$(engine_source)" != "$(cat "$marker")" ]] || ! cmp -s chromium/args.official.gn "$chromium_src/$chromium_out/args.gn"; then
+    die "the official engine changed during the release"
+  fi
 }
 
-output="$repo_root/.build/dist"
+git fetch --quiet --tags origin
+check_main
+previous="$(gh api "repos/$repo/releases/latest" --jq .tag_name)"
+jq -en --arg next "$app_version" --arg last "${previous#v}" \
+  'def version: split(".") | map(tonumber); ($next | version) > ($last | version)' >/dev/null ||
+  die "choose a newer version than $previous"
+if ! git merge-base --is-ancestor "$previous" "$commit" || [[ "$build_number" -le "$(git rev-list --count "$previous")" ]]; then
+  die "main must advance beyond $previous"
+fi
+! git show-ref --verify --quiet "refs/tags/$tag" || die "$tag already exists"
+[[ -f "${ODY_GOOGLE_CALENDAR_CLIENT-$repo_root/.local/GoogleCalendarClient.json}" ]] ||
+  die "no Google Desktop client at .local/GoogleCalendarClient.json"
+mkdir -p "$work"
+mkdir "$output/.release-lock" || die "release in progress or stale .build/dist/.release-lock"
+trap 'rmdir "$output/.release-lock"' EXIT
+release="$(gh api "repos/$repo/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\") | .id")"
+if [[ -n "$release" ]]; then
+  [[ "$rehearsal" == false && "$release" == "$(cat "$work/ready-draft" 2>/dev/null)" ]] ||
+    die "$tag already has a release or unfinished draft. Inspect it on GitHub before retrying."
+fi
+
 notes="$output/notes-$app_version.md"
-if [[ ! -f "$notes" ]]; then
-  mkdir -p "$output"
+if "$rehearsal"; then
+  notes="$work/test-notes.md"
+  echo "Disposable Ody $app_version verification draft. Do not publish." > "$notes"
+elif [[ ! -f "$notes" ]]; then
   cat > "$notes" <<NOTES
 <!--
-Write what a user sees in place of each TODO, then save and close. This comment is left out of the release.
+Replace each TODO and close the editor. This comment is left out of the release.
 Committed since $previous:
 $(git log --format='  %s' "$previous..HEAD")
 -->
 Ody $app_version TODO, for Apple silicon Macs running macOS 14 or later.
-
-**Updating from 0.2.0 or later:** Ody finds this build itself, at launch or within eight hours, or at once with **Ody ▸ Check for Updates…**. Ody isn’t notarized yet, so macOS asks for your login keychain password for **Ody Safe Storage** on the first launch after the update.
 
 ## What’s new in $app_version
 
@@ -84,76 +106,116 @@ Ody $app_version TODO, for Apple silicon Macs running macOS 14 or later.
 
 ## Install
 
-1. Quit Ody. Open the disk image and drag Ody to Applications, replacing the previous copy if prompted.
-2. Open Ody. This build is ad-hoc signed and isn’t notarized by Apple. If macOS says it can’t verify Ody, click **Done**.
-3. In **System Settings → Privacy & Security**, click **Open Anyway** next to Ody and confirm.
+Choose **Ody ▸ Check for Updates…** or quit Ody, open the disk image and drag Ody to Applications.
+Replace the previous copy if prompted. Ody is signed with Developer ID and notarized by Apple.
 
 [Feature inventory](https://github.com/$repo/blob/$tag/docs/features/README.md) · [All changes since ${previous#v}](https://github.com/$repo/compare/$previous...$tag)
 NOTES
   ${VISUAL:-${EDITOR:-vi}} "$notes"
 fi
 body="$(sed '/^<!--$/,/^-->$/d' "$notes")"
-[[ "$body" != *TODO* ]] || die "$notes still has a TODO; finish it and run the script again"
+[[ -n "$body" && "$body" != *TODO* ]] || die "finish $notes and run the script again"
 
-unchanged
-"$repo_root/scripts/package.sh" "$app_version"
-unchanged
-build_number="$(git rev-list --count "$commit")"
-image="$output/Ody-$app_version.dmg"
-archive="$output/Ody-$app_version-$build_number.zip"
-feed="$output/updates.xml"
-for file in "$image" "$archive" "$feed"; do
-  [[ -s "$file" ]] || die "package.sh did not write $file"
-done
-checksum() { shasum -a 256 "$1" | cut -d' ' -f1; }
+read_draft() {
+  gh api "repos/$repo/releases/$release" > "$work/draft.json"
+  jq -e --arg tag "$tag" --arg commit "$commit" \
+    '.draft and .tag_name == $tag and .target_commitish == $commit' "$work/draft.json" >/dev/null ||
+    die "draft no longer matches $tag at $commit"
+}
 
-log "uploading to a draft release"
-for id in $earlier; do
-  gh api --silent -X DELETE "repos/$repo/releases/$id"
-done
-release="$(gh api "repos/$repo/releases" -f tag_name="$tag" -f target_commitish="$commit" \
-  -f name="Ody $app_version" -F draft=true --jq .id -f body="$body
+check_assets() {
+  local file
+  read_draft
+  jq -e --arg text "$release_notes" '(.assets | length) == 3 and .body == $text' "$work/draft.json" >/dev/null ||
+    die "check the release notes and files in draft $release"
+  for file in "$image" "$archive" "$feed"; do
+    jq -e --arg name "$(basename "$file")" --arg digest "sha256:$(checksum "$file")" \
+      'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' "$work/draft.json" >/dev/null ||
+      die "GitHub does not have the verified $(basename "$file")"
+  done
+}
+
+if [[ -z "$release" ]]; then
+  check_main
+  log "checking Apple credentials and building the official engine"
+  xcrun notarytool history --keychain-profile "${ODY_NOTARY_PROFILE:-ody-notary}" --output-format json >/dev/null
+  scripts/build.sh --official
+  unchanged
+  scripts/package.sh --developer-id "$app_version" "$build_number"
+  unchanged
+
+  # The next Chromium build overwrites its symbols. Archive only a matching dSYM.
+  symbols="$chromium_src/$chromium_out/Chromium Framework.dSYM"
+  framework="$work/input/Ody/Ody.app/Contents/Frameworks/Chromium Framework.framework/Chromium Framework"
+  uuid="$(xcrun dwarfdump --uuid "$framework" | awk '{print $2}')"
+  [[ -n "$uuid" && "$uuid" == "$(xcrun dwarfdump --uuid "$symbols" | awk '{print $2}')" ]] ||
+    die "Chromium framework and symbols differ"
+  if ! "$rehearsal"; then
+    ditto "$symbols" "$output/symbols/$app_version-$build_number/Chromium Framework.dSYM"
+  fi
+
+  notarize "$input" "$work"
+  unchanged
+  log "creating a draft for GitHub to staple"
+  release="$(gh api "repos/$repo/releases" -f tag_name="$tag" -f target_commitish="$commit" \
+    -f name="Ody $app_version" -F draft=true -f body="$body" --jq .id)"
+  log "draft $release"
+  input_id="$(upload_asset "$input" input.dmg application/octet-stream "$repo" "$release")"
+  run_workflow "$repo" staple.yml -f "inputs[draft]=$release" -f "inputs[sha256]=$(jq -er .sha256 "$work/notary-log.json")" ||
+    die "stapling failed. Inspect draft $release and the GitHub run above"
+  read_draft
+  download_asset "$image" "$repo" "$work/draft.json"
+  download_asset "$archive" "$repo" "$work/draft.json"
+  verify_stapled_files "$work" "$image" "$archive"
+  unchanged
+  log "signing the stapled update with the existing Sparkle key"
+  write_update_feed "$archive" "$feed" "$app_version" "$build_number"
+  upload_asset "$feed" updates.xml application/xml "$repo" "$release" >/dev/null
+  read_draft
+  gh api -X DELETE "repos/$repo/releases/assets/$input_id" --silent
+else
+  log "checking saved draft $release"
+  read_draft
+  verify_stapled_files "$work" "$image" "$archive"
+fi
+
+release_notes="$body
 
 SHA-256 for \`$(basename "$image")\`
 
-\`$(checksum "$image")\`")"
-# curl over HTTP/1.1: gh release upload stalls behind a proxy that inspects TLS.
-for file in "$image" "$archive" "$feed"; do
-  name="$(basename "$file")"
-  type=application/octet-stream
-  [[ "$name" != *.xml ]] || type=application/xml
-  digest="$(curl --http1.1 --fail --silent --show-error -H @- -H "Content-Type: $type" --data-binary "@$file" \
-    "https://uploads.github.com/repos/$repo/releases/$release/assets?name=$name" \
-    <<< "Authorization: Bearer $(gh auth token)" | jq -r .digest)"
-  [[ "$digest" == "sha256:$(checksum "$file")" ]] ||
-    die "GitHub holds another $name than this Mac; run the script again"
-done
-
-read -r -p "Publish Ody $app_version ($build_number) for everyone? It can't be taken back. [y/N] " answer || answer=
-if [[ "$answer" != [yY] ]]; then
-  log "not published. The draft stays on GitHub, and the next run replaces it"
+\`$(checksum "$image")\`"
+# GitHub can assign an untagged placeholder if the draft update omits tag_name.
+gh api -X PATCH "repos/$repo/releases/$release" -f tag_name="$tag" -f target_commitish="$commit" \
+  -F draft=true -f body="$release_notes" --silent
+check_assets
+unchanged
+if "$rehearsal"; then
+  gh api -X DELETE "repos/$repo/releases/$release" --silent
+  log "rehearsal passed. Deleted draft $release. No publication or deployment."
   exit 0
 fi
-url="$(gh api -X PATCH "repos/$repo/releases/$release" -F draft=false -f make_latest=true --jq .html_url)"
-log "published $url"
+echo "$release" > "$work/ready-draft"
+printf '\n%s\n\n' "$release_notes"
+log "verified $tag ($build_number) from $commit. Files in $work"
+read -r -p "Publish Ody $app_version ($build_number) for everyone? It can't be taken back. [y/N] " answer || answer=
+if [[ "$answer" != [yY] ]]; then
+  log "not published. Run scripts/release.sh $app_version again to review this draft"
+  exit 0
+fi
 
-# The website copies the feed from the latest release when it is built.
-deploy="gh workflow run deploy.yml -R $site --ref main"
-deploy_site() {
-  local started run=
-  started="$(date -u -v-1M +%Y-%m-%dT%H:%M:%SZ)"
-  $deploy || return
-  for _ in {1..12}; do
-    sleep 5
-    run="$(gh run list -R "$site" --workflow deploy.yml --event workflow_dispatch --created ">=$started" --limit 1 \
-      --json databaseId --jq '.[0].databaseId // empty')" || continue
-    [[ -z "$run" ]] || break
-  done
-  [[ -n "$run" ]] && gh run watch "$run" -R "$site" --exit-status > /dev/null
-}
-log "deploying the website; it takes about two minutes"
-deploy_site ||
-  die "the release is public, but installed builds see it only after the website's deploy passes: $deploy"
+git fetch --quiet --tags origin
+unchanged
+[[ "$(gh api "repos/$repo/releases/latest" --jq .tag_name)" == "$previous" ]] || die "latest release changed"
+! git show-ref --verify --quiet "refs/tags/$tag" || die "$tag already exists"
+check_assets
+url="$(gh api -X PATCH "repos/$repo/releases/$release" -f tag_name="$tag" -f target_commitish="$commit" \
+  -F draft=false -f make_latest=true --jq .html_url)"
+log "published $url"
+[[ "$(gh api "repos/$repo/releases/latest" --jq .id)" == "$release" ]] || die "check the latest release before deploying"
+cp "$image" "$archive" "$feed" "$output/"
+log "deploying the website"
+run_workflow "$site" deploy.yml ||
+  die "release published. Retry the deploy with gh workflow run deploy.yml -R $site --ref main"
 curl --fail --silent --show-error "$feed_url" | cmp -s - "$feed" ||
-  die "the release is public and the website is deployed, but $feed_url is not this release's feed"
+  die "release published and website deployed, but $feed_url differs from this release's feed"
 log "done: $feed_url offers build $build_number"
