@@ -93,6 +93,10 @@ main screen when its own is gone. A frame comes back inside the screen it is
 on. With nothing saved the window opens in the main screen's bottom right
 corner.
 
+A window with a frame of its own grows in from 85 % about its centre. One in a
+corner slides in from that side of the screen, or from above or below when
+another screen is there.
+
 The controls show over a video dimmed by a third while the pointer is over
 the window and has moved 3 pt or more in the last 3 s. Three sit in the
 corners:
