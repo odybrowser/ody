@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://odybrowser.com/">
-    <img src=".github/ody-share.jpg" width="560" alt="Ody — Sail the web. An open-source browser for Mac, showing the Work, Studio and Weekend Spaces.">
+    <img src=".github/ody-share.png" width="560" alt="Ody — Sail the web. An open-source browser for Mac, showing the Work, Studio and Weekend Spaces.">
   </a>
 </p>
 
