@@ -1,65 +1,56 @@
-# Ody
+<p align="center">
+  <a href="https://odybrowser.com/">
+    <img src=".github/ody-share.jpg" width="560" alt="Ody — Sail the web. An open-source browser for Mac, showing the Work, Studio and Weekend Spaces.">
+  </a>
+</p>
 
-Ody is an independent native macOS browser project built around Chromium.
-This repository contains the architecture and feature documentation, the Chromium
-build setup, and the first vertical slices through all four layers: native windows
-over a saved sidebar of Spaces with pinned and unpinned tabs, each a Chromium page
-created when first shown and moved to whichever window shows it, its favicon in
-its row, a command bar for every address and search,
-back, forward, reload and stop, an Archive that closed tabs go to and come back
-from, dated copies of the sidebar that Help ▸ Restore Data brings back, and
-pages a page opens, kept as the engine made them and placed below their opener,
-which come forward when they ask to be shown, Peeks: a pinned tab's
-cross-origin links and any Shift-clicked link open over the window, to be
-expanded into a tab or closed into the Archive, and Favorites: a profile's grid
-of tiles at the top of the sidebar in every one of its Spaces, which keep their
-address and peek like pinned tabs, and JavaScript dialogs: `alert`, `confirm`,
-`prompt` and "Leave site?" shown over the window as Arc shows them, with
-archiving, a Peek's close and a Space's deletion waiting for the page's answer,
-and downloads: a Library in the window that lists every profile's downloads with
-their progress, a ring on its button and a flyout of the recent ones, and a
-download location for each profile, and the page context menu: Chrome's own,
-shown natively as Arc shows it, with its new tabs placed below their opener and
-its new window opened on the same Space, and the command bar: one card for ⌘T,
-⌘L and the URL, ranking Chromium's matches and the Space's open tabs with Arc's
-own scorer, a search engine for each profile, and ⌘Y for history.
+<p align="center">
+  <strong><a href="https://github.com/odybrowser/ody/releases/latest">Download for Mac</a></strong> ·
+  <a href="https://odybrowser.com/features/">Features</a> ·
+  <a href="https://github.com/odybrowser/ody/issues">Issues</a>
+  <br>
+  Apple silicon · macOS 14 or later
+</p>
 
-Start with the [architecture](docs/architecture/README.md). The
-chapters cover UI product state and native presentation, DevKit's Swift
-engine interface, Core's native integration and Chromium. The UI chapter
-also records the current product slices.
+## Help shape Ody
 
-## Documentation site
+Ody is a native Mac browser built on Chromium. Give work and weekends their own
+Spaces, then tell us what you’d change.
 
-[Docusaurus](docs/docusaurus) builds the site from the Markdown chapters in
-`docs/architecture` and the [features](docs/features/README.md)
-in `docs/features`. GitHub Actions automatically publishes it to GitHub Pages
-when changes to either documentation folder or the site configuration are pushed
-to `main`. The `Deploy docs` workflow can also be run manually.
+- **[Report a bug](https://github.com/odybrowser/ody/issues/new)** — Tell us what happened and how to reproduce it.
+- **[Improve the docs](CONTRIBUTING.md#edit-the-documentation)** — Pick a [feature](docs/features/README.md) you use and fill in a missing step.
+- **[Work on the UI](#run-the-ui-locally)** — Try a sidebar change without building Chromium.
 
-## Layout
+## From work to the weekend
 
-```
-ui/        The app: a SwiftPM package, SwiftUI and AppKit. Talks to the engine through DevKit only
-devkit/    DevKit: the Swift engine protocols, a stub engine, and the live Chromium adapter
-core/      Core and the Chromium-side engine code, built inside the Chromium tree as //ody
-chromium/  Pinned Chromium version, build flags and the patch series
-scripts/   build.sh (Chromium with //ody), run.sh (the app), patches.sh
-```
+- **[Spaces](docs/features/space-theme/README.md)** — Keep your pull requests in Work and ferry times in Weekend. Give each Space its own color.
+- **[Peek](docs/features/peek/README.md)** — Shift-click a link to check the ferry schedule without leaving your trip notes.
+- **[Split View](docs/features/split-view/README.md)** — Drag a map tab to the edge of the page to see it alongside your notes.
 
-## Build and run
+## Run the UI locally
 
-On an Apple silicon Mac with Xcode installed:
+You’ll need an Apple silicon Mac and [Xcode 27 or later](https://developer.apple.com/xcode/).
+Open Xcode once to finish setup, then run these commands in Terminal.
 
 ```sh
-scripts/build.sh          # Chromium with //ody linked in; the first build takes hours and ~100 GB
-scripts/run.sh            # the app on Chromium
-scripts/run.sh --stub     # the app on the stub engine; needs no Chromium build
+git clone https://github.com/odybrowser/ody.git
+cd ody
+scripts/run.sh --stub
 ```
 
-The first build downloads and compiles Chromium. Later builds are incremental:
-a change to `core/` rebuilds in about a minute. Changing only `ui/` or `devkit/`
-needs no Chromium rebuild.
+The stub opens Ody with placeholder pages. Try changing a sidebar label in
+[`ui/`](ui/), quit the app and run `scripts/run.sh --stub` again.
 
-See [Contributing](CONTRIBUTING.md) for prerequisites and the separate
-documentation preview steps.
+For real web pages, follow the [full build guide](CONTRIBUTING.md#build-and-run).
+The first Chromium build downloads roughly 100 GB and can take several hours.
+
+## Explore the code
+
+- [`ui/`](ui/) — The native Mac app, built with SwiftUI and AppKit.
+- [`devkit/`](devkit/) — Swift protocols, the stub engine and the Chromium adapter.
+- [`core/`](core/) — Ody’s integration with Chromium.
+- [`chromium/`](chromium/) — The pinned Chromium version, build flags and patches.
+- [`scripts/`](scripts/) — Tools to build, run and package Ody.
+
+Read the [architecture guide](docs/architecture/README.md) to see how the layers
+fit together, or browse the [documentation site](https://odybrowser.github.io/ody/).
