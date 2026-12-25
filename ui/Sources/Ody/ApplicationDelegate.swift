@@ -1,6 +1,7 @@
 import AppKit
 import Network
 import ODK
+import OdyApplication
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {
@@ -52,11 +53,29 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine, recovery: recovery)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
-        downloads = DownloadsStore(engine: engine, sidebar: store)
+        downloads = DownloadsStore(dependencies: Self.downloadsDependencies(engine: engine, store: store))
         pictureInPicture = PictureInPicture(store: store)
         super.init()
         store.didCreateProfile = { [weak self] in self?.settings.profileCreated($0) }
         store.showShortcut = { [weak self] in self?.settings.showShortcuts(selecting: $0) }
+        downloads.start()
+    }
+
+    private static func downloadsDependencies(engine: any BrowserApplication, store: SidebarStore)
+        -> DownloadsDependencies
+    {
+        DownloadsDependencies(
+            contexts: {
+                let listed = Set(engine.allProfiles() + [SidebarProfile.defaultID])
+                return store.state.profiles.filter { listed.contains($0.id) }.flatMap { profile in
+                    [false, true].map { DownloadContext(profileID: profile.id, isIncognito: $0) }
+                }
+            },
+            source: { context in
+                let type: BrowserContextType = context.isIncognito ? .incognito : .normal
+                return EngineDownloadSource(
+                    engine.browserContext(id: context.profileID, type: type).downloads, context: context)
+            })
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
@@ -224,6 +243,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             store.saveSessionRestorationAndFreeze()
             for window in windows { window.model.archivePeeks() }
             store.saveAndFreeze()
+            downloads.stop()
             engine.terminate()
         }
         return .terminateLater
