@@ -2,11 +2,11 @@ import AppKit
 
 /// An image's dominant colour, as the ColorThief port Arc uses finds it: modified median cut quantization (MMCQ)
 /// over 5 bits a channel.
-public enum DominantColor {
+enum DominantColor {
     /// The first of `image`'s five palette colours at least `minimumBrightness` bright (HSB), else the first one, as
     /// Arc's strategy for a Site Search icon. Every `quality`th pixel counts, and none that is mostly transparent or,
     /// with `ignoreWhite`, nearly white. Nil when no pixel counts.
-    public static func color(
+    static func color(
         of image: NSImage, quality: Int = 10, ignoreWhite: Bool = true, minimumBrightness: Double = 0.15
     ) -> NSColor? {
         guard let pixels = pixels(of: image) else { return nil }
@@ -39,7 +39,7 @@ public enum DominantColor {
 
 extension NSColor {
     /// HSL lightness lowered by `amount` and clamped, as the `darkened` Arc applies to a Site Search colour.
-    public func darkened(byLightness amount: CGFloat) -> NSColor {
+    func darkened(byLightness amount: CGFloat) -> NSColor {
         guard let color = usingColorSpace(.extendedSRGB) else { return self }
         let (r, g, b) = (color.redComponent, color.greenComponent, color.blueComponent)
         let high = max(r, g, b)

@@ -453,6 +453,17 @@ final class CommandBar {
     }
 }
 
+extension BrowserContext {
+    /// As Arc's `siteSearchDominantColor`: the dominant colour of the favicon of the newest page the history search
+    /// finds for `host`, darkened. Nil without such a page, icon or colour. Asked each time, as Arc keeps no cache.
+    fileprivate func siteSearchDominantColor(host: String) async -> NSColor? {
+        guard let entry = await history(matching: host, maxResults: 1).first,
+            let icon = await favicon(forPageAt: entry.url)
+        else { return nil }
+        return DominantColor.color(of: icon)?.darkened(byLightness: 0.15)
+    }
+}
+
 /// Measured in Arc: a 766 pt card centred on the whole window, its top 169.5 pt above the window's middle (270 pt down
 /// an 879 pt window, 256.5 down an 851 pt one), five 50 pt rows showing before the list scrolls.
 struct CommandBarView: View {

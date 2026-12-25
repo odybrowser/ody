@@ -1,4 +1,5 @@
 import AppKit
+import ODK
 import Observation
 
 /// Arc's `TopBarColorClient`: the colour for the toolbar over each page it shows, sampled from the top right corner
@@ -10,7 +11,7 @@ import Observation
 /// toolbar matches the page. LIKELY Arc's: which space it assigns isn't decoded, but its toolbar matches too.
 @MainActor
 @Observable
-public final class TopBarColorClient {
+final class TopBarColorClient {
     /// Arc's `TopBarColorState`.
     private struct State {
         var colorToDisplay: Sample?
@@ -52,7 +53,7 @@ public final class TopBarColorClient {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
 
-    public init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         for (key, value) in defaults.dictionary(forKey: Self.defaultsKey) ?? [:] {
             guard let value = value as? [String: Any],
@@ -67,13 +68,13 @@ public final class TopBarColorClient {
     }
 
     /// The page's last sample, which its toolbar shows.
-    public func appliedColor(for page: any Page) -> NSColor? {
+    func appliedColor(for page: any Page) -> NSColor? {
         states[page.id]?.colorToDisplay.map { color($0, on: page) }
     }
 
     /// As Arc's `cachedColorForURL`: the last settled colour of a page on the host of this page's URL, for a toolbar
     /// whose page has no sample yet.
-    public func cachedColor(for page: any Page) -> NSColor? {
+    func cachedColor(for page: any Page) -> NSColor? {
         page.url.flatMap { cache[Self.cacheKey(for: $0)] }.map { color($0.color, on: page) }
     }
 
@@ -85,7 +86,7 @@ public final class TopBarColorClient {
 
     /// As Arc's `setTrackedContentIDs`, a toolbar at a time: `owner`'s toolbar shows `page` now, or none. A page that
     /// starts being shown is sampled 250 ms later, unless its colour is under half an hour old.
-    public func setTrackedPage(_ page: (any Page)?, for owner: AnyHashable) {
+    func setTrackedPage(_ page: (any Page)?, for owner: AnyHashable) {
         let wasTracked = page.map { isTracking($0.id) } ?? true
         tracked[owner] = page.map { TrackedPage(page: $0) }
         guard let page, !wasTracked else { return }
@@ -97,7 +98,7 @@ public final class TopBarColorClient {
 
     /// As Arc's: asks the page for a thumbnail after `delay`. `requireConvergence` says whether the sample it gives
     /// must match the one before it to be cached.
-    public func requestHeaderColorUpdate(for pageID: UUID, requireConvergence: Bool, delay: Duration) {
+    func requestHeaderColorUpdate(for pageID: UUID, requireConvergence: Bool, delay: Duration) {
         guard isTracking(pageID) else { return }
         states[pageID, default: State()].requireConvergence = requireConvergence
         requestThumbnail(of: pageID, after: delay)
@@ -105,7 +106,7 @@ public final class TopBarColorClient {
 
     /// As Arc's WebContent feature does with every thumbnail of a tracked page, whoever asked for it: the pixel at
     /// its top right, one row down, is the page's new sample. Its components are read as they are.
-    public func process(thumbnail: NSImage, ofPage pageID: UUID, at url: URL?) {
+    func process(thumbnail: NSImage, ofPage pageID: UUID, at url: URL?) {
         guard isTracking(pageID), let cgImage = thumbnail.cgImage(forProposedRect: nil, context: nil, hints: nil),
             let pixel = NSBitmapImageRep(cgImage: cgImage).colorAt(x: Int(thumbnail.size.width) - 1, y: 1),
             pixel.numberOfComponents >= 3
