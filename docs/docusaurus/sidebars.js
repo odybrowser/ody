@@ -1,47 +1,114 @@
 // @ts-check
 
+/**
+ * @param {string} path
+ * @param {string} label
+ */
+function page(path, label) {
+  return /** @type {const} */ ({ type: "doc", id: path + "/README", label });
+}
+
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 const sidebars = {
   docs: [
     {
       type: "category",
-      label: "Architecture",
+      label: "Learn Ody",
       collapsed: false,
-      link: { type: "doc", id: "architecture/README" },
       items: [
-        { type: "doc", id: "architecture/ui/README", label: "UI" },
-        { type: "doc", id: "architecture/odk/README", label: "ODK" },
-        { type: "doc", id: "architecture/core/README", label: "Core" },
-        { type: "doc", id: "architecture/chromium/README", label: "Chromium" },
+        page("learn", "Start here"),
+        page("learn/page-ownership", "Two windows, one live page"),
       ],
     },
     {
       type: "category",
-      label: "Features",
-      collapsed: false,
+      label: "Guides",
+      items: [page("guides/go-back", "Trace the Back command")],
+    },
+    {
+      type: "category",
+      label: "ODK reference",
       items: [
-        { type: "doc", id: "features/README", label: "Arc and Ody feature inventory" },
-        { type: "doc", id: "features/sidebar/README", label: "Sidebar state" },
-        { type: "doc", id: "features/sidebar-motion/README", label: "Sidebar motion" },
-        { type: "doc", id: "features/peek/README", label: "Peek" },
-        { type: "doc", id: "features/little-ody/README", label: "Little Ody" },
-        { type: "doc", id: "features/favorites/README", label: "Favorites" },
-        { type: "doc", id: "features/profiles/README", label: "Profiles" },
-        { type: "doc", id: "features/saved-state/README", label: "Saved state and recovery" },
-        { type: "doc", id: "features/downloads/README", label: "Downloads" },
-        { type: "doc", id: "features/context-menu/README", label: "Page context menu" },
-        { type: "doc", id: "features/command-bar/README", label: "Command bar and history" },
-        { type: "doc", id: "features/key-bindings/README", label: "Shortcuts over a page" },
-        { type: "doc", id: "features/space-theme/README", label: "Space theme editor" },
-        { type: "doc", id: "features/undo/README", label: "Undo and redo" },
-        { type: "doc", id: "features/copy-url/README", label: "Copy URL" },
-        { type: "doc", id: "features/extensions/README", label: "Extensions" },
-        { type: "doc", id: "features/picture-in-picture/README", label: "Picture-in-picture" },
-        { type: "doc", id: "features/tab-switcher/README", label: "Recent-tab switcher" },
-        { type: "doc", id: "features/split-view/README", label: "Split View" },
-        { type: "doc", id: "features/protected-media/README", label: "Protected media and codecs" },
-        { type: "doc", id: "features/passwords/README", label: "Saved passwords" },
-        { type: "doc", id: "features/autofill/README", label: "Saved cards and addresses" },
+        page("reference", "Protocol index"),
+        page("reference/browser", "Application, context and browser"),
+        page("reference/page", "Page"),
+        page("reference/services", "Services"),
+        page("reference/members", "All protocol members"),
+      ],
+    },
+    {
+      type: "category",
+      label: "Architecture",
+      link: { type: "doc", id: "architecture/README" },
+      items: [
+        page("architecture/ui", "UI"),
+        page("architecture/odk", "ODK"),
+        page("architecture/core", "Core"),
+        page("architecture/chromium", "Chromium"),
+      ],
+    },
+    {
+      type: "category",
+      label: "Design decisions",
+      items: [page("decisions/tab-composition", "Tab composition · Proposal")],
+    },
+    {
+      type: "category",
+      label: "Features",
+      items: [
+        page("features", "Arc and Ody feature inventory"),
+        {
+          type: "category",
+          label: "Tabs and windows",
+          items: [
+            page("features/sidebar", "Sidebar state"),
+            page("features/favorites", "Favorites"),
+            page("features/peek", "Peek"),
+            page("features/little-ody", "Little Ody"),
+            page("features/split-view", "Split View"),
+            page("features/tab-switcher", "Recent-tab switcher"),
+          ],
+        },
+        {
+          type: "category",
+          label: "Navigation and input",
+          items: [
+            page("features/command-bar", "Command bar and history"),
+            page("features/key-bindings", "Shortcuts over a page"),
+            page("features/context-menu", "Page context menu"),
+            page("features/copy-url", "Copy URL"),
+            page("features/undo", "Undo and redo"),
+          ],
+        },
+        {
+          type: "category",
+          label: "Profiles and storage",
+          items: [
+            page("features/profiles", "Profiles"),
+            page("features/saved-state", "Saved state and recovery"),
+            page("features/passwords", "Saved passwords"),
+            page("features/autofill", "Saved cards and addresses"),
+          ],
+        },
+        {
+          type: "category",
+          label: "Page services",
+          items: [
+            page("features/downloads", "Downloads"),
+            page("features/extensions", "Extensions"),
+            page("features/ad-blocker", "Ad blocker"),
+            page("features/picture-in-picture", "Picture-in-picture"),
+            page("features/protected-media", "Protected media and codecs"),
+          ],
+        },
+        {
+          type: "category",
+          label: "Appearance",
+          items: [
+            page("features/sidebar-motion", "Sidebar motion"),
+            page("features/space-theme", "Space theme editor"),
+          ],
+        },
       ],
     },
   ],

@@ -1,29 +1,57 @@
 # Sidebar state
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
-describes the broader intended responsibilities.
+The sidebar lists what you have open and what you have saved. Standard windows share
+the same Spaces, folders and tabs. Each keeps its own selection.
+
+Say two windows are open on the same Space and you select one pinned tab in
+both. Both sidebars mark it as selected, yet it has only one live page. The page
+moves to the window that showed the tab last. The other window can keep a
+dimmed picture of it. [Two windows, one live page](../../learn/page-ownership/README.mdx)
+walks through that case step by step.
+
+These are Ody implementation notes. The
+[UI architecture](../../architecture/ui/README.md) describes the broader
+intended responsibilities.
+
+**On this page**
+
+- [Shared model and window selection](#shared-model-and-window-selection): what
+  is saved, which window holds a page, and closing, archiving and restoring
+- [Tab sharing](#tab-sharing) and [Folders](#folders)
+- [Hover previews](#hover-previews): calendars, mail and recent pages
+- [Window frame](#window-frame): window buttons, address field, toolbar, Site
+  Controls and theme
+- [Page presentation and recovery](#page-presentation-and-recovery): new
+  windows, favicons, crashed pages and dialogs
+
+## Shared model and window selection
 
 The current app uses an observable `SidebarStore` for shared data and a
 `WindowModel` for each window, composed by `ApplicationDelegate`. Each
 executable, `OdyLive` or `OdyStub`, hands `AppEngine` its ODK implementation.
 
-## Shared model and window selection
+### Profiles, Spaces and tabs
 
 `SidebarState` is the app's source of truth: profiles, Spaces and an item tree.
 A profile owns a favorites root; a Space owns a pinned root and an unpinned
 root. The engine owns the profiles' names and the list of them; see
-[Profiles](../profiles/README.md). The tree contains section roots, tabs,
-folders and split views. A tab entry takes its tab's ID, so pinning is a move
-to the end of the other section and the entry keeps its identity. A tab's live
-page has an ID of its own, a fresh one per page as Arc gives its contents, so
-two pages for one entry stay two. A tab record
-saves a title and a URL. A live page writes both back; a pinned tab or a
-Favorite keeps its address and takes the title only while the page is at it.
-While the page is elsewhere a pinned row reads "/ live title", as in Arc, and
-goes back to the pinned title once the page is gone.
+[Profiles](../profiles/README.md).
+
+The tree contains section roots, tabs, folders and split views. A tab entry
+takes its tab's ID, so pinning is a move to the end of the other section and the
+entry keeps its identity. A tab's live page has an ID of its own, a fresh one
+per page as Arc gives its contents, so two pages for one entry stay two.
+
+### Saved titles and addresses
+
+A tab record saves a title and a URL. A live page writes both back; a pinned tab
+or a Favorite keeps its address and takes the title only while the page is at
+it. While the page is elsewhere a pinned row reads "/ live title", as in Arc,
+and goes back to the pinned title once the page is gone.
+
 Tabs ▸ Reset all tabs in this Space loads the saved address again in every
-pinned tab of the Space that left it, selected or not, as in Arc; the row is
-off while none has.
+pinned tab of the Space that left it, selected or not, as in Arc; the row is off
+while none has.
 
 A row and the window's title show the title tidied, as Arc's do, by the table
 Arc bundles for 52 sites: the host without its `www.` names the site, and its
@@ -32,153 +60,225 @@ patterns from the page's, so a GitHub pull request loses " by author · Pull
 Request #N · repo". A name the user gave the tab wins, a blank result leaves the
 title as it is, and the saved title stays the page's own.
 
+### Saving changes
+
 One `SidebarStore` holds the state and the open windows. Every change goes
 through `edit`, after which each window reconciles its selection and drops pages
-of tabs or Spaces that are gone, and a save follows 2.8 s later. Write-backs of
-title and URL change the state without scheduling a save; they ride on the next
-one, and on the save at quit. SIGTERM, as from `kill` or launchd, ends the
-process without that save, so changes from the last 2.8 s are lost, as Arc
-loses those younger than its 3 s delay. SIGINT and SIGHUP quit as the Dock does.
+of tabs or Spaces that are gone, and a save follows 2.8 s later.
+
+Write-backs of title and URL change the state without scheduling a save; they
+ride on the next one, and on the save at quit.
+
+SIGTERM, as from `kill` or launchd, ends the process without that save, so
+changes from the last 2.8 s are lost, as Arc loses those younger than its 3 s
+delay. SIGINT and SIGHUP quit as the Dock does.
+
+### Which window holds a page
 
 A `WindowModel` holds the window's selected Space, a selected tab per Space, a
 one-step previous tab, and the pages it holds. A page exists only once its tab
-was shown in some window, and one live page exists per tab across windows. The
-page lives in the window that last showed its tab, as in Arc: a window that
+was shown in some window, and one live page exists per tab across windows.
+
+The page lives in the window that last showed its tab, as in Arc: a window that
 selects a tab held by another window takes the page over through ODK's
-`move(toWindow:)`, which Core implements by detaching the tab from one Browser's
-strip and inserting it into the other's, without unload handlers or a closed-tab
-record. Before the page leaves, the window it leaves asks for its last frame
+[`move(toWindow:)`](../../reference/page/README.md#pagemovetowindow), which Core
+implements by detaching the tab from one Browser's strip and inserting it into
+the other's, without unload handlers or a closed-tab record.
+
+Before the page leaves, the window it leaves asks for its last frame
 (`snapshot()`, a copy of the compositor surface, possible only while the page
 draws there) and, while its sidebar still marks the tab selected, shows that
 frame frozen and dimmed to 0.57 over the window background with an empty toolbar
-strip. The page also moves to a window that shows its tab when the holding
-window selects another tab, when the showing window becomes key, and when the
-holding window closes. Pages of Spaces not shown stay alive with their views
-detached, so the engine sees them as hidden.
+strip.
+
+The page also moves to a window that shows its tab:
+
+- when the holding window selects another tab
+- when the showing window becomes key
+- when the holding window closes
+
+Pages of Spaces not shown stay alive with their views detached, so the engine
+sees them as hidden.
+
+For a worked example of the handoff, including a move the engine refuses, read
+[Two windows, one live page](../../learn/page-ownership/README.mdx). The
+[`move(toWindow:)` reference](../../reference/page/README.md#pagemovetowindow) lists
+what the caller must do.
+
+### Closing a window
 
 A closing window first hands every page it holds, shown or hidden and with its
 Peek, to another window, as Arc's `tryToEjectWindowContentsForClosing` does:
 to the window showing its tab that the page left last, as Arc takes its newest
-placeholder, else to the first other window, an order that is Ody's own. Then
-it asks the `beforeunload` handlers of the pages it still holds without closing
-them, as Arc's `beginClose` does for a window of any kind, however many are open:
-the pages of the last window, those of a Blank, Incognito or Little Ody window,
-which hands none over, and a page the engine didn't move. It asks through
-Chrome's unload controller, as Arc's `tryToCloseSkipBeforeUnloadHandlers` does,
-so the pages of one profile ask in Chrome's order rather than the tab order;
-the window's profiles ask one after another, an order that is Ody's own. A page
-that asks comes forward with "Leave site?". A Cancel keeps the window, resets
-the profiles that agreed, and the pages that went stay where they went, as in
-Arc. While it asks, the window takes no page
-back, even when a hidden page it comes forward for shares a split with one that
-went, which is Ody's own. Once all agree the window closes, and each page left
-runs its unload handlers as Chrome's unload controller closes it, as Arc's
-`Window::Close` has it do; the records stay.
-A window closed without being asked hands its pages over the same way and drops
-the rest.
+placeholder, else to the first other window, an order that is Ody's own.
+
+Then it asks the `beforeunload` handlers of the pages it still holds without
+closing them, as Arc's `beginClose` does for a window of any kind, however many
+are open: the pages of the last window, those of a Blank, Incognito or Little
+Ody window, which hands none over, and a page the engine didn't move.
+
+It asks through Chrome's unload controller, as Arc's
+`tryToCloseSkipBeforeUnloadHandlers` does, so the pages of one profile ask in
+Chrome's order rather than the tab order; the window's profiles ask one after
+another, an order that is Ody's own.
+
+A page that asks comes forward with "Leave site?". A Cancel keeps the window,
+resets the profiles that agreed, and the pages that went stay where they went,
+as in Arc. While it asks, the window takes no page back, even when a hidden page
+it comes forward for shares a split with one that went, which is Ody's own.
+
+Once all agree the window closes, and each page left runs its unload handlers as
+Chrome's unload controller closes it, as Arc's `Window::Close` has it do; the
+records stay. A window closed without being asked hands its pages over the same
+way and drops the rest.
+
+### Quitting
 
 ⌘Q and Quit first show Arc's "Quit Ody?" with Quit, Cancel and "Quit, and don't
 ask again", which turns the warning off; Settings ▸ General ▸ "Warn before
 quitting" turns it back on. It is on by default, LIKELY as in Arc, and a quit
-from the Dock or at logout doesn't ask. Then quit asks each page's
-`beforeunload` handler without closing it, window by window in the order each
-window got its pages, as Chrome's shutdown pass in Arc does; a page that asks
-comes forward with "Leave site?", and a Cancel ends the pass, resets the windows
-that agreed and keeps the app running. Then each page runs its unload handlers
-as the app quits, and the records stay.
+from the Dock or at logout doesn't ask.
+
+Then quit asks each page's `beforeunload` handler without closing it, window by
+window in the order each window got its pages, as Chrome's shutdown pass in Arc
+does; a page that asks comes forward with "Leave site?", and a Cancel ends the
+pass, resets the windows that agreed and keeps the app running. Then each page
+runs its unload handlers as the app quits, and the records stay.
+
+### Closing a tab
 
 Close Tab ⌘W reads "Archive Tab" on an unpinned tab, as in Arc: the page,
 wherever it lives, closes as the user would, and once it reports closed the
 record leaves the tree for the Archive with the time, its Space, how it was
-closed and its index. A page whose `beforeunload` handler wants to stay asks
-first with "Leave site?" and a Cancel keeps page, row and selection, as Arc
-does; the row's hover ✕ on another tab brings that tab forward while it asks,
-as Arc selects it first. A tab without a live page is archived at once. The
-window returns to the previous tab if its page is live, else the tab above, else
-below; another window that had the tab selected is left with no selection. On a
-pinned tab the item reads "Close Tab", the entry stays and the page is dropped
-without unload handlers, Ody's own choice. A page the engine closes on its own is
-archived the same way. Pin Tab ⌘D toggles the section. Spaces have New, Rename
-and Delete without shortcuts; the last Space can't be deleted. Deleting one asks
-"Delete your Space?" when it has tabs, then closes all its live pages at once as
-the user would, as Arc does: pages without a handler go at once,
-the ones that ask come forward with "Leave site?" one after another, and every
-one is asked even after a Cancel. Any Cancel keeps the Space with every row,
-with the pages already closed staying closed. When every page is gone the tabs
-are archived, pinned too, and the window moves to the neighbor Space. Its
-Archive entries stay. Its Peeks go without asking and leave no entry, as in Arc,
-which runs their handlers and unloads them; Ody drops them.
+closed and its index.
+
+A page whose `beforeunload` handler wants to stay asks first with "Leave site?"
+and a Cancel keeps page, row and selection, as Arc does; the row's hover ✕ on
+another tab brings that tab forward while it asks, as Arc selects it first. A
+tab without a live page is archived at once.
+
+The window returns to the previous tab if its page is live, else the tab above,
+else below; another window that had the tab selected is left with no selection.
+
+On a pinned tab the item reads "Close Tab", the entry stays and the page is
+dropped without unload handlers, Ody's own choice. A page the engine closes on
+its own is archived the same way. Pin Tab ⌘D toggles the section.
+
+### Deleting a Space
+
+Spaces have New, Rename and Delete without shortcuts; the last Space can't be
+deleted. Deleting one asks "Delete your Space?" when it has tabs, then closes
+all its live pages at once as the user would, as Arc does: pages without a
+handler go at once, the ones that ask come forward with "Leave site?" one after
+another, and every one is asked even after a Cancel. Any Cancel keeps the Space
+with every row, with the pages already closed staying closed.
+
+When every page is gone the tabs are archived, pinned too, and the window moves
+to the neighbor Space. Its Archive entries stay. Its Peeks go without asking and
+leave no entry, as in Arc, which runs their handlers and unloads them; Ody drops
+them.
+
+### The Archive
 
 The Archive is a sidebar mode, as in Arc: Archive ▸ View Archive… replaces the
 sidebar with one list across Spaces, grouped by day and newest first, each row
 with the favicon, the title and the scheme-less URL, Restore and Delete on hover and in a
-context menu, and the page stays live beside it. Restore puts the tab back at the
-top of its Space's unpinned section, not selected, with its page made on first
-selection from the saved URL and no history; a tab whose Space is gone returns to
-the window's Space. Clicking the row itself shows the page in a Peek over the
-list; see [Peek](../peek/README.md). Archive ▸
-Clear Archive empties it after a confirmation. Each tab carries the time a
-window last selected it; a sweep at launch and every 15 minutes archives
-unpinned tabs idle for their profile's interval, unless a window has them
-selected. Settings ▸ Profiles ▸ "Archive tabs after" offers Arc's 12 hours (the
-default), 24 hours, 7 days and 30 days, and there is no setting to turn it off.
-The value is kept as Arc keeps it, in the app's defaults, as an entry per
-profile and one value for the profiles without one; see
-[Profiles](../profiles/README.md). A due tab with a live
-page is closed as the user would, so a `beforeunload` handler can keep it; a
-kept tab counts as viewed now and is not asked again for another interval, Ody's
-own rule, after Arc's idle unload, which never prompts.
+context menu, and the page stays live beside it.
+
+Restore puts the tab back at the top of its Space's unpinned section, not
+selected, with its page made on first selection from the saved URL and no
+history; a tab whose Space is gone returns to the window's Space. Clicking the
+row itself shows the page in a Peek over the list; see
+[Peek](../peek/README.md).
+
+Archive ▸ Clear Archive empties it after a confirmation.
+
+#### Automatic archiving
+
+Each tab carries the time a window last selected it; a sweep at launch and every
+15 minutes archives unpinned tabs idle for their profile's interval, unless a
+window has them selected.
+
+Settings ▸ Profiles ▸ "Archive tabs after" offers Arc's 12 hours (the default),
+24 hours, 7 days and 30 days, and there is no setting to turn it off. The value
+is kept as Arc keeps it, in the app's defaults, as an entry per profile and one
+value for the profiles without one; see [Profiles](../profiles/README.md).
+
+A due tab with a live page is closed as the user would, so a `beforeunload`
+handler can keep it; a kept tab counts as viewed now and is not asked again for
+another interval, Ody's own rule, after Arc's idle unload, which never prompts.
+
+### Restoring a closed tab
 
 File ▸ Restore Last Closed Tab ⇧⌘T walks the window's own closed tabs, not the
 Archive, as Arc's does. Each window keeps the last ten closes the user made
 from it, in memory: ⌘W, a row's ✕, Remove Favorite and a closed Peek, whichever
-window held the page. The list goes with the window and at quit. A page that
-closes itself and a deleted Space's tabs are not in it, as in Arc; neither are
-auto-archived tabs, Ody's own choice, Arc's being unknown. Each close is also
-a step of [Undo](../undo/README.md). The item is enabled
-only while the window has something to bring back. A press takes the newest. A
-tab that is open again, restored from the Archive or expanded from a Peek, is
-selected, switching the window to its Space. One that is gone returns where it
-was, selected, even after its Archive entry was deleted, and leaves the
-Archive; when its Space is gone it lands at the top of the shown Space. It
-comes back with its back and forward history and the page from Chromium's
+window held the page.
+
+The list goes with the window and at quit. A page that closes itself and a
+deleted Space's tabs are not in it, as in Arc; neither are auto-archived tabs,
+Ody's own choice, Arc's being unknown. Each close is also a step of
+[Undo](../undo/README.md).
+
+The item is enabled only while the window has something to bring back. A press
+takes the newest. A tab that is open again, restored from the Archive or
+expanded from a Peek, is selected, switching the window to its Space. One that
+is gone returns where it was, selected, even after its Archive entry was
+deleted, and leaves the Archive; when its Space is gone it lands at the top of
+the shown Space.
+
+It comes back with its back and forward history and the page from Chromium's
 cache while Chromium still keeps the closed tab. That holds whichever window
 held the page, Ody's own choice: Arc keeps the session ID in the window that
-held the page, so a tab closed from another window loads fresh there. Arc also
-selects a pinned tab again when its ⌘W left nothing selected; Ody doesn't yet.
+held the page, so a tab closed from another window loads fresh there.
+
+Arc also selects a pinned tab again when its ⌘W left nothing selected; Ody
+doesn't yet.
+
+### Pages opened by other pages
 
 A page a page opens, with a `target=_blank` link, `window.open` or a ⌘-click,
 keeps the page the engine made for it, so `window.opener`, session storage and a
 POST's data survive: Core inserts it into the opener's Browser in the background
 and ODK reports it on the opener's page as an event carrying a ready handle,
-the target URL and the disposition. The app makes a tab for it that takes the
-page's ID and records the opener, and places it as Arc does: after the opener's
-last descendant in the unpinned section, where a pinned opener's group sits at
-the top. A foreground open, every
-`window.open` and a popup that asked for a size included, selects the tab when
-the opener's Space is the one shown; a ⌘-click or middle click leaves the
-selection and the page loads in the background. A pinned tab's foreground opens
-and a Shift-click from any tab go to a [Peek](../peek/README.md) instead. Arc hosts sized popups as plain
-tabs too, so there is no popup window. A page that closes itself, as after an
-OAuth sign-in, is archived like a ⌘W, and the next selection follows the opener
-as in Arc: the next tab below with the same opener, else the one above, else the
-opener, before the previous tab. The row shows Chromium's URL-derived title until
-the page has one, and the address field the URL at once. Chromium's popup blocker
-stays on with its default setting and no indicator; Arc lets no-gesture opens
-through from the visible page, which isn't copied.
+the target URL and the disposition.
+
+The app makes a tab for it that takes the page's ID and records the opener, and
+places it as Arc does: after the opener's last descendant in the unpinned
+section, where a pinned opener's group sits at the top.
+
+A foreground open, every `window.open` and a popup that asked for a size
+included, selects the tab when the opener's Space is the one shown; a ⌘-click or
+middle click leaves the selection and the page loads in the background.
+
+A pinned tab's foreground opens and a Shift-click from any tab go to a
+[Peek](../peek/README.md) instead. Arc hosts sized popups as plain tabs too, so
+there is no popup window.
+
+A page that closes itself, as after an OAuth sign-in, is archived like a ⌘W, and
+the next selection follows the opener as in Arc: the next tab below with the
+same opener, else the one above, else the opener, before the previous tab.
+
+The row shows Chromium's URL-derived title until the page has one, and the
+address field the URL at once. Chromium's popup blocker stays on with its
+default setting and no indicator; Arc lets no-gesture opens through from the
+visible page, which isn't copied.
+
+### Pages that ask to be shown
 
 A page that asks to be shown, with `window.focus()` from its opener or by a
 `window.open` that reuses it as a named target, is reported by ODK as an
 event on that page. The window holding the page selects its tab, switching to
 the tab's Space when another is shown, and comes to the front, as Arc does: it
 switches Spaces for both calls and raises the window that already shows a
-reused named tab rather than showing the page twice. Arc does nothing for a
-`window.focus()` on a tab already shown; the engine reports both calls the
-same way, so Ody raises the window for that too. Chromium grants the request
-only to a caller with a recent gesture or to the page's opener, so a page
-can't pull the selection to itself from the background.
+reused named tab rather than showing the page twice.
 
-### Tab sharing
+Arc does nothing for a `window.focus()` on a tab already shown; the engine
+reports both calls the same way, so Ody raises the window for that too. Chromium
+grants the request only to a caller with a recent gesture or to the page's
+opener, so a page can't pull the selection to itself from the background.
+
+## Tab sharing
 
 While a page shares a tab, the shared tab's row has a solid yellow ring,
 selected or not, in place of Developer Mode's yellow and black dashed one, which
@@ -189,14 +289,18 @@ traits, as Arc's engine does.
 Chrome's tab-sharing bar isn't drawn, as in Arc. Each tab Chrome would give
 "Share this tab instead" gets a button on its row under the pointer, before
 the close button, and so does the shared tab. A click selects the tab and
-switches the share to it. Which tabs get it is Chrome's rule: every other loaded
-tab in the capturing page's profile, the capturing tab only when the page asked
-for its own tab, and none that policy blocks or when the page asked not to
-switch. As in Arc's engine, the profile is the capturing page's, where Chrome
-takes the last used one. There is no stop button: the site stops its share, and
-closing the shared tab ends it.
+switches the share to it.
 
-### Folders
+Which tabs get it is Chrome's rule: every other loaded tab in the capturing
+page's profile, the capturing tab only when the page asked for its own tab, and
+none that policy blocks or when the page asked not to switch. As in Arc's
+engine, the profile is the capturing page's, where Chrome takes the last used
+one.
+
+There is no stop button: the site stops its share, and closing the shared tab
+ends it.
+
+## Folders
 
 Use **Tabs ▸ New Folder…** to name a folder in a Space’s pinned section.
 The sidebar’s **+** and Space menus start an inline rename. A folder’s context
@@ -219,15 +323,32 @@ Each window saves its own expanded folders in `windows.json`. Deleting a
 nonempty folder asks for confirmation and archives its tabs. **Edit ▸ Undo**
 restores the folder tree in order.
 
+## Hover previews
+
+Hover a pinned tab or Favorite of a supported service to see its events,
+messages or recent pages without opening it. Each preview has a switch in
+**Settings → General → Previews Settings…**; the recent-page previews share one.
+
 ### Google Calendar previews
 
-Hover a pinned Google Calendar tab or Favorite and choose **Connect Calendar**. Sign in with Google in the new Ody tab. After you connect, Ody returns to your previous view. The card shows six hours of events from the primary calendars connected to this Ody profile. Click an event to open it in the pinned tab, **Join** to open its call in a new tab, or **+** to create an event. The preview refreshes automatically. Use the gear to sign out or add another account.
+Hover a pinned Google Calendar tab or Favorite and choose **Connect Calendar**. Sign in with Google in the new Ody tab.
+
+After you connect, Ody returns to your previous view. The card shows six hours
+of events from the primary calendars connected to this Ody profile.
+
+Click an event to open it in the pinned tab, **Join** to open its call in a new
+tab, or **+** to create an event. The preview refreshes automatically. Use the
+gear to sign out or add another account.
 
 Turn **Google Calendar** on or off in **Settings → General → Previews Settings…**. **Google Calendar Previews** in Site Controls toggles the site preview. Connecting an account requires a build configured with a Google desktop client.
 
 ### Notion Calendar previews
 
-Hover a pinned Notion Calendar tab or Favorite to see the same primary calendars connected to Google Calendar previews in this Ody profile. Use **Connect Calendar** or the gear to manage those accounts. Account changes apply to both previews. Click an event to open it in the source tab, **Join** to open its call in a new tab, or **+** to create an event in Notion Calendar.
+Hover a pinned Notion Calendar tab or Favorite to see the same primary calendars connected to Google Calendar previews in this Ody profile. Use **Connect Calendar** or the gear to manage those accounts.
+
+Account changes apply to both previews. Click an event to open it in the source
+tab, **Join** to open its call in a new tab, or **+** to create an event in
+Notion Calendar.
 
 Turn **Notion Calendar** on or off independently in **Settings → General → Previews Settings…**. Connecting requires the same Google desktop client as the Google Calendar preview.
 
@@ -269,71 +390,102 @@ turned off and back on.
 
 ## Window frame
 
+### Window buttons
+
 The window has no title bar. As in Arc, the sidebar's header has window buttons
 of its own (`WindowStandardButtons`), made with AppKit's factory and laid out
 there, their centres 24 pt down at x 20, 43 and 66. Away from the pointer a
 disc covers each and the group is at 10% over light content and 33% over dark;
-under the pointer they are the system's. The window's own buttons are hidden
-outside full screen. The window takes them at its creation, as Arc's does: once
-the header's exist, AppKit hands those out in their place. The Library's rail
-has a set too. The sidebar is 241 pt wide to start and drawn straight on the
-window's surface, which also frames the page: a card flush with the sidebar and
-10 pt in from the other edges, with 6 pt corners, no border and a soft shadow.
-Under a page the card is opaque white, or black in a dark window, and over
-that is the page's root background colour from Chromium's compositor frames,
-none until the page's first frame, as Arc's engine reports it. A page that has
-not painted yet is covered by Arc's placeholder, the same white or black,
-until its first frame or for 3 s at most, so a new page never shows the frame
-its recycled compositor last drew for another; a page that has painted is
-never covered again. The card is already opaque while a selected tab's page
-is being made. With no tab selected it is Arc's
-`emptyWindowContentBackgroundColor`, white at 66.6% over the Space's theme, or
-10% in a dark window, with the same shadow.
+under the pointer they are the system's.
+
+The window's own buttons are hidden outside full screen. The window takes them
+at its creation, as Arc's does: once the header's exist, AppKit hands those out
+in their place. The Library's rail has a set too.
+
+### Page card
+
+The sidebar is 241 pt wide to start and drawn straight on the window's surface,
+which also frames the page: a card flush with the sidebar and 10 pt in from the
+other edges, with 6 pt corners, no border and a soft shadow.
+
+Under a page the card is opaque white, or black in a dark window, and over that
+is the page's root background colour from Chromium's compositor frames, none
+until the page's first frame, as Arc's engine reports it.
+
+A page that has not painted yet is covered by Arc's placeholder, the same white
+or black, until its first frame or for 3 s at most, so a new page never shows
+the frame its recycled compositor last drew for another; a page that has painted
+is never covered again. The card is already opaque while a selected tab's page
+is being made.
+
+With no tab selected it is Arc's `emptyWindowContentBackgroundColor`, white at
+66.6% over the Space's theme, or 10% in a dark window, with the same shadow.
+
 The header row and that frame drag the window, and a double-click there does
 what System Settings asks of a title bar. Hiding, floating, resizing and
 swiping the sidebar are in [Sidebar motion](../sidebar-motion/README.md).
+
+### Address field and toolbar
 
 The sidebar's toggle, back, forward and reload sit in the header beside the
 window buttons, over a field that shows the page's host without a leading `www.`. A click on the field
 opens the command bar, and the pointer over it shows copy link and Site
 Controls, which the permission prompt hangs from. As in Arc, both stay drawn
-while the prompt or Site Controls is up. View ▸ Show Toolbar (⇧⌘D) moves all of
-that into a 32 pt bar along the top of the card. The setting is one for every
-window and kept across launches, under Arc's key `topBarURLEnabled`. A page's
-loading shows as Arc's pill, in the margin above the card; that place is Ody's
-own.
+while the prompt or Site Controls is up.
+
+View ▸ Show Toolbar (⇧⌘D) moves all of that into a 32 pt bar along the top of
+the card. The setting is one for every window and kept across launches, under
+Arc's key `topBarURLEnabled`.
+
+A page's loading shows as Arc's pill, in the margin above the card; that place
+is Ody's own.
+
+### Site Controls
 
 Site Controls starts with Arc's row of page actions for the page it is on:
 Share, Copy URL, Capture a portion of this page and Capture the full page,
-which turns into Capture in Portrait Mode while ⌥ is held. As in Arc, Share
-opens the system's sharing services as a menu at the pointer and leaves Site
-Controls open, and is dimmed for a page that is not on the web or is on
-`localhost`; the other three close Site Controls first. Arc shows New Boost in
-place of Copy URL while its Boosts are on.
+which turns into Capture in Portrait Mode while ⌥ is held.
+
+As in Arc, Share opens the system's sharing services as a menu at the pointer
+and leaves Site Controls open, and is dimmed for a page that is not on the web
+or is on `localhost`; the other three close Site Controls first. Arc shows New
+Boost in place of Copy URL while its Boosts are on.
 
 Site Controls ends with the connection's state, Secure or Insecure, and a "…"
 menu. As in Arc, the state is a button either way: it closes Site Controls and
 shows the page's certificate in macOS's certificate panel, as a sheet on the
-window, and does nothing for a page without one, such as an `http:` page. A
-page reached past a certificate error shows the chain that failed. The engine
+window, and does nothing for a page without one, such as an `http:` page.
+
+A page reached past a certificate error shows the chain that failed. The engine
 shows the same sheet for the error page's own certificate link and for
 DevTools', and falls back to Chromium's certificate viewer for a chain macOS
 can't read.
 
+#### Clear Cache and Clear Cookies
+
 The "…" menu starts with Clear Cache and Clear Cookies, which View ▸ Clear
-Cache and Refresh and Clear Cookies and Refresh also run. As in Arc, Clear
-Cache deletes nothing: it is Force Refresh, a reload from the network. Clear
-Cookies removes all of the site's data, not only its cookies: cookies for the
-whole registrable domain, and storage, service workers and cached responses
-for the page's origin, in the page's profile; the page then reloads from the
-network. Neither asks first, and Site Controls stays open.
+Cache and Refresh and Clear Cookies and Refresh also run.
+
+- **Clear Cache** deletes nothing, as in Arc: it is Force Refresh, a reload from
+  the network.
+- **Clear Cookies** removes all of the site's data, not only its cookies:
+  cookies for the whole registrable domain, and storage, service workers and
+  cached responses for the page's origin, in the page's profile; the page then
+  reloads from the network.
+
+Neither asks first, and Site Controls stays open.
+
+### Reload menu in Developer Mode
 
 On a Developer Mode page reload has a chevron beside it, as Arc's. Its menu
 ticks Reload or Refresh (Ignore Cache); choosing one reloads that way and
 reload itself does the same from then on, kept for the app under Arc's key
 `devModeReloadState`. Clear Cookies and Refresh below them runs once and
-leaves the tick alone. Whether Arc's ⌘R follows the tick wasn't tried; Ody's
-doesn't.
+leaves the tick alone.
+
+Whether Arc's ⌘R follows the tick wasn't tried; Ody's doesn't.
+
+### Toolbar colour
 
 The toolbar takes its page's colour by Arc's rule. The colour is one pixel of a
 thumbnail of the page: its top right corner, one row down. The thumbnail is
@@ -367,99 +519,143 @@ read: not `theme-color`, not the favicon, not the page's background.
 | Core | The thumbnail request, into Chrome's own tab thumbnail, and an event for every thumbnail Chrome makes of the page |
 | Chromium | `features::kTabHoverCardImages` is turned on, which gives a tab its thumbnail helper; patches 0015 and 0016 give its thumbnails ArcCore's rules ([Recent-tab switcher](../tab-switcher/README.md)) |
 
+### Permission prompts
+
 The prompt always hangs from wherever the address is. With the toolbar hidden
 and the Library open there is no address on screen, so, as in Arc, no prompt is
 drawn and the request waits. Ody shows it when the Library closes; Arc holds it
 until the sidebar is next shown or hidden. With the sidebar hidden, as in Arc,
 it slides in for the prompt and stays while the prompt is up.
 
+### Theme and colours
+
 The surface is the Space's theme, drawn as Arc draws it. At the bottom is the
 window's material, which shows the blurred desktop while the window is active
 and is opaque otherwise. Over it lie an underlay, the theme's colours at the
-alpha its intensity gives, and its texture. A theme is a value in the shape Arc
-stores (`WindowTheme`): a gradient or a single colour with its intensity,
-texture and translucency style, the appearance of the chrome over it, and the
-palettes the chrome's colours come from. Each Space keeps its own, and a window
-shows its Space's. A Space without one shows Arc's default theme: a light and a
-dark gradient, chosen by the system's appearance. A theme is made in the
-[theme editor](../space-theme/README.md). The four textures are Ody's own,
-generated to match Arc's.
+alpha its intensity gives, and its texture.
+
+A theme is a value in the shape Arc stores (`WindowTheme`): a gradient or a
+single colour with its intensity, texture and translucency style, the appearance
+of the chrome over it, and the palettes the chrome's colours come from.
+
+Each Space keeps its own, and a window shows its Space's. A Space without one
+shows Arc's default theme: a light and a dark gradient, chosen by the system's
+appearance. A theme is made in the [theme editor](../space-theme/README.md). The
+four textures are Ody's own, generated to match Arc's.
 
 What is drawn over the surface takes few colours from the theme, as in Arc. A
 theme carries a light and a dark palette, and the appearance of its content
-picks one. Row titles are the palette's title colour. A Space's icon, beside its
-name and when current in the dock, is the palette's strongest colour
-(`maxContrastColor`), as are the placeholder favicon and badges. Everything else
-is black over light content and white over dark, at fixed alphas: the Space's
-name 45%, the field's prompt 30% with its magnifier at 40%, New Tab 30% or 45%,
-the header's icons 57% or 59%.
+picks one.
+
+- Row titles are the palette's title colour.
+- A Space's icon, beside its name and when current in the dock, is the palette's
+  strongest colour (`maxContrastColor`), as are the placeholder favicon and
+  badges.
+- Everything else is black over light content and white over dark, at fixed
+  alphas: the Space's name 45%, the field's prompt 30% with its magnifier at
+  40%, New Tab 30% or 45%, the header's icons 57% or 59%.
+
+### The dock's + menu
 
 The dock's "+" opens Arc's menu above it, inside the sidebar: New Space, New
 Folder, New Easel, New Boost, New Split and New Tab, with what Ody lacks greyed.
+
 Like the command bar, it goes by the app's light or dark, not the theme's
 content, and takes that side of the window's palette: the card is
 `backgroundExtra`, the chosen row and the dividers `hover`, the shortcuts
 `subtitle`. It is an AppKit popover with its arrow hidden, so its rim and
 corners are the system's, where Arc's draws a small arrow of its own.
 
-A stand-in, waiting for its own slice: the sidebar's field opens the centred
-command bar, where Arc anchors a narrow one over the field.
+### Editing the address
+
+With the toolbar hidden, clicking the sidebar’s address field opens the
+[command bar](../command-bar/README.md) over that field. Pressing ⌘L opens
+the centered bar.
 
 ## Page presentation and recovery
 
+### New and restored windows
+
 A new window opens with nothing selected and the command bar open, so no page
 is made until a tab is picked: on the key window's Space, a step down and right
-of it. With no window open, from the Dock icon or New Window, it opens on the
-last focused Space, a step on from the frame the last window closed at, as
-Arc's does; a link from another app opens its window the same way with the
-link's tab selected and no command bar. Only the window a launch opens with
-none to restore selects a tab, the first unpinned, else the first pinned,
-which is Ody's own. A restored window comes back on its saved Space with
-nothing selected and no page, as Arc does. A
-selected tab without a page shows the window background and its saved URL in
+of it.
+
+With no window open, from the Dock icon or New Window, it opens on the last
+focused Space, a step on from the frame the last window closed at, as Arc's
+does; a link from another app opens its window the same way with the link's tab
+selected and no command bar.
+
+Only the window a launch opens with none to restore selects a tab, the first
+unpinned, else the first pinned, which is Ody's own. A restored window comes
+back on its saved Space with nothing selected and no page, as Arc does.
+
+A selected tab without a page shows the window background and its saved URL in
 the address field; Arc shows Chromium's blank view and `about:blank` there,
-which isn't worth copying. A sidebar row looks the same whether its page exists
-or not, as in Arc, and a tab with no title yet reads "Untitled". The row starts
-with the favicon Chromium's favicon driver chose for the live page, wherever
-the page lives, else the favicon the tab's page last showed, kept beside the
-sidebar file as Arc shows it after a relaunch, else an empty tile. The page also carries Chromium's
-security level for its visible URL, neutral, secure, warning or dangerous;
-Site Controls shows secure as Secure and the rest as Insecure.
+which isn't worth copying.
+
+### Sidebar rows and favicons
+
+A sidebar row looks the same whether its page exists or not, as in Arc, and a
+tab with no title yet reads "Untitled". The row starts with the favicon
+Chromium's favicon driver chose for the live page, wherever the page lives, else
+the favicon the tab's page last showed, kept beside the sidebar file as Arc
+shows it after a relaunch, else an empty tile.
+
+The page also carries Chromium's security level for its visible URL, neutral,
+secure, warning or dangerous; Site Controls shows secure as Secure and the rest
+as Insecure.
+
+### Crashed pages
 
 A page whose renderer has died, crashed, killed or out of memory, shows a
 native crashed page with a Reload button in place of the engine's view, in the
-window and in a Peek, until a reload starts a new renderer. Arc replaces
-Chrome's sad tab in its engine, which reports only that the renderer is gone and
-later that a new one is ready; its app keeps the crashed state and draws its own
-page. Ody does the same: Core reports both events, ODK keeps the state, and a
-Chromium seam like the one for permission prompts stands in for Chrome's sad
-tab, which wants a BrowserView and aborts without one. The words on the page
-are Ody's own.
+window and in a Peek, until a reload starts a new renderer.
+
+Arc replaces Chrome's sad tab in its engine, which reports only that the
+renderer is gone and later that a new one is ready; its app keeps the crashed
+state and draws its own page. Ody does the same: Core reports both events, ODK
+keeps the state, and a Chromium seam like the one for permission prompts stands
+in for Chrome's sad tab, which wants a BrowserView and aborts without one. The
+words on the page are Ody's own.
+
+### Page dialogs
 
 A page's `alert`, `confirm`, `prompt` and "Leave site?" show as Arc shows them:
 one panel centred on the window over a scrim that covers sidebar, toolbar and
 page alike, with Chrome's words, "host says" above the message, OK and Cancel, a
 prompt field with its default text selected, and "Reload site?" for a reload.
-Enter accepts and Esc cancels; Esc does nothing to an alert. The window's own
-commands wait while the panel is up, other windows and quit stay usable. Chrome's
-dialog managers keep their policy: an `alert` from a page that is hidden or in a
-window that is not key returns at once and its panel waits until the page is
-shown in a key window, a hidden `confirm` or `prompt` is cancelled at once, a
-navigation or a tab switch under a dialog dismisses it, and a page that is the
-Browser's active tab behind a tab with no page keeps its alert waiting, an Ody
-quirk. From a page's seventh dialog on the panel offers "Don't show this again",
+Enter accepts and Esc cancels; Esc does nothing to an alert.
+
+The window's own commands wait while the panel is up, other windows and quit
+stay usable.
+
+Chrome's dialog managers keep their policy:
+
+- An `alert` from a page that is hidden or in a window that is not key returns
+  at once and its panel waits until the page is shown in a key window.
+- A hidden `confirm` or `prompt` is cancelled at once.
+- A navigation or a tab switch under a dialog dismisses it.
+- A page that is the Browser's active tab behind a tab with no page keeps its
+  alert waiting, an Ody quirk.
+
+From a page's seventh dialog on the panel offers "Don't show this again",
 which answers that page's later dialogs unasked for the rest of its life, as
-Arc's does. Arc replaces Chrome's two dialog views in its engine and draws the
-panel in its app; Ody does the same through `SetNativeDialogFactory` for the
-app-modal view and patch 0008 for the tab-modal one, both reaching the page's
-observer with a reply to call once and a dismissal when the engine closes the
-dialog. The panel's colours follow the system appearance, Ody's own; Arc's is dark.
+Arc's does.
+
+Arc replaces Chrome's two dialog views in its engine and draws the panel in its
+app; Ody does the same through `SetNativeDialogFactory` for the app-modal view
+and patch 0008 for the tab-modal one, both reaching the page's observer with a
+reply to call once and a dismissal when the engine closes the dialog.
+
+The panel's colours follow the system appearance, Ody's own; Arc's is dark.
+
+### Engine assertions
 
 The engine is built without DCHECKs, as Arc ships. A Blink assertion that is
 wrong for a valid layout killed renderers on real pages, and Chromium has
 thousands more like it; `chromium/args.gn` turns them off and keeps the
 dangling-pointer detector on explicitly, since its default follows DCHECKs.
 
-Related: [Peek](../peek/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
+Related: [Two windows, one live page](../../learn/page-ownership/README.mdx) · [Page reference](../../reference/page/README.md) · [Peek](../peek/README.md) · [Sidebar motion](../sidebar-motion/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
 Return to the [feature inventory](../README.md).

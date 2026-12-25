@@ -1,0 +1,15 @@
+.filter { display: grid; gap: .45rem; font-weight: 600; }
+.filter input {
+  width: 100%;
+  padding: .7rem 1rem;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-400);
+  border-radius: .55rem;
+}
+.links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin-top: 1rem; font-size: .9rem; }
+ul.members { padding: 0; list-style: none; }
+.members li { padding-block: .55rem; border-bottom: 1px solid var(--ifm-color-emphasis-200); }
+.members code { color: inherit; background: none; padding: 0; border: 0; }

@@ -4,6 +4,10 @@ Ody owns the native macOS app. Chromium loads and renders pages. The Ody
 Development Kit (ODK) and Core connect the two. The same app can also run
 on a stub without Chromium.
 
+New to the codebase? [Start with the stub](../learn/README.md), then
+[follow a page between windows](../learn/page-ownership/README.mdx).
+For a method signature or an event, go to the [ODK reference](../reference/README.md).
+
 ## Four layers
 
 Each build uses one of the two paths below. Commands and configuration
@@ -56,7 +60,8 @@ and the app replies to the caller.
   `Page.goBack()`. `ChromiumPage` forwards it through `ODYPage` to
   `PageImpl::GoBack()`, which calls Chromium's navigation controller.
   On the way back up, `pageDidChangeState` tells `ChromiumPage` to refresh
-  properties such as `canGoBack`.
+  properties such as `canGoBack`. [Trace the Back command](../guides/go-back/README.md)
+  to see what the window does when the page has no history.
 
 ## Current folder structure
 

@@ -128,6 +128,13 @@ concurrent-writer or crash-recovery behavior.
 
 ## Current implementation
 
+In a standard window, `SidebarStore` holds the shared model. `WindowModel`
+holds the window’s selection and live pages. Follow a
+[page between windows](../../learn/page-ownership/README.mdx) to see the
+difference. In [Split View](../../features/split-view/README.md) each pane
+currently has a separate tab. The [tab composition proposal](../../decisions/tab-composition/README.mdx)
+explores giving the whole split a single tab ID.
+
 Implementation details live with their features:
 
 - <a id="sidebar-state"></a>[Sidebar state](../../features/sidebar/README.md): shared data, window selection,

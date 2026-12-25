@@ -1,0 +1,77 @@
+---
+title: "Proposal · Tab composition"
+description: Compare today’s split with the proposed model of one tab holding several destinations.
+---
+
+Imagine planning a trip. You put a map on the left and the ferry timetable
+on the right. When you click the timetable, should your tab selection change,
+or only the pane that receives keyboard input?
+
+:::info[UI redesign · Under discussion]
+The model labeled **Proposed** describes a proposal. Use
+[Split View](../../features/split-view/README.md) for the behavior in the
+current app.
+:::
+
+## What does the sidebar hold?
+
+<div className="tab-models">
+  <div>
+    <strong>Today</strong>
+    <div>
+      <span>Split item</span>
+      <div className="destinations">
+        <div>Tab A<br />Map</div>
+        <div>Tab B<br />Timetable</div>
+      </div>
+    </div>
+  </div>
+  <div>
+    <strong>Proposed</strong>
+    <div>
+      <span>Tab · Trip</span>
+      <div className="destinations">
+        <div>Content A<br />Map</div>
+        <div>Content B<br />Timetable</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+Today, a split groups two to four tabs. Each pane shows a separate tab,
+and each of those tabs can have a live page. The proposal gives the trip
+one tab ID. Inside it, an ordered list of **content IDs** identifies the
+destinations independently of their current layout.
+
+## Walk through a change
+
+1. **Focus the timetable.** The window still selects Trip. It now targets
+   the timetable pane for navigation commands.
+2. **Follow a link to tomorrow’s departures.** The timetable changes its
+   address and history. The map keeps its own navigation history.
+3. **Release the map’s page.** The map keeps its content ID and position in
+   Trip. Loading it again can create a [Page](../../reference/page/README.md)
+   with a different page ID.
+4. **Move Trip.** The destinations belong together. Moving a live page
+   between windows is a separate operation with its own
+   [success or failure](../../reference/page/README.md#pagemovetowindow).
+
+## What would have to change?
+
+Today a window can look up a primary page by tab ID. With two destinations
+in Trip, that lookup alone cannot tell the window which page should receive
+Back. The window needs the focused pane, its content ID and the current
+holder of that content’s page.
+
+The model also needs to distinguish the lifetime of a saved destination
+from the lifetime of its page. A layout change should preserve both
+destinations even if a pane temporarily has no live page.
+
+## Open questions
+
+- How should an existing split and its saved session links migrate into one tab?
+- What should happen if the map moves successfully and the timetable cannot move?
+- Which destination should receive focus after a window is restored?
+
+For the current single-page operation, follow
+[Two windows, one live page](../../learn/page-ownership/README.mdx).

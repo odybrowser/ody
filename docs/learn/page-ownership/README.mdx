@@ -1,0 +1,201 @@
+---
+title: Two windows, one live page
+description: Follow one pinned map between two windows to learn who holds a live page, when it moves and where its events go.
+---
+
+import PageHandoff from '@site/src/components/PageHandoff';
+
+Pin a map in Ody and select it in two windows. Both sidebars mark the pin as
+selected, and both windows can show the same streets. Only one of those maps
+is live.
+
+This chapter follows that map from one window to the other.
+
+**You will learn**
+
+- why selecting a tab and holding its page are different things
+- when a page moves, and what it leaves behind
+- how a dialog finds the right window
+- what happens when the engine refuses the move
+
+## Start with two windows
+
+Windows A and B are standard windows in the same Space. You select the pinned
+map in A and pan to a street you recognize. Then you select the same pin in B.
+
+Three things are involved:
+
+| Thing | How many | Where it lives |
+| --- | --- | --- |
+| The pinned tab | One | In the sidebar state both windows share |
+| The selection | One per window | In each window's `WindowModel` |
+| The live page, P | One | In the `pages` of the window that holds it |
+
+Selecting a tab says *this window wants to show it*. Holding a page says *this
+window has it*. A and B can both select the map, but only one of them can hold P.
+
+## Follow the handoff
+
+Try each outcome. Watch which window holds P and where its next dialog goes.
+
+<PageHandoff />
+
+When you select the pin in B, B finds that A already holds P. It doesn't load a
+second map. It asks the engine to move P, in
+[`WindowModel.adopt`][adopt]. Here is the core of that method, shortened:
+
+```swift
+guard let page = holder.pages[tabID] else { return false }
+if keepingFrame { holder.keepFrame(of: page, for: tabID) }
+
+guard page.move(toWindow: id) else { return false }
+
+holder.release(tabID)
+// …
+install(page, for: tabID)
+```
+
+Here `holder` is A, and `id` belongs to B. Read it in three steps:
+
+1. **Ask for a picture.** A requests P's last frame while P still draws there.
+   The move doesn't wait for the answer.
+2. **Ask for the move.** The engine answers `true` or `false`.
+3. **Update the records.** Only after `true` does A release P and B install it.
+
+The order matters. If A released P first and the engine then refused, neither
+window's records would hold a page that may still be alive.
+
+In the live build, [Core][core-move] detaches the tab from one Chromium browser
+window and inserts it into the other. It is the same tab with the same history,
+so the map doesn't reload.
+
+### When else does a page move?
+
+Selecting the tab in B isn't the only trigger. P also moves when:
+
+- **A window showing the tab becomes key.** Click back into A, and A asks for P
+  back.
+- **The holder selects something else.** If another window still shows the map, P
+  goes there.
+- **The holder closes.** Its pages go to another standard window, if there is one.
+
+The [sidebar notes][sidebar] cover these cases in more detail.
+
+## See what stays behind
+
+After the move, A still has the map selected but no longer holds P. It shows the
+frame it asked for, dimmed. That frame is a **placeholder**: an image with no
+page behind it.
+
+A placeholder is only a picture, so it can't tell you who holds P:
+
+- It can **outlast the move**. That is its job.
+- It can be **missing**. The engine has no frame to give if P has drawn nothing.
+  A tries again shortly after, and can still end up without one.
+
+To find the holder, check which window has P in `pages`.
+
+## Send the next event to the right window
+
+Now the map asks a question, such as a JavaScript `confirm()`. P reports it
+through `page.events`. Which window should show the dialog?
+
+You might expect B to start listening when P arrives. It doesn't. A page gets
+[one loop for its life][listen], started when the page is first set up. For each
+event, that loop looks up the current holder:
+
+```swift
+for await event in page.events {
+    // A few events are handled separately. The rest go to the holder:
+    if let window = store.windows.first(where: { $0.holds(pageID) }) {
+        window.handle(event, for: pageID)
+    }
+    // …
+}
+```
+
+This excerpt is shortened too. The loop never remembers A or B. Once B holds P,
+the next lookup finds B, with nothing to resubscribe.
+
+:::warning[Don't add a second loop]
+
+`page.events` is an `AsyncStream`, which does not broadcast. Two loops would
+compete for events instead of each receiving a copy, so a dialog could reach
+the wrong loop. To react to a new event, handle it where the existing loop
+delivers it.
+
+:::
+
+## Handle a refused move
+
+`move(toWindow:)` can return `false`. In that case `adopt` returns before it
+changes who holds what. This example assumes P is still live. The
+[method reference][move] also covers a missing engine page.
+
+| | A | B | Next dialog from P |
+| --- | --- | --- | --- |
+| Before the move | Holds P | Has selected the map | A |
+| Move succeeds | May show a placeholder | Holds P | B |
+| Move fails | Still holds P | Has selected the map, without P | A |
+
+B's selection doesn't roll back. The map stays selected in B's sidebar even
+though B has no page to show. This is the clearest case of selection and
+holding coming apart.
+
+Nothing retries on a timer. B asks again the next time something makes it ensure
+its selected page, such as becoming key.
+
+:::note[The stub never refuses]
+
+The stub engine's `move(toWindow:)` always returns `true`. Use it to check that
+the windows' records follow a successful move. It can't show you a refusal, or
+prove how Chromium behaves.
+
+:::
+
+## Check your understanding
+
+A and B both have the map selected. You can see the map in A, slightly dimmed.
+The page now calls `confirm()`.
+
+**Which window shows the dialog? Would your answer change if the last move had
+returned `false`?** Decide before you open the answer.
+
+<details>
+<summary>Show the answer</summary>
+
+**B shows it.** The dimmed map in A is a placeholder, so A no longer holds P. The
+loop looks up the holder and finds B.
+
+**If the move from A to B had returned `false`, A would show it.** A would still
+hold P, and its map would be live rather than dimmed. B would have the tab
+selected, but selection plays no part in the lookup.
+
+Both answers come from the same question: *which window holds this page ID?*
+
+</details>
+
+## Recap
+
+- A tab can be selected in many windows. Its live page is held by one.
+- Selecting a tab makes a window ask for its page. It doesn't guarantee it gets one.
+- Records change only after `move(toWindow:)` returns `true`.
+- A placeholder is a picture. It says nothing about who holds the page.
+- One loop reads a page's events and looks up the holder every time.
+
+## What next?
+
+- **Look up the contract.** [`move(toWindow:)`][move] lists what the method
+  promises, what each result means and what the caller must do.
+- **See the wider window model.** [Shared model and window selection][sidebar]
+  covers closing windows, Spaces and restored pages.
+- **Try a harder case.** What if B selects the map while A is still *creating*
+  P? There is no page to move yet. Read [`ensurePage`][ensure] and follow
+  `token`. Then compare what happens to P when that later move fails.
+
+[move]: ../../reference/page/README.md#pagemovetowindow
+[sidebar]: ../../features/sidebar/README.md#shared-model-and-window-selection
+[adopt]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3766-L3784
+[listen]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3830-L3874
+[ensure]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3708-L3739
+[core-move]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L969-L996
