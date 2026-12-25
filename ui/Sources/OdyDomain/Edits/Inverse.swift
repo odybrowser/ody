@@ -1,16 +1,29 @@
 extension ContextRecords {
-    package func inverse(of edit: TabEdit) -> [TabEdit]? {
+    package func inverse(of edit: TabEdit, applied after: ContextRecords) -> [TabEdit]? {
         switch edit {
-        case .insertTab(let tab, _, _): [.removeItems([.tab(tab.id)])]
-        case .insertFolder(let folder, _, _): [.removeItems([.folder(folder.id)])]
-        case .moveItems(let items, _, _): inverseMove(items)
-        case .restoreItems(let places): inverseMove(places.map(\.item))
-        case .renameSpace(let id, _): spaces[id].map { [.renameSpace(id, to: $0.name)] }
-        case .setSpaceIcon(let id, _): spaces[id].map { [.setSpaceIcon(id, to: $0.icon)] }
-        case .renameTab(let id, _): tabs[id].map { [.renameTab(id, to: $0.customTitle ?? "")] }
-        case .setTabIcon(let id, _): tabs[id].map { [.setTabIcon(id, to: $0.icon)] }
-        case .setFolderIcon(let id, _): folders[id].map { [.setFolderIcon(id, to: $0.icon)] }
-        case .setLayout(let id, _): tabs[id]?.layout.map { [.setLayout(id, $0)] }
+        case .expect: []
+        case .insertTab(let tab, _, _):
+            [.expect([.contents(tab.id, tab.contents.ids.elements)]), .removeItems([.tab(tab.id)])]
+        case .insertFolder(let folder, _, _):
+            [.expect([.members(.folder(folder.id), [])]), .removeItems([.folder(folder.id)])]
+        case .moveItems(let items, _, _): inverseMove(items, applied: after)
+        case .restoreItems(let places): inverseMove(places.map(\.item), applied: after)
+        case .moveContent(let id, _): inverseOrder(of: id, applied: after)
+        case .renameSpace(let id, _):
+            guarded(after.spaces[id].map { .spaceName(id, $0.name) }, spaces[id].map { .renameSpace(id, to: $0.name) })
+        case .setSpaceIcon(let id, _):
+            guarded(after.spaces[id].map { .spaceIcon(id, $0.icon) }, spaces[id].map { .setSpaceIcon(id, to: $0.icon) })
+        case .renameTab(let id, _):
+            guarded(
+                after.tabs[id].map { .tabTitle(id, $0.customTitle) },
+                tabs[id].map { .renameTab(id, to: $0.customTitle ?? "") })
+        case .setTabIcon(let id, _):
+            guarded(after.tabs[id].map { .tabIcon(id, $0.icon) }, tabs[id].map { .setTabIcon(id, to: $0.icon) })
+        case .setFolderIcon(let id, _):
+            guarded(
+                after.folders[id].map { .folderIcon(id, $0.icon) }, folders[id].map { .setFolderIcon(id, to: $0.icon) })
+        case .setLayout(let id, _):
+            guarded(after.tabs[id].map { .layout(id, $0.layout) }, tabs[id]?.layout.map { .setLayout(id, $0) })
         case .archive(let ids, _, _): inverseArchive(ids)
         case .archiveContent(let id, _, _):
             closedContent(id, detachedAs: .fresh()).map { [.reopenContent($0, fallback: $0.root)] }
@@ -18,15 +31,29 @@ extension ContextRecords {
         }
     }
 
-    private func inverseMove(_ items: [ItemID]) -> [TabEdit]? {
+    private func guarded(_ expectation: Expectation?, _ edit: TabEdit?) -> [TabEdit]? {
+        guard let expectation, let edit else { return nil }
+        return [.expect([expectation]), edit]
+    }
+
+    private func inverseMove(_ items: [ItemID], applied after: ContextRecords) -> [TabEdit]? {
         var places: [ItemPlace] = []
+        var expectations: [Expectation] = []
         for item in topLevel(items) {
-            guard let place = try? requirePlace(of: item), item.tab.flatMap({ tabs[$0]?.liveLink }) == nil else {
-                return nil
-            }
+            guard let place = try? requirePlace(of: item), item.tab.flatMap({ tabs[$0]?.liveLink }) == nil,
+                let moved = after.parentByItem[item]
+            else { return nil }
             places.append(ItemPlace(item: item, parent: place.parent, index: place.index))
+            expectations.append(.parent(item, moved))
         }
-        return [.restoreItems(places)]
+        return [.expect(expectations), .restoreItems(places)]
+    }
+
+    private func inverseOrder(of content: ContentID, applied after: ContextRecords) -> [TabEdit]? {
+        guard let tab = owner(of: content), let index = tab.contents.index(id: content),
+            let moved = after.tabs[tab.id]
+        else { return nil }
+        return [.expect([.contents(tab.id, moved.contents.ids.elements)]), .moveContent(content, to: index)]
     }
 
     private func inverseArchive(_ ids: [TabID]) -> [TabEdit]? {
