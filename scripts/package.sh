@@ -69,7 +69,7 @@ archive="$output/Ody-$app_version-$build_number.zip"
 feed="$output/updates.xml"
 
 log "building the app"
-executable="$(build_app release)"
+executable="$(build_app release OdyLive)"
 rm -rf "$stage" "$image" "$output/plain.dmg" "$archive" "$feed"
 mkdir -p "$stage"
 assemble_live_bundle "$executable" "$bundle"
