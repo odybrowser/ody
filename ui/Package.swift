@@ -7,6 +7,10 @@ let frameworksRunpath: [LinkerSetting] = [
 
 let sharedFeatureSources: [String: [String]] = [
     "Application": ["ChangeFlag.swift", "ControllerLifetime.swift"],
+    "Archive": [
+        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs.swift", "UndoRegistering.swift",
+        "WindowArchive.swift",
+    ],
     "Downloads": [
         "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",
         "DownloadText.swift",
@@ -22,7 +26,7 @@ let sharedFeatureSources: [String: [String]] = [
     "Spaces": ["ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift"],
     "Tabs": ["TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift"],
 ]
-let nativeFeatureFolders = ["Downloads/macOS", "Library/macOS"]
+let nativeFeatureFolders = ["Archive/macOS", "Downloads/macOS", "Library/macOS"]
 
 let package = Package(
     name: "Ody",
