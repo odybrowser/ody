@@ -19,8 +19,12 @@ package enum AppEngine {
     @MainActor
     package static func run(recovery: ImportRecoveryFiles, _ make: (URL) -> any BrowserApplication) -> Never {
         migrateDefaults()
+        let incognitoDisabled = UserDefaults.standard.integer(forKey: "IncognitoModeAvailability") == 1
         let engine = make(dataDirectory)
-        exit(engine.run { ApplicationDelegate.start(engine: engine, recovery: recovery) })
+        exit(
+            engine.run {
+                ApplicationDelegate.start(engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
+            })
     }
 
     static let dataDirectory: URL = {

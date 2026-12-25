@@ -13,7 +13,6 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     private var deletedProfiles: Set<UUID> = []
     public let createdBrowsers: AsyncStream<CreatedBrowser>
     private let engineDelegate = EngineDelegate()
-    public let incognitoDisabled = UserDefaults.standard.integer(forKey: "IncognitoModeAvailability") == 1
     public let chromiumVersion =
         Bundle.main.privateFrameworksURL.flatMap {
             Bundle(url: $0.appendingPathComponent("Chromium Framework.framework"))

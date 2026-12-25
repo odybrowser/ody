@@ -8,7 +8,6 @@ import Observation
 public final class StubBrowserApplication: BrowserApplication {
     private var contexts: [UUID: StubBrowserContext] = [:]
     private var incognitoContexts: [UUID: StubBrowserContext] = [:]
-    public let incognitoDisabled = UserDefaults.standard.integer(forKey: "IncognitoModeAvailability") == 1
     public let chromiumVersion: String? = nil
     private let profilesFile: URL
     /// What Chromium's profile storage is to the live engine: the stub's profiles and names, kept across launches.
