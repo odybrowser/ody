@@ -4,8 +4,8 @@ Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
 describes the broader intended responsibilities.
 
 The current app uses an observable `SidebarStore` for shared data and a
-`WindowModel` for each window, composed by `ApplicationDelegate`. `AppEngine`
-selects the live or stub ODK implementation.
+`WindowModel` for each window, composed by `ApplicationDelegate`. Each
+executable, `OdyLive` or `OdyStub`, hands `AppEngine` its ODK implementation.
 
 ## Shared model and window selection
 

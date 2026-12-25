@@ -23,7 +23,7 @@ A saved tab can exist without a live page.
 
 | Owner | Responsibility in UI |
 | --- | --- |
-| Application composition | Select the live or stub ODK adapter, construct shared services, install menus and coordinate launch, restoration and quit. |
+| Application composition | Receive the live or stub ODK adapter from the product's entry point, construct shared services, install menus and coordinate launch, restoration and quit. |
 | Shared product data | Hold profiles, Spaces, Favorites, sidebar entries, folders, splits and Archive records with stable identities and valid relationships. |
 | Window state | Hold the selected Space, remembered selection, pane or overlay presentation, transient input and references to the pages the window owns. |
 | Product operations | Apply insertion, move, pin, close, archive and restore rules; reconcile affected windows and record an inverse where undo is supported. |
