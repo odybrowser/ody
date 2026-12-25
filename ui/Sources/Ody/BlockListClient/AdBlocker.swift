@@ -1,15 +1,16 @@
 import Foundation
+import ODK
 import Observation
 
 @MainActor
 @Observable
-public final class AdBlocker {
-    public private(set) var isEnabled: Bool
-    public private(set) var selectedLists: Set<String>
-    public private(set) var excludedHosts: Set<String>
-    public private(set) var isApplying = false
-    public private(set) var isDownloading = false
-    public var error: String? { settingsError ?? applyError ?? updateError }
+final class AdBlocker {
+    private(set) var isEnabled: Bool
+    private(set) var selectedLists: Set<String>
+    private(set) var excludedHosts: Set<String>
+    private(set) var isApplying = false
+    private(set) var isDownloading = false
+    var error: String? { settingsError ?? applyError ?? updateError }
 
     private var settingsError: String?
     private var applyError: String?
@@ -17,15 +18,11 @@ public final class AdBlocker {
 
     @ObservationIgnored private let settingsURL: URL
     @ObservationIgnored private let cache: BlockListCache
-    @ObservationIgnored private let apply: @MainActor ([String]) async -> Bool
-    @ObservationIgnored private let exclude: @MainActor ([String]) -> Void
+    @ObservationIgnored private let engine: any BrowserApplication
     @ObservationIgnored private var updates: Task<Void, Never>?
     @ObservationIgnored private var revision = 0
 
-    public init(
-        directory: URL, apply: @escaping @MainActor ([String]) async -> Bool,
-        exclude: @escaping @MainActor ([String]) -> Void
-    ) {
+    init(directory: URL, engine: any BrowserApplication) {
         settingsURL = directory.appendingPathComponent("AdBlockSettings.json")
         let settings =
             (try? Data(contentsOf: settingsURL)).flatMap { try? JSONDecoder().decode(Settings.self, from: $0) }
@@ -34,38 +31,37 @@ public final class AdBlocker {
         selectedLists = settings.lists
         excludedHosts = settings.excludedHosts
         cache = BlockListCache(directory: directory)
-        self.apply = apply
-        self.exclude = exclude
+        self.engine = engine
     }
 
-    public func start() async {
+    func start() async {
         let current = revision
-        exclude(Array(excludedHosts))
+        engine.setAdBlockExcludedHosts(Array(excludedHosts))
         await applyRules()
         if current == revision { scheduleUpdates() }
     }
 
-    public func setEnabled(_ enabled: Bool) {
+    func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
         isEnabled = enabled
         changed()
     }
 
-    public func setList(_ id: String, enabled: Bool) {
+    func setList(_ id: String, enabled: Bool) {
         guard BlockListCache.feeds.contains(where: { $0.id == id }) else { return }
         if enabled { selectedLists.insert(id) } else { selectedLists.remove(id) }
         changed()
     }
 
-    public func isExcluded(_ url: URL) -> Bool {
+    func isExcluded(_ url: URL) -> Bool {
         guard let host = url.host()?.lowercased() else { return false }
         return excludedHosts.contains(host)
     }
 
-    public func setExcluded(_ excluded: Bool, for url: URL) {
+    func setExcluded(_ excluded: Bool, for url: URL) {
         guard let host = url.host()?.lowercased(), ["http", "https"].contains(url.scheme ?? "") else { return }
         if excluded { excludedHosts.insert(host) } else { excludedHosts.remove(host) }
-        exclude(Array(excludedHosts))
+        engine.setAdBlockExcludedHosts(Array(excludedHosts))
         save()
     }
 
@@ -86,7 +82,7 @@ public final class AdBlocker {
         isApplying = true
         let texts = isEnabled ? await cache.contents(for: selectedLists) : []
         guard current == revision, !Task.isCancelled else { return }
-        let success = await apply(texts)
+        let success = await engine.setBlockLists(texts)
         guard current == revision, !Task.isCancelled else { return }
         isApplying = false
         applyError = success ? nil : "Couldn’t apply ad-blocking rules."

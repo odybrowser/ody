@@ -24,7 +24,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.tabStyle = .toolbar
         add("General", symbol: "gearshape") {
             GeneralPreferencePane(
-                adBlocker: engine.adBlocker, previews: store.previewPreferences, softwareUpdate: softwareUpdate
+                adBlocker: store.adBlocker, previews: store.previewPreferences, softwareUpdate: softwareUpdate
             ) { [weak tabs] in
                 tabs?.selectedTabViewItemIndex = 1
             }

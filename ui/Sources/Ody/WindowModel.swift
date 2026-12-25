@@ -404,7 +404,7 @@ final class WindowModel {
         load(url, in: tabID)
     }
 
-    var adBlocker: AdBlocker { engine.adBlocker }
+    var adBlocker: AdBlocker { store.adBlocker }
     var space: SidebarSpace? { state.space(selectedSpaceID) }
     var selectedTabID: UUID? { spaceCreation == nil ? selectedTabIDs[selectedSpaceID] : nil }
     var selectedTab: SidebarTab? { selectedTabID.flatMap { state.tree.tab($0) } }

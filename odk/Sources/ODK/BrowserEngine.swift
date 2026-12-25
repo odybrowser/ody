@@ -5,7 +5,11 @@ import Observation
 /// The engine the app programs against. Every call happens on the main thread.
 @MainActor
 public protocol BrowserApplication: AnyObject {
-    var adBlocker: AdBlocker { get }
+    /// The filter lists every profile's pages are matched against, each as its text. False when the engine has not
+    /// started or could not apply them.
+    func setBlockLists(_ texts: [String]) async -> Bool
+    /// The hosts whose pages are not filtered, in every profile.
+    func setAdBlockExcludedHosts(_ hosts: [String])
     /// Runs the app until it quits and returns the exit code. `ready` runs once, after the engine has started and
     /// before the event loop; the app sets its delegate and opens its windows there.
     func run(ready: @escaping @MainActor () -> Void) -> Int32

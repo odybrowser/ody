@@ -11,7 +11,6 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     private var contexts: [ContextKey: ChromiumBrowserContext] = [:]
     /// As ADK's `deletedProfiles`: Chromium still lists a profile until it has unloaded it.
     private var deletedProfiles: Set<UUID> = []
-    private let dataDirectory: URL
     public let createdBrowsers: AsyncStream<CreatedBrowser>
     private let engineDelegate = EngineDelegate()
     public let incognitoDisabled = UserDefaults.standard.integer(forKey: "IncognitoModeAvailability") == 1
@@ -20,22 +19,11 @@ public final class ChromiumBrowserApplication: BrowserApplication {
             Bundle(url: $0.appendingPathComponent("Chromium Framework.framework"))
         }?
         .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    public lazy var adBlocker = AdBlocker(
-        directory: dataDirectory,
-        apply: { [weak self] texts in
-            guard let engine = self?.engine else { return false }
-            return await withCheckedContinuation { continuation in
-                engine.setBlockLists(texts) { continuation.resume(returning: $0) }
-            }
-        },
-        exclude: { [weak self] hosts in self?.engine?.setAdBlockExcludedHosts(hosts) }
-    )
 
     public init(userDataDirectory: URL) {
         let created: AsyncStream<CreatedBrowser>.Continuation
         (createdBrowsers, created) = AsyncStream<CreatedBrowser>.makeStream()
         engineDelegate.created = { created.yield($0) }
-        dataDirectory = userDataDirectory.deletingLastPathComponent()
         arguments = CommandLine.arguments + ["--user-data-dir=\(userDataDirectory.path)"]
     }
 
@@ -53,6 +41,14 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         }
     }
 
+    public func setBlockLists(_ texts: [String]) async -> Bool {
+        guard let engine else { return false }
+        return await withCheckedContinuation { continuation in
+            engine.setBlockLists(texts) { continuation.resume(returning: $0) }
+        }
+    }
+
+    public func setAdBlockExcludedHosts(_ hosts: [String]) { engine?.setAdBlockExcludedHosts(hosts) }
     public func setRestoresLastSession(_ restores: Bool) { engine?.setRestoresLastSession(restores) }
     public func finishedRestoringWindows() { engine?.finishedRestoringWindows() }
     public func saveSessionsForQuit() { engine?.saveSessionsForQuit() }
