@@ -169,6 +169,7 @@ final class WindowModel {
     /// The Space a Little window of the profile would move its page to.
     @ObservationIgnored var littleDestination: (_ profileID: UUID) -> UUID? = { _ in nil }
     @ObservationIgnored let downloads: DownloadsController
+    @ObservationIgnored private let downloadEvents: EngineDownloadEvents
     @ObservationIgnored let libraryModel: LibraryViewModel
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
@@ -221,7 +222,7 @@ final class WindowModel {
     /// By profile: ArcCore keeps one omnibox per window.
     @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
     @ObservationIgnored private var browserListeners: [UUID: Task<Void, Never>] = [:]
-    @ObservationIgnored private var littleDownloads: (downloads: any Downloads, listener: Task<Void, Never>)?
+    @ObservationIgnored private var littleDownloads: EngineDownloadListener?
     /// As Arc's `ClosedSidebarItemsCache`: what the user closed from this window, a group for each close with a step
     /// for each tab, the last ten, in memory and gone with the window.
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
@@ -565,14 +566,15 @@ final class WindowModel {
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsController, pictureInPicture: PictureInPicture, softwareUpdate: SoftwareUpdate,
-        spaceID: UUID
+        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, pictureInPicture: PictureInPicture,
+        softwareUpdate: SoftwareUpdate, spaceID: UUID
     ) {
         self.id = id
         self.style = style
         self.engine = engine
         self.store = store
         self.downloads = downloads
+        self.downloadEvents = downloadEvents
         let libraryHost = LibraryWindowHost()
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
@@ -813,18 +815,13 @@ final class WindowModel {
     /// move it: the tray goes on with the profile the window was made in.
     private func subscribeToLittleDownloads() {
         guard littleDownloads == nil, let profileID = little?.profile else { return }
-        let downloads = engine.browserContext(id: profileID, type: .normal).downloads
-        let events = downloads.events
-        littleDownloads = (
-            downloads,
-            Task { [weak self] in
-                for await event in events { self?.receiveLittleDownload(event) }
-            }
-        )
+        littleDownloads = downloadEvents.listen(toRegularContextOf: profileID) { [weak self] event in
+            self?.receiveLittleDownload(event)
+        }
     }
 
     func cancelLittleDownload(_ id: Download.ID) {
-        littleDownloads?.downloads.cancel(id)
+        littleDownloads?.cancel(id)
     }
 
     private func ensureBrowser(for profileID: UUID) {
@@ -3324,7 +3321,7 @@ final class WindowModel {
         closeExtensionPopup()
         browserListeners.values.forEach { $0.cancel() }
         browserListeners = [:]
-        littleDownloads?.listener.cancel()
+        littleDownloads?.end()
         libraryModel.end()
         browsers = [:]
         archivePeekID = nil

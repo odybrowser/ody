@@ -32,8 +32,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsController, pictureInPicture: PictureInPicture, softwareUpdate: SoftwareUpdate,
-        spaceID: UUID,
+        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, pictureInPicture: PictureInPicture,
+        softwareUpdate: SoftwareUpdate, spaceID: UUID,
         restoring record: WindowRecord? = nil, didClose: @escaping (BrowserWindowController) -> Void
     ) {
         self.engine = engine
@@ -41,7 +41,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         self.didClose = didClose
         model = WindowModel(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
-            pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate, spaceID: spaceID)
+            downloadEvents: downloadEvents, pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate,
+            spaceID: spaceID)
         // As Arc's: a window that comes back is on its Space from its first frame, so before the layout reads it.
         if let record { model.restore(record) }
         let isLittle = model.isLittle

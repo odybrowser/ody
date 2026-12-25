@@ -5,6 +5,7 @@ import OdyApplication
 @MainActor
 struct EngineDownloadContexts {
     let engine: any BrowserApplication
+    let events: EngineDownloadEvents
     let recordedProfiles: () -> [UUID]
 
     var eligible: [DownloadContext] {
@@ -16,9 +17,7 @@ struct EngineDownloadContexts {
 
     func source(for context: DownloadContext) -> (any DownloadSource)? {
         guard availableProfiles.contains(context.profileID) else { return nil }
-        let type: BrowserContextType = context.isIncognito ? .incognito : .normal
-        return EngineDownloadSource(
-            engine.browserContext(id: context.profileID, type: type).downloads, context: context)
+        return EngineDownloadSource(events.relay(for: context), context: context)
     }
 
     private var availableProfiles: Set<UUID> {
@@ -27,8 +26,10 @@ struct EngineDownloadContexts {
 }
 
 extension DownloadsDependencies {
-    static func engine(_ engine: any BrowserApplication, recordedProfiles: @escaping () -> [UUID]) -> Self {
-        let contexts = EngineDownloadContexts(engine: engine, recordedProfiles: recordedProfiles)
+    static func engine(
+        _ engine: any BrowserApplication, events: EngineDownloadEvents, recordedProfiles: @escaping () -> [UUID]
+    ) -> Self {
+        let contexts = EngineDownloadContexts(engine: engine, events: events, recordedProfiles: recordedProfiles)
         return DownloadsDependencies(
             contexts: { contexts.eligible }, source: contexts.source(for:), files: DownloadFileActions())
     }

@@ -10,6 +10,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private let incognitoDisabled: Bool
     private let store: SidebarStore
     private let downloads: DownloadsController
+    private let downloadEvents: EngineDownloadEvents
     private let pictureInPicture: PictureInPicture
     private var windows: [BrowserWindowController] = []
     private var mainMenu: MainMenu?
@@ -53,7 +54,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine, recovery: recovery)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
-        downloads = DownloadsController(dependencies: .engine(engine) { [store] in store.state.profiles.map(\.id) })
+        downloadEvents = EngineDownloadEvents(engine: engine)
+        downloads = DownloadsController(
+            dependencies: .engine(engine, events: downloadEvents) { [store] in store.state.profiles.map(\.id) })
         pictureInPicture = PictureInPicture(store: store)
         super.init()
         store.didCreateProfile = { [weak self] in self?.settings.profileCreated($0) }
@@ -673,7 +676,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         let controller = BrowserWindowController(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
-            pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate,
+            downloadEvents: downloadEvents, pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate,
             spaceID: spaceID ?? openerSpaceID ?? lastFocusedSpaceID, restoring: record
         ) { [weak self] closed in
             self?.windows.removeAll { $0 === closed }

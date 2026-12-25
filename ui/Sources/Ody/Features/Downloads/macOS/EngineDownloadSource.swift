@@ -3,28 +3,28 @@ import OdyApplication
 
 @MainActor
 final class EngineDownloadSource: DownloadSource {
-    private let downloads: any Downloads
+    private let relay: EngineDownloadRelay
     private let context: DownloadContext
 
-    init(_ downloads: any Downloads, context: DownloadContext) {
-        self.downloads = downloads
+    init(_ relay: EngineDownloadRelay, context: DownloadContext) {
+        self.relay = relay
         self.context = context
     }
 
     var changes: AsyncStream<DownloadChange> {
-        let events = downloads.events
+        let (stream, continuation) = AsyncStream<DownloadChange>.makeStream()
         let context = context
-        return AsyncStream { continuation in
-            let forwarding = Task {
-                for await event in events { continuation.yield(DownloadChange(event, in: context)) }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in forwarding.cancel() }
+        let observation = relay.observe(replayingHistory: true) {
+            continuation.yield(DownloadChange($0, in: context))
         }
+        continuation.onTermination = { [weak relay] _ in
+            Task { @MainActor in relay?.stop(observation) }
+        }
+        return stream
     }
 
-    func cancel(_ id: DownloadItem.ID) { downloads.cancel(id) }
-    func remove(_ id: DownloadItem.ID) { downloads.remove(id) }
+    func cancel(_ id: DownloadItem.ID) { relay.downloads.cancel(id) }
+    func remove(_ id: DownloadItem.ID) { relay.downloads.remove(id) }
 }
 
 extension DownloadChange {
