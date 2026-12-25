@@ -44,6 +44,18 @@ at `/Applications/Xcode.app`. Open Xcode once to finish its setup.
    Without a Chromium build, `scripts/run.sh --stub` runs the app on placeholder
    pages, which is enough for most UI work.
 
+The app is one library, `ui/Sources/Ody`, and two executables that each give
+it an engine: `OdyLive` links ODK's Chromium adapter and `OdyStub` links the
+stub. `scripts/run.sh` and `scripts/package.sh` build `OdyLive`;
+`scripts/run.sh --stub` builds `OdyStub` and compiles no Chromium adapter. Both
+are installed as `Contents/MacOS/Ody`.
+
+A bundle no longer changes engine when it is launched. `ODY_ENGINE=stub
+scripts/run.sh` is the same as `--stub`, so it builds the stub app with the
+stub's bundle ID and profile. The app itself no longer reads `ODY_ENGINE`: a
+live app opened with `ODY_ENGINE=stub`, or without its Chromium framework,
+prints the reason and exits instead of starting on the stub.
+
 The Chromium checkout and build output live in `.local/chromium/` inside
 your Ody checkout. Each project keeps its own Chromium build. The live and
 stub development apps keep separate profiles under
@@ -211,7 +223,8 @@ camera, microphone or location access again.
 
 The former `OA_DATA_DIRECTORY`, `OA_ENGINE`, `OA_ASSEMBLE_ONLY` and
 `OA_OUTLOOK_CLIENT_ID` variables are accepted when their `ODY_` equivalents
-are unset. An existing Chromium checkout keeps its old marker, revision file
+are unset. `OA_ENGINE` follows `ODY_ENGINE`: `scripts/run.sh` reads it and the
+app does not. An existing Chromium checkout keeps its old marker, revision file
 and build lock. The new patch branches start from the pinned revisions. Your
 old `oa-patches` branches and `refs/oa/base` remain available in Chromium and
 DevTools. Port any local commits from those branches to `ody-patches` before
