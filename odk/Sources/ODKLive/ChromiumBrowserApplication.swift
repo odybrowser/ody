@@ -1,14 +1,13 @@
 import AppKit
-import Darwin
 import Foundation
 import ODK
+import ODYCore
 
 /// The live engine: Chromium through OdyCore inside the app bundle's framework. Chromium's run loop drives AppKit.
 @MainActor
 public final class ChromiumBrowserApplication: BrowserApplication {
-    private let main: CoreMain
     private let arguments: [String]
-    private var engine: CoreEngine?
+    private var engine: ODYEngine?
     private var contexts: [ContextKey: ChromiumBrowserContext] = [:]
     /// As ADK's `deletedProfiles`: Chromium still lists a profile until it has unloaded it.
     private var deletedProfiles: Set<UUID> = []
@@ -32,28 +31,7 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         exclude: { [weak self] hosts in self?.engine?.setAdBlockExcludedHosts(hosts) }
     )
 
-    /// Loads the framework from the app bundle, or nil when the bundle has none. Call it before the process starts a
-    /// second thread: PartitionAlloc installs its allocator when the framework loads.
-    public static func bundled(userDataDirectory: URL) -> ChromiumBrowserApplication? {
-        guard
-            let frameworks = Bundle.main.privateFrameworksURL,
-            case let path = frameworks.appendingPathComponent("Chromium Framework.framework/Chromium Framework").path,
-            FileManager.default.fileExists(atPath: path)
-        else { return nil }
-        guard let library = dlopen(path, RTLD_LAZY | RTLD_LOCAL | RTLD_FIRST) else {
-            FileHandle.standardError.write(Data("ody: dlopen \(path): \(String(cString: dlerror()))\n".utf8))
-            return nil
-        }
-        guard let symbol = dlsym(library, "ODYCoreMain") else {
-            FileHandle.standardError.write(Data("ody: the framework has no ODYCoreMain\n".utf8))
-            return nil
-        }
-        return ChromiumBrowserApplication(
-            main: unsafeBitCast(symbol, to: CoreMain.self), userDataDirectory: userDataDirectory)
-    }
-
-    private init(main: CoreMain, userDataDirectory: URL) {
-        self.main = main
+    public init(userDataDirectory: URL) {
         let created: AsyncStream<CreatedBrowser>.Continuation
         (createdBrowsers, created) = AsyncStream<CreatedBrowser>.makeStream()
         engineDelegate.created = { created.yield($0) }
@@ -66,13 +44,12 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         let context = Unmanaged.passRetained(start).toOpaque()
         defer { Unmanaged<Start>.fromOpaque(context).release() }
         var argv: [UnsafePointer<CChar>?] = arguments.map { UnsafePointer(strdup($0)) } + [nil]
-        let callback: CoreReadyCallback = { context, engine in
+        let callback: ODYCoreReadyCallback = { context, engine in
             let start = Unmanaged<Start>.fromOpaque(context!).takeUnretainedValue()
-            let object = Unmanaged<AnyObject>.fromOpaque(engine).takeUnretainedValue()
-            MainActor.assumeIsolated { start.engineDidStart(object) }
+            MainActor.assumeIsolated { start.engineDidStart(engine) }
         }
         return argv.withUnsafeMutableBufferPointer { argv in
-            main(Int32(arguments.count), argv.baseAddress!, callback, context)
+            ODYCoreMain(Int32(arguments.count), argv.baseAddress!, callback, context)
         }
     }
 
@@ -84,7 +61,7 @@ public final class ChromiumBrowserApplication: BrowserApplication {
 
     public func terminate() {
         guard let engine else { return NSApplication.shared.reply(toApplicationShouldTerminate: true) }
-        engine.shutDownForQuit({ NSApplication.shared.reply(toApplicationShouldTerminate: true) })
+        engine.shutDown(forQuit: { NSApplication.shared.reply(toApplicationShouldTerminate: true) })
     }
 
     public func browserContext(id: UUID, type: BrowserContextType) -> any BrowserContext {
@@ -93,7 +70,7 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         let context = ChromiumBrowserContext(
             id: id,
             profile: { [weak self] in
-                self?.engine?.profile(identifier: id.uuidString, incognito: type == .incognito)
+                self?.engine?.profile(withIdentifier: id.uuidString, incognito: type == .incognito)
             })
         contexts[key] = context
         return context
@@ -114,18 +91,15 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         attributes.first { UUID(uuidString: $0.identifier) == profileID }?.name
     }
 
-    private var attributes: [CoreProfileAttributes] {
-        engine?.availableProfileAttributes().map { unsafeBitCast($0, to: CoreProfileAttributes.self) } ?? []
-    }
+    private var attributes: [ODYProfileAttributes] { engine?.availableProfileAttributes() ?? [] }
 
     public func availableImportSources() async -> [ImportSource] {
         guard let engine else { return [] }
         return await withCheckedContinuation { continuation in
             engine.availableImportSources { sources in
                 let sources = MainActor.assumeIsolated {
-                    sources.compactMap { object -> ImportSource? in
-                        let source = unsafeBitCast(object, to: CoreImportSource.self)
-                        return ImportSource.Browser(rawValue: source.type).map {
+                    sources.compactMap { source in
+                        ImportSource.Browser(rawValue: source.type).map {
                             ImportSource(id: source.sourceID, browser: $0, app: URL(fileURLWithPath: source.appPath))
                         }
                     }
@@ -140,13 +114,12 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         return await withCheckedContinuation { continuation in
             engine.loadImportSourceProfiles(source.id) { profiles in
                 let profiles = MainActor.assumeIsolated {
-                    profiles.compactMap { object -> ImportSourceProfile? in
-                        let profile = unsafeBitCast(object, to: CoreImportSourceProfile.self)
-                        return ImportSource.Browser(rawValue: profile.type).map {
+                    profiles.compactMap { profile in
+                        ImportSource.Browser(rawValue: profile.type).map {
                             ImportSourceProfile(
                                 name: profile.name, accountName: profile.profileName, browser: $0,
                                 path: URL(fileURLWithPath: profile.sourcePath, isDirectory: true),
-                                supportedCategories: ImportCategories(rawValue: profile.supportedCategories))
+                                supportedCategories: ImportCategories(rawValue: profile.supportedCategories.rawValue))
                         }
                     }
                 }
@@ -158,7 +131,7 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     public func createBrowserContext(id: UUID, userVisibleName: String) async -> Bool {
         guard let engine else { return false }
         return await withCheckedContinuation { continuation in
-            engine.createProfile(identifier: id.uuidString, name: userVisibleName) {
+            engine.createProfile(withIdentifier: id.uuidString, name: userVisibleName) {
                 continuation.resume(returning: $0)
             }
         }
@@ -167,23 +140,25 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     public func deleteBrowserContext(id: UUID) -> Bool {
         guard id != BrowserProfile.initialID, let engine else { return false }
         contexts = contexts.filter { $0.key.id != id }
-        guard engine.deleteProfile(identifier: id.uuidString) else { return false }
+        guard engine.deleteProfile(withIdentifier: id.uuidString) else { return false }
         deletedProfiles.insert(id)
         return true
     }
 
     public func attachWindow(_ window: NSWindow, id: UUID) {
-        engine?.attach(window, identifier: id.uuidString)
+        engine?.attach(window, withIdentifier: id.uuidString)
     }
 
     public func closeWindow(id: UUID) {
-        engine?.closeWindow(identifier: id.uuidString)
+        engine?.closeWindow(withIdentifier: id.uuidString)
     }
 
     public func askToLeave(windowIDs: [UUID]) async -> Bool {
         guard let engine else { return true }
         return await withCheckedContinuation { continuation in
-            engine.askToLeaveWindows(identifiers: windowIDs.map(\.uuidString)) { continuation.resume(returning: $0) }
+            engine.askToLeaveWindows(withIdentifiers: windowIDs.map(\.uuidString)) {
+                continuation.resume(returning: $0)
+            }
         }
     }
 
@@ -197,8 +172,8 @@ public final class ChromiumBrowserApplication: BrowserApplication {
             self.ready = ready
         }
 
-        func engineDidStart(_ engine: AnyObject) {
-            application.engine = unsafeBitCast(engine, to: CoreEngine.self)
+        func engineDidStart(_ engine: ODYEngine) {
+            application.engine = engine
             application.engine?.delegate = application.engineDelegate
             ready()
         }
@@ -206,7 +181,7 @@ public final class ChromiumBrowserApplication: BrowserApplication {
 }
 
 @MainActor
-private final class EngineDelegate: NSObject, CoreEngineDelegate {
+private final class EngineDelegate: NSObject, ODYEngineDelegate {
     var created: (CreatedBrowser) -> Void = { _ in }
 
     func engineDidCreateBrowser(_ browserIdentifier: Int32, profileIdentifier: String, incognito: Bool) {
@@ -219,7 +194,7 @@ private final class EngineDelegate: NSObject, CoreEngineDelegate {
 @MainActor
 final class ChromiumBrowserContext: BrowserContext {
     let id: UUID
-    private let profile: @MainActor () -> CoreProfile?
+    private let profile: @MainActor () -> ODYProfile?
     private lazy var chromiumDownloads = ChromiumDownloads(core: profile()?.downloads)
     var downloads: any Downloads { chromiumDownloads }
     private lazy var chromiumPreferences = ChromiumPreferences(core: profile()?.preferences)
@@ -229,7 +204,7 @@ final class ChromiumBrowserContext: BrowserContext {
     /// Weakly, as ADK's `browsers`: the window that asked holds its browser.
     private var browsers: [UUID: WeakBrowser] = [:]
 
-    init(id: UUID, profile: @escaping @MainActor () -> CoreProfile?) {
+    init(id: UUID, profile: @escaping @MainActor () -> ODYProfile?) {
         self.id = id
         self.profile = profile
     }
@@ -268,8 +243,7 @@ final class ChromiumBrowserContext: BrowserContext {
     }
 
     func changedSiteSettings(for url: URL) -> [SiteSetting]? {
-        profile()?.changedSiteSettings(for: url)?.compactMap { object in
-            let setting = unsafeBitCast(object, to: CoreSiteSetting.self)
+        profile()?.changedSiteSettings(for: url)?.compactMap { setting in
             guard let type = SiteSettingType(rawValue: setting.type) else { return nil }
             return SiteSetting(type: type, value: SiteSettingValue(rawValue: setting.value) ?? .default)
         }
@@ -286,7 +260,8 @@ final class ChromiumBrowserContext: BrowserContext {
                 return continuation.finish()
             }
             profile.importFromProfile(
-                atPath: source.path.path, sourceType: source.browser.rawValue, categories: categories.rawValue,
+                atPath: source.path.path, sourceType: source.browser.rawValue,
+                categories: ODYImportCategory(rawValue: categories.rawValue),
                 delegate: ImportDelegate(continuation))
         }
     }
@@ -294,7 +269,7 @@ final class ChromiumBrowserContext: BrowserContext {
     func importedBookmarksTree() async -> [BookmarkTreeNode] {
         guard let profile = profile() else { return [] }
         return await withCheckedContinuation { continuation in
-            profile.importedBookmarksTree { nodes in
+            profile.getImportedBookmarksTree { nodes in
                 continuation.resume(returning: MainActor.assumeIsolated { nodes.map(BookmarkTreeNode.init(core:)) })
             }
         }
@@ -308,7 +283,7 @@ final class ChromiumBrowserContext: BrowserContext {
         guard let profile = profile() else { return .profileUnavailable }
         return await withCheckedContinuation { continuation in
             profile.importPasswords(file.path) {
-                continuation.resume(returning: PasswordsImportResult(rawValue: $0) ?? .unreadable)
+                continuation.resume(returning: PasswordsImportResult(rawValue: $0.rawValue) ?? .unreadable)
             }
         }
     }
@@ -316,11 +291,10 @@ final class ChromiumBrowserContext: BrowserContext {
     func history(matching text: String, maxResults: Int) async -> [HistoryEntry] {
         guard let profile = profile() else { return [] }
         return await withCheckedContinuation { continuation in
-            profile.queryHistory(searchText: text, maxResults: maxResults) { entries in
+            profile.queryHistory(withSearchText: text, maxResults: maxResults) { entries in
                 let entries = MainActor.assumeIsolated {
-                    entries.compactMap { object -> HistoryEntry? in
-                        let entry = unsafeBitCast(object, to: CoreHistoryEntry.self)
-                        return URL(string: entry.url).map {
+                    entries.compactMap { entry in
+                        URL(string: entry.url).map {
                             HistoryEntry(url: $0, title: entry.title, visitTime: entry.visitTime)
                         }
                     }
@@ -333,11 +307,10 @@ final class ChromiumBrowserContext: BrowserContext {
     func mostVisitedSites() async -> [MostVisitedSite] {
         guard let profile = profile() else { return [] }
         return await withCheckedContinuation { continuation in
-            profile.topSitesFromHistory { sites in
+            profile.getTopSites { sites in
                 let sites = MainActor.assumeIsolated {
-                    sites.compactMap { object -> MostVisitedSite? in
-                        let site = unsafeBitCast(object, to: CoreMostVisitedURL.self)
-                        return URL(string: site.url).map { MostVisitedSite(url: $0, title: site.title) }
+                    sites.compactMap { site in
+                        URL(string: site.url).map { MostVisitedSite(url: $0, title: site.title) }
                     }
                 }
                 continuation.resume(returning: sites)
@@ -348,10 +321,9 @@ final class ChromiumBrowserContext: BrowserContext {
     func siteEngagementScores() async -> [URL: Double] {
         guard let profile = profile() else { return [:] }
         return await withCheckedContinuation { continuation in
-            profile.allSiteEngagementDetails { details in
+            profile.getAllSiteEngagementDetails { details in
                 let scores = MainActor.assumeIsolated {
-                    details.reduce(into: [URL: Double]()) { scores, object in
-                        let detail = unsafeBitCast(object, to: CoreSiteEngagementDetails.self)
+                    details.reduce(into: [URL: Double]()) { scores, detail in
                         if let origin = URL(string: detail.origin) { scores[origin] = detail.score }
                     }
                 }
@@ -392,8 +364,7 @@ private struct WeakBrowser {
 
 extension BookmarkTreeNode {
     @MainActor
-    fileprivate init(core object: NSObject) {
-        let node = unsafeBitCast(object, to: CoreBookmarkTreeNode.self)
+    fileprivate init(core node: ODYBookmarkTreeNode) {
         self.init(
             title: node.title, url: node.url.flatMap(URL.init(string:)), isFolder: node.isFolder,
             children: node.children.map(BookmarkTreeNode.init(core:)))
@@ -401,19 +372,19 @@ extension BookmarkTreeNode {
 }
 
 @MainActor
-private final class ImportDelegate: NSObject, CoreImportDelegate {
+private final class ImportDelegate: NSObject, ODYImportDelegate {
     private let events: AsyncStream<ImportEvent>.Continuation
 
     init(_ events: AsyncStream<ImportEvent>.Continuation) {
         self.events = events
     }
 
-    func didImportCategoryStart(_ category: Int) {
-        events.yield(.categoryStarted(ImportCategories(rawValue: category)))
+    func didImportCategoryStart(_ category: ODYImportCategory) {
+        events.yield(.categoryStarted(ImportCategories(rawValue: category.rawValue)))
     }
 
-    func didImportCategoryEnd(_ category: Int, error: String?) {
-        events.yield(.categoryEnded(ImportCategories(rawValue: category), error: error))
+    func didImportCategoryEnd(_ category: ODYImportCategory, error: String?) {
+        events.yield(.categoryEnded(ImportCategories(rawValue: category.rawValue), error: error))
     }
 
     func didImportEnd(_ error: String?) {
@@ -429,6 +400,6 @@ private final class FoundIcon {
 
 @MainActor
 private final class CreatedPage {
-    var page: CorePage?
+    var page: ODYPage?
     var restored = false
 }

@@ -1,0 +1,39 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ arm64-macos ]
+install-name: '@executable_path/../Frameworks/Chromium Framework.framework/Chromium Framework'
+exports:
+  - targets: [ arm64-macos ]
+    symbols:
+      - _ODYCoreMain
+      - _OBJC_CLASS_$_ODYPageDialog
+      - _OBJC_CLASS_$_ODYPagePermissionRequest
+      - _OBJC_CLASS_$_ODYPageExtensionRequest
+      - _OBJC_CLASS_$_ODYPagePasswordSaveRequest
+      - _OBJC_CLASS_$_ODYPageAutofillSaveRequest
+      - _OBJC_CLASS_$_ODYPageMediaPosition
+      - _OBJC_CLASS_$_ODYPageWebDialog
+      - _OBJC_CLASS_$_ODYPageDevTools
+      - _OBJC_CLASS_$_ODYPage
+      - _OBJC_CLASS_$_ODYDownload
+      - _OBJC_CLASS_$_ODYDownloads
+      - _OBJC_CLASS_$_ODYSiteSetting
+      - _OBJC_CLASS_$_ODYImportSource
+      - _OBJC_CLASS_$_ODYImportSourceProfile
+      - _OBJC_CLASS_$_ODYBookmarkTreeNode
+      - _OBJC_CLASS_$_ODYHistoryEntry
+      - _OBJC_CLASS_$_ODYMostVisitedURL
+      - _OBJC_CLASS_$_ODYSiteEngagementDetails
+      - _OBJC_CLASS_$_ODYSearchEngine
+      - _OBJC_CLASS_$_ODYPreferences
+      - _OBJC_CLASS_$_ODYAutocompleteMatch
+      - _OBJC_CLASS_$_ODYAutocompleteResult
+      - _OBJC_CLASS_$_ODYAutocomplete
+      - _OBJC_CLASS_$_ODYExtension
+      - _OBJC_CLASS_$_ODYExtensions
+      - _OBJC_CLASS_$_ODYExtensionToolbarAction
+      - _OBJC_CLASS_$_ODYBrowser
+      - _OBJC_CLASS_$_ODYProfileAttributes
+      - _OBJC_CLASS_$_ODYProfile
+      - _OBJC_CLASS_$_ODYEngine
+...

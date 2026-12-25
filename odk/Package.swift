@@ -11,7 +11,17 @@ let package = Package(
     ],
     targets: [
         .target(name: "ODK"),
-        .target(name: "ODKLive", dependencies: ["ODK"]),
+        // core/objc/ODYCore.h as a module, with no copy of it here.
+        .systemLibrary(name: "ODYCore"),
+        // The text stub stands for the Chromium framework at link time and names its unversioned path in the bundle,
+        // so linking needs no Chromium build and a Chromium update needs no relink.
+        .target(
+            name: "ODKLive",
+            dependencies: ["ODK", "ODYCore"],
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "\(Context.packageDirectory)/Sources/ODYCore/Chromium Framework.tbd"])
+            ]
+        ),
         .target(name: "ODKStub", dependencies: ["ODK"]),
     ]
 )

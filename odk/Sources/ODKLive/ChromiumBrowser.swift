@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ODK
+import ODYCore
 import Observation
 
 /// A window's Chromium Browser in one profile, as ADK's `ChromiumBrowser`.
@@ -12,9 +13,9 @@ final class ChromiumBrowser: Browser {
     let events: AsyncStream<BrowserEvent>
     @ObservationIgnored private let continuation: AsyncStream<BrowserEvent>.Continuation
     @ObservationIgnored private let delegate = BrowserDelegate()
-    @ObservationIgnored private var core: CoreBrowser?
+    @ObservationIgnored private var core: ODYBrowser?
 
-    init(profile: CoreProfile?, windowID: UUID, type: BrowserType, claiming created: CreatedBrowser.ID?) {
+    init(profile: ODYProfile?, windowID: UUID, type: BrowserType, claiming created: CreatedBrowser.ID?) {
         (events, continuation) = AsyncStream<BrowserEvent>.makeStream()
         delegate.browser = self
         core = profile?.browser(
@@ -40,11 +41,11 @@ final class ChromiumBrowser: Browser {
     fileprivate func popupResized(_ size: CGSize) { extensionPopup?.size = size }
     fileprivate func popupClosed() { extensionPopup = nil }
 
-    fileprivate func opened(_ page: CorePage, active: Bool) {
+    fileprivate func opened(_ page: ODYPage, active: Bool) {
         continuation.yield(.opened(ChromiumPage(id: UUID(), page: page, delegate: PageDelegate()), isActive: active))
     }
 
-    fileprivate func restored(_ pages: [CorePage], lastSessionIDs: [NSNumber]) {
+    fileprivate func restored(_ pages: [ODYPage], lastSessionIDs: [NSNumber]) {
         var restored: [RestoredPage] = []
         for (id, page) in zip(lastSessionIDs, pages) {
             restored.append(
@@ -56,32 +57,30 @@ final class ChromiumBrowser: Browser {
 }
 
 @MainActor
-private final class BrowserDelegate: NSObject, CoreBrowserDelegate {
+private final class BrowserDelegate: NSObject, ODYBrowserDelegate {
     weak var browser: ChromiumBrowser?
 
-    func browser(_ browser: CoreBrowser, didUpdateExtensionToolbarActions actions: [NSObject]) {
+    func browser(_ browser: ODYBrowser, didUpdate actions: [ODYExtensionToolbarAction]) {
         self.browser?.updated(
-            actions.map { object in
-                let action = unsafeBitCast(object, to: CoreExtensionToolbarAction.self)
-                return ExtensionAction(
+            actions.map { action in
+                ExtensionAction(
                     id: action.identifier, name: action.accessibleName, tooltip: action.tooltip, icon: action.icon,
                     isEnabled: action.isEnabled, pinnedPosition: action.pinnedPosition < 0 ? nil : action.pinnedPosition
                 )
             })
     }
 
-    func browser(_ browser: CoreBrowser, didOpenExtensionPopup extensionIdentifier: String, view: NSView, size: NSSize)
-    {
+    func browser(_ browser: ODYBrowser, didOpenExtensionPopup extensionIdentifier: String, view: NSView, size: NSSize) {
         self.browser?.popupOpened(extensionIdentifier, view: view, size: size)
     }
 
-    func browser(_ browser: CoreBrowser, didResizeExtensionPopup size: NSSize) { self.browser?.popupResized(size) }
-    func browserDidCloseExtensionPopup(_ browser: CoreBrowser) { self.browser?.popupClosed() }
-    func browser(_ browser: CoreBrowser, didOpen page: CorePage, active: Bool) {
+    func browser(_ browser: ODYBrowser, didResizeExtensionPopup size: NSSize) { self.browser?.popupResized(size) }
+    func browserDidCloseExtensionPopup(_ browser: ODYBrowser) { self.browser?.popupClosed() }
+    func browser(_ browser: ODYBrowser, didOpen page: ODYPage, active: Bool) {
         self.browser?.opened(page, active: active)
     }
 
-    func browser(_ browser: CoreBrowser, didRestore pages: [NSObject], lastSessionIDs: [NSNumber]) {
-        self.browser?.restored(pages.map { unsafeBitCast($0, to: CorePage.self) }, lastSessionIDs: lastSessionIDs)
+    func browser(_ browser: ODYBrowser, didRestore pages: [ODYPage], lastSessionIDs: [NSNumber]) {
+        self.browser?.restored(pages, lastSessionIDs: lastSessionIDs)
     }
 }

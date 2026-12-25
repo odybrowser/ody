@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ODK
+import ODYCore
 import Observation
 
 @MainActor
@@ -38,7 +39,7 @@ final class ChromiumPage: Page, MediaSession {
     @ObservationIgnored var canNavigateExternally: ((NavigationDirection) -> Bool)?
     let events: AsyncStream<PageEvent>
 
-    @ObservationIgnored private var page: CorePage?
+    @ObservationIgnored private var page: ODYPage?
     @ObservationIgnored private let delegate: PageDelegate
     @ObservationIgnored private let continuation: AsyncStream<PageEvent>.Continuation
     @ObservationIgnored private let hostingView = PageHostingView()
@@ -60,7 +61,7 @@ final class ChromiumPage: Page, MediaSession {
     var isMuted: Bool {
         get { muted }
         set {
-            page?.muted = newValue
+            page?.isMuted = newValue
             muted = newValue
         }
     }
@@ -85,7 +86,7 @@ final class ChromiumPage: Page, MediaSession {
         }
     }
 
-    init(id: UUID, page: CorePage, delegate: PageDelegate) {
+    init(id: UUID, page: ODYPage, delegate: PageDelegate) {
         self.id = id
         self.page = page
         self.delegate = delegate
@@ -108,8 +109,8 @@ final class ChromiumPage: Page, MediaSession {
     func showCertificateDialog() { page?.showCertificateDialog() }
     func setZoomFactor(_ factor: Float) { page?.zoomFactor = factor }
     func resetZoomAndScaleFactors() { page?.resetZoomAndScaleFactors() }
-    func savePage() { page?.savePage() }
-    func print() { page?.print() }
+    func savePage() { page?.save() }
+    func print() { page?.printPage() }
     var canCast: Bool { page?.canCast ?? false }
     func cast() {
         // Chromium asks for the page to be shown before it builds the dialog; answered after it, that takes key
@@ -124,14 +125,14 @@ final class ChromiumPage: Page, MediaSession {
     func shareThisTab() { page?.shareThisTab() }
     func stopSharingThisTab() { page?.stopSharingThisTab() }
     func find(_ text: String, direction: FindDirection, findMatch: Bool) {
-        page?.find(text, forward: direction != .backward, findMatch: findMatch)
+        page?.findText(text, forward: direction != .backward, findMatch: findMatch)
     }
     func stopFinding() { page?.stopFinding() }
     @discardableResult
-    func move(toWindow windowID: UUID) -> Bool { page?.move(toWindowIdentifier: windowID.uuidString) ?? false }
+    func move(toWindow windowID: UUID) -> Bool { page?.moveToWindow(withIdentifier: windowID.uuidString) ?? false }
 
     func duplicate() -> (any Page)? {
-        page?.clonePage().map { ChromiumPage(id: UUID(), page: $0, delegate: PageDelegate()) }
+        page?.clone().map { ChromiumPage(id: UUID(), page: $0, delegate: PageDelegate()) }
     }
 
     var frameIDs: [PageFrameID] { page?.frameIDs.map(PageFrameID.init(token:)) ?? [] }
@@ -140,7 +141,7 @@ final class ChromiumPage: Page, MediaSession {
         guard let page else { return .frameGone }
         return await withCheckedContinuation { reply in
             page.insertStyleSheet(css, inFrame: frame.token) { result in
-                reply.resume(returning: StyleSheetResult(rawValue: result) ?? .disconnected)
+                reply.resume(returning: StyleSheetResult(rawValue: result.rawValue) ?? .disconnected)
             }
         }
     }
@@ -215,7 +216,7 @@ final class ChromiumPage: Page, MediaSession {
         if page.isAudible != isAudible { isAudible = page.isAudible }
         let traits = Set(page.tabTraits.compactMap(TabTrait.init(rawValue:)))
         if traits != tabTraits { tabTraits = traits }
-        if page.muted != muted { muted = page.muted }
+        if page.isMuted != muted { muted = page.isMuted }
         if page.hasFocus != hasFocus { hasFocus = page.hasFocus }
         let state = MediaSessionState.Status(core: page.mediaSessionStatus).map {
             MediaSessionState(
@@ -232,7 +233,7 @@ final class ChromiumPage: Page, MediaSession {
         updateHostedView()
     }
 
-    fileprivate func opened(_ page: CorePage, url: URL?, disposition: Int, byPage: Bool) {
+    fileprivate func opened(_ page: ODYPage, url: URL?, disposition: ODYPageOpenDisposition, byPage: Bool) {
         let opened = ChromiumPage(id: UUID(), page: page, delegate: PageDelegate())
         continuation.yield(
             .opened(
@@ -251,7 +252,7 @@ final class ChromiumPage: Page, MediaSession {
         if page != nil { continuation.yield(.openLinkInLittleWindow(url)) }
     }
 
-    fileprivate func rendererGone(_ exit: Int) {
+    fileprivate func rendererGone(_ exit: ODYPageRendererExit) {
         statusText = nil
         if let crash = PageCrash(rendererExit: exit), crash != self.crash { self.crash = crash }
     }
@@ -260,25 +261,25 @@ final class ChromiumPage: Page, MediaSession {
         if crash != nil { crash = nil }
     }
 
-    fileprivate func dialogRequested(_ core: CorePageDialog) {
+    fileprivate func dialogRequested(_ core: ODYPageDialog) {
         let dialog = PageDialog(
             kind: .init(core: core), title: core.title, message: core.message,
             offersSuppression: core.offersSuppression
         ) { [weak self] accepted, text, suppress in
             self?.dialogs.removeValue(forKey: ObjectIdentifier(core))
-            accepted ? core.accept(text: text, suppress: suppress) : core.cancel(suppress: suppress)
+            accepted ? core.accept(withText: text, suppress: suppress) : core.cancel(withSuppress: suppress)
         }
         dialogs[ObjectIdentifier(core)] = dialog
         continuation.yield(.dialog(dialog))
     }
 
-    fileprivate func dialogDismissed(_ core: CorePageDialog) {
+    fileprivate func dialogDismissed(_ core: ODYPageDialog) {
         if let dialog = dialogs.removeValue(forKey: ObjectIdentifier(core)) {
             continuation.yield(.dialogDismissed(dialog))
         }
     }
 
-    fileprivate func permissionRequested(_ core: CorePagePermissionRequest) {
+    fileprivate func permissionRequested(_ core: ODYPagePermissionRequest) {
         let request = PagePermissionRequest(
             nameOrOrigin: core.nameOrOrigin, nameIsOrigin: core.nameIsOrigin,
             kinds: core.kinds.compactMap { PermissionKind(core: $0.intValue) }
@@ -287,16 +288,17 @@ final class ChromiumPage: Page, MediaSession {
         continuation.yield(.permissionRequest(request))
     }
 
-    fileprivate func permissionRequestClosed(_ core: CorePagePermissionRequest) {
+    fileprivate func permissionRequestClosed(_ core: ODYPagePermissionRequest) {
         if let request = permissionRequests.removeValue(forKey: ObjectIdentifier(core)) {
             continuation.yield(.permissionRequestClosed(request))
         }
     }
 
     /// The engine declines a request released unanswered, so this page's go with it.
-    fileprivate func extensionRequested(_ core: CorePageExtensionRequest) {
+    fileprivate func extensionRequested(_ core: ODYPageExtensionRequest) {
         let request = PageExtensionRequest(
-            kind: core.kind == 1 ? .uninstall : .install, extensionID: core.extensionIdentifier, name: core.name,
+            kind: core.kind == .uninstall ? .uninstall : .install, extensionID: core.extensionIdentifier,
+            name: core.name,
             icon: core.icon, permissions: core.permissions
         ) { [weak self] accepted in
             self?.extensionRequests.removeValue(forKey: ObjectIdentifier(core))
@@ -306,13 +308,13 @@ final class ChromiumPage: Page, MediaSession {
         continuation.yield(.extensionRequest(request))
     }
 
-    fileprivate func extensionRequestClosed(_ core: CorePageExtensionRequest) {
+    fileprivate func extensionRequestClosed(_ core: ODYPageExtensionRequest) {
         if let request = extensionRequests.removeValue(forKey: ObjectIdentifier(core)) {
             continuation.yield(.extensionRequestClosed(request))
         }
     }
 
-    fileprivate func credentialsSubmitted(_ core: CorePagePasswordSaveRequest) {
+    fileprivate func credentialsSubmitted(_ core: ODYPagePasswordSaveRequest) {
         let request = PagePasswordSaveRequest(isUpdate: core.isUpdate) { response in
             switch response {
             case .save: core.save()
@@ -323,19 +325,21 @@ final class ChromiumPage: Page, MediaSession {
         continuation.yield(.passwordSaveRequest(request))
     }
 
-    fileprivate func autofillSaveRequest(_ core: CorePageAutofillSaveRequest) -> PageAutofillSaveRequest {
+    fileprivate func autofillSaveRequest(_ core: ODYPageAutofillSaveRequest) -> PageAutofillSaveRequest {
         PageAutofillSaveRequest { save in save ? core.save() : core.cancel() }
     }
 
-    fileprivate func creditCardInfoSubmitted(_ core: CorePageAutofillSaveRequest) {
+    fileprivate func creditCardInfoSubmitted(_ core: ODYPageAutofillSaveRequest) {
         continuation.yield(.creditCardInfoSaveRequest(autofillSaveRequest(core)))
     }
 
-    fileprivate func addressEntrySubmitted(_ core: CorePageAutofillSaveRequest) {
+    fileprivate func addressEntrySubmitted(_ core: ODYPageAutofillSaveRequest) {
         continuation.yield(.addressEntrySaveRequest(autofillSaveRequest(core)))
     }
 
-    fileprivate func pictureInPicture(_ event: Int, view: NSView?, rect: NSRect, value: Int) {
+    fileprivate func pictureInPicture(
+        _ event: ODYPagePictureInPictureEvent, view: NSView?, rect: NSRect, value: Int
+    ) {
         guard page != nil, let event = PictureInPictureEvent(core: event, view: view, rect: rect, value: value)
         else { return }
         if case .created = event { hasPictureInPictureController = true }
@@ -343,7 +347,7 @@ final class ChromiumPage: Page, MediaSession {
         continuation.yield(.pictureInPicture(event))
     }
 
-    fileprivate func webDialogShown(_ core: CorePageWebDialog) {
+    fileprivate func webDialogShown(_ core: ODYPageWebDialog) {
         guard page != nil else { return }
         let dialog = WebDialog(
             title: core.title, accessibleTitle: core.accessibleTitle, preferredSize: core.preferredSize,
@@ -352,7 +356,7 @@ final class ChromiumPage: Page, MediaSession {
         continuation.yield(.webDialog(dialog))
     }
 
-    fileprivate func webDialogClosed(_ core: CorePageWebDialog) {
+    fileprivate func webDialogClosed(_ core: ODYPageWebDialog) {
         if let dialog = webDialogs.removeValue(forKey: ObjectIdentifier(core)) {
             continuation.yield(.webDialogClosed(dialog))
         }
@@ -425,201 +429,204 @@ private final class PageHostingView: NSView {
 }
 
 @MainActor
-final class PageDelegate: NSObject, CorePageDelegate {
+final class PageDelegate: NSObject, ODYPageDelegate {
     weak var content: ChromiumPage?
 
-    func pageDidChangeState(_ page: CorePage) { content?.stateChanged() }
+    func pageDidChangeState(_ page: ODYPage) { content?.stateChanged() }
 
-    func page(_ page: CorePage, didChangeStatusText text: String) {
+    func page(_ page: ODYPage, didChangeStatusText text: String) {
         content?.statusText = text.isEmpty ? nil : text
     }
 
-    func page(_ page: CorePage, didOpen openedPage: CorePage, targetURL: URL?, disposition: Int, byPage: Bool) {
+    func page(
+        _ page: ODYPage, didOpen openedPage: ODYPage, targetURL: URL?, disposition: ODYPageOpenDisposition, byPage: Bool
+    ) {
         content?.opened(openedPage, url: targetURL, disposition: disposition, byPage: byPage)
     }
 
-    func pageWantsActivation(_ page: CorePage) { content?.wantsActivation() }
+    func pageWantsActivation(_ page: ODYPage) { content?.wantsActivation() }
 
-    func page(_ page: CorePage, openLinkInIncognitoWindow url: URL) { content?.openLinkInIncognitoWindow(url) }
+    func page(_ page: ODYPage, openLinkInIncognitoWindow url: URL) { content?.openLinkInIncognitoWindow(url) }
 
-    func page(_ page: CorePage, openLinkInLittleWindow url: URL) { content?.openLinkInLittleWindow(url) }
+    func page(_ page: ODYPage, openLinkInLittleWindow url: URL) { content?.openLinkInLittleWindow(url) }
 
-    func page(_ page: CorePage, rendererGone exit: Int) { content?.rendererGone(exit) }
+    func page(_ page: ODYPage, rendererGone exit: ODYPageRendererExit) { content?.rendererGone(exit) }
 
-    func pageRendererReady(_ page: CorePage) { content?.rendererReady() }
+    func pageRendererReady(_ page: ODYPage) { content?.rendererReady() }
 
-    func page(_ page: CorePage, onShareThisTabStateChanged shareable: Bool) {
+    func page(_ page: ODYPage, onShareThisTabStateChanged shareable: Bool) {
         if content?.canShareThisTab != shareable { content?.canShareThisTab = shareable }
     }
 
-    func page(_ page: CorePage, didRequestDialog dialog: CorePageDialog) { content?.dialogRequested(dialog) }
+    func page(_ page: ODYPage, didRequest dialog: ODYPageDialog) { content?.dialogRequested(dialog) }
 
-    func page(_ page: CorePage, didDismissDialog dialog: CorePageDialog) { content?.dialogDismissed(dialog) }
+    func page(_ page: ODYPage, didDismiss dialog: ODYPageDialog) { content?.dialogDismissed(dialog) }
 
-    func page(_ page: CorePage, didRequestPermission request: CorePagePermissionRequest) {
+    func page(_ page: ODYPage, didRequestPermission request: ODYPagePermissionRequest) {
         content?.permissionRequested(request)
     }
 
-    func page(_ page: CorePage, didClosePermissionRequest request: CorePagePermissionRequest) {
+    func page(_ page: ODYPage, didClose request: ODYPagePermissionRequest) {
         content?.permissionRequestClosed(request)
     }
 
-    func page(_ page: CorePage, didRequestExtension request: CorePageExtensionRequest) {
+    func page(_ page: ODYPage, didRequestExtension request: ODYPageExtensionRequest) {
         content?.extensionRequested(request)
     }
 
-    func page(_ page: CorePage, didCloseExtensionRequest request: CorePageExtensionRequest) {
+    func page(_ page: ODYPage, didClose request: ODYPageExtensionRequest) {
         content?.extensionRequestClosed(request)
     }
 
-    func page(_ page: CorePage, didSubmitCredentials request: CorePagePasswordSaveRequest) {
+    func page(_ page: ODYPage, didSubmitCredentials request: ODYPagePasswordSaveRequest) {
         content?.credentialsSubmitted(request)
     }
 
-    func page(_ page: CorePage, didSubmitCreditCardInfo request: CorePageAutofillSaveRequest) {
+    func page(_ page: ODYPage, didSubmitCreditCardInfo request: ODYPageAutofillSaveRequest) {
         content?.creditCardInfoSubmitted(request)
     }
 
-    func page(_ page: CorePage, didSubmitAddressEntry request: CorePageAutofillSaveRequest) {
+    func page(_ page: ODYPage, didSubmitAddressEntry request: ODYPageAutofillSaveRequest) {
         content?.addressEntrySubmitted(request)
     }
 
-    func page(_ page: CorePage, pictureInPicture event: Int, view: NSView?, rect: NSRect, value: Int) {
+    func page(
+        _ page: ODYPage, pictureInPicture event: ODYPagePictureInPictureEvent, view: NSView?, rect: NSRect, value: Int
+    ) {
         content?.pictureInPicture(event, view: view, rect: rect, value: value)
     }
 
-    func page(_ page: CorePage, didShowWebDialog dialog: CorePageWebDialog) { content?.webDialogShown(dialog) }
+    func page(_ page: ODYPage, didShow dialog: ODYPageWebDialog) { content?.webDialogShown(dialog) }
 
-    func page(_ page: CorePage, didCloseWebDialog dialog: CorePageWebDialog) { content?.webDialogClosed(dialog) }
+    func page(_ page: ODYPage, didClose dialog: ODYPageWebDialog) { content?.webDialogClosed(dialog) }
 
-    func page(_ page: CorePage, thumbnailReady thumbnail: NSImage) { content?.thumbnailReady(thumbnail) }
+    func page(_ page: ODYPage, thumbnailReady thumbnail: NSImage) { content?.thumbnailReady(thumbnail) }
 
     func page(
-        _ page: CorePage, didConsumeKey keyCode: UInt16, withModifierFlags modifierFlags: NSEvent.ModifierFlags,
-        underlyingEventType type: Int
+        _ page: ODYPage, didConsumeKey keyCode: UInt16, with modifierFlags: NSEvent.ModifierFlags,
+        underlyingEventType type: ODYKeyEventType
     ) {
-        if let type = KeyEventType(rawValue: type) {
+        if let type = KeyEventType(rawValue: type.rawValue) {
             content?.consumedKey(keyCode, modifierFlags: modifierFlags, type: type)
         }
     }
 
-    func page(_ page: CorePage, didFindMatches numberOfMatches: Int32, activeMatchOrdinal: Int32) {
+    func page(_ page: ODYPage, didFindMatches numberOfMatches: Int32, activeMatchOrdinal: Int32) {
         content?.found(FindResult(numberOfMatches: Int(numberOfMatches), activeMatchOrdinal: Int(activeMatchOrdinal)))
     }
 
-    func page(_ page: CorePage, canExternallyNavigate direction: Int) -> Bool {
-        content?.canNavigateExternally?(direction == 1 ? .forward : .back) ?? false
+    func page(_ page: ODYPage, canExternallyNavigate direction: ODYPageNavigationDirection) -> Bool {
+        content?.canNavigateExternally?(direction == .forward ? .forward : .back) ?? false
     }
 
-    func page(_ page: CorePage, decidePolicyForNavigationTo url: URL, disposition: NSNumber?) -> Int {
-        switch content?.navigationPolicy?(url, .forRequest(disposition.map { OpenDisposition(core: $0.intValue) })) {
-        case .newPage: 1
-        case .littleWindow: 2
-        case .splitView: 3
-        case .ignore: 4
-        case .navigate, nil: 0
+    func page(_ page: ODYPage, decidePolicyForNavigationTo url: URL, disposition: NSNumber?) -> ODYPageNavigationPolicy
+    {
+        switch content?.navigationPolicy?(
+            url, .forRequest(disposition.map { OpenDisposition(core: ODYPageOpenDisposition(rawValue: $0.intValue)) }))
+        {
+        case .newPage: .newPage
+        case .littleWindow: .littleWindow
+        case .splitView: .splitView
+        case .ignore: .ignore
+        case .navigate, nil: .navigate
         }
     }
 
-    func page(_ page: CorePage, willExternallyNavigate direction: Int) {
-        content?.navigateExternally(direction == 1 ? .forward : .back)
+    func page(_ page: ODYPage, willExternallyNavigate direction: ODYPageNavigationDirection) {
+        content?.navigateExternally(direction == .forward ? .forward : .back)
     }
 
-    func pageDidCancelClose(_ page: CorePage) { content?.closeCancelled() }
+    func pageDidCancelClose(_ page: ODYPage) { content?.closeCancelled() }
 
-    func page(_ page: CorePage, didCloseWithSessionID sessionID: Int32) {
+    func page(_ page: ODYPage, didCloseWithSessionID sessionID: Int32) {
         content?.closed(sessionID < 0 ? nil : PageSessionID(rawValue: sessionID))
     }
 }
 
 extension SecurityLevel {
-    /// `ODYPageSecurityLevel` in `core/objc/ODYCore.h`.
-    init(core: Int) {
+    init(core: ODYPageSecurityLevel) {
         switch core {
-        case 1: self = .secure
-        case 2: self = .warning
-        case 3: self = .dangerous
+        case .secure: self = .secure
+        case .warning: self = .warning
+        case .dangerous: self = .dangerous
         default: self = .neutral
         }
     }
 }
 
 extension NavigationResult {
-    /// `ODYPageNavigationResult` in `core/objc/ODYCore.h`.
-    init?(core: Int) {
+    init?(core: ODYPageNavigationResult) {
         switch core {
-        case 1: self = .loaded
-        case 2: self = .failed
+        case .loaded: self = .loaded
+        case .failed: self = .failed
         default: return nil
         }
     }
 }
 
 extension MediaSessionState.Status {
-    /// `ODYPageMediaSessionStatus` in `core/objc/ODYCore.h`; nil for no media session.
-    init?(core: Int) {
+    init?(core: ODYPageMediaSessionStatus) {
         switch core {
-        case 1: self = .active
-        case 2: self = .ducking
-        case 3: self = .suspended
-        case 4: self = .inactive
+        case .active: self = .active
+        case .ducking: self = .ducking
+        case .suspended: self = .suspended
+        case .inactive: self = .inactive
         default: return nil
         }
     }
 }
 
 extension MediaSessionState.ContentType {
-    /// `ODYPageMediaContentType` in `core/objc/ODYCore.h`.
-    init?(core: Int) {
+    init?(core: ODYPageMediaContentType) {
         switch core {
-        case 1: self = .audioOnly
-        case 2: self = .videoOnly
-        case 3: self = .audioVideo
+        case .audioOnly: self = .audioOnly
+        case .videoOnly: self = .videoOnly
+        case .audioVideo: self = .audioVideo
         default: return nil
         }
     }
 }
 
 extension PictureInPictureEvent {
-    /// `ODYPagePictureInPictureEvent` in `core/objc/ODYCore.h`.
-    @MainActor init?(core: Int, view: NSView?, rect: NSRect, value: Int) {
+    @MainActor init?(core: ODYPagePictureInPictureEvent, view: NSView?, rect: NSRect, value: Int) {
         switch core {
-        case 0:
+        case .created:
             guard let view else { return nil }
             self = .created(PictureInPictureController(view: view, sourceBounds: rect))
-        case 1: self = .show
-        case 2: self = .hide
-        case 3: self = .close
-        case 4: self = .resolutionChanged(rect.size)
-        case 5: self = .destroyed
-        case 6: self = .playbackStateChanged([.playing, .paused, .endOfVideo][min(max(value, 0), 2)])
-        case 7: self = .playPauseVisibilityChanged(value != 0)
-        default: return nil
+        case .show: self = .show
+        case .hide: self = .hide
+        case .close: self = .close
+        case .resolutionChanged: self = .resolutionChanged(rect.size)
+        case .destroyed: self = .destroyed
+        case .playbackStateChanged:
+            self = .playbackStateChanged([.playing, .paused, .endOfVideo][min(max(value, 0), 2)])
+        case .playPauseVisibilityChanged: self = .playPauseVisibilityChanged(value != 0)
+        @unknown default: return nil
         }
     }
 }
 
 extension PageCrash {
-    /// `ODYPageRendererExit` in `core/objc/ODYCore.h`. Nil for the exits Arc shows no crashed page for: normal, still
-    /// running, launch failed. Evicted for memory reads as out of memory, Ody's own choice.
-    init?(rendererExit: Int) {
+    /// Nil for the exits Arc shows no crashed page for: normal, still running, launch failed. Evicted for memory reads
+    /// as out of memory, Ody's own choice.
+    init?(rendererExit: ODYPageRendererExit) {
         switch rendererExit {
-        case 1, 3: self = .crashed
-        case 2: self = .killed
-        case 6, 7: self = .outOfMemory
+        case .abnormal, .crashed: self = .crashed
+        case .killed: self = .killed
+        case .outOfMemory, .evictedForMemory: self = .outOfMemory
         default: return nil
         }
     }
 }
 
 extension PageDialog.Kind {
-    /// `ODYPageDialogKind` in `core/objc/ODYCore.h`.
-    @MainActor init(core: CorePageDialog) {
+    @MainActor init(core: ODYPageDialog) {
         switch core.kind {
-        case 1: self = .confirm
-        case 2: self = .prompt(defaultText: core.defaultText)
-        case 3: self = .beforeUnload(isReload: core.isReload)
-        default: self = .alert
+        case .confirm: self = .confirm
+        case .prompt: self = .prompt(defaultText: core.defaultText)
+        case .beforeUnload: self = .beforeUnload(isReload: core.isReload)
+        case .alert: self = .alert
+        @unknown default: self = .alert
         }
     }
 }
@@ -640,25 +647,23 @@ extension PermissionKind {
 }
 
 extension PermissionResponse {
-    /// `ODYPagePermissionResponse` in `core/objc/ODYCore.h`.
-    var core: Int {
+    var core: ODYPagePermissionResponse {
         switch self {
-        case .allow: 0
-        case .allowThisTime: 1
-        case .deny: 2
-        case .dismiss: 3
+        case .allow: .allow
+        case .allowThisTime: .allowThisTime
+        case .deny: .deny
+        case .dismiss: .dismiss
         }
     }
 }
 
 extension OpenDisposition {
-    /// `ODYPageOpenDisposition` in `core/objc/ODYCore.h`.
-    init(core: Int) {
+    init(core: ODYPageOpenDisposition?) {
         switch core {
-        case 1: self = .backgroundTab
-        case 2: self = .newWindow
-        case 3: self = .popup
-        case 4: self = .splitView
+        case .backgroundTab: self = .backgroundTab
+        case .newWindow: self = .newWindow
+        case .popup: self = .popup
+        case .splitView: self = .splitView
         default: self = .foregroundTab
         }
     }
