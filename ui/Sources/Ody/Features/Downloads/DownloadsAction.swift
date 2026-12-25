@@ -24,7 +24,8 @@ package enum DownloadsAction: Sendable {
         case .share(_, let service): .share(service)
         case .cancel: .cancel
         case .trash: .trash
-        case .remove, .hidePrivately: nil
+        case .remove: .hide
+        case .hidePrivately: nil
         }
     }
 }

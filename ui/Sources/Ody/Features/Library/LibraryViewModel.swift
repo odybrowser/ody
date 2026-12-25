@@ -93,14 +93,7 @@ package final class LibraryViewModel {
 
     private func run(_ command: DownloadCommand, on id: DownloadItem.ID) {
         guard let item = downloads.item(id), item.allows(command) else { return }
-        if let action = command.action(on: id) { downloads.perform(action) } else { hide(item) }
-    }
-
-    private func hide(_ item: DownloadItem) {
-        if item.isFinished, !item.context.isIncognito, let file = item.file, item.fileExists {
-            guard hideFromMedia(file, isPrivate: false) else { return }
-        }
-        downloads.perform(.remove(item.id))
+        downloads.perform(command.action(on: id))
     }
 
     func attempt(_ work: () throws -> Void) -> Bool {

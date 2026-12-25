@@ -147,6 +147,13 @@ command arrives: a menu left open over a download that has since finished,
 ended or gone does nothing it no longer offers. The flyout's four comes from
 one limit.
 
+Hide from Ody on a download's row stores no path for any download, as Arc's:
+the row and Chromium's record go and nothing else is written. Hide from Ody on
+a Media item stores the file's path in `hidden-media.json`, as Arc stores it in
+its `IgnoredPaths.json`. Arc does that for a file downloaded in an incognito
+window too, since its Media lists folders and can't tell. Ody's Media is fed by
+the downloads, so it can, and keeping such a hide in memory is Ody's own.
+
 Media keeps the identity of the incognito download that supplied a file.
 Hiding that file in Media affects every window and lasts only while the
 download remains in the private list. Hiding a regular file still updates
