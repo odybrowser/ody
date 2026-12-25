@@ -43,8 +43,8 @@ and the app replies to the caller.
 | Layer | Responsibility |
 | --- | --- |
 | [UI](ui/README.md) | Product state, native presentation, windows and user decisions |
-| [ODK](odk/README.md) | Swift engine interface, live adapter and stub |
-| [Core](core/README.md) | Objective-C++ and C++ adapters, object lifetimes and integration with Chromium |
+| [ODK](odk/README.mdx) | Swift engine interface, live adapter and stub |
+| [Core](core/README.mdx) | Objective-C++ and C++ adapters, object lifetimes and integration with Chromium |
 | [Chromium](chromium/README.md) | Navigation, rendering, networking, storage and browser services |
 
 - `scripts/run.sh --stub` builds `OdyStub` with placeholder pages. It needs
@@ -68,6 +68,8 @@ and the app replies to the caller.
 
 - **How does the app get an engine?** Follow [startup and shutdown](startup/README.md)
   from the executable to the first native window.
+- **How does the engine answer?** Compare [page creation paths](odk/README.mdx#from-a-tab-to-a-page)
+  and [follow a command or a dialog through Core](core/README.mdx).
 - **Who owns a value?** [Primitives](../primitives/README.md) separates
   saved records, window state and live engine objects.
 - **What runs after an edit?** Step through [a shared mutation](../programming/state/README.mdx).
@@ -165,7 +167,9 @@ on its platform. Sharing the state would first require isolating the AppKit
 dependencies in `SpaceStyleEditor`.
 
 App startup and hosting a page in a native window would also depend on the
-platform. The choice of live or stub engine is separate.
+platform. The choice of live or stub engine is separate. Follow a query
+through the [proposed platform split](../decisions/platforms/README.mdx)
+to see which parts of the UI, ODK and Core would need to change.
 
 ## Target dependencies
 

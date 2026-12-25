@@ -70,7 +70,10 @@ const sidebars = {
     {
       type: "category",
       label: "Design decisions",
-      items: [page("decisions/tab-composition", "Tab composition · Proposal")],
+      items: [
+        page("decisions/tab-composition", "Tab composition · Proposal"),
+        page("decisions/platforms", "Platform support · Proposal"),
+      ],
     },
     {
       type: "category",

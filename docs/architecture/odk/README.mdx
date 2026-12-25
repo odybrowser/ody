@@ -1,0 +1,272 @@
+---
+title: ODK
+description: Trace page creation across the Swift engine contract, compare the live and stub paths and locate each implementation.
+---
+
+import { ContextMap, EngineFlow, FolderMap } from '@site/src/components/EngineDiagrams';
+
+A tab can sit in the sidebar for hours without a live page. Select it and
+Ody may need to ask the engine for one. Who chooses the profile? Who starts
+the load? What if you close the tab before the answer arrives?
+
+The **Ody Development Kit** is the Swift contract for that exchange.
+The [app](../ui/README.md) decides which tab to show. ODK describes what
+the engine can provide. The live adapter translates the request for
+[Core](../core/README.mdx), and the stub can answer it locally.
+
+## From a tab to a page
+
+Start with a tab that has no page and no pending creation in any window.
+Choose a path below. Each numbered step opens the implementation.
+
+<EngineFlow label="How a window gets a page" routes={[
+  {
+    name: "Live",
+    steps: [
+      ["WindowModel", "ensurePage(tabID)", "ui/Sources/Ody/WindowModel.swift#L3708-L3725"],
+      ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L5-L11"],
+      ["ODKLive → Core", "profile.createPage(…)", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L221"],
+      ["Core", "PageImpl::Create", "core/app/engine.mm#L405-L446"],
+      ["ODKLive", "ChromiumPage · fresh", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L215-L224"],
+      ["Current window", "install → listen → load", "ui/Sources/Ody/WindowModel.swift#L3726-L3736"]
+    ],
+    result: "A new background page has no restored history. The holder installs it, starts its event loop and loads the pending or saved address."
+  },
+  {
+    name: "Restored",
+    steps: [
+      ["WindowModel", "ensurePage(…restoring:)", "ui/Sources/Ody/WindowModel.swift#L3708-L3725"],
+      ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L8-L11"],
+      ["ODKLive → Core", "sessionID.rawValue", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L215"],
+      ["Core", "PageImpl::Restore", "core/app/engine.mm#L435-L446"],
+      ["ODKLive", "ChromiumPage · restored", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L215-L224"],
+      ["Current window", "install → listen", "ui/Sources/Ody/WindowModel.swift#L3726-L3736"]
+    ],
+    result: "The engine recovered history. The window skips the saved address so it does not navigate twice. An explicit URL queued during creation still wins."
+  },
+  {
+    name: "Stub",
+    steps: [
+      ["WindowModel", "ensurePage(tabID)", "ui/Sources/Ody/WindowModel.swift#L3708-L3725"],
+      ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L8-L11"],
+      ["ODKStub", "StubBrowserContext", "odk/Sources/ODKStub/StubBrowserApplication.swift#L112-L120"],
+      ["In memory", "StubPage(id:…)", "odk/Sources/ODKStub/StubBrowserApplication.swift#L163-L168"],
+      ["ODKStub", "StubPage · fresh", "odk/Sources/ODKStub/StubBrowserApplication.swift#L163-L168"],
+      ["Current window", "install → listen → load", "ui/Sources/Ody/WindowModel.swift#L3726-L3736"]
+    ],
+    result: "With no matching stub session, the stub creates a placeholder. The app runs the same installation code without loading Chromium."
+  },
+  {
+    name: "Tab closed",
+    steps: [
+      ["Window A", "Record creation token", "ui/Sources/Ody/WindowModel.swift#L3718-L3725"],
+      ["ODKLive", "await makePage(…)", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L222"],
+      ["Core", "LoadBrowserContext", "core/app/engine.mm#L405-L427"],
+      ["Core → ODKLive", "New page arrives", "core/objc/ODYCore.mm#L2510-L2521"],
+      ["WindowModel", "Look up tab and owner", "ui/Sources/Ody/WindowModel.swift#L3725-L3729"],
+      ["No matching tab", "page.drop()", "odk/Sources/ODKLive/ChromiumPage.swift#L186-L189"]
+    ],
+    result: "The user removed the tab during the wait. Creating a page succeeded, but the app can no longer install it. Dropping the result ends the page without opening a new tab."
+  }
+]} />
+
+### Read the return type
+
+```swift
+func makePage(windowID: UUID, restoring sessionID: PageSessionID?) async
+    -> (page: any Page, restored: Bool)?
+```
+
+The [context](../../reference/browser/README.md#browsercontext) already
+identifies the profile and browsing mode. The window ID chooses where
+the engine creates the page. A session ID asks the engine to recover
+history. The result has three meanings.
+
+| Result | What the window knows |
+| --- | --- |
+| `nil` | No page exists to install. The live engine may have stopped while loading the profile. |
+| `(page, false)` | A fresh page is ready. This also covers an unsuccessful restore followed by successful creation. |
+| `(page, true)` | The engine supplied history. Loading the saved URL again would override that work. |
+
+A request to restore **one closed page** differs from [session restoration](../startup/README.md).
+At startup a browser can deliver pages through `BrowserEvent.restoredPages`.
+Adopt those pages directly instead of allocating another set.
+
+### Why check the owner twice?
+
+Suppose A starts creating a page. Before the engine replies, B selects
+the same pinned tab. B can take the pending creation. The Swift task still
+remembers A’s window ID, so installing its result in A would put the page
+in the wrong window.
+
+[WindowModel.ensurePage][ensure] keeps a token for precisely this interval.
+Here is the ownership check after the suspension point.
+
+```swift
+let made = await context.makePage(windowID: id, restoring: sessionID)
+let owner = store.windows.first { $0.creating[tabID] == token }
+owner?.creating.removeValue(forKey: tabID)
+guard let page = made?.page else { return }
+guard let owner, let tab = store.state.tree.tab(tabID) else {
+    return page.drop()
+}
+if owner.id != id, !page.move(toWindow: owner.id) {
+    return page.drop()
+}
+```
+
+If B now owns the token, the new page has to move before B installs it.
+If the tab disappeared or the move failed, the newly created page has
+no usable home. Ody drops it.
+
+**An already installed page follows a different rule.** When a transfer
+fails, [the original holder keeps it](../../learn/page-ownership/README.mdx).
+The stub’s [move implementation][stubmove] always succeeds. Use the live
+engine to investigate refusal.
+
+<a id="1-give-the-app-one-swift-engine-interface" />
+
+## One interface, two builds
+
+The executable chooses the adapter. [OdyLive][live] supplies
+`ChromiumBrowserApplication`. [OdyStub][stub] supplies `StubBrowserApplication`.
+The shared `Ody` library takes a `BrowserApplication` in both cases.
+[Compare the build targets](../README.md#target-dependencies).
+
+### ODK folder map
+
+Expand a folder to jump to a file. The map groups sources by the target
+you would edit. Several types share a file in the stub.
+
+<FolderMap root="odk" files={[
+  ["Package.swift", "Products, targets and linker settings"]
+]} groups={[
+  ["Sources/ODK", "Public Swift contracts", [
+    ["BrowserApplication.swift", "Engine lifetime and window IDs"],
+    ["BrowserContext.swift", "Profiles, page creation and services"],
+    ["Browser.swift", "A window in a context, opened and restored pages"],
+    ["Page.swift", "Navigation, native view, events and DevTools"],
+    ["PageRequests.swift", "Dialogs, permissions and replies"],
+    ["Autocomplete.swift", "Inputs, matches and completion"],
+    ["Downloads.swift", "Transfer state and events"],
+    ["Extensions.swift", "Profile extension operations"],
+    ["Import.swift", "Sources, categories and progress"],
+    ["Media.swift", "Playback and picture in picture"],
+    ["Preferences.swift", "Per-profile settings"],
+    ["ChromiumSettings.swift", "Addresses of internal settings pages"]
+  ]],
+  ["Sources/ODKLive", "Chromium adapters", [
+    ["ChromiumBrowserApplication.swift", "Application and context implementations"],
+    ["ChromiumBrowser.swift", "Native browser events"],
+    ["ChromiumPage.swift", "Page commands, delegates and observed state"],
+    ["ChromiumPageDevTools.swift", "Inspector hosting"],
+    ["ChromiumAutocomplete.swift", "Translate ranked results"],
+    ["ChromiumDownloads.swift", "Per-reader streams"],
+    ["ChromiumExtensions.swift", "Extension state"],
+    ["ChromiumPreferences.swift", "Profile preferences"]
+  ]],
+  ["Sources/ODKStub", "Local implementations", [
+    ["StubBrowserApplication.swift", "Application, context, preferences and autocomplete"],
+    ["StubPage.swift", "Placeholder view and history"],
+    ["StubPageDevTools.swift", "Placeholder inspector"],
+    ["StubExtensions.swift", "StubBrowser and extensions"],
+    ["StubDownloads.swift", "Download behavior"],
+    ["StubImportSources.swift", "Import sources"]
+  ]],
+  ["Sources/ODYCore", "Live build inputs", [
+    ["module.modulemap", "Expose the Objective-C header to Swift"],
+    ["Chromium Framework.tbd", "Describe symbols for the linker"]
+  ]]
+]} />
+
+**ODYCore and ODKStub serve different purposes.** The text stub in
+`ODYCore` lets the linker resolve framework symbols during a live build.
+It provides no engine behavior. Running the live product requires the
+real framework at launch. `ODKStub` implements the Swift protocols and can
+run entirely without that framework.
+
+## Choose the object by its lifetime
+
+Imagine opening a work map and a personal timetable in one window.
+They belong to separate profiles. Which object should answer a history
+query? Which should open an extension popup?
+
+<ContextMap />
+
+Both standard windows in this example have a Space in each profile.
+[ODKLive caches contexts][cache] by profile and browsing mode.
+[Each window][browsers] creates a browser for every distinct profile
+represented in its Spaces. Adding another Space to the same profile
+doesn’t create another browser.
+
+- [BrowserApplication](../../reference/browser/README.md#browserapplication)
+  runs the engine, binds native windows and resolves contexts by profile and mode.
+- [BrowserContext](../../reference/browser/README.md#browsercontext)
+  owns access to profile services. Search the work context for the map.
+- [Browser](../../reference/browser/README.md#browser) represents one
+  window in one context. Open the extension popup through the browser
+  for the active window and context.
+- [Page](../../reference/page/README.md) owns navigation state. A move can
+  change the window while preserving the page’s profile and history.
+
+<a id="2-keep-page-identity-state-and-ownership-explicit" />
+
+## Follow the lifetime of a page
+
+The sidebar tab ID survives while the live page comes and goes. The
+engine session ID can reconnect history after a close. The new page still
+has its own ID. [Compare all three identities](../../primitives/windows/README.md).
+
+Once installed, a page can keep loading while its view is detached.
+[PageHostView][host] manages the native view. [WindowModel.listen][listen]
+starts one loop per page and resolves the current holder for incoming work.
+Moving a page reuses the loop. Starting a second reader would divide events
+between the two windows.
+
+When the user closes a tab, [wait for the close result](../../reference/page/README.md#closing-and-teardown).
+A site can ask to stay open. Reserve `drop()` for teardown or a result the
+app cannot use.
+
+<a id="3-separate-events-decisions-and-operation-results" />
+
+## Commands, observations and replies
+
+Read the signature before deciding how to handle the answer. All ten ODK
+protocols run on the main actor. Even there, another command can run while
+your task awaits a result.
+
+| Interaction | Example | What the caller does |
+| --- | --- | --- |
+| Command | `page.goBack()` | Issue it, then observe navigation state. |
+| Current value | `page.committedURL` | Read the committed address. A pending redirect can change the destination. |
+| Immediate decision | `page.navigationPolicy` | Return a routing decision during the call. |
+| Event | `PageEvent.opened` | Adopt the supplied page or drop it. |
+| Deferred reply | `PageEvent.dialog` | Answer once or remove the prompt when dismissed. |
+
+The [Core diagrams](../core/README.mdx#where-a-call-crosses-into-c)
+show what crosses the bridge for a command, a prompt and a document operation.
+[Events and concurrency](../../programming/events/README.md) covers
+cancellation and the different reader rules for pages and downloads.
+
+## Adding a capability
+
+Keep product decisions above ODK. For example, Ody chooses the block lists
+and stores the user’s exceptions. The engine accepts the rules and reports
+whether it could apply them. It has no reason to know which settings pane
+initiated the update.
+
+1. Find the smallest owner in the [protocol index](../../reference/README.md).
+2. Define timing, failure and cleanup in the Swift contract.
+3. Follow the [engine guide](../../guides/engine/README.md) through both adapters.
+4. Check whether the change introduces a new native type. The
+   [platform proposal](../../decisions/platforms/README.mdx) shows where
+   those types would belong if Ody gained a second host.
+
+[cache]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L62-L77
+[browsers]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L798-L805
+[ensure]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3708-L3738
+[listen]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3831-L3869
+[host]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowView.swift
+[live]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/OdyLive/main.swift
+[stub]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/OdyStub/main.swift
+[stubmove]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKStub/StubPage.swift#L300-L308

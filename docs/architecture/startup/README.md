@@ -13,7 +13,7 @@ code runs before the first window appears, start at the executable’s
 
 The [UI package][ui] links each executable to the shared `Ody` library
 and one adapter. The [ODK package][odk] gives both adapters the same
-Swift protocols. Only the live adapter imports [Core](../core/README.md).
+Swift protocols. Only the live adapter imports [Core](../core/README.mdx).
 
 **Linking and running are separate steps.** The linker can use
 `Chromium Framework.tbd` to resolve the live app’s symbols without a

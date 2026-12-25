@@ -1,0 +1,130 @@
+.diagram, .tree {
+  --paper: var(--ifm-background-surface-color);
+  --border: color-mix(in srgb, var(--ody-ink) 16%, transparent);
+  --return: #08755e;
+  container-type: inline-size;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  margin: 1.3rem 0 1.8rem;
+  background: var(--ody-panel);
+  color: var(--ody-ink);
+  font-size: .94rem;
+  line-height: 1.48;
+}
+:global([data-theme="dark"]) .diagram { --return: #75daba; }
+.diagram { padding: clamp(.85rem, 2vw, 1.4rem); }
+.diagram figcaption, .tree figcaption { font-weight: 680; letter-spacing: -.015em; font-size: 1rem; }
+.options { display: flex; flex-wrap: wrap; gap: .35rem; margin: .8rem 0 1.1rem; }
+.options button {
+  border: 1px solid var(--border);
+  border-radius: 2rem;
+  background: var(--paper);
+  color: inherit;
+  padding: .4rem .85rem;
+  font: inherit;
+  font-size: .87rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.options button:hover { border-color: currentColor; }
+.options button[aria-pressed="true"] { color: var(--ody-panel); background: var(--ody-ink); }
+.diagram .flow {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  display: grid;
+  gap: 1.65rem 2rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "one six" "two five" "three four";
+}
+.diagram .flow li { position: relative; margin: 0; --tint: var(--ifm-color-primary); }
+.flow li:nth-child(n+4) { --tint: var(--return); }
+.flow li:nth-child(1) { grid-area: one; }
+.flow li:nth-child(2) { grid-area: two; }
+.flow li:nth-child(3) { grid-area: three; }
+.flow li:nth-child(4) { grid-area: four; }
+.flow li:nth-child(5) { grid-area: five; }
+.flow li:nth-child(6) { grid-area: six; }
+.flow a, .split div {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  gap: .35rem;
+  background: var(--paper);
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  padding: .7rem .85rem;
+}
+.flow a:hover { text-decoration: none; border-color: var(--tint); }
+.flow span { font-weight: 650; color: var(--tint); display: flex; align-items: center; gap: .45rem; font-size: .83rem; }
+.flow b { border-radius: 50%; text-align: center; background: color-mix(in srgb, var(--tint) 11%, transparent); width: 1.4rem; line-height: 1.4rem; }
+.flow code, .tree code { color: inherit; font-size: .84rem; padding: 0; background: none; border: 0; }
+.flow li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - .38rem);
+  top: 100%;
+  height: 1.65rem;
+  width: .76rem;
+  background: var(--tint);
+  clip-path: polygon(43% 0, 57% 0, 57% 66%, 94% 66%, 50% 100%, 6% 66%, 43% 66%);
+}
+@container (min-width: 31rem) {
+  .flow li:nth-child(3)::after { left: calc(100% + .62rem); top: calc(50% - .83rem); transform: rotate(-90deg); }
+  .flow li:nth-child(n+4)::after { top: -1.65rem; transform: rotate(180deg); }
+}
+@container (width < 31rem) {
+  .diagram .flow { grid-template-columns: 1fr; grid-template-areas: "one" "two" "three" "four" "five" "six"; }
+}
+.diagram p { margin: 1rem 0 0; }
+.tree { overflow: clip; }
+.tree figcaption, .tree a, .tree summary { display: flex; align-items: center; gap: .55rem; padding: .72rem 1rem; }
+.tree a, .tree summary { display: grid; grid-template-columns: auto minmax(0,1fr) minmax(0,1fr); font-size: .86rem; }
+.tree details, .tree a { background: var(--paper); border-top: 1px solid var(--border); }
+.tree summary { font-weight: 650; cursor: pointer; list-style: none; position: relative; }
+.tree summary::-webkit-details-marker { display: none; }
+.tree summary::after { content: "+"; position: absolute; right: 1rem; font-size: 1.1rem; }
+.tree details[open] summary::after { content: "−"; }
+.tree details div { margin-left: 1.5rem; border-left: 1px solid var(--border); }
+.tree span { font-weight: 400; color: var(--ifm-color-emphasis-800); padding-right: 1rem; }
+.tree summary:focus-visible, .tree a:focus-visible { outline-offset: -3px; }
+.tree a:hover, .tree summary:hover { background: var(--ody-panel); text-decoration: none; }
+.tree a:hover code { text-decoration: underline; }
+@container (width < 37rem) {
+  .tree a, .tree summary { grid-template-columns: auto minmax(0,1fr); gap: .2rem .5rem; padding-right: 1.8rem; }
+  .tree span { grid-column: 2; padding-right: 0; }
+}
+.contexts, .contexts section {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem;
+  text-align: center;
+  font-size: .88rem;
+}
+.contexts > strong, .contexts section, .contexts section > strong { grid-column: 1 / -1; }
+.contexts > strong { background: var(--ody-ink); color: var(--ody-panel); }
+.contexts > strong, .contexts section, .contexts div { border-radius: .7rem; padding: .7rem .25rem; }
+.contexts section { background: var(--paper); border: 1px solid var(--border); }
+.contexts div { display: grid; gap: .15rem; background: color-mix(in srgb, var(--ifm-color-primary) 11%, transparent); }
+.contexts div:last-child { background: color-mix(in srgb, var(--return) 13%, transparent); }
+@container (width < 24rem) {
+  .contexts, .contexts section { font-size: .8rem; gap: .4rem; }
+}
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem .7rem; text-align: center; margin-top: 1rem; }
+.split div { position: relative; font-size: .87rem; overflow-wrap: anywhere; }
+.split div:is(:nth-child(3), :nth-child(4), :last-child) { grid-column: 1 / -1; background: var(--ody-ink); color: var(--ody-panel); }
+.split div strong { color: inherit; font-size: .94rem; }
+.split div:not(:nth-child(4), :last-child)::after, .split div:nth-child(n+5):not(:last-child)::before {
+  content: "";
+  position: absolute;
+  background: var(--ifm-color-primary);
+  width: 2px;
+  height: calc(1.6rem + 2px);
+  top: 100%;
+  left: 50%;
+}
+.split div:nth-child(n+5):not(:last-child)::before { top: auto; bottom: 100%; }
+@container (width < 27rem) {
+  .split div { padding: .65rem .35rem; }
+}

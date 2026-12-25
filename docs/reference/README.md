@@ -33,5 +33,5 @@ caller is already on that actor.
 | Control playback or request picture-in-picture | [MediaSession](services/README.md#mediasession) |
 | Inspect an element or open the console | [PageDevTools](services/README.md#pagedevtools) |
 
-See [ODK architecture](../architecture/odk/README.md) for how the adapters
+See [ODK architecture](../architecture/odk/README.mdx) for how the adapters
 connect to the app, or [follow one page through two windows](../learn/page-ownership/README.mdx).

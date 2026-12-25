@@ -59,6 +59,10 @@ transition can move that view between containers, even within the same
 window. The host checks where the view is before handing it back to an
 earlier container. That protects a view a newer host has already taken.
 
+The [platform proposal](../../decisions/platforms/README.mdx) follows the
+command bar from shared behavior to native controls and shows which
+responsibilities could move out of `WindowModel`.
+
 <a id="3-coordinate-engine-decisions-saved-state-and-feature-services"></a>
 
 ## How changes come back

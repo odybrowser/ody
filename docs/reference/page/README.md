@@ -15,6 +15,9 @@ the full set of members.
 
 ## Creation and identity
 
+[Compare the creation paths](../../architecture/odk/README.mdx#from-a-tab-to-a-page)
+for a fresh page, a restored page, a stub and a tab closed during creation.
+
 [BrowserContext.makePage(windowID:restoring:)][creation] creates a page in the
 background. It returns `nil` if creation fails. On success, check `restored`
 before loading the tab’s saved URL. If the engine restored the history, issuing

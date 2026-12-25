@@ -79,7 +79,7 @@ export default function Home() {
             ))}
             <h2>Look up a contract</h2>
             <p>Browse the <Link to="/reference/">ODK reference</Link> or filter <Link to="/reference/members/">Swift protocol members</Link> by name or type.</p>
-            <p>See <Link to="/decisions/tab-composition/">design decisions</Link> for proposed changes and <Link to="/features/">feature notes</Link> for current behavior.</p>
+            <p>Explore the proposals for <Link to="/decisions/tab-composition/">tab composition</Link> and <Link to="/decisions/platforms/">platform support</Link>. See <Link to="/features/">feature notes</Link> for current behavior.</p>
           </section>
         </div>
       </main>
