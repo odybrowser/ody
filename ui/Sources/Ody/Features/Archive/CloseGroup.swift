@@ -46,7 +46,9 @@ package struct CloseGroup: Identifiable, Sendable {
 package struct Reopened: Equatable, Sendable, Codable {
     package var context: ContextID
     package var restored: [TabID] = []
+    package var contents: [ContentID] = []
     package var alreadyOpen: [TabID] = []
+    package var kept: [TabID] = []
     package var focused: ContentID?
     package var handles: [ContentID: ClosedPageSessionID] = [:]
     package var revision: Revision?

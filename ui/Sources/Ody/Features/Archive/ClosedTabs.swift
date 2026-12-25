@@ -30,35 +30,30 @@ package final class ClosedTabs {
     @discardableResult
     package func close(
         _ tabs: [TabID], in context: ContextID, named name: String, reason: ArchiveRecord.Reason = .manual,
-        at date: Date = .now, focused: ContentID? = nil, handles: [ContentID: ClosedPageSessionID] = [:]
+        at date: Date = .now, focused: ContentID? = nil, handles: [ContentID: ClosedPageSessionID] = [:],
+        expecting: [Expectation] = []
     ) throws(EditRejection) -> CloseGroup.ID {
         guard let store = stores.store(context) else { throw EditRejection(.targetUnavailable, "\(context)") }
         let closed = tabs.compactMap { store.records.closedTab($0) }
-        try store.commit(.archive(tabs, reason, at: date))
+        try store.commit([.expect(expecting), .archive(tabs, reason, at: date)])
         return push(context, name, closed.map(ClosedItem.tab), focused, handles)
     }
 
     @discardableResult
     package func close(
         _ content: ContentID, in context: ContextID, named name: String, reason: ArchiveRecord.Reason = .manual,
-        at date: Date = .now, handle: ClosedPageSessionID? = nil
+        at date: Date = .now, handle: ClosedPageSessionID? = nil, expecting: [Expectation] = []
     ) throws(EditRejection) -> CloseGroup.ID {
         guard let store = stores.store(context) else { throw EditRejection(.targetUnavailable, "\(context)") }
         let closed = store.records.closedContent(content, detachedAs: .fresh())
-        try store.commit(.archiveContent(content, reason, at: date))
+        try store.commit([.expect(expecting), .archiveContent(content, reason, at: date)])
         return push(context, name, closed.map { [.content($0)] } ?? [], content, handle.map { [content: $0] } ?? [:])
     }
 
     @discardableResult
     package func reopenLast() -> Reopened? {
-        guard let index = groups.lastIndex(where: { !$0.items.isEmpty }) else { return nil }
-        let item = groups[index].items.removeLast()
-        let group = groups[index]
-        if group.items.isEmpty {
-            groups.remove(at: index)
-            undo.remove(id: group.id)
-        }
-        return restore([item], of: group)
+        guard let group = groups.last(where: { !$0.items.isEmpty }), let item = group.items.last else { return nil }
+        return settle(restore([item], of: group), in: group.id).reopened
     }
 
     private func push(
@@ -68,62 +63,52 @@ package final class ClosedTabs {
         let group = CloseGroup(
             id: UUID(), context: context, name: name, focused: focused, items: items, handles: handles)
         groups.append(group)
-        if groups.count > Self.limit { groups.removeFirst() }
+        if groups.count > Self.limit { undo.remove(id: groups.removeFirst().id) }
         undo.register(name, id: group.id) { [weak self] in self?.undoClose(group.id) }
         return group.id
     }
 
     private func undoClose(_ id: CloseGroup.ID) {
-        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
-        let group = groups.remove(at: index)
-        let reopened = restore(group.items, of: group)
-        let items = group.items.filter { reopened.restored.contains($0.tab) }
-        guard !items.isEmpty else { return }
-        undo.register(group.name, id: UUID()) { [weak self] in self?.closeAgain(items, of: group) }
+        guard let group = groups.first(where: { $0.id == id }) else { return }
+        let recloses = settle(restore(group.items, of: group), in: id).recloses
+        guard !recloses.isEmpty else { return }
+        undo.register(group.name, id: UUID()) { [weak self] in self?.closeAgain(recloses, of: group) }
     }
 
-    private func closeAgain(_ items: [ClosedItem], of group: CloseGroup) {
-        guard let store = stores.store(group.context) else { return }
-        if case .content(let closed) = items.first, let owner = store.owner(of: closed.content.id) {
-            if store.tab(owner)?.isSplit == true {
-                _ = try? close(closed.content.id, in: group.context, named: group.name)
-            } else {
-                _ = try? close([owner], in: group.context, named: group.name, focused: group.focused)
-            }
-            return
-        }
-        let tabs = items.map(\.tab).filter { store.tab($0) != nil }
-        guard !tabs.isEmpty else { return }
-        _ = try? close(tabs, in: group.context, named: group.name, focused: group.focused)
-    }
-
-    private func restore(_ items: [ClosedItem], of group: CloseGroup) -> Reopened {
-        var reopened = Reopened(context: group.context)
-        guard let store = stores.store(group.context) else { return reopened }
-        var edits: [TabEdit] = []
-        for item in items {
-            let edit = item.reopening(fallback: fallback(for: item, in: store))
-            if store.rejection(of: edits + [edit]) == nil {
-                edits.append(edit)
-                reopened.restored.append(item.tab)
-                for content in item.contents { reopened.handles[content] = group.handles[content] }
-            } else {
-                let owners = item.contents.compactMap { store.owner(of: $0) }
-                reopened.alreadyOpen += owners.filter { !reopened.alreadyOpen.contains($0) }
-            }
-        }
-        if !reopened.restored.isEmpty, let change = try? store.commit(edits) {
-            reopened.revision = change.revision
-            reopened.focused = group.focused.flatMap { store.owner(of: $0) == nil ? nil : $0 }
+    private func closeAgain(_ recloses: [Reclose], of group: CloseGroup) {
+        let expecting = recloses.map { Expectation.contents($0.tab, $0.contents) }
+        if recloses.count == 1, let pane = recloses[0].pane {
+            _ = try? close(pane, in: group.context, named: group.name, expecting: expecting)
         } else {
-            reopened.restored = []
-            reopened.handles = [:]
+            _ = try? close(
+                recloses.map(\.tab), in: group.context, named: group.name, focused: group.focused,
+                expecting: expecting)
         }
-        onReopen(reopened)
-        return reopened
     }
 
-    private func fallback(for item: ClosedItem, in store: TabStore) -> ContainerKey {
-        store.ordinaryList(of: window, showing: shownSpace()) ?? item.root
+    private func restore(_ items: [ClosedItem], of group: CloseGroup) -> Restoration {
+        guard let store = stores.store(group.context) else {
+            return Restoration(reopened: Reopened(context: group.context), settled: items)
+        }
+        return store.restore(items, of: group) { self.destination(for: $0, in: store) }
+    }
+
+    private func settle(_ restoration: Restoration, in id: CloseGroup.ID) -> Restoration {
+        if let index = groups.firstIndex(where: { $0.id == id }) {
+            groups[index].items.removeAll { restoration.settled.contains($0) }
+            for content in restoration.reopened.contents { groups[index].handles[content] = nil }
+            if groups[index].items.isEmpty {
+                groups.remove(at: index)
+                undo.remove(id: id)
+            }
+        }
+        onReopen(restoration.reopened)
+        return restoration
+    }
+
+    private func destination(for item: ClosedItem, in store: TabStore) -> ContainerKey {
+        let first = stores.directory.references.first { $0.context == store.context }?.space
+        let spaces = [shownSpace(), item.root.space, first]
+        return spaces.lazy.compactMap { store.ordinaryList(of: self.window, showing: $0) }.first ?? item.root
     }
 }
