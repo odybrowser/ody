@@ -61,8 +61,9 @@ and the app replies to the caller.
 ## Current folder structure
 
 The two Swift packages live in `ui/` and `odk/`. Start in either executable's
-`main.swift` to see how it supplies the engine, or in `BrowserEngine.swift`
-for the protocols both engines implement.
+`main.swift` to see how it supplies the engine, or in `BrowserApplication.swift`
+for the protocols both engines implement. `odk/Sources/ODK` has one file for
+each protocol family.
 
 ```text
 ody/
@@ -79,7 +80,10 @@ ody/
 ├─ odk/
 │  ├─ Package.swift
 │  ├─ Sources/ODK/
-│  │  ├─ BrowserEngine.swift
+│  │  ├─ BrowserApplication.swift
+│  │  ├─ BrowserContext.swift
+│  │  ├─ Browser.swift
+│  │  ├─ Page.swift
 │  │  └─ …
 │  ├─ Sources/ODKLive/
 │  │  ├─ ChromiumPage.swift
