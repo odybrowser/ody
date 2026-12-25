@@ -1,16 +1,6 @@
 import Foundation
 import Observation
-
-enum FlyoutSource: String, CaseIterable {
-    case captures, downloads
-
-    var title: String {
-        switch self {
-        case .captures: "Captures"
-        case .downloads: "Downloads"
-        }
-    }
-}
+import OdyApplication
 
 /// As Arc's `StorableHome.json`: the Library section last shown, one for the app, kept across launches.
 @MainActor

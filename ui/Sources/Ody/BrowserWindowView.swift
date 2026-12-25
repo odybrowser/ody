@@ -44,9 +44,10 @@ struct BrowserWindowView: View {
             }
             if progress > 0 {
                 LibraryView(
-                    model: model, layout: layout, section: section, width: libraryWidth, progress: progress,
-                    pageInset: lead
-                )
+                    library: model.libraryModel, section: section, width: libraryWidth, favicon: model.savedFavicon
+                ) {
+                    SpaceManagementSpacesPage(model: model, layout: layout, progress: progress, pageInset: lead)
+                }
                 .environment(\.sidebarToolTips, true)
                 .environment(\.colorScheme, appearance.colorScheme)
                 .offset(x: -libraryWidth * (1 - progress))

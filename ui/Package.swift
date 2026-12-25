@@ -12,8 +12,13 @@ let sharedFeatureSources: [String: [String]] = [
         "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift",
         "DownloadsQueries.swift",
     ],
+    "Library": [
+        "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
+        "LibraryDependencies.swift", "LibraryFile.swift", "LibraryProjections.swift", "LibrarySection.swift",
+        "LibraryViewModel.swift", "MediaItem.swift",
+    ],
 ]
-let nativeFeatureFolders = ["Downloads/macOS"]
+let nativeFeatureFolders = ["Downloads/macOS", "Library/macOS"]
 
 let package = Package(
     name: "Ody",

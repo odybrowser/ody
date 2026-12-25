@@ -218,13 +218,16 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     private func observeFilePreview() {
         let shown = withObservationTracking {
-            model.previewedDownload != nil || model.previewedMedia != nil
+            model.libraryModel.isPreviewing
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeFilePreview() }
         }
         guard let window else { return }
         if shown {
-            filePreview.show(over: window, onClose: model.closeFilePreview) { PreviewContent(model: model) }
+            let library = model.libraryModel
+            filePreview.show(over: window, onClose: { library.perform(.closePreview) }) {
+                PreviewContent(library: library)
+            }
         } else {
             filePreview.close()
         }
@@ -672,7 +675,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         // Arc takes Archive Tab out of the menu while a download's preview shows.
         if item.action == #selector(closeTab(_:)) {
-            item.isHidden = model.previewedDownload != nil || model.previewedMedia != nil
+            item.isHidden = model.libraryModel.isPreviewing
             if item.isHidden { return false }
         }
         // As Arc: gone from the menu, not greyed, while the window shows no page.
