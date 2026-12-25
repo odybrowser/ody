@@ -43,7 +43,7 @@ public protocol BrowserApplication: AnyObject {
     /// Firefox's are named as the engine names them: a dash as a space, and no name when Firefox lists one profile.
     func importSourceProfiles(of source: ImportSource) async -> [ImportSourceProfile]
     /// Whether a profile absent from `allProfiles()` is gone. Not for the stub, which lists only the profiles made
-    /// through it and may share its data directory with Chromium's.
+    /// through it and may share its data directory with Chromium's, where the app keeps its import records apart.
     var listsEveryProfile: Bool { get }
     /// Asked of the engine each time, as ADK's: the engine owns the name and the app keeps no copy.
     func userVisibleName(of profileID: UUID) -> String?

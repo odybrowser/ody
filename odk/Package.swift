@@ -7,9 +7,11 @@ let package = Package(
     products: [
         .library(name: "ODK", targets: ["ODK"]),
         .library(name: "ODKLive", targets: ["ODKLive"]),
+        .library(name: "ODKStub", targets: ["ODKStub"]),
     ],
     targets: [
         .target(name: "ODK"),
         .target(name: "ODKLive", dependencies: ["ODK"]),
+        .target(name: "ODKStub", dependencies: ["ODK"]),
     ]
 )

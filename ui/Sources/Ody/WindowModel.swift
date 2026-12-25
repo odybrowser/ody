@@ -175,7 +175,7 @@ final class WindowModel {
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
     @ObservationIgnored private var shownPages: [any Page] = []
-    @ObservationIgnored private let engine: any BrowserApplication
+    @ObservationIgnored let engine: any BrowserApplication
     @ObservationIgnored private var calendarSignIns: [UUID: (schedule: GoogleCalendarSchedule, previous: UUID?)] = [:]
     @ObservationIgnored private let store: SidebarStore
     /// Arc's `previouslySelectedItem`, which its `recentTabDidExpire` clears five minutes after it was last set.
