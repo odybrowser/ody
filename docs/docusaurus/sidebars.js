@@ -111,6 +111,7 @@ const sidebars = {
           items: [
             page("features/sidebar", "Sidebar state"),
             page("features/window-model", "Window model decisions"),
+            page("features/tab-model", "Tab model candidate"),
             page("features/favorites", "Favorites"),
             page("features/peek", "Peek"),
             page("features/little-ody", "Little Ody"),

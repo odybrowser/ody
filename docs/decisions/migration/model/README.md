@@ -8,6 +8,10 @@ Follow the [tab domain](../../domain/README.md). Compare
 the new values. Check [undo](../../../features/undo/README.md) and [Split
 View](../../../features/split-view/README.md) before changing their inputs.
 
+The [tab model candidate](../../../features/tab-model/README.md) records what
+these briefs built, the disposable configuration that runs it and the temporary
+adapters each later brief removes.
+
 ## 05 · Typed identity and embedded content
 
 **4–6 engineer-days** · After 01 · High reasoning
