@@ -17,8 +17,11 @@ extension DownloadsController {
         Array(items.lazy.filter { !$0.isFinished || $0.fileExists }.prefix(Self.recentLimit))
     }
 
-    package var finishedFiles: [URL] {
-        items.compactMap { $0.isFinished ? $0.file : nil }
+    package var finishedFiles: [DownloadedFile] {
+        items.compactMap { item in
+            guard item.isFinished, let file = item.file else { return nil }
+            return DownloadedFile(file: file, privateDownload: item.context.isIncognito ? item.id : nil)
+        }
     }
 
     package var progress: Double? {

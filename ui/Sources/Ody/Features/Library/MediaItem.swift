@@ -6,6 +6,7 @@ package struct MediaItem: Identifiable, Hashable, Sendable {
     package let isMovie: Bool
     package var captureTitle: String?
     package var sourceURL: URL?
+    package var privateDownload: DownloadItem.ID?
 
     package init(file: URL, date: Date, isMovie: Bool, captureTitle: String? = nil, sourceURL: URL? = nil) {
         self.file = file
