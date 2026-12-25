@@ -1,4 +1,4 @@
 import ODKStub
 import Ody
 
-AppEngine.run { StubBrowserApplication(directory: $0) }
+AppEngine.run(recovery: .stub) { StubBrowserApplication(directory: $0) }
