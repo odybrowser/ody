@@ -5,15 +5,14 @@ Create a `macOS/` child with the first Mac-specific implementation. The
 following is the proposed [Downloads pilot](../migration/pilot/README.md).
 
 ```text
-Features/
-└─ Downloads/
-   ├─ DownloadsController.swift
-   ├─ DownloadsViewModel.swift
-   ├─ DownloadsAction.swift
-   └─ macOS/
-      ├─ DownloadsFlyout.swift
-      ├─ DownloadRow.swift
-      └─ DownloadFileActions.swift
+Features/Downloads/
+├─ DownloadsController.swift
+├─ DownloadsViewModel.swift
+├─ DownloadsAction.swift
+└─ macOS/
+  ├─ DownloadsFlyout.swift
+  ├─ DownloadRow.swift
+  └─ DownloadFileActions.swift
 ```
 
 The same folder rule applies to native application assembly, page hosts and
