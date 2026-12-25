@@ -2,14 +2,21 @@ import Foundation
 import OdyDomain
 
 @MainActor
+package protocol RecordAdmission: AnyObject {
+    func rejection(of records: ContextRecords) -> EditRejection?
+}
+
+@MainActor
 package final class TabStore {
     package private(set) var records: ContextRecords
     package private(set) var revision: Revision = 0
     private var observers: [UUID: AsyncStream<TabStoreChange>.Continuation] = [:]
+    private weak var admission: (any RecordAdmission)?
 
-    package init(_ records: ContextRecords) throws(InvariantViolation) {
+    package init(_ records: ContextRecords, admission: (any RecordAdmission)? = nil) throws(InvariantViolation) {
         try records.validate()
         self.records = records
+        self.admission = admission
     }
 
     package var context: ContextID { records.context }
@@ -75,6 +82,7 @@ package final class TabStore {
         } catch {
             throw EditRejection(.invariant, "\(error.rule.rawValue) \(error.subject)")
         }
+        if let rejection = admission?.rejection(of: candidate) { throw rejection }
         return (candidate, inverses.map { $0.reversed().flatMap { $0 } })
     }
 }

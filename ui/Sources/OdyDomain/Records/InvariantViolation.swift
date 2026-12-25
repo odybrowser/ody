@@ -8,6 +8,7 @@ package struct InvariantViolation: Error, Hashable, Sendable, Codable {
         case rootWindow
         case rootScope
         case contextMode
+        case oneOwnSpace
         case memberKind
         case folderDepth
         case managedFolder

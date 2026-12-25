@@ -5,9 +5,10 @@ package final class ContextStores {
     package private(set) var stores: [ContextID: TabStore] = [:]
     package private(set) var directory: SpaceDirectory
 
-    package init(_ records: [ContextRecords], directory: [SpaceReference]) throws(InvariantViolation) {
+    package init(_ records: [ContextRecords], directory: [SpaceReference]) throws {
         self.directory = SpaceDirectory(directory)
-        for record in records { stores[record.context] = try TabStore(record) }
+        if let violation = Self.violations(in: records, directory: self.directory).first { throw violation }
+        for record in records { stores[record.context] = try TabStore(record, admission: self) }
     }
 
     package func store(_ context: ContextID) -> TabStore? { stores[context] }
@@ -23,16 +24,18 @@ package final class ContextStores {
 
     package func addSpace(_ space: Space, in context: ContextID, at index: Int? = nil) throws(EditRejection) {
         guard let store = stores[context] else { throw EditRejection(.targetUnavailable, "\(context)") }
-        try store.commit(.addSpace(space))
+        var listed = directory
         if space.isShared, !context.isPrivate {
-            directory.insert(SpaceReference(context: context, space: space.id), at: index)
+            listed.insert(SpaceReference(context: context, space: space.id), at: index)
         }
+        try commit(.addSpace(space), to: store, listing: listed)
     }
 
     package func removeSpace(_ space: SpaceID) throws(EditRejection) {
         guard let store = store(owning: space) else { throw EditRejection(.unknownRecord, "\(space)") }
-        try store.commit(.removeSpace(space))
-        directory.remove(space)
+        var listed = directory
+        listed.remove(space)
+        try commit(.removeSpace(space), to: store, listing: listed)
     }
 
     package func moveSpace(_ space: SpaceID, to index: Int) {
@@ -41,7 +44,7 @@ package final class ContextStores {
 
     package func openPrivate(profile: ProfileID, window: WindowID, space: Space) throws(EditRejection) -> TabStore {
         let context = ContextID(profile: profile, mode: .incognito)
-        let store = stores[context] ?? (try? TabStore(ContextRecords(context: context)))
+        let store = stores[context] ?? (try? TabStore(ContextRecords(context: context), admission: self))
         guard let store else { throw EditRejection(.targetUnavailable, "\(context)") }
         try store.commit([.recognizeWindow(window), .addSpace(space)])
         stores[context] = store
@@ -54,6 +57,17 @@ package final class ContextStores {
             guard store.records.windows.isEmpty else { continue }
             store.end()
             stores[context] = nil
+        }
+    }
+
+    private func commit(_ edit: TabEdit, to store: TabStore, listing listed: SpaceDirectory) throws(EditRejection) {
+        let previous = directory
+        directory = listed
+        do throws(EditRejection) {
+            try store.commit(edit)
+        } catch {
+            directory = previous
+            throw error
         }
     }
 }

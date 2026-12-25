@@ -3,8 +3,9 @@ extension ContextRecords {
         guard spaces[space.id] == nil else { throw EditRejection(.identityInUse, "\(space.id)") }
         let isIncognito = if case .window(_, .incognito) = space.scope { true } else { false }
         guard isIncognito == context.isPrivate else { throw EditRejection(.scope, "\(space.id)") }
-        if let window = space.owningWindow, !windows.contains(window) {
-            throw EditRejection(.targetUnavailable, "\(window)")
+        if let window = space.owningWindow {
+            guard windows.contains(window) else { throw EditRejection(.targetUnavailable, "\(window)") }
+            guard ownSpace(of: window) == nil else { throw EditRejection(.scope, "\(window)") }
         }
         spaces[space.id] = space
         guard space.isShared else { return }

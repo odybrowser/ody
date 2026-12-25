@@ -23,12 +23,13 @@ extension ContextRecords {
     }
 
     private func validateSpaces() throws(InvariantViolation) {
+        var owners: Set<WindowID> = []
         for space in spaces.values {
             let isIncognito = if case .window(_, .incognito) = space.scope { true } else { false }
             guard isIncognito == context.isPrivate else { throw InvariantViolation(.contextMode, "\(space.id)") }
-            if let window = space.owningWindow, !windows.contains(window) {
-                throw InvariantViolation(.rootWindow, "\(space.id)")
-            }
+            guard let window = space.owningWindow else { continue }
+            guard windows.contains(window) else { throw InvariantViolation(.rootWindow, "\(space.id)") }
+            guard owners.insert(window).inserted else { throw InvariantViolation(.oneOwnSpace, "\(window)") }
         }
         if context.isPrivate, !archive.isEmpty { throw InvariantViolation(.contextMode, "archive") }
     }
