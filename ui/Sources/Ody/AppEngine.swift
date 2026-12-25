@@ -1,12 +1,26 @@
 import Foundation
 import ODK
 
+/// The stub can share a data directory and its sidebar with Chromium, but each owns a separate profile store, so
+/// each executable names its own import records.
+package struct ImportRecoveryFiles {
+    let profiles: String
+    let otherEngineProfiles: String
+    let history: String
+
+    package static let live = ImportRecoveryFiles(
+        profiles: "PendingImport.json", otherEngineProfiles: "StubPendingImport.json", history: "PendingHistory.json")
+    package static let stub = ImportRecoveryFiles(
+        profiles: "StubPendingImport.json", otherEngineProfiles: "PendingImport.json",
+        history: "StubPendingHistory.json")
+}
+
 package enum AppEngine {
     @MainActor
-    package static func run(_ make: (URL) -> any BrowserApplication) -> Never {
+    package static func run(recovery: ImportRecoveryFiles, _ make: (URL) -> any BrowserApplication) -> Never {
         migrateDefaults()
         let engine = make(dataDirectory)
-        exit(engine.run { ApplicationDelegate.start(engine: engine) })
+        exit(engine.run { ApplicationDelegate.start(engine: engine, recovery: recovery) })
     }
 
     static let dataDirectory: URL = {

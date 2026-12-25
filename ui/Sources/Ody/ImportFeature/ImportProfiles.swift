@@ -8,12 +8,10 @@ final class ImportProfiles {
     private let engine: any BrowserApplication
     private(set) var pending: Set<UUID> = []
 
-    init(directory: URL, engine: any BrowserApplication) {
+    init(file: URL, otherFile: URL, engine: any BrowserApplication) {
+        self.file = file
+        self.otherFile = otherFile
         self.engine = engine
-        // The stub can share a sidebar with Chromium, but each owns a separate profile store.
-        let stub = directory.appendingPathComponent("StubPendingImport.json")
-        let live = directory.appendingPathComponent("PendingImport.json")
-        (file, otherFile) = engine.listsEveryProfile ? (live, stub) : (stub, live)
     }
 
     private func read(_ url: URL) -> Set<UUID> {

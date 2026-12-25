@@ -33,8 +33,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// once the way they did before.
     static let restoresWindowsThroughAppKitKey = "restoresWindowsThroughAppKit"
 
-    static func start(engine: any BrowserApplication) {
-        let delegate = ApplicationDelegate(engine: engine)
+    static func start(engine: any BrowserApplication, recovery: ImportRecoveryFiles) {
+        let delegate = ApplicationDelegate(engine: engine, recovery: recovery)
         current = delegate
         let application = NSApplication.shared
         application.setActivationPolicy(.regular)
@@ -44,9 +44,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         menu.install(in: application, store: delegate.store)
     }
 
-    private init(engine: any BrowserApplication) {
+    private init(engine: any BrowserApplication, recovery: ImportRecoveryFiles) {
         self.engine = engine
-        store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine)
+        store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine, recovery: recovery)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
         downloads = DownloadsStore(engine: engine, sidebar: store)

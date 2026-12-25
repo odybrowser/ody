@@ -98,12 +98,14 @@ final class SidebarStore {
     /// Settings ▸ Shortcuts on a binding.
     @ObservationIgnored var showShortcut: (String) -> Void = { _ in }
 
-    init(directory: URL, engine: any BrowserApplication) {
+    init(directory: URL, engine: any BrowserApplication, recovery: ImportRecoveryFiles) {
         outlookCredentials = OutlookCredentials(directory: directory)
         calendarDirectory = directory
         persistence = SidebarPersistence(directory: directory)
-        importProfiles = ImportProfiles(directory: directory, engine: engine)
-        importHistory = ImportHistory(directory: directory, engine: engine)
+        importProfiles = ImportProfiles(
+            file: directory.appendingPathComponent(recovery.profiles),
+            otherFile: directory.appendingPathComponent(recovery.otherEngineProfiles), engine: engine)
+        importHistory = ImportHistory(file: directory.appendingPathComponent(recovery.history))
         favicons = FaviconCache(directory: directory)
         commandBarPicks = CommandBarPicks(directory: directory)
         captureLibrary = CaptureLibrary(directory: directory)

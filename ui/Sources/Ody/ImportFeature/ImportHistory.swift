@@ -30,10 +30,7 @@ final class ImportHistory {
     @ObservationIgnored var running = Set<UUID>()
     private var needsSave = false
 
-    init(directory: URL, engine: any BrowserApplication) {
-        let name = engine.listsEveryProfile ? "PendingHistory.json" : "StubPendingHistory.json"
-        file = directory.appendingPathComponent(name)
-    }
+    init(file: URL) { self.file = file }
 
     func recover(keeping state: SidebarState?) {
         guard let state, FileManager.default.fileExists(atPath: file.path) else { return }
