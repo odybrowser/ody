@@ -19,6 +19,7 @@ for the current implementation.
 | `OdyApplication` | Controllers, stores, commands, queries and presentation state | Uses domain types and explicit service interfaces. |
 | `OdyPersistence` | Storage, migration and recovery | Saves durable records and reports outcomes to the application. |
 | `Ody` on macOS | AppKit and SwiftUI views, native input, page hosting and engine adapters | Connects the shared application to the Mac and ODK. |
+| Future Windows host | Windows controls, native input, page hosting and engine adapters | Uses the same feature contracts. The toolkit and target name are open. |
 
 `OdyLive` and `OdyStub` would continue to supply the engine. The
 [proposed source layout](#proposed-source-layout) shows where the
@@ -144,8 +145,8 @@ never tear down a context store still serving another window.
 
 ## Proposed source layout
 
-These are candidate SwiftPM boundaries. Compare with the
-[folders that exist today](../../architecture/ui/README.mdx#ui-folder-map).
+The proposed tree groups shared code by module and native code by
+operating system. Compare it with the [current UI folders](../../architecture/ui/README.mdx#ui-folder-map).
 
 ```text
 ui/Sources/
@@ -160,30 +161,43 @@ ui/Sources/
 │  ├─ Application/
 │  ├─ Profiles/
 │  ├─ TabStore/
-│  ├─ Windows/
+│  ├─ Windowing/
 │  ├─ Content/
 │  ├─ Presentation/
 │  └─ Features/
 │     ├─ Sidebar/
 │     ├─ CommandBar/
-│     └─ Downloads/
+│     ├─ Downloads/
+│     └─ SpaceCreation/
 ├─ OdyPersistence/
-├─ Ody/
-│  ├─ Application/
-│  ├─ Engine/
-│  ├─ Windows/
-│  ├─ PageHosting/
-│  ├─ Features/
-│  └─ Resources/
+├─ Platforms/
+│  ├─ macOS/
+│  │  ├─ Application/
+│  │  ├─ Engine/
+│  │  ├─ Windowing/
+│  │  ├─ PageHosting/
+│  │  ├─ Features/
+│  │  └─ Resources/
+│  └─ Windows/
+│     ├─ Application/
+│     ├─ Engine/
+│     ├─ Windowing/
+│     ├─ PageHosting/
+│     ├─ Features/
+│     └─ Resources/
 ├─ OdyLive/
 └─ OdyStub/
 ```
 
-In this layout, membership rules would live in `OdyDomain`, shared
-controllers and view models in `OdyApplication/Features`, and SwiftUI
-and AppKit views in `Ody/Features`. A future Windows renderer could
-use the shared state and actions. [Platform support](../platforms/README.mdx)
-explains the native dependencies that still stand in the way.
+`OdyApplication/Windowing/` would coordinate selection and transfers
+between windows. Each platform’s `Windowing/` folder would create native
+windows and handle focus. Its `PageHosting/` code would attach the
+engine’s page surface to a window.
+
+The Mac `Ody` target would take its sources from `Platforms/macOS/`.
+A Windows target would use `Platforms/Windows/`. Both would depend on
+`OdyApplication`. See the [matching feature folders](../../architecture/ui/README.mdx#platform-specific-folders)
+and the [remaining platform dependencies](../platforms/README.mdx).
 
 ## Open questions
 

@@ -38,9 +38,9 @@ browser services and live pages.
   </a>
 </figure>
 
-The [UI redesign](../../decisions/ui-architecture/README.mdx) describes
-a proposed division of these responsibilities. The types and
-[folders](#ui-folder-map) below exist in the current checkout.
+Use the [current folder map](#ui-folder-map) to find these types in the
+checkout. The [proposed platform folders](#platform-specific-folders)
+show how the UI could support a second operating system.
 
 <a id="1-own-shared-product-data-and-each-windows-decisions" />
 <a id="where-state-lives" />
@@ -201,6 +201,44 @@ types that still span several features.
   ["OdyLive", "Live executable", [["main.swift", "Choose ODKLive"]]],
   ["OdyStub", "Stub executable", [["main.swift", "Choose ODKStub"]]]
 ]} />
+
+### Platform-specific folders
+
+**Proposed layout.** Today the Mac views live in `Ody/`. The redesign
+would give each platform its own folder for native UI. Both would use
+the same feature controllers and view models.
+
+<figure className={styles.map}>
+  <figcaption>Proposed folders under ui/Sources/</figcaption>
+  <div className={styles.branch}>
+    <span>Shared application</span>
+    <code>OdyApplication/Features/</code>
+    <small>Controllers, view models and actions for Sidebar, CommandBar and SpaceCreation</small>
+  </div>
+  <div className={styles.platforms}>
+    {['macOS', 'Windows'].map(platform => (
+      <div className={styles.branch} key={platform}>
+        <span>{platform === 'macOS' ? 'AppKit and SwiftUI' : 'Windows toolkit to be decided'}</span>
+        <code>Platforms/{platform}/</code>
+        <div>
+          <code>Application/</code>
+          <code>Engine/</code>
+          <code>Windowing/</code>
+          <code>PageHosting/</code>
+          <code>Features/Sidebar/</code>
+          <code>Features/CommandBar/</code>
+          <code>Features/SpaceCreation/</code>
+          <code>Resources/</code>
+        </div>
+      </div>
+    ))}
+  </div>
+</figure>
+
+For example, both `Features/Sidebar/` views would read the same row
+model. Each platform would handle its own keyboard focus, drag gestures
+and drawing. See the [full source layout](../../decisions/ui-architecture/README.mdx#proposed-source-layout)
+and [what a Windows build still needs](../../decisions/platforms/README.mdx#what-prevents-a-windows-build-today).
 
 <a id="follow-an-interaction" />
 <a id="follow-create-space" />

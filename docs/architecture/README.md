@@ -149,18 +149,23 @@ checkout as `src/ody`.
 
 ### Where macOS and Windows would differ
 
-Ody builds for macOS today. A Windows port could split native views by
-platform within each feature. In `SpaceCreation/`, both views would share
-the same state and actions.
+Ody builds for macOS today. In the [proposed UI layout](ui/README.mdx#platform-specific-folders),
+each platform would have its own view for a feature. Both views would
+share the same state and actions.
 
 ```text
-SpaceCreation/
-├─ SpaceCreationState.swift
-├─ SpaceCreationAction.swift
-├─ macOS/
-│  └─ SpaceCreationView.swift
-└─ Windows/
-   └─ SpaceCreationView.swift
+ui/Sources/
+├─ OdyApplication/
+│  └─ Features/SpaceCreation/
+│     ├─ SpaceCreationState.swift
+│     └─ SpaceCreationAction.swift
+└─ Platforms/
+   ├─ macOS/
+   │  └─ Features/SpaceCreation/
+   │     └─ SpaceCreationView.swift
+   └─ Windows/
+      └─ Features/SpaceCreation/
+         └─ SpaceCreationView
 ```
 
 The shared state would enable **Create Space** once the name contains a
