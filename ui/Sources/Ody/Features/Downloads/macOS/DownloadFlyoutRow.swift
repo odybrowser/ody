@@ -19,7 +19,7 @@ struct DownloadFlyoutRow: View {
             FlyoutLabel(title: entry.name, subtitle: library.flyoutSubtitle(entry))
             if entry.isRunning {
                 Button {
-                    library.downloads.perform(.cancel(entry.id))
+                    library.perform(.download(.cancel, entry.id))
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
@@ -41,28 +41,6 @@ struct DownloadFlyoutRow: View {
         .onDrag {
             (finished ? entry.file.flatMap { NSItemProvider(contentsOf: $0) } : nil) ?? NSItemProvider()
         }
-        .contextMenu { menu }
-    }
-
-    @ViewBuilder private var menu: some View {
-        let downloads = library.downloads
-        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
-        switch entry.status {
-        case .finished:
-            Button("Copy \(entry.kind?.name ?? "File")") { downloads.perform(.copy(entry.id)) }
-            Divider()
-            Button("Send via iMessage") { downloads.perform(.share(entry.id, .message)) }
-            Button("AirDrop") { downloads.perform(.share(entry.id, .airDrop)) }
-            Divider()
-            if let app = entry.application { Button("Open in \(app)") { downloads.perform(.open(entry.id)) } }
-            Button("Show in Finder") { downloads.perform(.reveal(entry.id)) }
-            Divider()
-            Button("Hide from \(appName)") { library.perform(.hideDownload(entry.id)) }
-            Button("Move to Trash") { downloads.perform(.trash(entry.id)) }
-        case .inProgress, .paused, .notStarted:
-            Button("Cancel Download") { downloads.perform(.cancel(entry.id)) }
-        case .cancelled, .failed:
-            EmptyView()
-        }
+        .contextMenu { DownloadMenu(library: library, entry: entry, surface: .flyout) }
     }
 }

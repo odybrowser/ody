@@ -28,7 +28,9 @@ package final class DownloadsController {
 
     package func perform(_ action: DownloadsAction) {
         followCurrentContexts()
-        guard !lifetime.hasEnded, let item = item(action.id), let source = sources[item.context] else { return }
+        guard !lifetime.hasEnded, let item = item(action.id), let source = sources[item.context],
+            action.command.map(item.allows) ?? true
+        else { return }
         switch action {
         case .open:
             if item.isFinished {
@@ -36,21 +38,17 @@ package final class DownloadsController {
             } else if item.isRunning, openingWhenFinished.remove(item.id) == nil {
                 openingWhenFinished.insert(item.id)
             }
-        case .reveal: finishedFile(of: item).map(dependencies.files.reveal)
-        case .copy: finishedFile(of: item).map(dependencies.files.copy)
-        case .share(_, let service): finishedFile(of: item).map { dependencies.files.share($0, with: service) }
+        case .reveal: item.file.map(dependencies.files.reveal)
+        case .copy: item.file.map(dependencies.files.copy)
+        case .share(_, let service): item.file.map { dependencies.files.share($0, with: service) }
         case .cancel: source.cancel(item.id)
         case .remove: source.remove(item.id)
         case .trash:
-            guard let file = finishedFile(of: item), dependencies.files.trash(file) else { return }
+            guard let file = item.file, dependencies.files.trash(file) else { return }
             source.remove(item.id)
         case .hidePrivately:
             if item.context.isIncognito { privatelyHidden.insert(item.id) }
         }
-    }
-
-    private func finishedFile(of item: DownloadItem) -> URL? {
-        item.isFinished ? item.file : nil
     }
 
     private func followCurrentContexts() {

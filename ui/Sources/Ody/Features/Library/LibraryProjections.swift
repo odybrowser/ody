@@ -5,7 +5,7 @@ extension LibraryViewModel {
 
     package var flyoutEntries: [LibraryFile] {
         let sources = flyoutSources
-        var recent = sources.contains(.downloads) ? downloads.recent.map(LibraryFile.download) : []
+        var recent = sources.contains(.downloads) ? downloads.recent(Self.flyoutLimit).map(LibraryFile.download) : []
         if sources.contains(.captures) {
             let captures = captures.items.lazy.filter { self.canPreview(.media($0)) }
             recent += captures.prefix(Self.flyoutLimit).map(LibraryFile.media)

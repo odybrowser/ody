@@ -64,7 +64,7 @@ package final class LibraryViewModel {
             show(.media(item))
         case .preview(let id): file(id).map(show)
         case .closePreview: closePreview()
-        case .hideDownload(let id): hideDownload(id)
+        case .download(let command, let id): run(command, on: id)
         case .hideMedia(let item):
             guard hideFromMedia(item.file, isPrivate: item.privateDownload != nil) else { return }
             if shownMedia?.file == item.file { closePreview() }
@@ -91,12 +91,16 @@ package final class LibraryViewModel {
         show(file)
     }
 
-    private func hideDownload(_ id: DownloadItem.ID) {
-        guard let item = downloads.item(id) else { return }
+    private func run(_ command: DownloadCommand, on id: DownloadItem.ID) {
+        guard let item = downloads.item(id), item.allows(command) else { return }
+        if let action = command.action(on: id) { downloads.perform(action) } else { hide(item) }
+    }
+
+    private func hide(_ item: DownloadItem) {
         if item.isFinished, !item.context.isIncognito, let file = item.file, item.fileExists {
             guard hideFromMedia(file, isPrivate: false) else { return }
         }
-        downloads.perform(.remove(id))
+        downloads.perform(.remove(item.id))
     }
 
     func attempt(_ work: () throws -> Void) -> Bool {

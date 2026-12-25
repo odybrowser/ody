@@ -1,8 +1,6 @@
 import Foundation
 
 extension DownloadsController {
-    package static let recentLimit = 4
-
     package func item(_ id: DownloadItem.ID) -> DownloadItem? {
         items.first { $0.id == id }
     }
@@ -13,8 +11,8 @@ extension DownloadsController {
 
     package var running: [DownloadItem] { items.filter(\.isRunning) }
 
-    package var recent: [DownloadItem] {
-        Array(items.lazy.filter { !$0.isFinished || $0.fileExists }.prefix(Self.recentLimit))
+    package func recent(_ limit: Int) -> [DownloadItem] {
+        Array(items.lazy.filter { !$0.isFinished || $0.fileExists }.prefix(limit))
     }
 
     package var finishedFiles: [DownloadedFile] {

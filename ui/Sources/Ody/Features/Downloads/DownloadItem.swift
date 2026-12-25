@@ -55,8 +55,4 @@ extension DownloadItem {
         guard let totalBytes, totalBytes > 0 else { return 0 }
         return min(1, Double(receivedBytes) / Double(totalBytes))
     }
-
-    package var menuKind: String {
-        kind?.name ?? file.map(\.pathExtension).flatMap { $0.isEmpty ? nil : $0 } ?? "File"
-    }
 }

@@ -29,9 +29,7 @@ struct DownloadPreviewView: View {
             }
             Spacer(minLength: 0)
             Menu {
-                Button("Send via iMessage") { library.downloads.perform(.share(entry.id, .message)) }
-                Button("AirDrop") { library.downloads.perform(.share(entry.id, .airDrop)) }
-                Button("Show in Finder") { library.downloads.perform(.reveal(entry.id)) }
+                DownloadMenu(library: library, entry: entry, surface: .preview)
             } label: {
                 Image(systemName: "ellipsis")
             }
@@ -40,7 +38,7 @@ struct DownloadPreviewView: View {
             .fixedSize()
             if let app = entry.application {
                 Button("Open in \(app)") {
-                    library.downloads.perform(.open(entry.id))
+                    library.perform(.download(.open, entry.id))
                     library.perform(.closePreview)
                 }
                 .buttonStyle(.borderedProminent)

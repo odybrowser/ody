@@ -15,6 +15,18 @@ package enum DownloadsAction: Sendable {
             id
         }
     }
+
+    package var command: DownloadCommand? {
+        switch self {
+        case .open: .open
+        case .reveal: .reveal
+        case .copy: .copy
+        case .share(_, let service): .share(service)
+        case .cancel: .cancel
+        case .trash: .trash
+        case .remove, .hidePrivately: nil
+        }
+    }
 }
 
 package enum DownloadShareService: Sendable {
