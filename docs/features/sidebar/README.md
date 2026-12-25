@@ -362,8 +362,8 @@ read: not `theme-color`, not the favicon, not the page's background.
 
 | Layer | What it holds |
 | --- | --- |
-| UI | The toolbar's colour, its fade and its foreground |
-| ODK | `TopBarColorClient`: per-page state, the sample rule, the requests and the cache; a page's `requestThumbnail()` and `thumbnail` event |
+| UI | The toolbar's colour, its fade and its foreground; `TopBarColorClient/`: per-page state, the sample rule, the requests and the cache |
+| ODK | A page's `requestThumbnail()` and `thumbnail` event |
 | Core | The thumbnail request, into Chrome's own tab thumbnail, and an event for every thumbnail Chrome makes of the page |
 | Chromium | `features::kTabHoverCardImages` is turned on, which gives a tab its thumbnail helper; patches 0015 and 0016 give its thumbnails ArcCore's rules ([Recent-tab switcher](../tab-switcher/README.md)) |
 

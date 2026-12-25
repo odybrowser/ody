@@ -289,8 +289,8 @@ colour is known.
 
 | Layer | What it holds |
 | --- | --- |
-| UI | The pill, the scoped row, the bounce and the glow, with the theme generator that window themes use |
-| ODK | The table lookup on `SearchEngine`, the quantizer (`DominantColor`), and a profile's history search and stored favicon on `BrowserContext` |
+| UI | The pill, the scoped row, the bounce and the glow, with the theme generator that window themes use; the quantizer (`DominantColor`), the darkening and the choice of page and icon |
+| ODK | The table lookup on `SearchEngine`, and a profile's history search and stored favicon on `BrowserContext` |
 | Core | Chromium's history text search and favicon service for a profile |
 
 Not done yet, as later slices: the pill's menu (remove, change, manage),
