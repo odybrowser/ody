@@ -20,23 +20,31 @@ The target moves each decision to the smallest owner that can enforce it.
 ```text
 Application
 ├─ Profiles
-│  └─ Browser context → Tab store → Spaces and their containers
-├─ Space directory → ordered references into those stores
-├─ Application features → downloads, preferences, import, updates
-├─ Session restoration and persistence
+│  └─ Browser context
+│     └─ Tab store
+│        └─ Spaces
+├─ Space directory
+├─ Shared features
+├─ Storage and restoration
 └─ Window coordinator
-   └─ Window → selection and feature controllers
+   └─ Window
+      ├─ Selection
+      ├─ Feature controllers
       ├─ Presentation host
-      └─ Window × browser context
+      └─ Window × context
          ├─ Browser adapter
-         ├─ Content controllers by ContentID
-         └─ Tab presentations by TabID
+         ├─ Live content
+         └─ Presentations
 ```
 
-A context can serve many windows. A window can visit several contexts.
-The intersection owns live resources for that pair. A regular context can
-retain records when it has no open windows. The last private window ending
-its context releases the private records.
+The Space directory orders references across stores. Each store owns
+its Spaces and their containers. Downloads, preferences, import and
+updates belong to the application and can outlive a window.
+
+Each window keeps a controller for every context it uses. That controller
+tracks live content by `ContentID` and tab presentations by `TabID`.
+Several windows can share a context. A regular context keeps its records
+when its last window closes. A private context releases them.
 
 | Question | Start here |
 | --- | --- |
@@ -51,16 +59,20 @@ its context releases the private records.
 
 ## Dependency direction
 
-These are proposed SwiftPM targets. Each arrow points to a dependency.
+These are proposed SwiftPM targets. Each branch points to a dependency.
 The application defines the interfaces it needs from storage and the engine.
 The native assembly supplies their implementations.
 
 ```text
-OdyLive → Ody + ODKLive          OdyStub → Ody + ODKStub
+OdyLive → Ody + ODKLive
+OdyStub → Ody + ODKStub
 
-Ody → OdyApplication → OdyDomain
-Ody → OdyPersistence → OdyApplication
-Ody → ODK
+Ody
+├─ OdyApplication
+│  └─ OdyDomain
+├─ OdyPersistence
+│  └─ OdyApplication
+└─ ODK
 ```
 
 - **OdyDomain** contains identities, values, membership and validation.
