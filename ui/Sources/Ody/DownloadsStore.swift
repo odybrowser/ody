@@ -1,31 +1,29 @@
 import AppKit
 import Foundation
-import ODK
 import Observation
 import OdyApplication
 
 @MainActor
 @Observable
 final class DownloadsStore {
+    private(set) var entries: [DownloadItem] = []
     private(set) var openingWhenFinished: Set<DownloadItem.ID> = []
-    @ObservationIgnored private let engine: any BrowserApplication
-    @ObservationIgnored private let sidebar: SidebarStore
+    @ObservationIgnored private var records: [DownloadContext: [DownloadItem]] = [:]
+    @ObservationIgnored private var sources: [DownloadContext: any DownloadSource] = [:]
+    @ObservationIgnored private let dependencies: DownloadsDependencies
+    @ObservationIgnored private let lifetime = ControllerLifetime()
 
-    init(engine: any BrowserApplication, sidebar: SidebarStore) {
-        self.engine = engine
-        self.sidebar = sidebar
-        watch()
+    init(dependencies: DownloadsDependencies) {
+        self.dependencies = dependencies
     }
 
-    var entries: [DownloadItem] {
-        let listed = Set(engine.allProfiles() + [SidebarProfile.defaultID])
-        return sidebar.state.profiles.filter { listed.contains($0.id) }.flatMap { profile in
-            [false, true].flatMap { isIncognito in
-                let context = DownloadContext(profileID: profile.id, isIncognito: isIncognito)
-                return downloads(in: context).items.filter { $0.file != nil }.map { DownloadItem($0, in: context) }
-            }
-        }
-        .sorted { $0.startedAt > $1.startedAt }
+    func start() {
+        followContexts()
+    }
+
+    func stop() {
+        lifetime.end()
+        sources.removeAll()
     }
 
     var running: [DownloadItem] { entries.filter(\.isRunning) }
@@ -66,15 +64,11 @@ final class DownloadsStore {
     }
 
     func cancel(_ entry: DownloadItem) {
-        downloads(in: entry.context).cancel(entry.id)
+        sources[entry.context]?.cancel(entry.id)
     }
 
     func removeFromHistory(_ entry: DownloadItem) {
-        downloads(in: entry.context).remove(entry.id)
-    }
-
-    private func downloads(in context: DownloadContext) -> any Downloads {
-        engine.browserContext(id: context.profileID, type: context.isIncognito ? .incognito : .normal).downloads
+        sources[entry.context]?.remove(entry.id)
     }
 
     func trash(_ entry: DownloadItem) {
@@ -88,20 +82,59 @@ final class DownloadsStore {
         if let file = entry.file { NSSharingService(named: service)?.perform(withItems: [file]) }
     }
 
-    private func watch() {
-        withObservationTracking {
-            _ = entries
+    private func followContexts() {
+        guard !lifetime.hasEnded else { return }
+        let contexts = withObservationTracking {
+            dependencies.contexts()
         } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.openFinished()
-                self?.watch()
-            }
+            Task { @MainActor in self?.followContexts() }
+        }
+        let eligible = Set(contexts)
+        for context in sources.keys where !eligible.contains(context) { release(context) }
+        for context in contexts where sources[context] == nil { follow(context) }
+    }
+
+    private func follow(_ context: DownloadContext) {
+        guard let source = dependencies.source(context) else { return }
+        sources[context] = source
+        let changes = source.changes
+        lifetime.run(context) { [weak self] in
+            for await change in changes { self?.apply(change, in: context) }
         }
     }
 
+    private func release(_ context: DownloadContext) {
+        lifetime.cancel(context)
+        sources[context] = nil
+        records[context] = nil
+        refresh()
+    }
+
+    private func apply(_ change: DownloadChange, in context: DownloadContext) {
+        guard sources[context] != nil else { return }
+        var items = records[context] ?? []
+        switch change {
+        case .replaced(let all): items = all
+        case .changed(let item):
+            if let index = items.firstIndex(where: { $0.id == item.id }) {
+                items[index] = item
+            } else {
+                items.append(item)
+            }
+        case .removed(let id): items.removeAll { $0.id == id }
+        }
+        records[context] = items
+        refresh()
+    }
+
+    private func refresh() {
+        let placed = records.values.joined().filter { $0.file != nil }
+            .sorted { ($0.startedAt, $0.id) > ($1.startedAt, $1.id) }
+        if placed != entries { entries = placed }
+        openFinished()
+    }
+
     private func openFinished() {
-        guard !openingWhenFinished.isEmpty else { return }
-        let entries = entries
         for id in openingWhenFinished {
             let entry = entries.first { $0.id == id }
             if entry?.isRunning == true { continue }
