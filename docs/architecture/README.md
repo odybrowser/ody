@@ -149,23 +149,18 @@ checkout as `src/ody`.
 
 ### Where macOS and Windows would differ
 
-Ody builds for macOS today. In the [proposed UI layout](ui/README.mdx#platform-specific-folders),
-each platform would have its own view for a feature. Both views would
-share the same state and actions.
+Ody builds for macOS today. In the [planned UI layout](ui/README.mdx#platform-specific-folders),
+each feature keeps its shared files together. Native implementations
+sit directly below them. The Windows branch illustrates a future port.
 
 ```text
-ui/Sources/
-├─ OdyApplication/
-│  └─ Features/SpaceCreation/
-│     ├─ SpaceCreationState.swift
-│     └─ SpaceCreationAction.swift
-└─ Platforms/
-   ├─ macOS/
-   │  └─ Features/SpaceCreation/
-   │     └─ SpaceCreationView.swift
-   └─ Windows/
-      └─ Features/SpaceCreation/
-         └─ SpaceCreationView
+Features/SpaceCreation/
+├─ SpaceCreationState.swift
+├─ SpaceCreationAction.swift
+├─ macOS/
+│  └─ SpaceCreationView.swift
+└─ Windows/
+   └─ SpaceCreationView
 ```
 
 The shared state would enable **Create Space** once the name contains a
@@ -205,8 +200,9 @@ without a Chromium checkout. Running `OdyLive` requires the framework.
 
 ## How to read this documentation
 
-The architecture chapters describe the current implementation. A possible
-platform split above, the [tab composition decision](../decisions/tab-composition/README.mdx)
-and the [controller draft](../decisions/ui-architecture/README.mdx) describe design work. Use the [ODK reference](../reference/README.md) for
+The architecture chapters describe the current build. For the migration
+plan, see [tab composition](../decisions/tab-composition/README.mdx)
+and [controller ownership](../decisions/ui-architecture/README.mdx).
+Use the [ODK reference](../reference/README.md) for
 interface contracts and the [feature notes](../features/README.md) for
 observed behavior and verification limits.

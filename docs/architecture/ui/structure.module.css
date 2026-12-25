@@ -33,6 +33,7 @@
   gap: .65rem;
 }
 .window a { color: var(--ody-ink); padding: .7rem; }
+.branch { align-content: start; }
 .branch code {
   background: none;
   border: 0;

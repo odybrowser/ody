@@ -39,7 +39,7 @@ browser services and live pages.
 </figure>
 
 Use the [current folder map](#ui-folder-map) to find these types in the
-checkout. The [proposed platform folders](#platform-specific-folders)
+checkout. The [planned platform folders](#platform-specific-folders)
 show how the UI could support a second operating system.
 
 <a id="1-own-shared-product-data-and-each-windows-decisions" />
@@ -204,40 +204,44 @@ types that still span several features.
 
 ### Platform-specific folders
 
-**Proposed layout.** Today the Mac views live in `Ody/`. The redesign
-would give each platform its own folder for native UI. Both would use
-the same feature controllers and view models.
+**Migration plan.** Start with the feature. Keep its behavior and display
+state in the parent folder. Put only native views and platform adapters
+in a child folder. Downloads is the first planned feature to move.
+Today its shared work still lives in [DownloadsStore][downloads].
 
 <figure className={styles.map}>
-  <figcaption>Proposed folders under ui/Sources/</figcaption>
+  <figcaption>Planned layout for Downloads</figcaption>
   <div className={styles.branch}>
-    <span>Shared application</span>
-    <code>OdyApplication/Features/</code>
-    <small>Controllers, view models and actions for Sidebar, CommandBar and SpaceCreation</small>
+    <span>Shared behavior and state</span>
+    <code>Features/Downloads/</code>
+    <div>
+      <code>DownloadsController.swift</code>
+      <code>DownloadsViewModel.swift</code>
+      <code>DownloadsAction.swift</code>
+    </div>
+    <small>Progress, filtering, selection and when to open a completed file</small>
   </div>
   <div className={styles.platforms}>
-    {['macOS', 'Windows'].map(platform => (
-      <div className={styles.branch} key={platform}>
-        <span>{platform === 'macOS' ? 'AppKit and SwiftUI' : 'Windows toolkit to be decided'}</span>
-        <code>Platforms/{platform}/</code>
-        <div>
-          <code>Application/</code>
-          <code>Engine/</code>
-          <code>Windowing/</code>
-          <code>PageHosting/</code>
-          <code>Features/Sidebar/</code>
-          <code>Features/CommandBar/</code>
-          <code>Features/SpaceCreation/</code>
-          <code>Resources/</code>
-        </div>
+    <div className={styles.branch}>
+      <span>macOS · First migration</span>
+      <code>macOS/</code>
+      <div>
+        <code>DownloadsFlyout.swift</code>
+        <code>DownloadRow.swift</code>
+        <code>DownloadFileActions.swift</code>
       </div>
-    ))}
+      <small>SwiftUI controls, Quick Look and opening files</small>
+    </div>
+    <div className={styles.branch}>
+      <span>Windows · Future example</span>
+      <code>Windows/</code>
+      <small>Native controls, previews and file actions would use the same shared state and actions.</small>
+    </div>
   </div>
 </figure>
 
-For example, both `Features/Sidebar/` views would read the same row
-model. Each platform would handle its own keyboard focus, drag gestures
-and drawing. See the [full source layout](../../decisions/ui-architecture/README.mdx#proposed-source-layout)
+Add `macOS/` with the first native files. Create `Windows/` only when
+there is an implementation. See [how files map to targets](../../decisions/ui-architecture/README.mdx#proposed-source-layout)
 and [what a Windows build still needs](../../decisions/platforms/README.mdx#what-prevents-a-windows-build-today).
 
 <a id="follow-an-interaction" />
@@ -247,7 +251,7 @@ and [what a Windows build still needs](../../decisions/platforms/README.mdx#what
 ## Related documentation
 
 - [UI code examples](../../guides/ui-examples/README.mdx) trace selection, pinning, Space creation and title changes through the Swift source.
-- [UI redesign](../../decisions/ui-architecture/README.mdx) covers proposed controller ownership, feature contracts and target boundaries.
+- [UI redesign](../../decisions/ui-architecture/README.mdx) covers planned controller ownership, feature contracts and target boundaries.
 - [Tab composition](../../decisions/tab-composition/README.mdx) defines the redesign’s tab, content, page and pane identities.
 
 <details>
@@ -281,6 +285,7 @@ See the [feature inventory](../../features/README.md) for coverage and verificat
 
 </details>
 
+[downloads]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/DownloadsStore.swift
 [app]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ApplicationDelegate.swift
 [store]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift
 [state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift

@@ -56,7 +56,6 @@ The tab owns the ordered records. The context store maintains
 current tab for any content ID.
 
 ```swift
-// Interface sketch for the redesign
 struct Tab {
     let id: TabID
     var contents: IdentifiedArrayOf<Content>
@@ -73,8 +72,12 @@ struct TabStoreState {
 The sketch uses Swift Identified Collections. [Today’s package][package]
 has no such dependency. Its [SidebarState][state] uses UUIDs.
 
-The ordered records and reverse index must change together. The
-[content controller](../ui-architecture/README.mdx#content-and-page-lifetime)
+A tab or folder has one parent. The store derives `parentByItem` from
+ordered membership and `tabByContent` from the embedded records. A command
+updates the records and both indexes in one main-actor edit. A successful
+edit publishes one revision. Rejection preserves the records, indexes and revision.
+
+The [content controller](../ui-architecture/README.mdx#content-and-page-lifetime)
 checks the page identity and resolves the current owner before committing
 an update.
 
@@ -83,7 +86,8 @@ an update.
 The redesign gives each browser context a tab store. A context combines
 a profile and browsing mode. Its store owns Spaces and their containers.
 An application directory would list references across eligible stores
-so a window could switch Spaces without moving the records. Incognito
+so a window could switch Spaces without moving the records. A Space
+belongs to one store for its lifetime. Incognito
 state stays private and in memory.
 
 | Collection | Current standard windows | Redesign |
@@ -103,17 +107,38 @@ state stays private and in memory.
 | Move an ordinary tab to another window in the same context | New list, same tab and content | Each live destination that follows needs a handoff. |
 | Move to another profile | Recreate the tab and ordered content with fresh IDs. | Source pages and session links stay in the source profile. |
 
-A failed or cancelled cross-profile move must leave the source available.
-[Current profile moves](../../features/profiles/README.md) can preserve
-the tab ID.
+A cross-profile move has a **commit point**. Stage a hidden copy in the
+destination. The source then retires its tab and records the decision
+together. Until that commit, cancellation leaves the original available.
+After it, recovery uses the move ID to publish the destination exactly
+once. [Today’s profile moves](../../features/profiles/README.md) can
+preserve the tab ID.
+
+For a split, each live page can move independently. See
+[handoff and close](../ui-architecture/README.mdx#handoff-and-close)
+for partial success and cancellation.
+
+## Migration and recovery
+
+The proposed importer works on a copy and keeps a stable ID map for
+retries. These conversion rules still need validation on saved data.
+
+| Existing record | Proposed conversion |
+| --- | --- |
+| Split group | Keep the group ID as the tab ID. Convert children to ordered contents and preserve valid session links, layout and focus. |
+| Profile Favorites | Copy the ordered list into each existing Space of the profile. Only one copy keeps the original identity and session link. |
+| Shared ordinary tab | Choose a primary window by holder or session match, then selection, recency and a stable ID. Give other windows selecting it independent copies without the session link. |
+
+Closing a regular window preserves its ordinary lists and selection in
+a recoverable window record. Reopening consumes that record once and
+validates the selection against current membership. Private windows
+leave no recovery records.
 
 ## Open questions
 
-- How should existing split records and saved session links migrate?
-- Which Spaces should receive a profile’s existing Favorites?
-- How should ordinary tabs be recovered after their window closes?
-- What should happen if one live pane moves and the other refuses?
-- How should recovery handle an interruption between two profile stores?
+Should a whole Space ever move between profiles? The redesign rules
+out changing its profile in place. Moving an individual tab follows
+the [transfer rules](#transfer-rules) above.
 
 <a id="walk-through-a-change" />
 

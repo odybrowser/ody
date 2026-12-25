@@ -73,7 +73,7 @@ const sidebars = {
       label: "Design decisions",
       items: [
         page("decisions/tab-composition", "Tab composition · Redesign"),
-        page("decisions/ui-architecture", "UI redesign · Draft"),
+        page("decisions/ui-architecture", "UI redesign · Target architecture"),
         page("decisions/platforms", "Platform support · Proposal"),
       ],
     },
