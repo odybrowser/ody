@@ -93,10 +93,10 @@
 #include "ui/views/views_features.h"
 
 // The app's NSApplication: Chrome's event handling without its AppController.
-@interface ODYApplication : BrowserCrApplication
+@interface CoreApplication : BrowserCrApplication
 @end
 
-@implementation ODYApplication
+@implementation CoreApplication
 
 - (void)terminate:(id)sender {
   struct objc_super target = {self, [NSApplication class]};
@@ -391,7 +391,7 @@ int RunEngine(int argc, const char** argv, ReadyCallback ready, void* context) {
   InstallContextMenuEditor();
   InstallExtensionDialogs();
 
-  [ODYApplication sharedApplication];
+  [CoreApplication sharedApplication];
   SetUpBundleOverrides();
   base::PoissonAllocationSampler::Init();
 
