@@ -1,5 +1,5 @@
-import DevKit
 import Foundation
+import ODK
 import Observation
 
 /// Chromium's omnibox through OdyCore, with Chromium's matches mapped to ADK's kinds as ADK's `ChromiumBrowser` does.

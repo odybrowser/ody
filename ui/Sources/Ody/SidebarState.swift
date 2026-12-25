@@ -1,5 +1,5 @@
-import DevKit
 import Foundation
+import ODK
 
 /// Arc's `SidebarContainerType` for a window's own sidebar, by window ID.
 enum SidebarContainerType: Hashable, Codable {

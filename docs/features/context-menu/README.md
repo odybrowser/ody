@@ -84,7 +84,7 @@ A Shift-click also reaches the app as a new-window open, and still makes a
 Peek. Core tells the two apart by who asked: an open is the page's own when
 its renderer started it or made the page, as a link, a Shift-click and
 `window.open` do, and the browser's when Chrome started it for the user, as the
-menu does. DevKit carries that on the opened-page event, and the app makes a
+menu does. ODK carries that on the opened-page event, and the app makes a
 Peek only for the page's own. In Arc the Shift-click never arrives as a
 new-window open; its app decides the Peek from the page's navigation.
 

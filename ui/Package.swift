@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [.executable(name: "Ody", targets: ["Ody"])],
     dependencies: [
-        .package(path: "../devkit"),
+        .package(path: "../odk"),
         // The version Arc bundles, for its public suffix list.
         .package(url: "https://github.com/Dashlane/SwiftDomainParser", exact: "1.0.0"),
         // Ody's own choice of version: Arc bundles a fork of 2.9.4.
@@ -16,8 +16,8 @@ let package = Package(
         .executableTarget(
             name: "Ody",
             dependencies: [
-                .product(name: "DevKit", package: "devkit"),
-                .product(name: "DevKitLive", package: "devkit"),
+                .product(name: "ODK", package: "odk"),
+                .product(name: "ODKLive", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ],

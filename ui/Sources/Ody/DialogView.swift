@@ -1,4 +1,4 @@
-import DevKit
+import ODK
 import SwiftUI
 
 /// Arc's dialog as measured: a 260 pt panel centred on the window, 448 for long text, over a scrim that covers the

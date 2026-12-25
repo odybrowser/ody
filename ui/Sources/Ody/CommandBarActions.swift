@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 import ObjectiveC
 
 /// Metadata Arc's nib attaches to a `MainMenu` item to expose it as a Type Travel command.

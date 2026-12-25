@@ -1,4 +1,4 @@
-import DevKit
+import ODK
 import SwiftUI
 
 /// Arc's Profiles pane at Arc's measures: the profiles on the left, the chosen one's settings on the right, with one

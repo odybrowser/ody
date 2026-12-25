@@ -1,4 +1,4 @@
-import DevKit
+import ODK
 import SwiftUI
 
 /// Arc's consent panels as measured (arc-extensions.md §8b): 450 pt wide, centred over the dimmed window; Ody's icon

@@ -1,6 +1,6 @@
 # Contributing
 
-The app, DevKit, Core and the Chromium build live in this repository. UI work
+The app, ODK, Core and the Chromium build live in this repository. UI work
 runs on the stub engine and needs no Chromium checkout.
 
 ## Build and run
@@ -258,7 +258,7 @@ commit on the `ody-patches` branch in `.local/chromium/src`, exported with
 `scripts/patches.sh status` shows whether the checkout matches the series. After
 a Chromium update, rerun `scripts/generate_forwarding_delegate.py`.
 
-Swift is formatted with `swift format --in-place --recursive ui devkit`; C++ in
+Swift is formatted with `swift format --in-place --recursive ui odk`; C++ in
 `core/` follows Chromium style (`git cl format` in the checkout).
 
 ## Update Chromium

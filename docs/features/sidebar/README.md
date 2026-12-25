@@ -5,7 +5,7 @@ describes the broader intended responsibilities.
 
 The current app uses an observable `SidebarStore` for shared data and a
 `WindowModel` for each window, composed by `ApplicationDelegate`. `AppEngine`
-selects the live or stub DevKit implementation.
+selects the live or stub ODK implementation.
 
 ## Shared model and window selection
 
@@ -44,7 +44,7 @@ A `WindowModel` holds the window's selected Space, a selected tab per Space, a
 one-step previous tab, and the pages it holds. A page exists only once its tab
 was shown in some window, and one live page exists per tab across windows. The
 page lives in the window that last showed its tab, as in Arc: a window that
-selects a tab held by another window takes the page over through DevKit's
+selects a tab held by another window takes the page over through ODK's
 `move(toWindow:)`, which Core implements by detaching the tab from one Browser's
 strip and inserting it into the other's, without unload handlers or a closed-tab
 record. Before the page leaves, the window it leaves asks for its last frame
@@ -150,7 +150,7 @@ selects a pinned tab again when its ⌘W left nothing selected; Ody doesn't yet.
 A page a page opens, with a `target=_blank` link, `window.open` or a ⌘-click,
 keeps the page the engine made for it, so `window.opener`, session storage and a
 POST's data survive: Core inserts it into the opener's Browser in the background
-and DevKit reports it on the opener's page as an event carrying a ready handle,
+and ODK reports it on the opener's page as an event carrying a ready handle,
 the target URL and the disposition. The app makes a tab for it that takes the
 page's ID and records the opener, and places it as Arc does: after the opener's
 last descendant in the unpinned section, where a pinned opener's group sits at
@@ -168,7 +168,7 @@ stays on with its default setting and no indicator; Arc lets no-gesture opens
 through from the visible page, which isn't copied.
 
 A page that asks to be shown, with `window.focus()` from its opener or by a
-`window.open` that reuses it as a named target, is reported by DevKit as an
+`window.open` that reuses it as a named target, is reported by ODK as an
 event on that page. The window holding the page selects its tab, switching to
 the tab's Space when another is shown, and comes to the front, as Arc does: it
 switches Spaces for both calls and raises the window that already shows a
@@ -363,7 +363,7 @@ read: not `theme-color`, not the favicon, not the page's background.
 | Layer | What it holds |
 | --- | --- |
 | UI | The toolbar's colour, its fade and its foreground |
-| DevKit | `TopBarColorClient`: per-page state, the sample rule, the requests and the cache; a page's `requestThumbnail()` and `thumbnail` event |
+| ODK | `TopBarColorClient`: per-page state, the sample rule, the requests and the cache; a page's `requestThumbnail()` and `thumbnail` event |
 | Core | The thumbnail request, into Chrome's own tab thumbnail, and an event for every thumbnail Chrome makes of the page |
 | Chromium | `features::kTabHoverCardImages` is turned on, which gives a tab its thumbnail helper; patches 0015 and 0016 give its thumbnails ArcCore's rules ([Recent-tab switcher](../tab-switcher/README.md)) |
 
@@ -431,7 +431,7 @@ native crashed page with a Reload button in place of the engine's view, in the
 window and in a Peek, until a reload starts a new renderer. Arc replaces
 Chrome's sad tab in its engine, which reports only that the renderer is gone and
 later that a new one is ready; its app keeps the crashed state and draws its own
-page. Ody does the same: Core reports both events, DevKit keeps the state, and a
+page. Ody does the same: Core reports both events, ODK keeps the state, and a
 Chromium seam like the one for permission prompts stands in for Chrome's sad
 tab, which wants a BrowserView and aborts without one. The words on the page
 are Ody's own.

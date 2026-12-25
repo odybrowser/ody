@@ -18,7 +18,7 @@ links navigate the pinned tab in place, and so do links to the host of its
 saved address. Core does what ArcCore does: every page has Chromium's renderer
 preference that hands every top-level navigation to the browser, so the
 navigation reaches the page's `OpenURLFromTab`, which asks the app through
-DevKit before a link navigates the page. It asks whatever made the request and
+ODK before a link navigates the page. It asks whatever made the request and
 whatever the two addresses are, as ArcCore does, so a pinned tab on a `file:`
 or internal page follows the same rules; an address the browser refused the
 page, `about:blank#blocked`, goes nowhere. The app answers from the page's tab,

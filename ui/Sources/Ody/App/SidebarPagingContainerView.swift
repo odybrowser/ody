@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 import SwiftUI
 
 /// Arc's paging container in the sidebar: a page per Space side by side, each the sidebar's width, scrolled by the

@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 
 /// As Arc's `WebDialogFeature.WebDialogWindowController`: the engine's dialog in a window of its own, begun as a sheet
 /// on the page's window at the dialog's size.
