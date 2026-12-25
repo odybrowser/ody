@@ -13,7 +13,7 @@ final class ImportProfiles {
         // The stub can share a sidebar with Chromium, but each owns a separate profile store.
         let stub = directory.appendingPathComponent("StubPendingImport.json")
         let live = directory.appendingPathComponent("PendingImport.json")
-        (file, otherFile) = engine is StubBrowserApplication ? (stub, live) : (live, stub)
+        (file, otherFile) = engine.listsEveryProfile ? (live, stub) : (stub, live)
     }
 
     private func read(_ url: URL) -> Set<UUID> {

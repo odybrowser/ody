@@ -31,7 +31,7 @@ final class ImportHistory {
     private var needsSave = false
 
     init(directory: URL, engine: any BrowserApplication) {
-        let name = engine is StubBrowserApplication ? "StubPendingHistory.json" : "PendingHistory.json"
+        let name = engine.listsEveryProfile ? "PendingHistory.json" : "StubPendingHistory.json"
         file = directory.appendingPathComponent(name)
     }
 

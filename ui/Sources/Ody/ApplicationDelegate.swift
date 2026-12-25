@@ -618,13 +618,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
     }
 
-    /// Quits and opens the bundle again once this process is gone, with the engine and data directory it was
-    /// given, as Arc does after a restore.
+    /// Quits and opens the bundle again once this process is gone, with the data directory it was given, as Arc
+    /// does after a restore.
     private static func relaunch() {
         var open = ["open", "-n", Bundle.main.bundlePath]
-        for key in ["DATA_DIRECTORY", "ENGINE"] {
-            if let value = AppEngine.environment(key) { open += ["--env", "ODY_\(key)=\(value)"] }
-        }
+        if let value = AppEngine.environment("DATA_DIRECTORY") { open += ["--env", "ODY_DATA_DIRECTORY=\(value)"] }
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
         shell.arguments =

@@ -1,18 +1,13 @@
 import Foundation
 import ODK
-import ODKLive
 
-enum AppEngine {
-    /// Chromium when the bundle carries its framework, else the stub. `ODY_ENGINE=stub` forces the stub.
+package enum AppEngine {
+    /// What each product's `main.swift` runs, making its own engine for the data directory.
     @MainActor
-    static func make() -> any BrowserApplication {
-        if environment("ENGINE") != "stub",
-            let chromium = ChromiumBrowserApplication.bundled(
-                userDataDirectory: dataDirectory.appendingPathComponent("Chromium", isDirectory: true))
-        {
-            return chromium
-        }
-        return StubBrowserApplication(directory: dataDirectory)
+    package static func run(_ make: (URL) -> any BrowserApplication) -> Never {
+        migrateDefaults()
+        let engine = make(dataDirectory)
+        exit(engine.run { ApplicationDelegate.start(engine: engine) })
     }
 
     static let dataDirectory: URL = {
@@ -34,7 +29,7 @@ enum AppEngine {
         return current
     }()
 
-    static func environment(_ name: String) -> String? {
+    package static func environment(_ name: String) -> String? {
         let values = ProcessInfo.processInfo.environment
         return values["ODY_" + name] ?? values["OA_" + name]
     }

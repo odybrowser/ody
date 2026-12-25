@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import ODK
 import Observation
 
 /// An engine without a web engine: pages are placeholders. UI work runs on it without a Chromium build.
