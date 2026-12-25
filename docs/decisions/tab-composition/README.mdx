@@ -72,7 +72,8 @@ struct TabStoreState {
 The sketch uses Swift Identified Collections. [Today’s package][package]
 has no such dependency. Its [SidebarState][state] uses UUIDs.
 
-A tab or folder has one parent. The store derives `parentByItem` from
+The [domain rules](../domain/README.md#edits-and-invariants)
+give each tab or folder one parent. The store derives `parentByItem` from
 ordered membership and `tabByContent` from the embedded records. A command
 updates the records and both indexes in one main-actor edit. A successful
 edit publishes one revision. Rejection preserves the records, indexes and revision.
@@ -107,7 +108,8 @@ state stays private and in memory.
 | Move an ordinary tab to another window in the same context | New list, same tab and content | Each live destination that follows needs a handoff. |
 | Move to another profile | Recreate the tab and ordered content with fresh IDs. | Source pages and session links stay in the source profile. |
 
-A cross-profile move has a **commit point**. Stage a hidden copy in the
+A [cross-profile move](../persistence/README.md#cross-profile-moves)
+has a **commit point**. Stage a hidden copy in the
 destination. The source then retires its tab and records the decision
 together. Until that commit, cancellation leaves the original available.
 After it, recovery uses the move ID to publish the destination exactly
@@ -120,7 +122,8 @@ for partial success and cancellation.
 
 ## Migration and recovery
 
-The proposed importer works on a copy and keeps a stable ID map for
+The [proposed importer](../persistence/README.md#proposed-legacy-conversion)
+works on a copy and keeps a stable ID map for
 retries. These conversion rules still need validation on saved data.
 
 | Existing record | Proposed conversion |
