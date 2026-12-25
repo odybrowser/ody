@@ -1,6 +1,6 @@
 # Downloads
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 Chromium downloads the files, as it does in Arc: its own delegate picks the

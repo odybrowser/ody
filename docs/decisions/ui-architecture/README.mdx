@@ -1,0 +1,288 @@
+---
+title: "UI redesign · Controllers and native rendering"
+description: Trace the proposed sidebar architecture, find the owner of a live page and see how focus and native attachment can change independently.
+---
+
+import { ControllerMap, EngineFlow } from '@site/src/components/EngineDiagrams';
+
+A sidebar row needs a title, selection state and a way to send actions.
+Why should it also know which window holds the page, how to open a
+browser context or when to save a file?
+
+:::info[Working draft]
+The redesign has settled on [embedding content in tabs](../tab-composition/README.mdx).
+The controller boundaries, Swift sketches and target names below are
+proposals. For a patch today, use the [current UI source map](../../architecture/ui/README.mdx#ui-folder-map).
+:::
+
+## From an action to a visible result
+
+Compare three changes that affect the same row. Each step links to the
+part of the design that would handle it. You can also
+[trace the current Swift implementation](../../architecture/ui/README.mdx#follow-an-interaction).
+
+<EngineFlow label="Draft · How the sidebar would update" routes={[
+  {
+    name: "Select a tab",
+    steps: [
+      ["Native view", "Send select(T1)", "#sidebar-contract"],
+      ["SidebarController", "Request selection", "#sidebar-contract"],
+      ["WindowController", "Select T1 in this Space", "#window-and-context"],
+      ["Presentation", "Resolve panes and focus", "#presentation-and-focus"],
+      ["SidebarViewModel", "Publish selection", "#what-needs-to-redraw"],
+      ["Native view", "Highlight the selected row", "#what-needs-to-redraw"]
+    ],
+    result: "Selection belongs to the window. A pane can show a placeholder while the content controller obtains a page. The other window keeps its selection."
+  },
+  {
+    name: "Pin a tab",
+    steps: [
+      ["Native view", "Send pin(T1)", "#sidebar-contract"],
+      ["SidebarController", "Call a tab command", "#sidebar-contract"],
+      ["Context store", "Validate membership", "#window-and-context"],
+      ["TabStore", "Move T1 to the pins", "#window-and-context"],
+      ["SidebarController", "Derive changed outlines", "#what-needs-to-redraw"],
+      ["Native views", "Show the shared pin", "#what-needs-to-redraw"]
+    ],
+    result: "The tab leaves one window’s ordinary list and enters the Space’s shared pins. Both windows showing the Space update their outlines. The page can stay where it is."
+  },
+  {
+    name: "Page title",
+    steps: [
+      ["Engine adapter", "Title for P2", "#content-and-page-lifetime"],
+      ["ContentController", "Is P2 still bound to C2?", "#content-and-page-lifetime"],
+      ["Context store", "Find tabByContent[C2]", "#content-and-page-lifetime"],
+      ["TabStore", "Update embedded content", "#content-and-page-lifetime"],
+      ["Row view model", "Derive display title", "#what-needs-to-redraw"],
+      ["Native view", "Refresh the affected row", "#what-needs-to-redraw"]
+    ],
+    result: "A late event for an old page stops at the identity check. A valid title follows the destination even after the user separates it into another tab."
+  }
+]} />
+
+## Controller ownership
+
+The application has two paths to an open tab. One finds the saved record.
+The other finds the window presenting it. The diagram shows a subset of
+the proposed controllers. An indented item is retained by its parent.
+
+<ControllerMap />
+
+Children receive explicit operations or weak delegates for communicating
+upward. A store can publish changes without retaining its consumers.
+Replacing a SwiftUI view should leave its feature and live pages intact.
+
+### Window and context
+
+The **browser context controller** owns a store for a profile and browsing
+mode. The **window context controller** owns that window’s use of the context.
+Opening a second window can create another browser integration while both
+windows consult the same store.
+
+| Today | Proposed responsibility |
+| --- | --- |
+| `SidebarStore` owns the sidebar and knows the windows | A context’s `TabStore` owns membership. The application’s `WindowCoordinator` knows the windows. |
+| `WindowModel` selects a Space and remembers its tabs | `WindowController` owns selection, focused destination and command targeting. |
+| `WindowModel` keeps browsers and live pages | `WindowContextController` owns the browser integration, content controllers by content ID and presentation controllers by tab ID. |
+| `WindowModel` looks up a holder across registered windows | `WindowCoordinator` coordinates transfers. A content controller tracks its current holder. |
+| `PageHostView` mounts an engine view | A native host coordinates attachment across panes, Peek and fullscreen. |
+
+A window can switch from Work to Personal without closing Work’s pages.
+When the context changes, rebind the sidebar’s queries and commands to
+the new store. When a live destination moves, rebind its window-specific
+actions to the receiving window. The content’s page subscription survives
+a successful handoff.
+
+## Sidebar contract
+
+A substantial feature would separate domain data, behavior, observable
+presentation state and native input. A simple control can still take
+[a binding](../../guides/ui/README.md).
+
+The following Swift sketches describe interfaces for discussion.
+The proposed sidebar interfaces are absent from the current package.
+
+```swift
+enum SidebarAction {
+    case select(TabID)
+    case pin(TabID)
+    case toggleFolder(FolderID)
+}
+
+struct SidebarDependencies {
+    let tabs: TabQueries
+    let commands: TabCommands
+    let selection: WindowSelectionCommands
+}
+```
+
+The view sends an action with a stable ID. The controller chooses the
+appropriate dependency. For example, a context-menu action can target
+a row that is not selected.
+
+```swift
+func send(_ action: SidebarAction) {
+    switch action {
+    case .select(let id):
+        dependencies.selection.select(id)
+    case .pin(let id):
+        dependencies.commands.pin(id)
+    case .toggleFolder(let id):
+        toggleExpansion(id)
+    }
+}
+```
+
+A `SidebarContainerController` would manage a `SidebarController` for
+each Space in the window. Each controller owns a `SidebarViewModel`.
+The native view reads its outline, selected tab ID and expanded folders
+and receives the `send` function. It needs no reference to the engine,
+the full store or the registry of open windows.
+
+### What needs to redraw?
+
+A title change and a move between sections should produce different work.
+The proposal keeps an outline for membership and stable row view models
+for individual values.
+
+| Change | Intended update |
+| --- | --- |
+| Title, loading, mute or audio state | The affected row |
+| Selection | Previously selected and newly selected rows |
+| Pin, move or folder expansion | Affected outlines |
+| Hover | Local native view |
+| Resize | Window layout |
+
+These are intended update boundaries. Actual rendering costs still need
+measurement. Direct calls carry commands and immediate queries, Swift
+Observation exposes current state, and an event stream delivers discrete
+engine requests. See [the existing event rules](../../programming/events/README.md).
+
+## Content and page lifetime
+
+Consider the [Trip tab](../tab-composition/README.mdx#walk-through-a-change).
+The timetable has content ID C2 and live page P2. A controller for C2 can
+survive a change of host or a handoff within the same context.
+
+| Question | Lookup |
+| --- | --- |
+| Which tab contains the timetable? | `tabByContent[C2]` in the context store |
+| Which window should receive its prompt? | Current holder of C2 |
+| Is this title still relevant? | Check the page binding and operation lifetime before writing |
+| Which view may display P2? | Current presentation and authorized native host |
+
+An unloaded destination can exist in a tab with no controller. When it
+needs a page, a `ContentController` would own creation, one subscription,
+pending operations and page-bound requests. The Mac adapter would retain
+the actual ODK page. The draft gives each in-flight state an explicit name.
+
+```swift
+enum ContentRuntimeState {
+    case creating
+    case live(PageID)
+    case transferring(PageID)
+    case closing(PageID)
+    case failed(ContentFailure)
+    case terminated
+}
+```
+
+A page can still produce events during a transfer or a close request.
+Keeping the page ID in those states lets the controller check the sender
+before acting.
+
+A successful transfer keeps the page and its event loop. A refusal leaves
+the original holder in charge. The [current implementation][adopt] already
+checks the engine result before releasing a page. That ordering matters
+more than the proposed class names.
+
+## Presentation and focus
+
+Three different jobs start once the window knows which tab to present.
+
+1. **Derive a snapshot.** A `TabPresentationController` describes one
+   tab in one window. Each pane has an ID, content ID and a surface such
+   as live, loading, placeholder, unavailable or crashed.
+2. **Describe a transition.** A `TabPresentationHostController` compares
+   the previous and next snapshots and carries a reason and focus intent.
+   Opening a command bar and expanding a Peek need different focus behavior.
+3. **Attach the view.** A platform host owns geometry, attachment and
+   keyboard focus. It must check the current presentation before granting
+   a delayed request. A superseded host cannot take a view back.
+
+Try opening the command bar while a selected page loads. The page can
+finish successfully and update its title. It must leave keyboard input
+in the command bar. Closing the bar can request focus again if the
+destination and its host still match. [Today’s activation check][focus]
+and [native hand-back rule][native] address parts of this problem.
+
+## Lifetimes beyond the sidebar
+
+| Work | When the owner changes or stops |
+| --- | --- |
+| Search suggestions | Supersede an old query. Discard answers for a previous context. |
+| Row observation | End it when the row controller retires. |
+| Page requests | Route to the current holder. Honor the request’s reply and dismissal rules. |
+| Download | Keep the application-level operation alive after its initiating window closes. Library and flyout can observe it independently. |
+| Navigation policy | Answer synchronously while ODK waits. |
+
+A controller can group tasks and cleanup callbacks. Whether to cancel,
+transfer or finish them depends on the work. Closing a window should
+never tear down a context store still serving another window.
+
+## Proposed source layout
+
+These are candidate SwiftPM boundaries. Compare with the
+[folders that exist today](../../architecture/ui/README.mdx#ui-folder-map).
+
+```text
+ui/Sources/
+├─ OdyDomain/
+│  ├─ Identity/
+│  ├─ Tabs/
+│  ├─ Spaces/
+│  ├─ Containers/
+│  └─ Mutations/
+├─ OdyApplication/
+│  ├─ Foundation/
+│  ├─ Application/
+│  ├─ Profiles/
+│  ├─ TabStore/
+│  ├─ Windows/
+│  ├─ Content/
+│  ├─ Presentation/
+│  └─ Features/
+│     ├─ Sidebar/
+│     ├─ CommandBar/
+│     └─ Downloads/
+├─ OdyPersistence/
+├─ Ody/
+│  ├─ Application/
+│  ├─ Engine/
+│  ├─ Windows/
+│  ├─ PageHosting/
+│  ├─ Features/
+│  └─ Resources/
+├─ OdyLive/
+└─ OdyStub/
+```
+
+For a sidebar change, put membership rules in `OdyDomain`, the controller
+and view models in `OdyApplication/Features/Sidebar` and the SwiftUI and
+AppKit views in `Ody/Features/Sidebar`. A future Windows renderer could
+use the shared state and actions. [Platform support](../platforms/README.mdx)
+explains the native dependencies that still stand in the way.
+
+## Open questions
+
+- How should two windows requesting the same unloaded content share pending work?
+- What happens if only one pane of a multi-page transfer succeeds?
+- Which operations survive a cancelled close, a declined unload or a window closing during creation?
+- How should an interrupted move between stores recover, and how should existing data migrate?
+
+For current code, return to [the UI chapter](../../architecture/ui/README.mdx)
+or [follow a page into ODK](../../architecture/odk/README.mdx).
+
+[adopt]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3768-L3784
+[focus]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L1384-L1388
+[native]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowView.swift#L347-L387

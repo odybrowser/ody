@@ -42,7 +42,7 @@ and the app replies to the caller.
 
 | Layer | Responsibility |
 | --- | --- |
-| [UI](ui/README.md) | Product state, native presentation, windows and user decisions |
+| [UI](ui/README.mdx) | Product state, native presentation, windows and user decisions |
 | [ODK](odk/README.mdx) | Swift engine interface, live adapter and stub |
 | [Core](core/README.mdx) | Objective-C++ and C++ adapters, object lifetimes and integration with Chromium |
 | [Chromium](chromium/README.md) | Navigation, rendering, networking, storage and browser services |
@@ -68,6 +68,8 @@ and the app replies to the caller.
 
 - **How does the app get an engine?** Follow [startup and shutdown](startup/README.md)
   from the executable to the first native window.
+- **What happens when a user selects or pins a tab?** Follow [an interaction through
+  the UI](ui/README.mdx#follow-an-interaction) and find the [Swift files](ui/README.mdx#ui-folder-map).
 - **How does the engine answer?** Compare [page creation paths](odk/README.mdx#from-a-tab-to-a-page)
   and [follow a command or a dialog through Core](core/README.mdx).
 - **Who owns a value?** [Primitives](../primitives/README.md) separates
@@ -199,7 +201,7 @@ without a Chromium checkout. Running `OdyLive` requires the framework.
 ## How to read this documentation
 
 The architecture chapters describe the current implementation. A possible
-platform split above and the [tab composition proposal](../decisions/tab-composition/README.mdx)
-describe design work. Use the [ODK reference](../reference/README.md) for
+platform split above, the [tab composition decision](../decisions/tab-composition/README.mdx)
+and the [controller draft](../decisions/ui-architecture/README.mdx) describe design work. Use the [ODK reference](../reference/README.md) for
 interface contracts and the [feature notes](../features/README.md) for
 observed behavior and verification limits.

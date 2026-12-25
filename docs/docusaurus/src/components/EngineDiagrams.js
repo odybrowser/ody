@@ -20,7 +20,7 @@ export function EngineFlow({ label, routes }) {
       <ol className={styles.flow}>
         {steps.map(([owner, method, path], i) => (
           <li key={i}>
-            <a href={source(path)}>
+            <a href={path.startsWith("#") ? path : source(path)}>
               <span><b>{i + 1}</b>{owner}</span>
               <code>{method}</code>
             </a>
@@ -58,6 +58,47 @@ export function FolderMap({ root, files, groups }) {
           <div>{entries.map(file => fileLink(root + "/" + dir, file))}</div>
         </details>
       ))}
+    </figure>
+  );
+}
+
+export function ControllerMap() {
+  return (
+    <figure className={styles.diagram}>
+      <figcaption>Draft · Who retains what?</figcaption>
+      <div className={styles.owners}>
+        <strong>ApplicationController</strong>
+        <section>
+          <strong>ProfileController</strong>
+          <ul>
+            <li>BrowserContextController
+              <ul><li>TabStore</li></ul>
+            </li>
+          </ul>
+          <p>One store per context. It survives window closure.</p>
+        </section>
+        <section>
+          <strong>WindowCoordinator</strong>
+          <ul>
+            <li>WindowController
+              <ul>
+                <li>WindowViewModel</li>
+                <li>SidebarContainerController</li>
+                <li>CommandBarController</li>
+                <li>TabPresentationHostController</li>
+                <li>WindowContextController
+                  <ul>
+                    <li>Browser integration</li>
+                    <li>ContentController</li>
+                    <li>TabPresentationController</li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+          <p>One window can have several contexts in use.</p>
+        </section>
+      </div>
     </figure>
   );
 }

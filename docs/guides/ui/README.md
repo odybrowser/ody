@@ -8,6 +8,9 @@ In this local exercise, add a clear button beside the Space name field.
 The text field and button should edit one draft. You can build and check
 the change on the stub.
 
+Follow [Create Space through the UI](../../architecture/ui/README.mdx#follow-create-space)
+to see when the draft becomes shared.
+
 ## Locate the draft
 
 [SpaceCreationState][state] holds the title being edited and derives

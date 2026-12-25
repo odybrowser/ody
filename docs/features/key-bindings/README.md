@@ -1,6 +1,6 @@
 # Shortcuts
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 Every shortcut is a main menu item's, as in Arc, and each can be changed in

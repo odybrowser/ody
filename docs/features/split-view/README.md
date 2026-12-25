@@ -1,6 +1,6 @@
 # Split View
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 A split shows two to four tabs side by side or stacked in the page's place, as

@@ -1,6 +1,6 @@
 # Page context menu
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 A right-click in a page shows Chrome's own menu as a native macOS menu, as it

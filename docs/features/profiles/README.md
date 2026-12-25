@@ -1,6 +1,6 @@
 # Profiles
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 A profile is a Chromium profile: its own cookies, history, logins, extensions

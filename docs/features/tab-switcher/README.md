@@ -1,6 +1,6 @@
 # Recent-tab switcher
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 ⌃⇥ and ⌃⇧⇥ switch between a window's recent tabs, as Arc's switcher does. A

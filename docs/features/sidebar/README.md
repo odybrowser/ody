@@ -10,7 +10,7 @@ dimmed picture of it. [Two windows, one live page](../../learn/page-ownership/RE
 walks through that case step by step.
 
 These are Ody implementation notes. The
-[UI architecture](../../architecture/ui/README.md) describes the broader
+[UI architecture](../../architecture/ui/README.mdx) describes the broader
 intended responsibilities.
 
 **On this page**

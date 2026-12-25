@@ -39,19 +39,24 @@ It would have no reason to bind a window or obtain a live page.
 
 ### How the feature could be organized
 
-These are **illustrative paths** for the redesign. They describe
-responsibilities, without committing to a Swift package per folder.
+The [UI controller draft](../ui-architecture/README.mdx#proposed-source-layout)
+places shared behavior and native views in separate targets. These paths
+illustrate how the same feature could span them. The Windows target name
+is a placeholder.
 
 ```text
-Features/
-└─ CommandBar/
-   ├─ Controller.swift
-   ├─ ViewModel.swift
-   ├─ Search.swift
-   ├─ macOS/
-   │  ├─ CommandBarView.swift
-   │  └─ TextField.swift
-   └─ Windows/
+ui/Sources/
+├─ OdyApplication/
+│  └─ Features/CommandBar/
+│     ├─ Controller.swift
+│     ├─ ViewModel.swift
+│     └─ Search.swift
+├─ Ody/                     macOS
+│  └─ Features/CommandBar/
+│     ├─ CommandBarView.swift
+│     └─ TextField.swift
+└─ Windows/                 future
+   └─ Features/CommandBar/
       ├─ CommandBarView
       └─ TextInput
 ```
@@ -77,13 +82,13 @@ could return controlled answers with no native view.
 | --- | --- | --- |
 | Tab records and order | `SidebarState` inside `SidebarStore` | Context-scoped tab store |
 | Selected tab and command target | `WindowModel` | Window controller |
-| Creation tokens, page events and transfers | `WindowModel` | Content controller scoped to a window and context |
+| Creation tokens, page events and transfers | `WindowModel` | Content controller per live destination, with a window coordinator for transfers |
 | Which pane has focus | Window selection and split state | Presentation controller |
 | Attach the engine view and forward input | `PageHostView` and AppKit | Platform page host |
 | Navigate, ask for permission, report state | ODK, Core and Chromium | Same engine responsibilities |
 
-In the [proposed tab model](../tab-composition/README.mdx), a tab can
-contain several content IDs. The content controller could release a live
+In the [redesigned tab model](../tab-composition/README.mdx), a tab embeds
+ordered content records. The content controller could release a live
 page while the tab and its content records survive. A move would still
 need [engine acceptance](../../architecture/core/README.mdx#move-replace-or-remove)
 before a controller changes holders. A dialog that arrives afterwards

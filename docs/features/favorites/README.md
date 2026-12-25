@@ -1,6 +1,6 @@
 # Favorites
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 A profile's Favorites are tabs in its favorites root, shown as a grid of tiles

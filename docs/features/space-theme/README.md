@@ -1,6 +1,6 @@
 # Space theme editor
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 A Space's theme is made in Arc's theme editor. It opens from Spaces ▸ Edit
