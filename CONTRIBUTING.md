@@ -343,8 +343,11 @@ Use `bun run serve` to check search against the production index.
 
 Choose a chapter by what the reader needs to do.
 
-- `docs/learn/` walks through a scenario. Start with something visible, then
-  explain the model and let the reader predict the next step.
+- `docs/learn/` helps new contributors run Ody and find the right layer.
+- `docs/primitives/` defines the objects a change touches, their identities,
+  lifetimes and owners. Distinguish the current model from proposed types.
+- `docs/programming/` explains how data changes, how events are delivered
+  and how work ends. Trace a real operation through the source.
 - `docs/guides/` follows a concrete task through the implementation. Say
   what can be checked with the stub and what needs the live engine.
 - `docs/architecture/` explains ownership and dependencies. Keep proposed

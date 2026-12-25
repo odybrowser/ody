@@ -1,168 +1,116 @@
 # UI
 
-UI will own Ody's product model, native windows and presentation. It will
-turn user input and engine events into product decisions, keep shared data
-consistent across windows, and save the application state needed at relaunch.
-It will use [ODK](../odk/README.md) for pages and engine services;
-[Core](../core/README.md) and [Chromium](../chromium/README.md) will own native
-engine integration and browser infrastructure.
+Open two standard windows on the same Space. Create another Space in the
+first window. Both sidebars can show the new Space, but only the first
+window switches to it. The shared edit and the local selection have
+different owners.
 
-The architecture below describes the intended responsibilities and contracts.
-It does not establish that every feature is implemented. The
-[feature notes](#current-implementation) describe existing slices and their
-product choices.
+<a id="1-own-shared-product-data-and-each-windows-decisions"></a>
 
-The architecture has three parts.
+## Where state lives
 
-## 1. Own shared product data and each window's decisions
+| Scope | Owner | What to look for |
+| --- | --- | --- |
+| Application | [ApplicationDelegate][app] | Shared services, window controllers, [startup and quit](../startup/README.md). |
+| Shared sidebar | [SidebarStore][store] and [SidebarState][state] | Profiles, Spaces, the item tree and Archive. The store coordinates edits and persistence. |
+| Window | [WindowModel][model] | Selected Space, selection per Space, live pages by tab ID and pending page creation. |
+| Native presentation | [BrowserWindowController][controller] and [WindowLayoutController][layout] | AppKit window lifetime, input, sidebar layout and hosting SwiftUI content. |
+| Web page | [ODK Page](../../reference/page/README.md) | Navigation history, document state, native view and page events. |
 
-The app's model will decide which profiles, Spaces and sidebar items exist,
-where they appear, and what a window has selected. An engine page will be a
-resource associated with that model, with its own creation and release rules.
-A saved tab can exist without a live page.
+### Follow Create Space
 
-| Owner | Responsibility in UI |
+1. [SpaceCreationState][draft] keeps the draft in memory. Its `canCreate`
+   check requires a title with a non-whitespace character.
+2. `WindowModel.completeSpaceCreation` resolves the profile and calls
+   `SidebarState.addSpace` inside `store.edit`. The store asks its windows
+   to reconcile their selections and pages, then schedules a save.
+3. The initiating window calls `selectSpace` if asked to select the result.
+   The shared edit by itself does not select a Space in every window.
+
+Change the title rule in the draft, the insertion rule in the shared model
+and the selection behavior in the window. See [working with state](../../programming/state/README.mdx)
+for the programming pattern, then [add a SwiftUI control](../../guides/ui/README.md)
+to the draft.
+
+<a id="2-compose-native-presentation-and-manage-page-hosts"></a>
+
+## From a selected tab to a visible page
+
+`WindowModel.select` asks the sidebar which tabs to present. In a
+[split](../../features/split-view/README.md), a single selection can
+reveal several tabs. For each one, `ensurePage` checks what already exists.
+
+| What the window finds | What it does |
 | --- | --- |
-| Application composition | Receive the live or stub ODK adapter from the product's entry point, construct shared services, install menus and coordinate launch, restoration and quit. |
-| Shared product data | Hold profiles, Spaces, Favorites, sidebar entries, folders, splits and Archive records with stable identities and valid relationships. |
-| Window state | Hold the selected Space, remembered selection, pane or overlay presentation, transient input and references to the pages the window owns. |
-| Product operations | Apply insertion, move, pin, close, archive and restore rules; reconcile affected windows and record an inverse where undo is supported. |
-| Feature state and services | Own settings, search UI, prompts and other product flows, using ODK for the underlying engine capability. |
+| Its own page or pending creation | Reuses the work already in progress. |
+| A page held by another window | Asks ODK to [move the page](../../reference/page/README.md#pagemovetowindow) before changing the holder. |
+| Creation pending in another window | Takes the creation token and any pending URL. |
+| No page or pending creation | Asks the tab’s browser context to create a page. |
 
-A shared edit will have one authoritative result. Windows will derive their
-presentation from that result and reconcile selections or pages whose items
-have moved or disappeared. A window's selection, hover or unfinished gesture
-will have a defined local owner; changing it will not implicitly edit the
-shared sidebar or persist a transient animation. Undo needs a model inverse
-and a defined window scope.
+A window asking for close approval skips taking a page or pending creation
+from another window.
 
-Input and engine events will reach the state that owns the decision. A tab
-selection, for example, will follow this path:
+After the asynchronous call, the window still holding the token receives
+the result. A missing tab or owner makes the page unusable, so Ody drops
+it. If ownership changed, Ody checks the move result before installation.
 
-1. The window resolves the selected item in the current shared model.
-2. It updates its selected Space, tab and pane presentation as appropriate.
-3. It reuses a page it already owns, takes over an existing page where that is
-   supported, or asks ODK to create a page for that tab's context.
-4. It associates the result with the still-current item and window, and connects
-   the page's events and native view.
-5. It loads the saved destination when creation requires an initial load, and
-   reconciles later engine state with the product record.
+[PageHostView][host] puts the page’s `NSView` in a SwiftUI layout. A layout
+transition can move that view between containers, even within the same
+window. The host checks where the view is before handing it back to an
+earlier container. That protects a view a newer host has already taken.
 
-Creation can complete after the selection changes or the window closes. The
-operation needs an identity and an owner so the app can accept a valid result
-or release one it no longer needs. Title, address and favicon events must reach
-the item associated with the reporting page, even when another tab is selected.
+<a id="3-coordinate-engine-decisions-saved-state-and-feature-services"></a>
 
-## 2. Compose native presentation and manage page hosts
+## How changes come back
 
-AppKit and SwiftUI will compose the window, sidebar, toolbar, panes and
-transient surfaces around ODK's page view. Controllers and views will have
-explicit owners and state inputs, so a layout update, a page transition and
-an engine command can be understood separately.
+Suppose a background tab finishes loading after you select a different
+one. Which sidebar row should get the title?
 
-| Surface | Presentation responsibility |
-| --- | --- |
-| Sidebar | Lay out Favorites, Space sections, tab and folder rows, selection, hover, drag targets and reveal modes. |
-| Window content | Host pages, placeholders, split panes and toolbars; coordinate pane changes, resizing and view attachment. |
-| Space overview and editor | Present Space selection, creation and theme editing; connect model changes to the selected background renderer. |
-| Command and search UI | Own text, suggestions, selection and dismissal; route the chosen command or destination to the relevant window. |
-| Overlays and auxiliary windows | Define the source page or item, presenter, retained page and close or return path for Peek and other supported surfaces. |
-| Themes and animation | Turn explicit appearance and transition state into layout, colors and rendering inputs, with a defined end or cancellation path. |
+`WindowModel.observe` tracks the tab ID and the page object. Before saving
+a change, it checks that the same object still occupies that tab’s entry.
+The window waits for a successful load and a nonempty title. This keeps
+a late update from an old page out of a replacement page’s row.
 
-Each input route will distinguish a transient update from a committed product
-change. Keyboard and menu commands need a target window and command context;
-text input needs responder and input-method handling; pointer, drag and scroll
-events need acceptance rules and a clear handoff to the owning feature. A Space
-gesture can update intermediate presentation before it commits a selected
-Space. Cancelling or interrupting it must leave a valid selection and layout.
-
-Page hosting will preserve several separate states: selected item, focused
-pane, key or main window, AppKit first responder, attached view, engine
-visibility and engine tab activation. Making a pane visible will not by itself
-define keyboard focus. The app will request the appropriate focus and hosting
-operations through ODK and handle a view that is not ready or no longer
-available.
-
-Moving a page between windows must update its owner, event destination and
-presentation together.
-
-Closing a tab, hiding a Peek, detaching a view, unloading a page and closing a
-window are different product operations. Each needs a defined treatment of
-pending creation, event subscriptions, snapshots, overlays and retained pages.
-A close that the page rejects must leave or restore a usable presentation;
-removing one registry entry will not establish that all page owners are gone.
-
-## 3. Coordinate engine decisions, saved state and feature services
-
-The app will choose product behavior for engine requests and return answers
-through ODK's request contracts. Immediate navigation policy will use the
-request's defined inputs and fallback. A prompt that waits for a user will
-retain its request while the UI is open and end it on answer, dismissal or
-invalidation. Scheduled UI work cannot supply an answer after an immediate
-decision's deadline.
-
-| Product flow | Contract UI must define |
-| --- | --- |
-| Navigation and new pages | Resolve the source and destination, choose tab or overlay placement, preserve opener information and answer the original decision. |
-| Permissions, dialogs and downloads | Select the presenter and allowed answers, keep the request associated with its page or context, and handle cancellation or expiry. |
-| Extensions, side panels and media | Choose presentation and focus behavior while ODK manages the engine operation and reports its result. |
-| Preferences and page effects | Store the product setting, apply it at the engine's supported scope and propagate later changes to the relevant live objects. |
-| Search, history, bookmarks and import/export | Own the interaction and progress state, correlate service results, and distinguish cancellation, partial results and failure. |
-| Sync and account UI | Coordinate client bootstrap, local model reconciliation, conflicts and sign-out; define the service contract separately. |
-| Updates and diagnostics | Own relaunch and reporting policy, user-visible progress or errors, and the lifetime of any pending operation. |
-
-Persistence will save an explicit projection of the product model and the
-chosen window records. The projection must say which identities, selection,
-settings and transient surfaces survive a relaunch. Loading needs version and
-validation rules, defaults for absent data, and a recovery path for unreadable
-or newer data. Backups, retention and restoring a snapshot are part of that
-contract, including what may still write after restore begins.
-
-Ordinary saves and the final save at quit need separate ordering and
-cancellation rules. Startup must establish shared state and dependencies before
-restored windows consume them; shutdown must stop producers and resolve or
-cancel pending work before releasing the engine. Sync, when added, will
-reconcile with the same authoritative product model rather than establish a
-second unrelated source of truth. Atomic file replacement alone will not settle
-concurrent-writer or crash-recovery behavior.
+A dialog takes a different path. `listen(to:)` reads one event stream for
+the life of a page. It looks up the current holder by page ID when routing
+the dialog, so a handoff does not require another consumer. Follow
+[one page between two windows](../../learn/page-ownership/README.mdx)
+to see both outcomes.
 
 ## Current implementation
 
-In a standard window, `SidebarStore` holds the shared model. `WindowModel`
-holds the window’s selection and live pages. Follow a
-[page between windows](../../learn/page-ownership/README.mdx) to see the
-difference. In [Split View](../../features/split-view/README.md) each pane
-currently has a separate tab. The [tab composition proposal](../../decisions/tab-composition/README.mdx)
-explores giving the whole split a single tab ID.
+Each split pane has its own tab today. The [tab composition proposal](../../decisions/tab-composition/README.mdx)
+explores one tab with several destinations. Use the [current primitives](../../primitives/README.md)
+when tracing the code.
 
-Implementation details live with their features:
+### State and persistence
 
-- <a id="sidebar-state"></a>[Sidebar state](../../features/sidebar/README.md): shared data, window selection,
-  Archive, opened pages and page recovery.
-- <a id="sidebar-motion"></a>[Sidebar motion](../../features/sidebar-motion/README.md): the window's layout
-  controller and pager, the docked and hidden sidebar with its floating panel, resizing, the swipe between Spaces
-  and the Library as the pager's first page with its Space cards.
-- <a id="peek"></a>[Peek](../../features/peek/README.md): routing, presentation and page lifetime.
-- <a id="favorites"></a>[Favorites](../../features/favorites/README.md): profile-scoped tiles, selection and placement.
-- <a id="files"></a>[Saved state and recovery](../../features/saved-state/README.md): file formats, favicons,
-  backups and Restore Data.
-- <a id="downloads"></a>[Downloads](../../features/downloads/README.md): the Library, its button and flyout,
-  quitting with downloads running and the download location.
-- <a id="context-menu"></a>[Page context menu](../../features/context-menu/README.md): Chrome's menu on every
-  page, the items kept and where the pages it opens go.
-- <a id="command-bar"></a>[Command bar and history](../../features/command-bar/README.md): the bar, its rows and
-  ranking, Return and its modifiers, search engines and View History.
-- <a id="key-bindings"></a>[Shortcuts](../../features/key-bindings/README.md): the bindings and their
-  Settings pane, the shortcuts a page never gets, and the prompt for one a page consumed.
-- <a id="extensions"></a>[Extensions](../../features/extensions/README.md): the Extensions menu, the Site
-  Controls section, the consent panels, action popups and the pages an extension opens.
-- <a id="picture-in-picture"></a>[Picture-in-picture](../../features/picture-in-picture/README.md): when a
-  playing video leaves its tab for the floating window, the window and its controls, and the sidebar's mini
-  players.
-- <a id="tab-switcher"></a>[Recent-tab switcher](../../features/tab-switcher/README.md): ⌃⇥ over a window's
-  recent tabs, its keys and its panel.
+- <a id="sidebar-state"></a>[Sidebar state](../../features/sidebar/README.md) covers the tree, window selection, Archive and page recovery.
+- <a id="favorites"></a>[Favorites](../../features/favorites/README.md) covers profile scope and placement.
+- <a id="files"></a>[Saved state and recovery](../../features/saved-state/README.md) covers file formats, backups and Restore Data.
 
-The [feature inventory](../../features/README.md) tracks candidate capabilities
-separately; its unchecked entries have not been assessed for implementation.
+### Presentation and input
 
-Return to the [four-layer overview](../README.md).
+- <a id="sidebar-motion"></a>[Sidebar motion](../../features/sidebar-motion/README.md) covers the pager, resizing, the floating sidebar and Space gestures.
+- <a id="peek"></a>[Peek](../../features/peek/README.md) follows a preview from link routing to dismissal.
+- <a id="command-bar"></a>[Command bar and history](../../features/command-bar/README.md) explains ranking and Return modifiers.
+- <a id="key-bindings"></a>[Shortcuts](../../features/key-bindings/README.md) explains how a window and its page share keyboard input.
+- <a id="tab-switcher"></a>[Recent-tab switcher](../../features/tab-switcher/README.md) covers the window’s recent tabs and keyboard selection.
+
+### Engine services
+
+- <a id="downloads"></a>[Downloads](../../features/downloads/README.md) covers the Library, flyout and quit confirmation.
+- <a id="context-menu"></a>[Page context menu](../../features/context-menu/README.md) follows an engine command into the app.
+- <a id="extensions"></a>[Extensions](../../features/extensions/README.md) covers consent, popups and extension-created pages.
+- <a id="picture-in-picture"></a>[Picture-in-picture](../../features/picture-in-picture/README.md) explains floating video and sidebar controls.
+
+See the [feature inventory](../../features/README.md) for coverage and verification limits.
+
+[app]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/ApplicationDelegate.swift
+[store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SidebarStore.swift
+[state]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SidebarState.swift
+[model]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/WindowModel.swift
+[controller]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/BrowserWindowController.swift
+[layout]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/App/WindowLayoutController.swift
+[draft]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SpaceCreation/SpaceCreationState.swift
+[host]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/BrowserWindowView.swift

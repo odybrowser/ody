@@ -22,7 +22,7 @@ function StreetMap() {
   );
 }
 
-export default function MapWindow({ name, state, showCaption = true }) {
+export default function MapWindow({ name, state }) {
   const label = {
     live: "Holds page P",
     snapshot: "Last frame of P",
@@ -37,7 +37,7 @@ export default function MapWindow({ name, state, showCaption = true }) {
       ) : (
         <div className={styles.empty}>{state === "waiting" ? "Before selection" : "Move refused"}</div>
       )}
-      {showCaption && <div className={styles.caption}>{label}</div>}
+      <div className={styles.caption}>{label}</div>
     </div>
   );
 }

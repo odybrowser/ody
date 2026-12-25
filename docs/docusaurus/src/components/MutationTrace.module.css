@@ -1,0 +1,33 @@
+.trace {
+  background: var(--ody-panel);
+  border-radius: 1rem;
+  padding: clamp(.8rem, 2vw, 1.35rem);
+  margin: 1.5rem 0;
+  color: var(--ody-ink);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: 1rem;
+}
+.trace figcaption { grid-column: 1 / -1; font-weight: 650; }
+.trace ol { list-style: none; margin: 0; padding: 0; }
+.trace button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: .55rem;
+  padding: .7rem .55rem;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: .6rem;
+  cursor: pointer;
+}
+.trace button:hover { background: var(--ifm-background-surface-color); }
+.trace button[aria-pressed="true"] { background: var(--ody-ink); color: var(--ody-panel); }
+.trace button code { background: none; border: none; color: inherit; font-size: .82rem; padding: 0; }
+.trace button span { font-size: .8rem; font-weight: 650; }
+.detail { padding: 1rem; background: var(--ifm-background-surface-color); border-radius: .75rem; font-size: .94rem; }
+.detail dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: .4rem; font-size: .84rem; }
+.detail dd { margin: 0; font-weight: 600; }
+.detail p { margin-top: .5rem; }

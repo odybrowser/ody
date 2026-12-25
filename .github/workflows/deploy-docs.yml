@@ -6,6 +6,8 @@ on:
     paths:
       - "docs/architecture/**"
       - "docs/learn/**"
+      - "docs/primitives/**"
+      - "docs/programming/**"
       - "docs/guides/**"
       - "docs/reference/**"
       - "docs/decisions/**"

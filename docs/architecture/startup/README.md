@@ -1,0 +1,103 @@
+# Startup and shutdown
+
+Ody has two executables. Both open the same macOS UI. To find out which
+code runs before the first window appears, start at the executable’s
+`main.swift` and follow the engine’s ready callback.
+
+## What the build chooses
+
+| Run from the repository root | Entry point | Engine |
+| --- | --- | --- |
+| `scripts/run.sh --stub` | [OdyStub][stub] | `StubBrowserApplication` draws placeholder pages. |
+| `scripts/run.sh` | [OdyLive][live] | `ChromiumBrowserApplication` starts the bundled Chromium framework. |
+
+The [UI package][ui] links each executable to the shared `Ody` library
+and one adapter. The [ODK package][odk] gives both adapters the same
+Swift protocols. Only the live adapter imports [Core](../core/README.md).
+
+**Linking and running are separate steps.** The linker can use
+`Chromium Framework.tbd` to resolve the live app’s symbols without a
+Chromium checkout. At launch macOS needs the actual framework before
+`main.swift` runs. If the loader reports a missing framework or symbol,
+check the [bundle and build instructions][build] first. Changing
+`ODY_ENGINE` cannot switch the adapter inside an existing bundle.
+
+## Follow the ready callback
+
+Both entry points call [AppEngine.run][app-engine]. It selects the data
+directory and gives it to the executable’s factory. From here the UI
+works with [BrowserApplication](../../reference/browser/README.md#browserapplication).
+
+```swift
+let engine = make(dataDirectory)
+exit(
+    engine.run {
+        ApplicationDelegate.start(engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
+    })
+```
+
+The closure is the point at which the app can start using the engine.
+
+- **Live.** [ChromiumBrowserApplication][live-engine] calls `ODYCoreMain`.
+  In [engine.mm][main], the browser process initializes its runner,
+  invokes the ready callback, then enters the run loop. An early exit
+  during initialization can return a status before the callback runs.
+- **Stub.** [StubBrowserApplication][stub-engine] calls the closure and
+  enters `NSApplication.run()`. It needs no Chromium process.
+
+## Who opens the first window?
+
+[ApplicationDelegate.start][delegate] retains the delegate, installs the
+menu and connects AppKit to shared services including `SidebarStore`.
+Three things have to come together to restore a window.
+
+1. **The app loads its records.** [SidebarStore][store] reads the sidebar
+   and saved windows. These supply the Space, tabs and window IDs.
+2. **AppKit asks for windows by ID.** The delegate queues early requests.
+   It sets the engine’s session restoration preference before opening
+   windows. In `finishLaunching()` it matches queued IDs to saved records
+   and opens a window if none came back.
+3. **The engine supplies pages.** A [Browser](../../reference/browser/README.md#browserevent)
+   reports restored pages for a window and context. The UI matches each
+   previous session ID to a tab. Once the app has opened its windows,
+   `finishedRestoringWindows()` lets the engine clean up unclaimed windows.
+
+A missing sidebar item and a missing navigation history therefore have
+different places to investigate. Start with the [saved records](../../features/saved-state/README.md)
+for the item and the browser’s restore batch for its history.
+
+## When quit can still be cancelled
+
+`applicationShouldTerminate` returns `.terminateLater`. The delegate first
+checks for running downloads, then asks the engine to run the windows’
+unload checks. A refusal cancels the quit while pages are still present.
+
+After approval, the engine saves its sessions. The app saves and freezes
+the restoration records, archives Peeks and saves the sidebar before
+calling `engine.terminate()`. The live adapter replies to AppKit after
+the engine’s quit callback fires. The stub replies directly.
+
+## Platform boundary
+
+Both products target macOS. The stub still relies on AppKit, including
+`NSWindow` in the engine interface and `NSView` on a page. A proposed
+Windows UI would need its own startup and page hosts. Even a candidate for
+shared state such as [SpaceCreationState][creation] currently holds a
+[SpaceStyleEditor][style] that imports AppKit.
+
+Continue to [UI ownership](../ui/README.md) or find a type in the
+[primitives guide](../../primitives/README.md).
+
+[stub]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyStub/main.swift
+[live]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyLive/main.swift
+[ui]: https://github.com/odybrowser/ody/blob/main/ui/Package.swift
+[odk]: https://github.com/odybrowser/ody/blob/main/odk/Package.swift
+[build]: https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md#build-and-run
+[app-engine]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/AppEngine.swift
+[live-engine]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumBrowserApplication.swift
+[stub-engine]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKStub/StubBrowserApplication.swift
+[main]: https://github.com/odybrowser/ody/blob/main/core/app/engine.mm
+[delegate]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/ApplicationDelegate.swift
+[store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SidebarStore.swift
+[creation]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SpaceCreation/SpaceCreationState.swift
+[style]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SpaceStyleEditor/SpaceStyleEditor.swift

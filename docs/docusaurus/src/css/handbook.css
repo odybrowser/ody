@@ -37,6 +37,10 @@
 .markdown td, .markdown th { vertical-align: top; }
 .markdown a, .markdown code { overflow-wrap: anywhere; }
 .markdown pre code { overflow-wrap: normal; }
+@media (min-width: 997px) and (max-width: 1120px) {
+  .navbar__link { padding-inline: .4rem; }
+  .navbar__search-input { width: 10rem; }
+}
 @media (min-width: 997px) {
   .theme-doc-markdown { max-width: 49rem; }
   .theme-doc-sidebar-container .menu { padding: 1.4rem .8rem; }

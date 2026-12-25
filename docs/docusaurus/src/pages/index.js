@@ -1,41 +1,70 @@
-import React from "react";
+import React, { useState } from "react";
 import Link from "@docusaurus/Link";
 import Layout from "@theme/Layout";
-import MapWindow from "../components/MapWindow";
 import styles from "./index.module.css";
 
 const chapters = [
-  ["/learn/", "Run Ody locally", "Start with the stub and see where the native app meets Chromium."],
-  ["/learn/page-ownership/", "Two windows, one live page", "Move a pinned map between windows and follow its next dialog."],
-  ["/guides/go-back/", "Trace the Back command", "Find out when Back navigates a page and when it closes a tab."],
+  ["/architecture/", "Architecture", "Trace startup and dependencies across UI, ODK, Core and Chromium."],
+  ["/primitives/", "Primitives and ownership", "Learn which objects are shared, which belong to a window and which can disappear."],
+  ["/programming/state/", "Programming model", "Follow a state change through observation, reconciliation and persistence."],
+  ["/guides/first-change/", "Make your first change", "Add a command, build it locally and check it in two windows."],
 ];
 
-const topics = [
-  ["/reference/", "ODK reference", "Look up Swift protocols, events and return values."],
-  ["/architecture/", "Architecture", "Explore the four layers and their source files."],
-  ["/decisions/tab-composition/", "Design decisions", "Compare Split View today with the proposed tab model."],
-  ["/features/", "Features", "Find implementation notes and verification limits."],
+const tasks = [
+  ["/guides/ui/", "Add a SwiftUI component"],
+  ["/guides/engine/", "Extend an ODK protocol"],
+  ["/guides/chromium/", "Change Core or patch Chromium"],
+  ["/guides/verification/", "Verify a change and open a PR"],
 ];
+
+function BuildDiagram() {
+  const [stub, setStub] = useState(false);
+  return (
+    <figure className={styles.diagram}>
+      <fieldset aria-label="Choose a build">
+        {["OdyLive", "OdyStub"].map((product, i) => (
+          <label key={product}>
+            <input type="radio" name="product" checked={stub === (i === 1)}
+              onChange={() => setStub(i === 1)} />
+            <span>{product}</span>
+          </label>
+        ))}
+      </fieldset>
+      <ol aria-label="Command path">
+        <li><Link to="/architecture/ui/"><strong>UI</strong>Native Mac app</Link></li>
+        <li><Link to="/architecture/odk/"><strong>ODK</strong>Swift protocols</Link></li>
+        {stub ? (
+          <li><Link to="/architecture/odk/#one-interface-two-builds"><strong>ODKStub</strong>Placeholder pages</Link></li>
+        ) : (
+          <>
+            <li><Link to="/architecture/core/"><strong>ODKLive → Core</strong>Native bridge</Link></li>
+            <li><Link to="/architecture/chromium/"><strong>Chromium</strong>Browser engine</Link></li>
+          </>
+        )}
+      </ol>
+      <figcaption aria-live="polite">
+        {stub ? "UI and ODK run without a Chromium checkout." : "The live adapter calls Core inside Chromium Framework."}
+      </figcaption>
+    </figure>
+  );
+}
 
 export default function Home() {
   return (
-    <Layout title="Contributor handbook" description="Learn how Ody’s native Mac interface works with Chromium, from a sidebar selection to a live page.">
+    <Layout title="Contributor handbook" description="Build Ody locally, understand its architecture and make your first change.">
       <main className={styles.home}>
         <header className={styles.hero}>
           <div>
             <div className={styles.kicker}>Contributor handbook</div>
-            <h1>Inside Ody</h1>
-            <p>Follow a tab from the Mac sidebar into Chromium. Learn where its state lives, how a page moves and which layer to change.</p>
-            <Link className={styles.start} to="/learn/">Start reading <span aria-hidden="true">→</span></Link>
+            <h1>Build Ody</h1>
+            <p>Ody pairs a native Mac app with Chromium. Run the app locally, find the code that owns a behavior and learn how to change it.</p>
+            <Link className={styles.start} to="/learn/">Get started <span aria-hidden="true">→</span></Link>
           </div>
-          <div className={styles.art} aria-hidden="true">
-            <MapWindow showCaption={false} name="A" state="snapshot" />
-            <MapWindow showCaption={false} name="B" state="live" />
-          </div>
+          <BuildDiagram />
         </header>
         <div className={styles.columns}>
           <section>
-            <h2>Learn by following a tab</h2>
+            <h2>Understand the codebase</h2>
             {chapters.map(([to, title, description], i) => (
               <Link key={to} to={to} className={styles.chapter}>
                 <span aria-hidden="true">0{i + 1}</span>
@@ -44,12 +73,13 @@ export default function Home() {
             ))}
           </section>
           <section>
-            <h2>Find an answer</h2>
-            {topics.map(([to, title, description]) => (
-              <Link key={to} to={to} className={styles.topic}>
-                <h3>{title} <span aria-hidden="true">→</span></h3>{description}
-              </Link>
+            <h2>Development guides</h2>
+            {tasks.map(([to, title]) => (
+              <Link key={to} to={to} className={styles.topic}>{title}<span aria-hidden="true">→</span></Link>
             ))}
+            <h2>Look up a contract</h2>
+            <p>Browse the <Link to="/reference/">ODK reference</Link> or filter <Link to="/reference/members/">Swift protocol members</Link> by name or type.</p>
+            <p>See <Link to="/decisions/tab-composition/">design decisions</Link> for proposed changes and <Link to="/features/">feature notes</Link> for current behavior.</p>
           </section>
         </div>
       </main>

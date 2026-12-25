@@ -1,0 +1,269 @@
+---
+title: Shared state and mutations
+description: Decide which object owns a change, send shared edits through SidebarStore, and trace a tab rename from the row to every window.
+---
+
+import MutationTrace from '@site/src/components/MutationTrace';
+
+Two windows can show the same tab. Rename it in one and the other must show the
+new name. Scroll or select in one and the other must stay as it was.
+
+So the first question about any change is **who owns the value**. The owner
+decides which windows see it, how long it lives and whether it is saved.
+
+**You will learn**
+
+- which object owns each kind of state
+- what `SidebarStore.edit` does after your change, and why you shouldn't skip it
+- how a rename travels from one row to all windows
+- where to add a mutation of your own, and what can go wrong
+
+New to tabs, pages and Spaces? Read the [primitives](../../primitives/README.md)
+first.
+
+## SidebarStore and WindowModel
+
+| Owner | Holds | Lifetime | Saved? |
+| --- | --- | --- | --- |
+| [`SidebarState`][state], a struct | Profiles, Spaces, the item tree, the Archive | Inside the store | Yes, except incognito sidebars |
+| [`SidebarStore`][store], a class | The one `SidebarState`, the open windows, the pending save | The app | It does the saving |
+| [`WindowModel`][window], a class | One window's selection, live pages, Peeks and prompts | The window | [Some of it][record], in `windows.json` |
+| [`Page`](../../reference/page/README.md), an ODK protocol | The live URL, title and loading state | Until it is closed or dropped | Copied into the tab as it settles |
+| A SwiftUI view's `@State` | Hover, a half-typed name | The view | No |
+
+These types run on the main actor or, like `SidebarState`, are values held by
+one that does.
+
+`WindowModel` doesn't keep a copy of the shared state. It reads through to the
+store:
+
+```swift
+var state: SidebarState { store.state }
+```
+
+Reading is open to everyone. Writing isn't: `SidebarStore.state` is
+`private(set)`, so a window has to ask the store.
+
+### Choose where a new value goes
+
+- **Would another window need to see it?** Put it in `SidebarState`.
+- **Does it describe what one window shows?** Put it in `WindowModel`.
+- **Does the engine decide it?** Read it from `Page`. Don't mirror it unless
+  the tab needs it while no page exists.
+- **Would losing it with the view be fine?** Keep it in `@State`.
+
+A value can need two owners. Muting a tab changes the live page now and records
+a status for the tab's *next* page. [`toggleMuted`][mute] does both:
+
+```swift
+guard let page = livePage(for: tabID) else { return }
+page.isMuted.toggle()
+let status: SidebarTab.MuteStatus = page.isMuted ? .mute : .allowAudio
+store.edit { $0.setMuteStatus(tabID, to: status) }
+```
+
+## Follow a rename
+
+Step through one rename with two windows open.
+
+<MutationTrace />
+
+### 1. The row commits the text
+
+While you type, the text and the `renaming` flag belong to the row. Nothing
+shared has changed. [`commitRename`][commit] runs on Return:
+
+```swift
+private func commitRename(_ title: String) {
+    guard renaming else { return }
+    renaming = false
+    if tab.customTitle != nil || title != tab.displayTitle { model.renameTab(tab.id, to: title) }
+}
+```
+
+The last line stops an untouched page title from being stored as your name for
+the tab. Escape never reaches this method.
+
+### 2. The window forwards the command
+
+```swift
+func renameTab(_ tabID: UUID, to title: String) {
+    store.edit { $0.renameTab(tabID, to: title) }
+}
+```
+
+[`WindowModel.renameTab`][window-rename] is short because a rename needs nothing
+from the window. It is still the right entry point: the row, the
+[context menu][menu] and the [command bar][bar] all call it.
+
+### 3. The state applies the rule
+
+[`SidebarState.renameTab`][state-rename] decides what a name means:
+
+```swift
+mutating func renameTab(_ tabID: UUID, to title: String) {
+    let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    tree.update(tabID) { item in
+        guard var tab = item.tab else { return }
+        tab.customTitle = title.isEmpty ? nil : title
+        item.kind = .tab(tab)
+    }
+}
+```
+
+| Input | Result |
+| --- | --- |
+| `"  Mail  "` | `customTitle` is `"Mail"` |
+| `""` or only spaces | `customTitle` is `nil`, so the page's title shows again |
+| The ID of a folder, or of a tab that is gone | Nothing changes |
+
+The page's own title stays in `tab.title`. A later title from the page updates
+that field and leaves `customTitle` alone. [`displayTitle`][display] prefers the
+custom name.
+
+### 4. SidebarStore.edit reconciles the windows
+
+[`SidebarStore.edit`][edit] is the important step. This excerpt is shortened:
+
+```swift
+func edit(_ change: (inout SidebarState) -> Void) {
+    // …
+    change(&state)
+    // …
+    state.dissolveSplitViews()
+    state.resetMovedLiveFolders()
+    liveFolderRefreshes.cancelRemovedFolders(in: state)
+    // …
+    for window in windows { window.reconcile() }
+    scheduleSave()
+}
+```
+
+In order, it:
+
+1. **Applies your change** to the one shared value.
+2. **Repairs what the change left behind.** A split with fewer than two panes
+   dissolves. A Live Folder moved to another profile starts over.
+3. **Reconciles every window**, including the one that asked.
+4. **Schedules a save** for 2.8 seconds later. See
+   [Persistence](../persistence/README.md).
+
+`edit` returns as soon as the in-memory work is done. It gives the caller no
+result from the later disk write. Even a no-op edit triggers reconciliation.
+The writer skips a file if the encoded bytes match the last save.
+
+### 5. Each window lets go of what is gone
+
+[`reconcile`][reconcile] compares a window's own records with the new state. It
+clears selections that can't be selected any more, drops pages whose tab left
+the tree and closes a Peek whose owner left.
+
+A rename removes nothing, so `reconcile` finds nothing to do. The new name
+appears because the views read `store.state`, which is [observed](../events/README.md#observe-state).
+**Reconciling isn't how views refresh.** It keeps window records valid.
+
+## Add a mutation
+
+Say you want a new command that changes tabs everywhere.
+
+1. **Write the rule** as a `mutating func` in [`SidebarState.swift`][state].
+   Take IDs and plain values. Handle an ID that no longer exists.
+2. **Add the command** to `WindowModel`. Resolve window context here, such as
+   the selected Space, and touch the live page here if there is one.
+3. **Call the command** from the view, menu or command bar.
+4. **Clean up after removals.** If a window or service keeps something under the
+   ID you remove, add it to `reconcile` or `edit`.
+5. **Save new fields.** A field on `SidebarTab` isn't written until you add it to
+   the snapshot. See [Add a saved field](../persistence/README.md#add-a-saved-field).
+
+Put related changes in one `edit`. Several calls give windows a chance to
+reconcile against a half-finished state:
+
+```swift
+// One reconcile, one consistent result
+store.edit { state in
+    for tabID in tabIDs { state.setMuteStatus(tabID, to: .mute) }
+}
+```
+
+Most of this works on the stub with two windows open. The
+[first change guide](../../guides/first-change/README.md) walks through building
+and running one.
+
+## Keep these rules
+
+- **Mutators keep the tree valid.** A parent and its children must agree, and an
+  item appears once. Use `SidebarTree.insert`, `move`, `remove` and `update`;
+  `items` can't be written from outside.
+- **`edit` doesn't validate.** A broken tree can be saved and then
+  [refused at the next launch](../persistence/README.md#what-happens-to-an-unreadable-file).
+- **Selection isn't shared.** Don't set another window's selection from a state
+  mutation. Let `reconcile` clear it if the tab is gone.
+- **Hold IDs across time.** A copied `SidebarTab` goes stale after the next edit.
+  Look the ID up again after an `await`.
+
+## When something goes wrong
+
+| Symptom | Likely cause |
+| --- | --- |
+| Crash about overlapping or simultaneous access | The closure read `store.state` or called `store.edit`. Use the `state` the closure gives you. |
+| Endless recursion | Code called by `reconcile` called `edit`, which reconciles again. |
+| One window updates, the other doesn't | The value lives in `WindowModel` or a view, not in `SidebarState`. |
+| The change is gone after relaunch | The field isn't in the snapshot, or the change used a path that doesn't save. |
+| A page keeps running after its row is gone | The page is kept somewhere `reconcile` doesn't check. |
+
+### The paths that skip `edit`
+
+A few store methods change `state` directly. They are exceptions with a reason,
+not shortcuts to copy:
+
+| Method | Why it skips `edit` |
+| --- | --- |
+| [`setSavedPage`][write-back], `markViewed` | They follow every page and selection change. No window has anything to reconcile, and the values ride on the next save. |
+| [`archivePage`][archive-page] | It runs from `reconcile` or a closing window, where another edit can't be nested. The surrounding edit saves it. |
+| [`autoArchive`][auto-archive] | It archives several tabs, then reconciles and saves once itself. |
+
+## Check your understanding
+
+Windows A and B show the same pinned tab. You start renaming it in A, type
+“Mail” and press Escape. Then you rename it to a single space.
+
+**What does B show after each?**
+
+<details>
+<summary>Show the answer</summary>
+
+**After Escape, B shows the old name.** The text only existed in A's row.
+
+**After the space, B shows the page's title.** The rule trims the text, finds it
+empty and clears `customTitle`. If the tab had a custom name, both windows lose
+it.
+
+If the tab had no custom name, the result looks the same, but an edit still ran.
+
+</details>
+
+## What next?
+
+- [Events and concurrency](../events/README.md): how a page's changes reach the
+  state.
+- [Persistence](../persistence/README.md): what happens 2.8 seconds later.
+- [Two windows, one live page](../../learn/page-ownership/README.mdx): the other
+  half of ownership.
+
+[state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L345-L354
+[store]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L6-L13
+[window]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L7-L53
+[record]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L560-L566
+[mute]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3244-L3250
+[commit]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarView.swift#L1300-L1314
+[window-rename]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3268-L3270
+[menu]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ContextMenus/TabContextMenu.swift#L172-L186
+[bar]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L1171-L1184
+[state-rename]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L844-L852
+[display]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L126-L129
+[edit]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L129-L139
+[reconcile]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3445-L3483
+[write-back]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L221-L242
+[archive-page]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L244-L247
+[auto-archive]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L284-L301

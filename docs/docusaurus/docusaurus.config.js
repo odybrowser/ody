@@ -1,7 +1,7 @@
 // @ts-check
 const { themes: prismThemes } = require("prism-react-renderer");
 
-const sections = ["learn", "guides", "architecture", "reference", "decisions", "features"];
+const sections = ["learn", "architecture", "primitives", "programming", "guides", "reference", "decisions", "features"];
 const repoUrl = "https://github.com/odybrowser/ody";
 
 /** @type {import('@docusaurus/types').Config} */
@@ -69,11 +69,12 @@ const config = {
         title: "Ody",
         logo: { alt: "", src: "img/ody.png" },
         items: [
-          { to: "/learn/", label: "Learn", position: "left" },
-          { to: "/guides/go-back/", label: "Guides", position: "left" },
-          { to: "/reference/", label: "ODK reference", position: "left" },
+          { to: "/learn/", label: "Get started", position: "left", activeBaseRegex: "^/ody/learn/$" },
           { to: "/architecture/", label: "Architecture", position: "left" },
-          { to: "/features/", label: "Features", position: "left" },
+          { to: "/primitives/", label: "Primitives", position: "left", activeBaseRegex: "^/ody/(primitives/|learn/page-ownership/)" },
+          { to: "/programming/state/", label: "Programming", position: "left", activeBasePath: "/programming/" },
+          { to: "/guides/", label: "Guides", position: "left" },
+          { to: "/reference/", label: "ODK reference", position: "left" },
           { href: repoUrl, label: "GitHub", position: "right" },
         ],
       },
