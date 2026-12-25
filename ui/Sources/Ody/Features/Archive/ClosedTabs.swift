@@ -33,7 +33,7 @@ package final class ClosedTabs {
         at date: Date = .now, focused: ContentID? = nil, handles: [ContentID: ClosedPageSessionID] = [:],
         expecting: [Expectation] = []
     ) throws(EditRejection) -> CloseGroup.ID {
-        guard let store = stores.store(context) else { throw EditRejection(.targetUnavailable, "\(context)") }
+        let store = try store(context, showing: tabs)
         let closed = tabs.compactMap { store.records.closedTab($0) }
         try store.commit([.expect(expecting), .archive(tabs, reason, at: date)])
         return push(context, name, closed.map(ClosedItem.tab), focused, handles)
@@ -44,7 +44,8 @@ package final class ClosedTabs {
         _ content: ContentID, in context: ContextID, named name: String, reason: ArchiveRecord.Reason = .manual,
         at date: Date = .now, handle: ClosedPageSessionID? = nil, expecting: [Expectation] = []
     ) throws(EditRejection) -> CloseGroup.ID {
-        guard let store = stores.store(context) else { throw EditRejection(.targetUnavailable, "\(context)") }
+        let owner = stores.store(context)?.owner(of: content)
+        let store = try store(context, showing: owner.map { [$0] } ?? [])
         let closed = store.records.closedContent(content, detachedAs: .fresh())
         try store.commit([.expect(expecting), .archiveContent(content, reason, at: date)])
         return push(context, name, closed.map { [.content($0)] } ?? [], content, handle.map { [content: $0] } ?? [:])
@@ -54,6 +55,15 @@ package final class ClosedTabs {
     package func reopenLast() -> Reopened? {
         guard let group = groups.last(where: { !$0.items.isEmpty }), let item = group.items.last else { return nil }
         return settle(restore([item], of: group), in: group.id).reopened
+    }
+
+    private func store(_ context: ContextID, showing tabs: [TabID]) throws(EditRejection) -> TabStore {
+        guard let store = stores.store(context) else { throw EditRejection(.targetUnavailable, "\(context)") }
+        for tab in tabs {
+            guard let root = store.placement(of: tab) else { throw EditRejection(.unknownRecord, "\(tab)") }
+            guard store.records.isShown(root, in: window) else { throw EditRejection(.scope, "\(tab)") }
+        }
+        return store
     }
 
     private func push(
