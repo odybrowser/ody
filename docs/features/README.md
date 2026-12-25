@@ -308,7 +308,7 @@ Sources: Arc [2021][arc21], [2022][arc22], [2023][arc23],
 
 | Feature | Arc | Ody |
 | --- | :---: | :---: |
-| Ad blocker | ✅ | ✅ |
+| [Ad blocker](ad-blocker/README.md) | ✅ | ✅ |
 | Install and manage Chrome extensions | ✅ | ✅ |
 | Site Controls and per-site permission settings | ✅ | ✅ |
 | Permission prompts for camera, microphone, location, etc. | ✅ | ✅ |
@@ -464,7 +464,7 @@ Sources: Arc [2023][arc23], [2024–2026][arc24], [feature FAQ][arc-faq].
 | Feature | Arc | Ody |
 | --- | :---: | :---: |
 | Manually check for browser updates | ✅ | ✅ |
-| Automatic browser updates | ✅ | A packaged build checks its feed, downloads and installs on quit; no unattended restart |
+| Automatic browser updates | ✅ | Packaged builds install downloads on quit. An optional setting also allows a restart after time away. See the verification notes below. |
 | Update-available prompt and restart workflow | ✅ | The sidebar banner and its restart; Update Complete without Gift Arc |
 | Warn before quitting | ✅ | ✅ |
 | Browser sound-effects switch | ✅ | ☐ |

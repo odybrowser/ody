@@ -1,0 +1,60 @@
+.home {
+  width: min(68rem, 92%);
+  margin: clamp(1.2rem, 4vw, 3.5rem) auto 5rem;
+}
+.hero, .columns {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 7%;
+}
+.hero {
+  background: var(--ody-panel);
+  color: var(--ody-ink);
+  border-radius: 1.5rem;
+  padding: clamp(1.5rem, 5vw, 4rem);
+  align-items: center;
+}
+.kicker {
+  font-size: .78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  color: var(--ifm-color-primary);
+}
+.hero h1 { font-size: clamp(2.75rem, 6vw, 4.5rem); letter-spacing: -.048em; margin: .4rem 0 .65rem; }
+.hero p { font-size: 1.13rem; line-height: 1.6; }
+.start {
+  display: inline-flex;
+  gap: 1rem;
+  align-items: center;
+  background: var(--ody-ink);
+  color: var(--ody-panel);
+  border-radius: 2rem;
+  padding: .7rem 1.35rem;
+  font-weight: 600;
+}
+.start:hover { background: var(--ifm-color-primary); color: var(--ody-panel); text-decoration: none; }
+.art { display: grid; align-items: center; padding-bottom: 12%; }
+.art > div { grid-area: 1/1; width: 72%; transform: rotate(-7deg); }
+.art > div + div { justify-self: end; transform: translateY(24%) rotate(5deg); }
+.columns { margin: 3.25rem 2%; }
+.columns h2 { font-size: 1.5rem; letter-spacing: -.035em; margin-bottom: .7rem; color: var(--ody-ink); }
+.chapter { display: flex; }
+.chapter, .topic {
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  gap: 1.4rem;
+  padding-block: 1.2rem;
+  font-size: .97rem;
+  color: var(--ifm-color-emphasis-700);
+}
+.topic { display: block; }
+.columns h3 { color: var(--ody-ink); margin: 0 0 .25rem; font-size: 1.12rem; }
+.columns a:hover { text-decoration: none; color: var(--ifm-color-emphasis-800); }
+.columns a:hover h3, .columns span { color: var(--ifm-color-primary); }
+.chapter > span { font: 600 .9rem/1.65 var(--ifm-font-family-monospace); }
+.topic span { float: right; }
+@media (max-width: 760px) {
+  .hero, .columns { grid-template-columns: 1fr; gap: 2rem; }
+  .art { width: min(100%, 21rem); justify-self: center; padding-bottom: 3rem; }
+  .columns { margin-top: 2.2rem; }
+}

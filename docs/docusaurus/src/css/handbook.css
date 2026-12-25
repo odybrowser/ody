@@ -1,0 +1,67 @@
+:root {
+  --ifm-color-primary: #3155c5;
+  --ifm-color-primary-dark: #294ab4;
+  --ifm-color-primary-darker: #2644a2;
+  --ifm-color-primary-darkest: #1d367f;
+  --ifm-color-primary-light: #4466cf;
+  --ifm-color-primary-lighter: #5475da;
+  --ifm-color-primary-lightest: #7691e8;
+  --ifm-navbar-shadow: 0 1px 0 var(--ifm-color-emphasis-200);
+  --ifm-font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ifm-heading-font-weight: 680;
+  --ifm-code-font-size: 88%;
+  --ifm-line-height-base: 1.72;
+  --ifm-navbar-height: 4rem;
+  --ifm-menu-color: var(--ifm-color-emphasis-800);
+  --ody-panel: #f2f6ff;
+  --ody-ink: #172441;
+}
+[data-theme="dark"] {
+  --ifm-color-primary: #9cb9ff;
+  --ifm-color-primary-dark: #85a8fc;
+  --ifm-color-primary-darker: #7da1f7;
+  --ifm-color-primary-darkest: #6089e6;
+  --ifm-color-primary-light: #afc7ff;
+  --ifm-color-primary-lighter: #b8cdff;
+  --ifm-color-primary-lightest: #d1dfff;
+  --ody-panel: #202a40;
+  --ody-ink: #e3ecff;
+}
+.navbar__title { font-size: 1.2rem; letter-spacing: -.04em; }
+.navbar__link, .menu { font-size: .925rem; }
+.menu__link { line-height: 1.4; padding-block: .5rem; }
+.markdown h1, .markdown h2, .markdown h3 { letter-spacing: -.03em; color: var(--ody-ink); }
+.markdown h1:first-child { font-size: clamp(2rem, 4vw, 2.75rem); }
+.markdown h2 { font-size: 1.6rem; }
+.markdown table { font-size: .94rem; }
+.markdown td, .markdown th { vertical-align: top; }
+.markdown a, .markdown code { overflow-wrap: anywhere; }
+.markdown pre code { overflow-wrap: normal; }
+@media (min-width: 997px) {
+  .theme-doc-markdown { max-width: 49rem; }
+  .theme-doc-sidebar-container .menu { padding: 1.4rem .8rem; }
+}
+.tab-models, .tab-models .destinations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: .85rem;
+  text-align: center;
+  margin-block: 1rem;
+}
+.tab-models > div > div {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: .9rem;
+  padding: 1rem;
+  margin-top: .6rem;
+  color: var(--ody-ink);
+}
+.tab-models .destinations {
+  grid-template-columns: repeat(2, 1fr);
+  margin: .65rem 0 0;
+  font-size: .9rem;
+}
+.destinations > div { border-radius: .55rem; background: var(--ody-panel); padding: .8rem .2rem; }
+
+@media (max-width: 480px) {
+  .markdown td, .markdown th { padding: .55rem .4rem; overflow-wrap: anywhere; }
+}

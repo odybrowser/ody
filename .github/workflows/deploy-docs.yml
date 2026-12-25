@@ -5,8 +5,13 @@ on:
     branches: [main]
     paths:
       - "docs/architecture/**"
+      - "docs/learn/**"
+      - "docs/guides/**"
+      - "docs/reference/**"
+      - "docs/decisions/**"
       - "docs/features/**"
       - "docs/docusaurus/**"
+      - "odk/Sources/ODK/*.swift"
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 

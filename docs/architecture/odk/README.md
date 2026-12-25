@@ -1,138 +1,113 @@
 # ODK
 
-ODK, the Ody Development Kit, will be Ody's Swift engine layer between
-[UI](../ui/README.md) and [Core](../core/README.md). It will present
-browser objects, commands, state and requests in the form the app uses. Core
-will connect those interfaces to the native engine; the app will choose product
-behavior and presentation.
+The Ody Development Kit (ODK) is the Swift interface between the
+[Mac app](../ui/README.md) and its engine. When you click Back, the window
+chooses a page. The app can call `page.goBack()` without knowing which
+engine is running.
 
-This chapter describes the intended architecture, not an implemented API or a
-claim that every callback, lifecycle state and error path has been settled.
-ODK is a logical boundary: where its code is packaged will not change which
-layer owns engine integration or product decisions.
+[Look up a protocol](../../reference/README.md) ·
+[Trace Back through Core](../../guides/go-back/README.md) ·
+[Follow a page between windows](../../learn/page-ownership/README.mdx)
 
-The architecture has three parts.
+<a id="1-give-the-app-one-swift-engine-interface"></a>
 
-## 1. Give the app one Swift engine interface
+## One interface, two builds
 
-The app will talk to ODK rather than import native engine adapters or
-Chromium types. ODK will translate native values, errors and events into
-Swift contracts, while keeping engine-specific implementation details below the
-boundary.
+The executable supplies the engine at launch. Both products use the same
+UI library. The [target diagram](../README.md#target-dependencies) shows
+the dependencies at build time.
 
-| Interface | Responsibility in ODK |
+| Entry point | What implements `Page` | What Back does |
+| --- | --- | --- |
+| [OdyLive][live] | [ChromiumPage][chromium] in ODKLive | Asks [Core](../core/README.md) to navigate Chromium’s existing page. |
+| [OdyStub][stub] | [StubPage][placeholder] in ODKStub | Moves through an in-memory list of placeholder addresses. |
+
+This distinction matters when debugging. A stub can demonstrate how the
+window reacts to an event it emits. When an operation always succeeds in
+the stub, the failure path still needs separate verification.
+
+## Choose the object by its lifetime
+
+Imagine opening a work map and a personal timetable in the same window.
+They use different profiles. Which object should answer a history query
+and which should open an extension popup?
+
+![One application resolves two contexts. Each has its own browser and page in window A.](window-contexts.svg)
+
+The window can retain both pages as you switch Spaces. Only the selected
+Space needs to be visible.
+
+1. **Application.** [BrowserApplication](../../reference/browser/README.md#browserapplication)
+   runs the engine and resolves each profile and browsing mode to a context.
+   It also binds native windows by ID.
+2. **Context.** [BrowserContext](../../reference/browser/README.md#browsercontext)
+   gives you history and other profile services. Search the work context
+   for the map. Switching tabs does not change which context created it.
+3. **Window and context.** A [Browser](../../reference/browser/README.md#browser)
+   belongs to a particular pairing of the two. Use the one for the selected
+   page’s context and window to operate an extension toolbar button.
+4. **Page.** A [Page](../../reference/page/README.md) has a native view,
+   navigation history and its own identity. Moving it to another window
+   preserves its profile. The sidebar tab can survive even after its page ends.
+
+<a id="2-keep-page-identity-state-and-ownership-explicit"></a>
+
+## Follow the lifetime of a page
+
+The context can create a page for the app. The engine can also supply a
+page through an [opened or restored event](../../reference/browser/README.md#browserevent).
+In either case the UI must find the record that should receive it, or
+dispose of a page it cannot use.
+
+| Transition | What the caller must check |
 | --- | --- |
-| Browser application | Expose engine startup and shutdown, context management and application-wide events. |
-| Browser context | Present a profile's engine settings and services, page creation and regular or private context selection. |
-| Web content | Present a page's commands, observable state, lifecycle, native view and page-scoped events. |
-| View and host connection | Express attachment, visibility, focus and movement between native hosts without making window presentation an engine responsibility. |
-| Feature adapters | Present navigation decisions, downloads, dialogs, permissions, extension events and other engine operations through typed requests and results. |
+| Create | [makePage](../../reference/browser/README.md#browsercontext) can fail. If history was restored, avoid loading the saved address a second time. |
+| Present | Attach the native view while it is shown. A background page can remain alive with its view detached. |
+| Move | [move(toWindow:)](../../reference/page/README.md#pagemovetowindow) reports success synchronously. The holder changes only on success. |
+| Close | A user close can be cancelled. [Wait for the result](../../reference/page/README.md#closing-and-teardown) before removing a page. |
+| Restore | Match the engine’s session information to the saved tab. A restored page has a lifetime of its own. |
 
-The Swift interface will have a live adapter over Core and a stub adapter for
-app development without a Chromium build. Application composition will select
-the adapter and supply it to consumers. Features will depend on the interface;
-they will not choose or construct their own native engine implementation.
-The stub's capabilities and limitations will be explicit, so a successful stub
-interaction is not mistaken for verified engine behavior.
+<a id="3-separate-events-decisions-and-operation-results"></a>
 
-Configuration will travel from the app through ODK to the engine owner. Each
-value will have a defined application, context or page scope, and an explicit
-relationship between its initial value and later updates. Translating a
-per-profile setting into a native call will not make an engine-global setting
-profile-local. Product preferences and their saved representation will remain
-in UI; the underlying engine service will remain in Core or Chromium.
+## Commands, observations and replies
 
-ODK's feature surface will also include operations that need services or
-renderer support. The app will use a Swift operation and receive a result or
-event; Core and Chromium will own the native dispatch and process transport.
-ODK will not reproduce those mechanisms or expose their transport types to
-product code.
+The signature tells you how to interact with the engine. The caller also
+needs to know when the result becomes meaningful.
 
-## 2. Keep page identity, state and ownership explicit
+| Interaction | Example | What to do |
+| --- | --- | --- |
+| Command | `page.load(url)` | Observe navigation state to learn what actually loaded. |
+| Observable value | `page.committedURL` | Read the last committed address. A pending redirect can still change the destination. |
+| Immediate decision | `page.navigationPolicy` | Return the routing decision while the engine waits. |
+| Event | `PageEvent.opened` | Adopt the supplied page or drop it. |
+| Deferred reply | `PageEvent.dialog` | Present the request and answer once. Stop presenting it if the engine dismisses it first. |
 
-A product tab, a Swift page handle, a native adapter, an engine page and an
-attached view are different things. ODK will define what its caller-visible
-identity refers to, which operations remain valid and which changes the app
-must observe. A retained Swift handle will not imply that its native engine
-object is unchanged or still usable.
+For example, when a pinned map links to a different host, Ody’s [Peek
+rules](../../features/peek/README.md) decide how the link should open.
+An immediate policy callback and an event delivering a new page have
+different jobs. The callback answers the routing question. The event
+gives the app an object to manage.
 
-| Transition | Contract ODK must expose |
-| --- | --- |
-| Create or adopt a page | The context and source of the page, how the app accepts ownership, and what happens if it is not accepted. |
-| Attach, detach or move a view | Which page identity survives, which host relationship changes and how focus and visibility are updated. |
-| Discard, replace or revive engine contents | Which handles remain valid, what state becomes unavailable and how observations reconnect to the current engine object. |
-| Close or release a page | When commands stop being valid, how pending requests end and when subscriptions and captured resources are released. |
-| Restore a product tab | How saved app identity is associated with a new live page, separately from any engine session identity. |
+The consumer also depends on the interface. Ody keeps a single event
+loop for each page and routes dialogs to its current holder. By contrast,
+[Downloads](../../reference/services/README.md#downloads) provides a
+separate stream to each reader.
 
-State will cross the boundary as typed Swift values with defined meanings.
-The lifecycle contract must cover unavailable and terminal states as well as
-normal transitions. Exact case names, conversions and permitted operations
-remain to be specified; native numeric values will not become public Swift
-states without that definition.
+## Adding a capability
 
-Observation needs its own lifetime. Each subscription will identify the page
-or context it follows, the state it reports and the owner responsible for
-ending it. Replacing the underlying engine object will require an explicit
-update or reconnection path. Reading a new value once will not establish that
-subsequent changes are observed.
+Choose the narrowest scope the engine actually supports. For example,
+the [ad blocker](../../features/ad-blocker/README.md) applies rules to
+every profile, whereas the [download directory](../../reference/services/README.md#browsercontextpreferences)
+belongs to a profile.
 
-The same distinction applies to callback ownership. A closure's existence
-will not establish which page or app instance it reaches. Installation,
-replacement, captured context and teardown will be part of the adapter's
-contract. Core will own native object relationships; ODK will own the Swift
-handles, subscriptions and translations it introduces; UI will own the
-product state and presentation that consume them.
+Define the Swift operation in the appropriate [protocol family][odk].
+Describe what happens if its target disappears, who must answer a request
+and how observation ends. Implement the live and stub paths, then document
+any difference next to the contract. Keep native object lifetimes in Core,
+Swift translation in ODK and user decisions in the app.
 
-## 3. Separate events, decisions and operation results
-
-An event reporting a changed title differs from a navigation decision that
-needs an immediate answer, and both differ from a permission prompt that can
-remain open. ODK will preserve those differences rather than present every
-interaction as an interchangeable callback.
-
-| Interaction | Responsibility in ODK |
-| --- | --- |
-| Commands and state queries | Address the intended live object and translate success, failure or an unavailable target. |
-| State notifications | Carry source identity and updated state to the appropriate consumer, with explicit subscription and delivery rules. |
-| Immediate decisions | Expose the inputs, allowed answer and fallback, including whether an answer must arrive before the call returns. |
-| Deferred decisions | Keep the request and its reply associated while the app presents UI, then handle answer, dismissal or invalidation. |
-| Asynchronous operations | Correlate completion with the originating operation and distinguish failure, cancellation and loss of the target. |
-
-For example, a navigation decision will follow this path:
-
-1. Core reports a request with its source page, context, destination and
-   available navigation information.
-2. ODK translates it into the Swift decision contract for that request.
-3. The app applies its routing rules and returns an allowed decision.
-4. ODK delivers the answer to the same native request, or follows the defined
-   fallback when an answer cannot be used.
-
-The app will own routing policy and the choice of tab, split, popup or other
-presentation. ODK will own request translation and reply delivery. A
-referrer, destination URL and current source-page URL will retain their distinct
-meanings; the decision contract must specify which inputs a policy can rely on.
-
-Fallbacks will be defined per interaction. An absent consumer, an unanswered
-immediate request, a dismissed prompt and a cancelled operation need not have
-the same outcome. An immediate decision cannot silently depend on later UI
-work; a deferred reply needs an owner while it is outstanding. Replies must
-remain associated with their originating request, including when a page moves,
-closes or is replaced.
-
-Feature adapters will preserve these contracts at the UI boundary:
-
-| Adapter family | Boundary to define |
-| --- | --- |
-| Downloads | Filename or destination decisions, the consumer that answers them, and behavior when the request expires or its owner disappears. |
-| Dialogs, permissions and certificates | Request context, presentation handoff, allowed answers and dismissal or invalidation behavior. |
-| Engine-created pages and extension popups | Adoption, opener and context information, presentation ownership and the path back to close or release the page. |
-| Ad blocking and page effects | Translation of selected settings and rule values, their actual engine scope and how later changes reach that owner. |
-| Media, fullscreen and picture-in-picture | Page capability events, host changes and completion or teardown of the corresponding transition. |
-
-Each interaction will need explicit execution and delivery rules, reply
-cardinality, error behavior and teardown. Scheduled delivery is different from
-immediate execution. Ending a subscription, releasing a callback and cancelling
-engine work are separate actions. Where a deadline exists, the contract must
-identify who enforces it and resolves the request.
-
-Return to the [four-layer overview](../README.md).
+[odk]: https://github.com/odybrowser/ody/tree/main/odk/Sources/ODK
+[live]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyLive/main.swift
+[stub]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyStub/main.swift
+[chromium]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumPage.swift
+[placeholder]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKStub/StubPage.swift

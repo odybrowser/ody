@@ -337,7 +337,26 @@ bun install --frozen-lockfile
 bun run start
 ```
 
-Open <http://localhost:3000/ody/>. Edit pages in `docs/architecture/` or
-`docs/features/`; the preview refreshes automatically. Press `Ctrl+C` to stop it.
-Run `bun run build` from the same directory before opening a pull request.
-Keep each pull request focused and briefly explain what changed and why.
+Open <http://localhost:3000/ody/>. The preview refreshes as you edit.
+Press `Ctrl+C` to stop it. Run `bun run build` before opening a pull request.
+Use `bun run serve` to check search against the production index.
+
+Choose a chapter by what the reader needs to do.
+
+- `docs/learn/` walks through a scenario. Start with something visible, then
+  explain the model and let the reader predict the next step.
+- `docs/guides/` follows a concrete task through the implementation. Say
+  what can be checked with the stub and what needs the live engine.
+- `docs/architecture/` explains ownership and dependencies. Keep proposed
+  changes in `docs/decisions/` with their status and open questions.
+- `docs/reference/` describes Swift interfaces. Check the declaration, both
+  adapters and the caller. Document the result, timing and failure cases.
+  The member index reads the public protocols in `odk/Sources/ODK/` during
+  the build. If their declaration format changes, check `odk-members.js`.
+- `docs/features/` records behavior and verification limits. Link new notes
+  from the inventory and keep existing links working.
+
+Use a `README.md` in each chapter directory, or `README.mdx` for interactive
+examples. Add it to `docs/docusaurus/sidebars.js`. Link the guide and its
+reference in both directions. Keep the result of an interaction readable in
+text and check diagrams at phone width in light and dark mode.

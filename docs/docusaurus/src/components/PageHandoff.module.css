@@ -1,0 +1,34 @@
+.figure {
+  background: var(--ody-panel);
+  margin: 1.5rem 0;
+  padding: clamp(.7rem, 2vw, 1.5rem);
+  border-radius: 1rem;
+}
+.controls {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  justify-content: center;
+  gap: .3rem;
+}
+.controls label { cursor: pointer; }
+.controls input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.controls span {
+  display: block;
+  padding: .55rem clamp(.48rem, 1vw, 1rem);
+  border-radius: 2rem;
+  font-size: clamp(.76rem, 1.5vw, .9rem);
+  font-weight: 600;
+  text-align: center;
+}
+.controls label:hover span { background: var(--ifm-background-surface-color); }
+.controls input:checked + span { background: var(--ody-ink); color: var(--ody-panel); }
+.controls input:focus-visible + span { outline: 3px solid var(--ifm-color-primary); outline-offset: 2px; }
+.windows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(.6rem, 2vw, 1.25rem);
+  margin-block: 1.2rem;
+}
+.figure figcaption { font-size: .92rem; text-align: center; color: var(--ody-ink); }

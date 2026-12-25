@@ -18,6 +18,7 @@ Ody is a native Mac browser built on Chromium. Give work and weekends their own
 Spaces, then tell us what you’d change.
 
 - **[Report a bug](https://github.com/odybrowser/ody/issues/new)** — Tell us what happened and how to reproduce it.
+- **[Read the contributor handbook](https://odybrowser.github.io/ody/)** — Follow a page between windows or look up an ODK contract.
 - **[Improve the docs](CONTRIBUTING.md#edit-the-documentation)** — Pick a [feature](docs/features/README.md) you use and fill in a missing step.
 - **[Work on the UI](#run-the-ui-locally)** — Try a sidebar change without building Chromium.
 

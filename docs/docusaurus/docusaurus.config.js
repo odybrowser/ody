@@ -1,12 +1,14 @@
 // @ts-check
 const { themes: prismThemes } = require("prism-react-renderer");
 
+const sections = ["learn", "guides", "architecture", "reference", "decisions", "features"];
 const repoUrl = "https://github.com/odybrowser/ody";
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: "Ody",
-  tagline: "Architecture of a native macOS browser over Chromium",
+  tagline: "Contributor handbook for a native macOS browser built on Chromium",
+  favicon: "img/ody.png",
   url: "https://odybrowser.github.io",
   baseUrl: "/ody/",
   organizationName: "odybrowser",
@@ -22,6 +24,22 @@ const config = {
 
   i18n: { defaultLocale: "en", locales: ["en"] },
 
+  plugins: [require.resolve("./odk-members")],
+
+  themes: [
+    [
+      require.resolve("@easyops-cn/docusaurus-search-local"),
+      {
+        // The multilingual tokenizer splits Swift calls like Page.move(toWindow:) on punctuation in both the index and the query.
+        language: ["en", "zh"],
+        hashed: "filename",
+        docsDir: sections.map(section => "../" + section),
+        docsRouteBasePath: "/",
+        indexBlog: false,
+      },
+    ],
+  ],
+
   presets: [
     [
       "classic",
@@ -30,7 +48,7 @@ const config = {
         docs: {
           // Docs are read in place, so they still render on GitHub as before.
           path: "..",
-          include: ["architecture/**/README.md", "features/**/README.md"],
+          include: sections.map(section => section + "/**/README.{md,mdx}"),
           exclude: ["**/.local/**"],
           routeBasePath: "/",
           sidebarPath: require.resolve("./sidebars.js"),
@@ -38,6 +56,7 @@ const config = {
           showLastUpdateTime: true,
         },
         blog: false,
+        theme: { customCss: require.resolve("./src/css/handbook.css") },
       }),
     ],
   ],
@@ -48,7 +67,11 @@ const config = {
       colorMode: { respectPrefersColorScheme: true },
       navbar: {
         title: "Ody",
+        logo: { alt: "", src: "img/ody.png" },
         items: [
+          { to: "/learn/", label: "Learn", position: "left" },
+          { to: "/guides/go-back/", label: "Guides", position: "left" },
+          { to: "/reference/", label: "ODK reference", position: "left" },
           { to: "/architecture/", label: "Architecture", position: "left" },
           { to: "/features/", label: "Features", position: "left" },
           { href: repoUrl, label: "GitHub", position: "right" },
@@ -56,9 +79,10 @@ const config = {
       },
       footer: {
         style: "dark",
-        copyright: `Ody architecture documentation`,
+        copyright: "Ody contributor handbook",
       },
       prism: {
+        additionalLanguages: ["swift"],
         theme: prismThemes.github,
         darkTheme: prismThemes.dracula,
       },
