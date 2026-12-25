@@ -4,9 +4,10 @@ Ody owns the native macOS app. Chromium loads and renders pages. The Ody
 Development Kit (ODK) and Core connect the two. The same app can also run
 on a stub without Chromium.
 
-New to the codebase? [Start with the stub](../learn/README.md), then
-[follow a page between windows](../learn/page-ownership/README.mdx).
-For a method signature or an event, go to the [ODK reference](../reference/README.md).
+Start by finding the owner of the change. The **runtime path** below
+shows which objects handle a command. The [folder map](#current-folder-structure)
+locates their implementations. The [target diagram](#target-dependencies)
+shows what each build links.
 
 ## Four layers
 
@@ -63,6 +64,16 @@ and the app replies to the caller.
   properties such as `canGoBack`. [Trace the Back command](../guides/go-back/README.md)
   to see what the window does when the page has no history.
 
+## Where to start reading
+
+- **How does the app get an engine?** Follow [startup and shutdown](startup/README.md)
+  from the executable to the first native window.
+- **Who owns a value?** [Primitives](../primitives/README.md) separates
+  saved records, window state and live engine objects.
+- **What runs after an edit?** Step through [a shared mutation](../programming/state/README.mdx).
+- **Where do I add a new operation?** The [development guides](../guides/README.md)
+  cover changes within the app and across the engine boundary.
+
 ## Current folder structure
 
 The two Swift packages live in `ui/` and `odk/`. Start in either executable's
@@ -77,6 +88,10 @@ ody/
 │  └─ Sources/
 │     ├─ Ody/
 │     │  ├─ AppEngine.swift
+│     │  ├─ ApplicationDelegate.swift
+│     │  ├─ SidebarStore.swift
+│     │  ├─ SidebarState.swift
+│     │  ├─ WindowModel.swift
 │     │  ├─ SidebarUI/
 │     │  ├─ SpaceCreation/
 │     │  └─ …
@@ -113,7 +128,13 @@ ody/
 │  ├─ run.sh
 │  └─ …
 └─ docs/
+   ├─ learn/
    ├─ architecture/
+   ├─ primitives/
+   ├─ programming/
+   ├─ guides/
+   ├─ reference/
+   ├─ decisions/
    ├─ features/
    └─ docusaurus/
 ```
@@ -173,7 +194,8 @@ without a Chromium checkout. Running `OdyLive` requires the framework.
 
 ## How to read this documentation
 
-- **Intended architecture** describes the structure Ody will use. It does not
-  establish that a feature is implemented.
-- **Design decisions** explain the choices Ody has made and their consequences.
-- **Open questions** identify choices or contracts still to be defined.
+The architecture chapters describe the current implementation. A possible
+platform split above and the [tab composition proposal](../decisions/tab-composition/README.mdx)
+describe design work. Use the [ODK reference](../reference/README.md) for
+interface contracts and the [feature notes](../features/README.md) for
+observed behavior and verification limits.

@@ -11,7 +11,7 @@
   background: var(--ody-panel);
   color: var(--ody-ink);
   border-radius: 1.5rem;
-  padding: clamp(1.5rem, 5vw, 4rem);
+  padding: clamp(1.25rem, 4vw, 3.25rem) clamp(1.25rem, 5vw, 4rem);
   align-items: center;
 }
 .kicker {
@@ -21,7 +21,7 @@
   letter-spacing: .12em;
   color: var(--ifm-color-primary);
 }
-.hero h1 { font-size: clamp(2.75rem, 6vw, 4.5rem); letter-spacing: -.048em; margin: .4rem 0 .65rem; }
+.hero h1 { font-size: clamp(2.75rem, 6vw, 4.5rem); letter-spacing: -.05em; margin: .4rem 0 .65rem; }
 .hero p { font-size: 1.13rem; line-height: 1.6; }
 .start {
   display: inline-flex;
@@ -34,27 +34,54 @@
   font-weight: 600;
 }
 .start:hover { background: var(--ifm-color-primary); color: var(--ody-panel); text-decoration: none; }
-.art { display: grid; align-items: center; padding-bottom: 12%; }
-.art > div { grid-area: 1/1; width: 72%; transform: rotate(-7deg); }
-.art > div + div { justify-self: end; transform: translateY(24%) rotate(5deg); }
-.columns { margin: 3.25rem 2%; }
+.diagram { margin: 0; font-size: .88rem; }
+.diagram fieldset { display: flex; justify-content: center; border: 0; padding: 0; margin: 0; }
+.diagram label { cursor: pointer; }
+.diagram input { opacity: 0; position: absolute; width: 1px; height: 1px; }
+.diagram span { display: block; border-radius: 1rem; padding: .3rem 1rem; font-weight: 600; }
+.diagram input:checked + span { color: var(--ody-panel); background: var(--ody-ink); }
+.diagram input:focus-visible + span { outline: 3px solid var(--ifm-color-primary); outline-offset: 2px; }
+.diagram ol { padding: 0; list-style: none; margin: 1rem 0 .65rem; min-height: 15.3rem; }
+.diagram li + li { margin-top: 1rem; position: relative; }
+.diagram li + li::before {
+  content: "↓";
+  position: absolute;
+  top: -1rem;
+  left: 2rem;
+  line-height: 1rem;
+  color: var(--ifm-color-primary);
+}
+.diagram a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--ifm-background-surface-color);
+  box-shadow: 0 2px 6px #1724410c;
+  border-radius: .65rem;
+  padding: .67rem 1rem;
+  color: var(--ody-ink);
+}
+.diagram strong { color: var(--ifm-color-primary); }
+.diagram figcaption { text-align: center; font-size: .82rem; }
+.columns { margin: 3rem 2%; }
 .columns h2 { font-size: 1.5rem; letter-spacing: -.035em; margin-bottom: .7rem; color: var(--ody-ink); }
-.chapter { display: flex; }
+.columns section:last-child h2:not(:first-child) { margin-top: 2rem; }
 .chapter, .topic {
+  display: flex;
   border-top: 1px solid var(--ifm-color-emphasis-200);
-  gap: 1.4rem;
-  padding-block: 1.2rem;
+  gap: 1.3rem;
+  padding-block: 1rem;
   font-size: .97rem;
   color: var(--ifm-color-emphasis-700);
 }
-.topic { display: block; }
+.topic { justify-content: space-between; color: var(--ody-ink); font-weight: 600; }
 .columns h3 { color: var(--ody-ink); margin: 0 0 .25rem; font-size: 1.12rem; }
-.columns a:hover { text-decoration: none; color: var(--ifm-color-emphasis-800); }
-.columns a:hover h3, .columns span { color: var(--ifm-color-primary); }
+.chapter:hover { text-decoration: none; color: var(--ifm-color-emphasis-800); }
+.chapter:hover h3, .columns span { color: var(--ifm-color-primary); }
 .chapter > span { font: 600 .9rem/1.65 var(--ifm-font-family-monospace); }
-.topic span { float: right; }
 @media (max-width: 760px) {
   .hero, .columns { grid-template-columns: 1fr; gap: 2rem; }
-  .art { width: min(100%, 21rem); justify-self: center; padding-bottom: 3rem; }
   .columns { margin-top: 2.2rem; }
+  .diagram a { font-size: .8rem; padding-inline: .65rem; }
+  .diagram ol { min-height: 0; }
 }

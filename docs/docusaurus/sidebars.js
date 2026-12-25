@@ -11,19 +11,50 @@ function page(path, label) {
 /** @type {import('@docusaurus/plugin-content-docs').SidebarsConfig} */
 const sidebars = {
   docs: [
+    page("learn", "Get started"),
     {
       type: "category",
-      label: "Learn Ody",
-      collapsed: false,
+      label: "Architecture",
       items: [
-        page("learn", "Start here"),
-        page("learn/page-ownership", "Two windows, one live page"),
+        page("architecture", "System overview"),
+        page("architecture/startup", "Startup and shutdown"),
+        page("architecture/ui", "UI"),
+        page("architecture/odk", "ODK"),
+        page("architecture/core", "Core"),
+        page("architecture/chromium", "Chromium"),
       ],
     },
     {
       type: "category",
-      label: "Guides",
-      items: [page("guides/go-back", "Trace the Back command")],
+      label: "Primitives",
+      items: [
+        page("primitives", "Identity and ownership"),
+        page("primitives/sidebar", "Profiles, Spaces and the tree"),
+        page("primitives/windows", "Windows, selection and pages"),
+        page("learn/page-ownership", "Example · Page handoff"),
+      ],
+    },
+    {
+      type: "category",
+      label: "Programming model",
+      items: [
+        page("programming/state", "Shared state and mutations"),
+        page("programming/events", "Events and concurrency"),
+        page("programming/persistence", "Persistence and recovery"),
+      ],
+    },
+    {
+      type: "category",
+      label: "Development guides",
+      items: [
+        page("guides", "Choose a guide"),
+        page("guides/first-change", "Make your first change"),
+        page("guides/ui", "Add a SwiftUI component"),
+        page("guides/go-back", "Trace the Back command"),
+        page("guides/engine", "Add an ODK capability"),
+        page("guides/chromium", "Extend Core or patch Chromium"),
+        page("guides/verification", "Verification and pull requests"),
+      ],
     },
     {
       type: "category",
@@ -38,23 +69,12 @@ const sidebars = {
     },
     {
       type: "category",
-      label: "Architecture",
-      link: { type: "doc", id: "architecture/README" },
-      items: [
-        page("architecture/ui", "UI"),
-        page("architecture/odk", "ODK"),
-        page("architecture/core", "Core"),
-        page("architecture/chromium", "Chromium"),
-      ],
-    },
-    {
-      type: "category",
       label: "Design decisions",
       items: [page("decisions/tab-composition", "Tab composition · Proposal")],
     },
     {
       type: "category",
-      label: "Features",
+      label: "Feature notes",
       items: [
         page("features", "Arc and Ody feature inventory"),
         {

@@ -69,9 +69,9 @@ the second and its tab and Space counts, and once one is chosen whether it can
 be read and a preview of its Spaces and tabs; Arc's rows carry only a short date
 and time, and its preview is one flat list of URLs. Restore asks for a
 confirmation that names the copy and the current sidebar; Arc asks nothing.
-Then, as Arc does, the current state is saved and kept as a copy, so the restore
-is undoable from the same list, the copy's bytes replace `sidebar.json`, nothing
-is saved after, and the app quits and opens itself again on the restored file.
+Ody keeps a copy of the last `sidebar.json` on disk. **Edits still waiting for
+a save are lost.** The chosen backup replaces `sidebar.json` and the app
+[stops further saves](../../programming/persistence/README.md) before it relaunches.
 Windows come back as after any relaunch, on their Spaces with nothing selected;
 Arc comes back with one fresh window. A file that couldn't be read at launch is
 recovered the same way.

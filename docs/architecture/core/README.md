@@ -1,115 +1,92 @@
 # Core
 
-Core will be Ody's native integration layer between [ODK](../odk/README.md)
-and [Chromium](../chromium/README.md). It will turn engine objects, commands and
-events into native interfaces that ODK can expose to Swift. Chromium C++
-types and engine-specific lifetime rules will stay behind that boundary; the app
-will talk to ODK rather than Core directly.
+When Swift asks a page to go back, Chromium needs the navigation controller
+for the right tab. When that tab changes, Swift needs to know which page to
+refresh. Core connects those two directions inside the Chromium framework.
 
-This chapter describes the intended integration architecture, not an implemented
-API or a claim that every lifetime and failure path has been settled. Core is a
-logical responsibility: packaging it with Chromium in one framework will not
-make rendering, networking or all browser services part of Core.
+<a id="1-expose-native-application-context-and-page-interfaces"></a>
 
-The architecture has three parts.
+## Where a call crosses into C++
 
-## 1. Expose native application, context and page interfaces
+Follow the same operation through the live build.
 
-Core will adapt Chromium's browser infrastructure rather than duplicate it.
-The native interface will give ODK a small set of objects with explicit
-ownership, commands, state and events.
-
-| Interface | Responsibility in Core |
+| Layer | What happens on Back |
 | --- | --- |
-| Browser application | Start and shut down the engine, connect application-wide services and forward lifecycle events. |
-| Browser context | Connect a profile to its settings, storage and browser services; distinguish regular and private contexts. |
-| Web content | Expose a page's navigation commands, state, engine events and native view. |
-| Native view and host | Connect page views to native hosts and forward attachment, visibility, focus and window-related operations. |
-| Requests and service adapters | Translate engine requests and results, retaining the context and completion state needed to finish or abandon an operation. |
+| [ChromiumPage][adapter] | The live [ODK](../odk/README.md) adapter sends `goBack` to its native page if one is present. |
+| [ODYCore.h][header] and [ODYCore.mm][bridge] | The header exposes the Objective-C selector. Its Objective-C++ implementation checks the C++ handle and calls `GoBack()`. |
+| [public/page.h][interface] | The C++ `ody::Page` interface defines the operation without importing Chromium headers. |
+| [PageImpl][impl] | `GoBack()` checks `CanGoBack()` again before calling the current `WebContents` navigation controller. |
 
-Objective-C and Objective-C++ adapters will form the native boundary to the C++
-engine. ODK will own Swift-facing types and error/event translation; Core
-will own the connection to the native engine object. Product tab placement,
-window presentation and saved app state will remain above both layers.
+On the return path, a navigation state change calls
+`PageImpl::NotifyStateChanged`. The observer forwards it through
+`pageDidChangeState` to `ChromiumPage.stateChanged()`. Swift rereads
+properties such as `canGoBack`. The command itself returns no destination.
 
-Configuration will follow the same separation. The app will choose product
-settings, ODK will translate them, and Core will pass them to the appropriate
-engine owner. Each setting needs an explicit scope: application-wide, profile,
-page or renderer. A per-profile app model alone will not make an engine-global
-setting profile-local. A copied setting will also need a defined update path;
-installation of an initial value is not ongoing observation.
+The [Back guide](../../guides/go-back/README.md) also covers the case
+where the UI handles Back without reaching Core.
 
-## 2. Keep identity, ownership and view attachment separate
+<a id="2-keep-identity-ownership-and-view-attachment-separate"></a>
 
-A visible tab is not a single engine object. The app's tab identity, ODK
-page, Core adapter, Chromium `WebContents`, browser context and native view each
-have their own lifetime. Core's contracts will describe which objects an adapter
-owns, which it observes and what remains valid after a change.
+## What holds a live page?
 
-| Transition | Contract Core must define |
-| --- | --- |
-| Create or adopt a page | Which browser context owns the page, who retains it and how opener and destination information are carried upward. |
-| Move or reattach a view | Whether the engine page stays the same, which host changes and how old focus, visibility and observer relationships are removed. |
-| Transfer between contexts | Whether transfer is supported, what is validated before adoption and what remains owned by the source if it fails. |
-| Discard and revive | Which public identities survive, whether the underlying engine object is replaced and how views, observers and state are rebound. |
-| Close or destroy | When new requests stop, how pending work is resolved and when native and engine ownership is released. |
+`ChromiumPage` holds an `ODYPage`. That wrapper owns the C++ page through
+a `std::unique_ptr<ody::Page>`. In contrast, Chromium’s tab strip holds the
+inserted tab and its `WebContents`. [PageImpl][page-header] observes those
+contents and keeps a weak reference to [WindowBrowser][window], the
+connection to a Chromium browser for one window and profile.
 
-Moving a view between windows must not be treated as destroying its page.
-Conversely, retaining a page adapter must not imply that the underlying engine
-page can never change. Live state getters, subscriptions and saved app bindings
-will need separate refresh rules when the engine object is replaced. ODK will
-translate engine lifecycle states into its own explicit state model rather than
-expose untyped native values as Swift states.
+This distinction matters in three places.
 
-Picture-in-picture, fullscreen and extension popup hosts will use the same
-separation of page, view and host ownership, while retaining their own transfer
-and completion contracts. A local detach or close callback will not by itself
-establish that every host, view and pending request has been destroyed.
+- **Move.** `PageImpl::MoveToWindow` detaches the existing tab and inserts
+  it into the destination browser for the same profile. The tab keeps
+  its history. [The caller checks the result](../../reference/page/README.md#pagemovetowindow)
+  before changing the UI’s holder.
+- **Replace.** When Chromium swaps in new contents,
+  [WindowBrowser::OnTabStripModelChanged][strip] calls `Rebind`. The
+  page disconnects the old observers, binds the replacement and reports
+  a state change. A new observer needs a corresponding cleanup path in
+  `Unbind` and a way to follow the replacement in `Bind`.
+- **Remove.** The tab strip observer checks whether removal deletes the
+  contents. This keeps a detach during a move from reporting a close.
+  `NotifyClosed` removes the page from the open set before notifying its
+  observer, so a second removal cannot send a duplicate close.
 
-Private-context cleanup and application shutdown will also need explicit
-ordering between host detachment, observer removal, pending tasks and native
-profile release. Dropping a wrapper or invalidating a weak reference will not
-substitute for cancelling work or releasing the engine's last owner.
+<a id="3-translate-commands-events-and-decisions-without-losing-their-lifetime"></a>
 
-## 3. Translate commands, events and decisions without losing their lifetime
+## Follow a dialog and its reply
 
-Not every upward call has the same meaning. Some report state, some ask the app
-for a decision, and others return the result of an asynchronous operation.
-Core and ODK will preserve those distinctions.
+A JavaScript prompt can outlive the call that opened it.
 
-| Interaction | Core's integration responsibility |
-| --- | --- |
-| Commands and state queries | Target the current engine object and return a result or report that the target is no longer available. |
-| State events and observations | Identify the source object, manage subscriptions and define whether delivery is immediate or scheduled. |
-| Navigation and new-page decisions | Carry the source page, context, opener and requested destination upward; return the decision to the original engine request. |
-| Dialogs, permissions and certificates | Retain the request while native UI is presented, then translate an answer, dismissal or cancellation without treating them as interchangeable. |
-| Resource and utility operations | Connect loaders, filename requests, conversion or import work to their result, error, disconnect and teardown paths. |
-| Diagnostics and service callbacks | Connect engine reports to native consumers without moving product reporting policy into the engine. |
+1. [Ody’s dialog integration][dialogs] identifies the page and passes
+   the dialog and its reply to `PageImpl::RunDialog`.
+2. The observer forwards the request. `ODYPageDialog` holds the native
+   reply. `ChromiumPage` associates the Swift dialog with the native
+   object and sends `PageEvent.dialog`.
+3. The UI answers through [PageDialog][requests]. The bridge takes the
+   stored reply before invoking it, so a second answer has no effect.
+   If the engine dismisses the dialog first, the UI receives
+   `.dialogDismissed` and removes the prompt without replying.
 
-For example, a permission request will follow this path:
+With no observer, `RunDialog` schedules a fallback. Alerts and unloads
+proceed, while confirmations and prompts are declined. This fallback
+belongs to dialogs. A permission request with no observer is dismissed.
 
-1. Chromium creates a request for a particular page and browser context.
-2. Core retains the native request state and forwards it through ODK.
-3. The app presents the decision and returns an answer through ODK.
-4. Core checks that the request is still valid and delivers the answer to the
-   engine, or follows the defined invalidation path.
-5. Core releases the request's completion state and associated observation.
+## Where to change the integration
 
-The contract must also cover the page closing before the user answers, a caller
-disappearing, and a reply arriving after invalidation. Where an answer changes a
-stored permission, the selected engine provider and persistence behavior need
-their own contract; returning the UI decision alone will not prove it was saved.
+Keep native object interactions in [core/browser][browser]. Extend the
+C++ interface and Objective-C bridge for operations the Swift adapter
+needs. The [engine guide](../../guides/engine/README.md) covers changes
+across layers. For a command that runs inside a document, follow the
+[renderer example](../chromium/README.md#insert-a-stylesheet).
 
-Each operation needs a defined delivery runner, reply cardinality, default or
-error result, and shutdown behavior. A timeout value is not an enforced deadline
-unless something owns the timer and resolves the request. Removing a completion
-from a registry, releasing its captures and cancelling backend work are separate
-actions. The interface must say which ones happen on each terminal path.
-
-Operations needing renderer or utility-process support will pass through the
-engine's process interfaces, described in the [Chromium chapter](../chromium/README.md#3-connect-browser-side-commands-to-renderer-processes).
-Core will correlate the native caller with the engine request; the engine will
-own the process transport. Sending a message will not count as receiving a reply
-or successfully applying the operation.
-
-Return to the [four-layer overview](../README.md).
+[adapter]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumPage.swift
+[header]: https://github.com/odybrowser/ody/blob/main/core/objc/ODYCore.h
+[bridge]: https://github.com/odybrowser/ody/blob/main/core/objc/ODYCore.mm
+[interface]: https://github.com/odybrowser/ody/blob/main/core/public/page.h
+[impl]: https://github.com/odybrowser/ody/blob/main/core/browser/page_impl.mm
+[page-header]: https://github.com/odybrowser/ody/blob/main/core/browser/page_impl.h
+[window]: https://github.com/odybrowser/ody/blob/main/core/browser/window_browser.h
+[strip]: https://github.com/odybrowser/ody/blob/main/core/browser/window_browser.mm
+[dialogs]: https://github.com/odybrowser/ody/blob/main/core/browser/ui/javascript_dialog_impl.cc
+[requests]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/PageRequests.swift
+[browser]: https://github.com/odybrowser/ody/tree/main/core/browser

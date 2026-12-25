@@ -1,83 +1,96 @@
 # Chromium
 
-Ody will use a customized Chromium build as the engine behind its native macOS
-app. Core will connect that engine to Swift, exposing browser objects,
-commands and callbacks. Chromium will handle navigation, rendering, networking,
-storage and browser services; the app will own the user experience.
+A live Ody window contains a native sidebar and toolbar around a Chromium
+page. Chromium manages the browser session, network requests, page history
+and rendering. The [UI](../ui/README.md) decides where the page appears.
+[Core](../core/README.md) connects the two inside Chromium’s framework.
 
-This chapter describes the Chromium layer: the browser infrastructure Ody will
-use, the engine capabilities it will expose, and the integration points Core
-will connect to. Native adapters and their ownership belong in the
-[Core chapter](../core/README.md).
+<a id="1-keep-chromiums-browser-infrastructure-behind-a-native-interface"></a>
 
-The architecture has three parts.
+## Find the right process
 
-## 1. Keep Chromium's browser infrastructure behind a native interface
-
-Ody will use Chromium's `Browser`, `Profile`, `WebContents` and tab infrastructure.
-That gives pages the browser context and services needed for navigation,
-extensions, history and tab helpers.
-
-Core will connect those objects to the native app:
-
-| Integration | How Core will use it |
+| Work | Where to start |
 | --- | --- |
-| Browser application | Start Chromium, configure services and forward engine lifecycle events. |
-| Browser context | Expose profiles and their history, settings, downloads, extensions and preferences. |
-| Web content | Expose a page's navigation commands, state, native view and events. |
-| Browser window and UI | Connect Chromium's browser/window machinery to Ody's native windows and presentation. |
-| Dialogs and permissions | Forward requests upward so the app can present UI and return an answer. |
+| Choose a profile, retrieve history or change a site setting | Browser process. [Profile services][profiles] resolve the profile, and browser services operate on its data. |
+| Navigate, move a tab or observe a page | Browser process. [PageImpl][page] follows the tab’s `WebContents`, which coordinates its frames and navigation. |
+| Change a specific document’s style | Renderer process. [PageOperations][renderer] works on the target frame’s current document. |
 
-A native tab view will display a real Chromium page. Ody will supply the toolbar,
-sidebar and window controls rather than display Chrome's browser shell.
+A page can contain frames running in different renderer processes.
+Addressing an operation to the page alone cannot identify which document
+should receive it.
 
-## 2. Expose engine capabilities through Core
+<a id="2-expose-engine-capabilities-through-core"></a>
 
-The engine will provide mechanisms; the layers above it will choose product
-behavior and presentation.
+## What belongs in a patch?
 
-| Capability | Responsibility in the engine |
+[The build script][build] links this repository’s `core/` into the pinned
+Chromium checkout as `src/ody`. Its [GN target][gn] builds the browser,
+renderer and bridge code. The [patch series][patches] connects that code
+to Chromium, including the framework link and the renderer client.
+
+When an existing Chromium interface exposes what you need, implement
+the integration under `core/`. If the change requires a new hook inside
+Chromium, follow the [patch workflow][contributing]. The Ody repository
+tracks the exported patch. The full Chromium source stays in the local
+checkout.
+
+For example, [ad blocking](../../features/ad-blocker/README.md) has several
+owners. Ody chooses and downloads lists. Its [browser service][blocker]
+applies the configuration, while the [renderer client][renderer] handles
+cosmetic rules in documents. Changing which lists appear in Settings
+belongs in the app.
+
+<a id="3-connect-browser-side-commands-to-renderer-processes"></a>
+
+## Insert a stylesheet
+
+Suppose a contributor wants to outline links in the first available
+frame. The [Page interface][swift] exposes the frame IDs and the result
+of insertion.
+
+```swift
+guard let frame = page.frameIDs.first else { return }
+let result = await page.insertStyleSheet("a { outline: 1px solid blue }", in: frame)
+```
+
+That frame can navigate while the operation is in flight. The document
+identity has to survive two checks.
+
+1. **Browser process.** [PageImpl::InsertStyleSheet][request] resolves
+   the frame token against live frames belonging to the current page.
+   A request holds a weak document reference, observes the target
+   process and starts a five-second timer.
+2. **Process boundary.** The [PageOperations Mojo interface][mojo]
+   carries the document token and CSS to the target renderer. Mojo
+   is Chromium’s interprocess messaging system.
+3. **Renderer process.** The receiver checks the token against the
+   frame’s current document before inserting an author stylesheet.
+   It replies with a Boolean. The browser checks that the document
+   still belongs to the page before reporting success.
+
+### Interpret the result
+
+| Swift result | What the caller knows |
 | --- | --- |
-| Navigation interception | Report the target URL, referrer, navigation type and requested destination for a policy decision. Host-based routing rules belong above the engine. |
-| Page creation and placement | Report engine-created pages and preserve their opener and browser context while the app chooses a tab, split, compact window or other presentation. |
-| Page effects | Support stylesheet insertion/removal, color filters and color-scheme overrides. Host-based effect configuration can also cover scripts and zoom. |
-| Picture-in-picture | Expose page capabilities and lifecycle events. Any override of normal page restrictions needs an explicit Ody policy. |
-| Ad blocking | Accept rules and exclusions, distribute filtering state, cancel matching requests and apply cosmetic hiding styles. |
-| Page-color reporting | Sample a page's top-band color and report it upward as an input for native UI. |
-| Extensions | Connect extension resources, installation requests and engine-created pages to native integration. |
-| Utility work | Provide a place for work such as content conversion, image decoding and profile import. The service inventory remains a design decision. |
-| Lifecycle events | Report page discard/revival, view attachment, process failures and diagnostics through the native interface. |
+| `.inserted` | The renderer acknowledged insertion and the document still matched when the browser handled the reply. Each call adds a separate sheet. |
+| `.frameGone` | The original target is unavailable or no longer matches. Resolve the frame again before targeting a new document. |
+| `.rendererCrashed` | The target renderer exited abnormally. This can affect a child frame. |
+| `.disconnected` or `.timedOut` | Insertion is unconfirmed. At the deadline, a closed pipe gives the former and an open pipe the latter if the document is still valid. A blind retry could add a second sheet. |
+| `.unsupported` | The [stub][stub] reports no live frames and returns this result for insertion. The example above exits at the guard on the stub. |
 
-Use existing Chromium hooks where they provide the required behavior. Keep
-engine changes that require patches separate from Core integration code,
-so each Chromium upgrade has a clear set of changes to maintain.
+[Extend Core or patch Chromium](../../guides/chromium/README.md) walks
+through the two checkouts and the patch workflow. To expose an operation
+in both adapters, see [Add an ODK capability](../../guides/engine/README.md).
 
-## 3. Connect browser-side commands to renderer processes
-
-A page's renderer runs in another process. A native method call in Core
-therefore needs a process boundary to reach renderer-side state.
-
-Ody will use Mojo, Chromium's interprocess messaging system, for operations that
-need renderer support. The interfaces will cover these roles:
-
-- **Frame access:** identify and target the frame that should receive an operation.
-- **Page operations:** apply styles or effects and answer page-state queries.
-- **Effects configuration:** distribute settings used by renderer-side effects.
-- **Ad blocking:** distribute rules and exclusions, reset state and request
-  diagnostics.
-
-Swift can read a page's `frameIDs` and call `insertStyleSheet(_:in:)` on one of
-those documents. Core resolves the handle within the current page and sends
-the CSS and Chromium's document embedding token over the target frame's
-`PageOperations` Mojo endpoint. The renderer checks the token again before
-inserting an author stylesheet. Each call adds a separate sheet.
-
-The Swift call returns `inserted` after the renderer acknowledges insertion.
-A missing or replaced document returns `frameGone`. An abnormal exit of the
-target renderer during a request returns `rendererCrashed`, including for a
-cross-site child frame. Ody allows five seconds for a reply or process exit
-notification. At the deadline a closed pipe returns `disconnected` and an open
-pipe returns `timedOut`. Either leaves insertion unconfirmed. The stub exposes
-no live frames and returns `unsupported`.
-
-Return to the [four-layer overview](../README.md).
+[profiles]: https://github.com/odybrowser/ody/blob/main/core/browser/profile_services.cc
+[page]: https://github.com/odybrowser/ody/blob/main/core/browser/page_impl.mm
+[renderer]: https://github.com/odybrowser/ody/blob/main/core/renderer/content_renderer_client.cc
+[build]: https://github.com/odybrowser/ody/blob/main/scripts/build.sh
+[gn]: https://github.com/odybrowser/ody/blob/main/core/BUILD.gn
+[patches]: https://github.com/odybrowser/ody/tree/main/chromium/patches
+[contributing]: https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md#change-chromium
+[blocker]: https://github.com/odybrowser/ody/blob/main/core/browser/ad_blocker_service.cc
+[swift]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Page.swift
+[request]: https://github.com/odybrowser/ody/blob/main/core/browser/page_operations.cc
+[mojo]: https://github.com/odybrowser/ody/blob/main/core/common/page_operations.mojom
+[stub]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKStub/StubPage.swift

@@ -1,59 +1,65 @@
-# Start here
+# Start contributing to Ody
 
-Open a map, follow a link to a ferry timetable, then press Back. The sidebar,
-the navigation history and the pixels in the window all change. Which part of
-Ody would you edit to change the behavior of that button?
+Ody has a native Mac interface written in Swift and a browser engine built on
+Chromium. You can build the whole interface before downloading Chromium.
+Start with the smallest build that exercises the change you want to make.
 
-In these chapters you’ll run the Mac app, follow a page between windows and
-trace Back from Swift into Chromium. You can read the walkthroughs without
-building anything.
+## Get a development build
 
-## Run the app without building Chromium
-
-On an Apple silicon Mac with Xcode 27 or newer installed in
-`/Applications/Xcode.app`, run these commands in Terminal. If you already
-have the repository, run just the last command from its root.
+Use an Apple silicon Mac with Xcode 27 or newer in `/Applications/Xcode.app`.
+Open Xcode once to finish setup. Clone the repository and create a branch.
+If you already have a checkout, start from its root.
 
 ```sh
 git clone https://github.com/odybrowser/ody.git
 cd ody
+git switch -c my-first-change
 scripts/run.sh --stub
 ```
 
-The stub opens the native app with placeholder pages. Try creating a Space,
-opening a tab and pinning it. You can work on the sidebar, window layout and
-selection this way. Loading an actual interactive map requires the
-[live build](https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md#build-and-run).
-The stub and live development apps have separate default profiles.
+You should see a native Ody window. The sidebar, menus and settings are real.
+Pages are placeholders supplied by `ODKStub`. Quit this development copy
+before rerunning the script. The build replaces its app bundle.
 
-## Follow a change through Ody
+**Working on engine behavior?** The live build needs a Chromium checkout.
+Run `scripts/build.sh --check` to check prerequisites without downloading
+Chromium. See the [build instructions][build] for disk space, the initial
+build and how to use an isolated data directory.
 
-**Create a Space in an existing profile.** Give it a name and a color.
-`WindowModel` asks `SidebarState` to add the Space and its sidebar roots.
-You can work on this operation entirely in the [UI package][ui].
+## Decide where your change belongs
 
-**Navigate a page with history.** Press Back. The window asks a Swift
-`Page` to go back. The same call can move through a list of placeholder
-addresses in the stub or reach the navigation controller in Chromium.
-
-| Where to look | What happens there |
+| If the change concerns… | Begin with… |
 | --- | --- |
-| [UI][ui] | Chooses the page and decides whether Back should act on it. |
-| [ODK](../architecture/odk/README.md) | Defines the Swift interface that both engines implement. |
-| [Core](../architecture/core/README.md) | Connects the live adapter to Chromium’s native objects. |
-| [Chromium](../architecture/chromium/README.md) | Owns the page’s navigation history and renders its document. |
+| Layout, input or a window’s selection | [UI architecture](../architecture/ui/README.md) |
+| An edit that other windows should see | [State and mutations](../programming/state/README.mdx) |
+| A Swift command, event or request from the engine | [ODK](../architecture/odk/README.md) and its [protocols](../reference/README.md) |
+| Native objects, delegates or ownership in Chromium | [Core](../architecture/core/README.md) |
+| Behavior inside Chromium itself | [The Chromium boundary](../architecture/chromium/README.md) |
 
-The two paths meet in the UI. A tab can exist in the sidebar before the app
-has made a page for it. That distinction matters as soon as a second window
-selects the same tab.
+A useful first question is *who owns the value I want to change?* A window
+owns its selection. The shared store owns a tab’s custom name. The engine
+owns the document currently displayed in a page. All three can affect the
+same row on screen.
 
-## Read next
+## Read the code in order
 
-1. [Two windows, one live page](page-ownership/README.mdx) — see which
-   window holds the map and predict where its next dialog will appear.
-2. [Trace the Back command](../guides/go-back/README.md) — follow a real
-   call and find the case where the window closes a tab instead.
-3. [Explore the ODK reference](../reference/README.md) — choose the right
-   object for a change and look up what its caller can rely on.
+1. **[Architecture](../architecture/README.md)** — follow startup from the
+   executable into the app. Locate each module in the repository.
+2. **[Primitives](../primitives/README.md)** — distinguish a profile from a
+   context, a tab from a page, and selection from ownership.
+3. **[Programming model](../programming/state/README.mdx)** — trace an edit
+   through the store, then follow events and persistence.
+4. **[Your first change](../guides/first-change/README.md)** — add a small
+   command, rebuild it and check its behavior in two windows.
 
-[ui]: https://github.com/odybrowser/ody/tree/main/ui/Sources/Ody
+Already know the model? Jump to the [development guides](../guides/README.md)
+or [search the Swift declarations](../reference/members/README.mdx).
+
+## Before you open a pull request
+
+Keep the change focused. Describe the behavior before and after, which
+layers changed, which builds you exercised and any remaining gaps.
+[Verification and pull requests](../guides/verification/README.md) covers
+the commands and review checklist.
+
+[build]: https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md#build-and-run
