@@ -44,8 +44,8 @@ and the app replies to the caller.
 
 - `scripts/run.sh --stub` builds `OdyStub` with placeholder pages. It needs
   no Chromium checkout.
-- `scripts/run.sh` builds `OdyLive` and requires a Chromium build. Core ships
-  inside Chromium Framework, which `ODKLive` loads with `dlopen`.
+- `scripts/run.sh` builds `OdyLive` and bundles it with a Chromium build.
+  Core ships inside Chromium Framework, which macOS loads at launch.
 
 ### How far does a command travel?
 
@@ -83,10 +83,12 @@ ody/
 │  │  └─ …
 │  ├─ Sources/ODKLive/
 │  │  ├─ ChromiumPage.swift
-│  │  ├─ ODYCore.swift
 │  │  └─ …
-│  └─ Sources/ODKStub/
-│     ├─ StubPage.swift
+│  ├─ Sources/ODKStub/
+│  │  ├─ StubPage.swift
+│  │  └─ …
+│  └─ Sources/ODYCore/
+│     ├─ module.modulemap
 │     └─ …
 ├─ core/
 │  ├─ public/
@@ -146,6 +148,8 @@ depend on the Swift interface in `ODK`.
 │ OdyLive ├──▶ Ody ─────▶ ODK
 └────┬────┘
      └───────▶ ODKLive ─▶ ODK
+                  ▼
+               ODYCore
 
 ┌─────────┐
 │ OdyStub ├──▶ Ody ─────▶ ODK
@@ -153,14 +157,10 @@ depend on the Swift interface in `ODK`.
      └───────▶ ODKStub ─▶ ODK
 ```
 
-### Proposed native bindings
-
-Today, `ODKLive` mirrors `core/objc/ODYCore.h` in `ODYCore.swift`. The proposal
-would expose the header through an internal Clang module in
-`odk/Sources/ODYCore/`. Only `ODKLive` would import it. The live executable
-would link against Chromium Framework at launch, replacing the runtime
-lookup and handwritten Swift declarations. The stub would stay independent
-of Chromium.
+Only `ODKLive` imports `ODYCore`, the Clang module that exposes
+`core/objc/ODYCore.h` to Swift. At link time, `Chromium Framework.tbd`
+stands in for the framework. That lets contributors compile both products
+without a Chromium checkout. Running `OdyLive` requires the framework.
 
 ## How to read this documentation
 
