@@ -22,6 +22,9 @@ with an engine adapter for that platform.
 
 <PlatformSplit />
 
+The [proposed UI folders](../../architecture/ui/README.mdx#platform-specific-folders)
+show where each native host would live alongside the shared application.
+
 ## Where ODK fits in the UI redesign
 
 A feature can ask for a capability without importing the whole engine.
@@ -64,18 +67,18 @@ After separating those dependencies, the folders could look like this.
 
 ```text
 odk/Sources/
-├─ ODK/             shared contracts
-├─ ODKLive/         adapter logic
-│  ├─ macOS/        ODYCore calls
-│  └─ Windows/      Windows bindings
-└─ ODKStub/         simulated behavior
+├─ ODK/          shared contracts
+├─ ODKLive/      adapter logic
+│  ├─ macOS/     ODYCore calls
+│  └─ Windows/   Windows bindings
+└─ ODKStub/      simulated behavior
 
 core/
-├─ public/          C++ contracts
-├─ browser/         shared browser work
-├─ objc/            Mac bridge
-├─ windows/         Windows bridge
-└─ app/             native entry points
+├─ public/       C++ contracts
+├─ browser/      shared browser work
+├─ objc/         Mac bridge
+├─ windows/      Windows bridge
+└─ app/          native entry points
 ```
 
 Folder names alone cannot enforce this separation. A shared target should
@@ -123,8 +126,7 @@ to the shipping app.
 
 The [UI controller draft](../ui-architecture/README.mdx#proposed-source-layout)
 places shared behavior and native views in separate targets. These paths
-illustrate how the same feature could span them. The Windows target name
-is a placeholder.
+illustrate how the same feature could span them.
 
 ```text
 ui/Sources/
@@ -133,14 +135,15 @@ ui/Sources/
 │     ├─ Controller.swift
 │     ├─ ViewModel.swift
 │     └─ Search.swift
-├─ Ody/                     macOS
-│  └─ Features/CommandBar/
-│     ├─ CommandBarView.swift
-│     └─ TextField.swift
-└─ Windows/                 future
-   └─ Features/CommandBar/
-      ├─ CommandBarView
-      └─ TextInput
+└─ Platforms/
+   ├─ macOS/
+   │  └─ Features/CommandBar/
+   │     ├─ CommandBarView.swift
+   │     └─ TextField.swift
+   └─ Windows/
+      └─ Features/CommandBar/
+         ├─ CommandBarView
+         └─ TextInput
 ```
 
 The controller starts and stops searches and resolves commands. The view
