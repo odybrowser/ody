@@ -147,11 +147,13 @@ command arrives: a menu left open over a download that has since finished,
 ended or gone does nothing it no longer offers. The flyout's four comes from
 one limit.
 
-A file an incognito window downloaded stays marked as such in Media. Hide from
-Ody on it is remembered in memory only, for every window, and forgotten with
-the download: it is never written to `hidden-media.json`, and neither is a
-later hide of a regular file. A hide that arrives after the private download
-has gone does nothing. A preview of such a file closes when its download goes.
+Media keeps the identity of the incognito download that supplied a file.
+Hiding that file in Media affects every window and lasts only while the
+download remains in the private list. Hiding a regular file still updates
+`hidden-media.json` without adding private paths. When the private download
+leaves the list, its preview closes and a late Hide action cannot save its
+path. Ody leaves existing entries in the file intact because they carry no
+record of which browsing mode created them.
 
 The Library's sections are saved by Arc's `HomePageID` names: `MediaPage`,
 `DownloadsPage`, `SpacesPage` and `ArchivePage`. The section last shown is kept
