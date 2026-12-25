@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 
 /// Arc's extension popup as measured (arc-extensions.md §8b): a titled window with no title, 50 pt in from the
 /// browser window's right edge and 10 pt below its top whichever button opened it, sized to the popup's page, closed

@@ -1,6 +1,6 @@
 import AppKit
-import DevKit
 import Foundation
+import ODK
 
 /// Arc's `DownloadsState`, as a Little window's record keeps it.
 struct LittleBrowserDownloads: Codable {

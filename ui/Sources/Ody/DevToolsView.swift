@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 import SwiftUI
 
 /// As Arc's `WebContentViewControllerSplitView`: a page and its docked DevTools side by side, with AppKit's 10 pt pane

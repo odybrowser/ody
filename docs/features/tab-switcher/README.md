@@ -72,7 +72,7 @@ strength in light, as Arc's. Nothing animates.
 A card's picture is the engine's thumbnail of its tab's page, as in Arc:
 Chromium's own tab thumbnail, the page's whole view scaled down to about 512
 pixels across. The app starts observing a page's thumbnails the first time a
-window shows it, and keeps every one the engine makes in DevKit's
+window shows it, and keeps every one the engine makes in ODK's
 `ContentSnapshotClient`, named after Arc's cache. Like Arc's it holds 20 pages
 in memory and drops the one stored or shown longest ago. The card draws the
 picture across its width from the top.
@@ -114,6 +114,6 @@ scrollbar would take (0016).
 | Layer | Holds |
 | --- | --- |
 | UI | `ModalItemSwitcher/`: the cards' state, the window controller with the key monitor, the panel view; the list, commit and close in `WindowModel` |
-| DevKit | `ContentSnapshotClient`: a page's last thumbnail; a page's `startObservingThumbnails()`, `stopObservingThumbnails()` and `requestThumbnail()` |
+| ODK | `ContentSnapshotClient`: a page's last thumbnail; a page's `startObservingThumbnails()`, `stopObservingThumbnails()` and `requestThumbnail()` |
 | Core | Observing a page's thumbnails, which subscribes to Chrome's tab thumbnail; the request, through Chrome's own copy |
 | Chromium | Patches 0015 and 0016: ArcCore's readiness rule and whole-view copy |

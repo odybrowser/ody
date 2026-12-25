@@ -1,4 +1,4 @@
-import DevKit
+import ODK
 import SwiftUI
 
 /// Arc's `MediaControlsView` as its binary lays it out and as measured live (arc-mini-player.md §2, §6): the mini

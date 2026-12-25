@@ -81,7 +81,7 @@ same way; where it puts them is unknown, so the place is Ody's own.
 | Layer | Holds |
 | --- | --- |
 | UI | The Extensions menu, the Site Controls section, the consent panel and the popup window |
-| DevKit | `Extensions` per profile, `Browser` per window and profile (toolbar actions, popup, engine-opened pages) and the page's extension request |
+| ODK | `Extensions` per profile, `Browser` per window and profile (toolbar actions, popup, engine-opened pages) and the page's extension request |
 | Core | An observer of the profile's extension registry, the extensions container with the popup host and Chrome's menu, and the bridge from Chrome's two dialogs to the page |
 | Chromium | Patch 0010 |
 

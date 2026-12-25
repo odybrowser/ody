@@ -10,7 +10,7 @@ Profiles, as in Arc.
 
 ## Who owns what
 
-The engine owns the list of profiles and their names, as Arc's does. DevKit's
+The engine owns the list of profiles and their names, as Arc's does. ODK's
 `allProfiles()` reads Chromium's profile storage, loaded or not, in Chromium's
 own order, and `userVisibleName(of:)` reads a name from it each time. The app
 stores no name. The pane lists the profiles in that order, not by name; Arc's
@@ -457,7 +457,7 @@ profile name; the Spaces keep theirs.
 `−` opens "Delete this Profile" on the Settings window. Delete stays off until
 the profile's name is typed; the match ignores case and doesn't trim. Every
 window then lets go of the profile (its Favorites' pages, its browser and its
-omnibox) and DevKit drops its context, before Core releases its own hold and
+omnibox) and ODK drops its context, before Core releases its own hold and
 hands the profile to Chromium's `DeleteProfileHelper`. With nothing left
 holding it, Chromium unloads the profile and removes its directory at once.
 

@@ -1,6 +1,6 @@
 import AppKit
-import DevKit
 import Network
+import ODK
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {

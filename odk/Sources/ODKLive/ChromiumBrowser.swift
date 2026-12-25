@@ -1,6 +1,6 @@
 import AppKit
-import DevKit
 import Foundation
+import ODK
 import Observation
 
 /// A window's Chromium Browser in one profile, as ADK's `ChromiumBrowser`.

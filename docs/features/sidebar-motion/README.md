@@ -5,7 +5,7 @@ describes the broader intended responsibilities.
 
 How the sidebar is shown and how it moves: docked or hidden, the floating panel
 of a hidden one, resizing, the swipe between Spaces, and the Library with its
-page of Space cards. All of it is in the app. DevKit, Core and Chromium take no
+page of Space cards. All of it is in the app. ODK, Core and Chromium take no
 part. The numbers are Arc's, measured frame by frame on Arc 1.173.1 and read
 from its code. Where the two disagreed the measurement was used, and the cases
 are named below.

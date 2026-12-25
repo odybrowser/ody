@@ -1,4 +1,4 @@
-import DevKit
+import ODK
 import SwiftUI
 
 /// Arc's split view in the page's place, as measured: the panes share the card's area by their factors, side by side

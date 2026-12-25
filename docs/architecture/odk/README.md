@@ -1,6 +1,6 @@
-# DevKit
+# ODK
 
-DevKit will be Ody's Swift engine layer between
+ODK, the Ody Development Kit, will be Ody's Swift engine layer between
 [UI](../ui/README.md) and [Core](../core/README.md). It will present
 browser objects, commands, state and requests in the form the app uses. Core
 will connect those interfaces to the native engine; the app will choose product
@@ -8,19 +8,19 @@ behavior and presentation.
 
 This chapter describes the intended architecture, not an implemented API or a
 claim that every callback, lifecycle state and error path has been settled.
-DevKit is a logical boundary: where its code is packaged will not change which
+ODK is a logical boundary: where its code is packaged will not change which
 layer owns engine integration or product decisions.
 
 The architecture has three parts.
 
 ## 1. Give the app one Swift engine interface
 
-The app will talk to DevKit rather than import native engine adapters or
-Chromium types. DevKit will translate native values, errors and events into
+The app will talk to ODK rather than import native engine adapters or
+Chromium types. ODK will translate native values, errors and events into
 Swift contracts, while keeping engine-specific implementation details below the
 boundary.
 
-| Interface | Responsibility in DevKit |
+| Interface | Responsibility in ODK |
 | --- | --- |
 | Browser application | Expose engine startup and shutdown, context management and application-wide events. |
 | Browser context | Present a profile's engine settings and services, page creation and regular or private context selection. |
@@ -35,28 +35,28 @@ they will not choose or construct their own native engine implementation.
 The stub's capabilities and limitations will be explicit, so a successful stub
 interaction is not mistaken for verified engine behavior.
 
-Configuration will travel from the app through DevKit to the engine owner. Each
+Configuration will travel from the app through ODK to the engine owner. Each
 value will have a defined application, context or page scope, and an explicit
 relationship between its initial value and later updates. Translating a
 per-profile setting into a native call will not make an engine-global setting
 profile-local. Product preferences and their saved representation will remain
 in UI; the underlying engine service will remain in Core or Chromium.
 
-DevKit's feature surface will also include operations that need services or
+ODK's feature surface will also include operations that need services or
 renderer support. The app will use a Swift operation and receive a result or
 event; Core and Chromium will own the native dispatch and process transport.
-DevKit will not reproduce those mechanisms or expose their transport types to
+ODK will not reproduce those mechanisms or expose their transport types to
 product code.
 
 ## 2. Keep page identity, state and ownership explicit
 
 A product tab, a Swift page handle, a native adapter, an engine page and an
-attached view are different things. DevKit will define what its caller-visible
+attached view are different things. ODK will define what its caller-visible
 identity refers to, which operations remain valid and which changes the app
 must observe. A retained Swift handle will not imply that its native engine
 object is unchanged or still usable.
 
-| Transition | Contract DevKit must expose |
+| Transition | Contract ODK must expose |
 | --- | --- |
 | Create or adopt a page | The context and source of the page, how the app accepts ownership, and what happens if it is not accepted. |
 | Attach, detach or move a view | Which page identity survives, which host relationship changes and how focus and visibility are updated. |
@@ -79,7 +79,7 @@ subsequent changes are observed.
 The same distinction applies to callback ownership. A closure's existence
 will not establish which page or app instance it reaches. Installation,
 replacement, captured context and teardown will be part of the adapter's
-contract. Core will own native object relationships; DevKit will own the Swift
+contract. Core will own native object relationships; ODK will own the Swift
 handles, subscriptions and translations it introduces; UI will own the
 product state and presentation that consume them.
 
@@ -87,10 +87,10 @@ product state and presentation that consume them.
 
 An event reporting a changed title differs from a navigation decision that
 needs an immediate answer, and both differ from a permission prompt that can
-remain open. DevKit will preserve those differences rather than present every
+remain open. ODK will preserve those differences rather than present every
 interaction as an interchangeable callback.
 
-| Interaction | Responsibility in DevKit |
+| Interaction | Responsibility in ODK |
 | --- | --- |
 | Commands and state queries | Address the intended live object and translate success, failure or an unavailable target. |
 | State notifications | Carry source identity and updated state to the appropriate consumer, with explicit subscription and delivery rules. |
@@ -102,13 +102,13 @@ For example, a navigation decision will follow this path:
 
 1. Core reports a request with its source page, context, destination and
    available navigation information.
-2. DevKit translates it into the Swift decision contract for that request.
+2. ODK translates it into the Swift decision contract for that request.
 3. The app applies its routing rules and returns an allowed decision.
-4. DevKit delivers the answer to the same native request, or follows the defined
+4. ODK delivers the answer to the same native request, or follows the defined
    fallback when an answer cannot be used.
 
 The app will own routing policy and the choice of tab, split, popup or other
-presentation. DevKit will own request translation and reply delivery. A
+presentation. ODK will own request translation and reply delivery. A
 referrer, destination URL and current source-page URL will retain their distinct
 meanings; the decision contract must specify which inputs a policy can rely on.
 

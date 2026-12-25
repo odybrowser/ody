@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 import SwiftUI
 
 /// Arc's command bar: one card for ⌘T, ⌘L, the toolbar's URL and the sidebar's New Tab row.

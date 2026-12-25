@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 import SwiftUI
 
 /// As Arc's Settings: toolbar tabs, one fixed size for every pane, and the title is the pane's name.

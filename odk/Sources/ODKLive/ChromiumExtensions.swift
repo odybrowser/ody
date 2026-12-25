@@ -1,6 +1,6 @@
 import AppKit
-import DevKit
 import Foundation
+import ODK
 import Observation
 
 /// Chromium's extensions for a profile, kept current by OdyCore's events as ADK's life cycle manager is by ArcCore's.

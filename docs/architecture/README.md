@@ -1,7 +1,7 @@
 # Architecture
 
 This documentation describes how Ody will work: what each layer owns, how the
-layers communicate, and which design decisions remain open. The UI, DevKit, Core and Chromium
+layers communicate, and which design decisions remain open. The UI, ODK, Core and Chromium
 chapters cover product state and native presentation, the Swift engine interface,
 native integration and browser infrastructure.
 
@@ -10,7 +10,7 @@ native integration and browser infrastructure.
 | Layer | Responsibility |
 | --- | --- |
 | [UI](ui/README.md) | Product model, native presentation, windows and user decisions |
-| [DevKit](devkit/README.md) | Swift engine interface and translation between app and native engine |
+| [ODK](odk/README.md) | Swift engine interface and translation between app and native engine |
 | [Core](core/README.md) | Native adapters, ownership and integration with Chromium |
 | [Chromium](chromium/README.md) | Browser infrastructure, rendering, networking, services and engine extensions |
 

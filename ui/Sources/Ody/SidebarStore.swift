@@ -1,6 +1,6 @@
 import AppKit
-import DevKit
 import Foundation
+import ODK
 import Observation
 
 /// Holds the sidebar state and the open windows. Every edit goes through it, so windows reconcile and a save

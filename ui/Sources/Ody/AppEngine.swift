@@ -1,6 +1,6 @@
-import DevKit
-import DevKitLive
 import Foundation
+import ODK
+import ODKLive
 
 enum AppEngine {
     /// Chromium when the bundle carries its framework, else the stub. `ODY_ENGINE=stub` forces the stub.

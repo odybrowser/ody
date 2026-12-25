@@ -3,7 +3,7 @@
 UI will own Ody's product model, native windows and presentation. It will
 turn user input and engine events into product decisions, keep shared data
 consistent across windows, and save the application state needed at relaunch.
-It will use [DevKit](../devkit/README.md) for pages and engine services;
+It will use [ODK](../odk/README.md) for pages and engine services;
 [Core](../core/README.md) and [Chromium](../chromium/README.md) will own native
 engine integration and browser infrastructure.
 
@@ -23,11 +23,11 @@ A saved tab can exist without a live page.
 
 | Owner | Responsibility in UI |
 | --- | --- |
-| Application composition | Select the live or stub DevKit adapter, construct shared services, install menus and coordinate launch, restoration and quit. |
+| Application composition | Select the live or stub ODK adapter, construct shared services, install menus and coordinate launch, restoration and quit. |
 | Shared product data | Hold profiles, Spaces, Favorites, sidebar entries, folders, splits and Archive records with stable identities and valid relationships. |
 | Window state | Hold the selected Space, remembered selection, pane or overlay presentation, transient input and references to the pages the window owns. |
 | Product operations | Apply insertion, move, pin, close, archive and restore rules; reconcile affected windows and record an inverse where undo is supported. |
-| Feature state and services | Own settings, search UI, prompts and other product flows, using DevKit for the underlying engine capability. |
+| Feature state and services | Own settings, search UI, prompts and other product flows, using ODK for the underlying engine capability. |
 
 A shared edit will have one authoritative result. Windows will derive their
 presentation from that result and reconcile selections or pages whose items
@@ -42,7 +42,7 @@ selection, for example, will follow this path:
 1. The window resolves the selected item in the current shared model.
 2. It updates its selected Space, tab and pane presentation as appropriate.
 3. It reuses a page it already owns, takes over an existing page where that is
-   supported, or asks DevKit to create a page for that tab's context.
+   supported, or asks ODK to create a page for that tab's context.
 4. It associates the result with the still-current item and window, and connects
    the page's events and native view.
 5. It loads the saved destination when creation requires an initial load, and
@@ -56,7 +56,7 @@ the item associated with the reporting page, even when another tab is selected.
 ## 2. Compose native presentation and manage page hosts
 
 AppKit and SwiftUI will compose the window, sidebar, toolbar, panes and
-transient surfaces around DevKit's page view. Controllers and views will have
+transient surfaces around ODK's page view. Controllers and views will have
 explicit owners and state inputs, so a layout update, a page transition and
 an engine command can be understood separately.
 
@@ -80,7 +80,7 @@ Page hosting will preserve several separate states: selected item, focused
 pane, key or main window, AppKit first responder, attached view, engine
 visibility and engine tab activation. Making a pane visible will not by itself
 define keyboard focus. The app will request the appropriate focus and hosting
-operations through DevKit and handle a view that is not ready or no longer
+operations through ODK and handle a view that is not ready or no longer
 available.
 
 Moving a page between windows must update its owner, event destination and
@@ -95,7 +95,7 @@ removing one registry entry will not establish that all page owners are gone.
 ## 3. Coordinate engine decisions, saved state and feature services
 
 The app will choose product behavior for engine requests and return answers
-through DevKit's request contracts. Immediate navigation policy will use the
+through ODK's request contracts. Immediate navigation policy will use the
 request's defined inputs and fallback. A prompt that waits for a user will
 retain its request while the UI is open and end it on answer, dismissal or
 invalidation. Scheduled UI work cannot supply an answer after an immediate
@@ -105,7 +105,7 @@ decision's deadline.
 | --- | --- |
 | Navigation and new pages | Resolve the source and destination, choose tab or overlay placement, preserve opener information and answer the original decision. |
 | Permissions, dialogs and downloads | Select the presenter and allowed answers, keep the request associated with its page or context, and handle cancellation or expiry. |
-| Extensions, side panels and media | Choose presentation and focus behavior while DevKit manages the engine operation and reports its result. |
+| Extensions, side panels and media | Choose presentation and focus behavior while ODK manages the engine operation and reports its result. |
 | Preferences and page effects | Store the product setting, apply it at the engine's supported scope and propagate later changes to the relevant live objects. |
 | Search, history, bookmarks and import/export | Own the interaction and progress state, correlate service results, and distinguish cancellation, partial results and failure. |
 | Sync and account UI | Coordinate client bootstrap, local model reconciliation, conflicts and sign-out; define the service contract separately. |

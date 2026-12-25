@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
-import DevKit
 import Foundation
+import ODK
 import Observation
 
 /// A window's selection over the shared sidebar state, and the pages it holds. A page exists only once the

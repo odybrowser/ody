@@ -1,5 +1,5 @@
-import DevKit
 import Foundation
+import ODK
 
 /// Arc's `PullRequest` live item, with the fields its folder reads.
 struct GitHubPullRequest: Codable, Hashable {

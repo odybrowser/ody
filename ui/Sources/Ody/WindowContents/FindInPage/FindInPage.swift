@@ -1,5 +1,5 @@
 import AppKit
-import DevKit
+import ODK
 
 /// Arc's `FindInPage`: the find bar of one shown page, kept as Arc keeps it on the page's `WindowContent`, so each
 /// split pane and a Peek have their own and a hidden tab keeps its bar.

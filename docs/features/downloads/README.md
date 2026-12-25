@@ -23,7 +23,7 @@ Chromium loads the history only when a download UI asks for it, so the object
 asks when it starts, as Chrome's bubble and downloads page do. ArcCore's hook
 for the file name is left out: Arc's app answers it at once with the default.
 
-DevKit carries that on the profile's `BrowserContext` as `downloads`, an
+ODK carries that on the profile's `BrowserContext` as `downloads`, an
 observable list of `Download` values kept current by those events, never
 polled, with Arc's statuses: not started until Chromium has chosen the file,
 in progress, paused, finished, failed for an interrupted download, cancelled.
@@ -113,7 +113,7 @@ Settings ▸ Profiles has Arc's "Download location" for each profile: the folder
 Other… to choose one, and Ask every time. They are Chromium's
 `download.default_directory`, `savefile.default_directory` and
 `download.prompt_for_download` for the profile, read and set through Core and
-DevKit as ArcCore's preferences are. With Ask every time, Chromium shows its
+ODK as ArcCore's preferences are. With Ask every time, Chromium shows its
 Save panel as a sheet on the page's window; cancelling it leaves no row and no
 file.
 

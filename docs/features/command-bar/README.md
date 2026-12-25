@@ -60,13 +60,13 @@ made before the profile has loaded waits for it.
 
 Chromium's combined result holds at most 8 matches, 10 when they are all
 searches. As ArcCore's result does, Core's also carries every provider's own
-matches, and DevKit passes them on as additional matches, as ADK does, without
+matches, and ODK passes them on as additional matches, as ADK does, without
 the ones Chromium only kept from its previous answer. As in ArcCore's Chromium,
 the history quick provider offers 10 matches where upstream offers 3; Core sets
 that with a Chromium feature parameter rather than a patch. So a query lists up
 to ten history rows and 13 rows were reached, as measured in Arc.
 
-DevKit keeps the kinds ADK keeps: typed URL and search, history, past searches,
+ODK keeps the kinds ADK keeps: typed URL and search, history, past searches,
 search and navigation suggestions and other engines. Chromium's open-tab,
 bookmark and calculator matches are dropped; Arc never shows them.
 
@@ -290,7 +290,7 @@ colour is known.
 | Layer | What it holds |
 | --- | --- |
 | UI | The pill, the scoped row, the bounce and the glow, with the theme generator that window themes use |
-| DevKit | The table lookup on `SearchEngine`, the quantizer (`DominantColor`), and a profile's history search and stored favicon on `BrowserContext` |
+| ODK | The table lookup on `SearchEngine`, the quantizer (`DominantColor`), and a profile's history search and stored favicon on `BrowserContext` |
 | Core | Chromium's history text search and favicon service for a profile |
 
 Not done yet, as later slices: the pill's menu (remove, change, manage),

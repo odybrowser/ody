@@ -132,5 +132,5 @@ Arc's pane at its measures, for the actions Ody has.
 | Layer | Holds |
 | --- | --- |
 | UI | `KeyBindings/`: the shortcut and Arc's key table, the binding model, the client with its file, the menu manager, the interception view. `PreferencesFeature/`: the Shortcuts pane and its recorder. `Toasts/`: the toast. The queued menu item and the consumed-key answer in `WindowModel`; the IDs and priorities in `MainMenu` |
-| DevKit | A page's `consumedKey` event; the stub page's "Consume shortcuts" |
+| ODK | A page's `consumedKey` event; the stub page's "Consume shortcuts" |
 | Core | A page's consumed key events, from its main widget's input acks |
