@@ -10,13 +10,14 @@ package final class DownloadsController {
     @ObservationIgnored private var sources: [DownloadContext: any DownloadSource] = [:]
     @ObservationIgnored private let dependencies: DownloadsDependencies
     @ObservationIgnored private let lifetime = ControllerLifetime()
+    @ObservationIgnored private let contextsChanged = ChangeFlag()
 
     package init(dependencies: DownloadsDependencies) {
         self.dependencies = dependencies
     }
 
     package func start() {
-        followContexts()
+        followCurrentContexts()
     }
 
     package func stop() {
@@ -25,7 +26,8 @@ package final class DownloadsController {
     }
 
     package func perform(_ action: DownloadsAction) {
-        guard !lifetime.hasEnded, let item = item(action.id) else { return }
+        followCurrentContexts()
+        guard !lifetime.hasEnded, let item = item(action.id), let source = sources[item.context] else { return }
         switch action {
         case .open:
             if item.isFinished {
@@ -36,11 +38,11 @@ package final class DownloadsController {
         case .reveal: finishedFile(of: item).map(dependencies.files.reveal)
         case .copy: finishedFile(of: item).map(dependencies.files.copy)
         case .share(_, let service): finishedFile(of: item).map { dependencies.files.share($0, with: service) }
-        case .cancel: sources[item.context]?.cancel(item.id)
-        case .remove: sources[item.context]?.remove(item.id)
+        case .cancel: source.cancel(item.id)
+        case .remove: source.remove(item.id)
         case .trash:
             guard let file = finishedFile(of: item), dependencies.files.trash(file) else { return }
-            sources[item.context]?.remove(item.id)
+            source.remove(item.id)
         }
     }
 
@@ -48,12 +50,13 @@ package final class DownloadsController {
         item.isFinished ? item.file : nil
     }
 
-    private func followContexts() {
-        guard !lifetime.hasEnded else { return }
+    private func followCurrentContexts() {
+        guard !lifetime.hasEnded, contextsChanged.lower() else { return }
         let contexts = withObservationTracking {
             dependencies.contexts()
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.followContexts() }
+        } onChange: { [contextsChanged, weak self] in
+            contextsChanged.raise()
+            Task { @MainActor in self?.followCurrentContexts() }
         }
         let eligible = Set(contexts)
         for context in sources.keys where !eligible.contains(context) { release(context) }
@@ -64,8 +67,11 @@ package final class DownloadsController {
         guard let source = dependencies.source(context) else { return }
         sources[context] = source
         let changes = source.changes
-        lifetime.run(context) { [weak self] in
-            for await change in changes { self?.apply(change, in: context) }
+        lifetime.run(context) { [weak self, weak source] in
+            for await change in changes {
+                guard let self, let source, !Task.isCancelled else { return }
+                self.apply(change, from: source, in: context)
+            }
         }
     }
 
@@ -76,8 +82,9 @@ package final class DownloadsController {
         refresh()
     }
 
-    private func apply(_ change: DownloadChange, in context: DownloadContext) {
-        guard sources[context] != nil else { return }
+    private func apply(_ change: DownloadChange, from source: any DownloadSource, in context: DownloadContext) {
+        followCurrentContexts()
+        guard !lifetime.hasEnded, sources[context] === source else { return }
         var items = records[context] ?? []
         switch change {
         case .replaced(let all): items = all
@@ -105,7 +112,8 @@ package final class DownloadsController {
             let item = item(id)
             if item?.isRunning == true { continue }
             openingWhenFinished.remove(id)
-            if let item, item.isFinished, let file = item.file { dependencies.files.open(file) }
+            guard let item, item.isFinished, sources[item.context] != nil, let file = item.file else { continue }
+            dependencies.files.open(file)
         }
     }
 }
