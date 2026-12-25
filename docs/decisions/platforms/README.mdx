@@ -10,72 +10,22 @@ product logic while each platform renders its own controls and hosts its
 own browser surfaces. Windows is the example here. The Windows bridge,
 toolkit and build have yet to be chosen or validated.
 
-## Where would the split go?
+<a id="where-would-the-split-go" />
 
-Consider a command bar with the same suggestions on two systems.
-A user types a query, sees matching tabs and history, and presses Return.
-Which parts of that interaction depend on the operating system?
+## Shared and native responsibilities
+
+The [application architecture](../ui-architecture/README.mdx#module-boundaries)
+puts domain rules, feature controllers and observable state in shared
+Swift targets. The native target supplies the window, input system, page
+hosts and platform integrations. Each build combines one native shell
+with an engine adapter for that platform.
 
 <PlatformSplit />
-
-Read down to follow a query. Read up to follow changes to the results.
-Each build would choose one native view and one matching adapter. The shared
-controller would receive a small search interface for the active context.
-It would have no reason to bind a window or obtain a live page.
-
-### How the command bar works today
-
-1. [WindowModel][cache] caches an autocomplete service by context ID within
-   the window. A second window can have its own query in the same profile.
-2. [CommandBar][start] passes text, a UTF-16 cursor position, inline
-   completion policy and the current address when relevant.
-3. [ChromiumAutocomplete][adapter] translates that input for
-   `ODYAutocomplete`. Chromium can update the answer several times.
-   [The Swift contract][contract] exposes the corresponding input,
-   matches, additional results and whether all providers have finished.
-4. [CommandBar][rank] combines the results with product state to build rows.
-   The same file also [uses NSColor][color] for a site icon’s dominant
-   color. Moving the file unchanged would bring AppKit along with it.
-
-### How the feature could be organized
-
-The [UI controller draft](../ui-architecture/README.mdx#proposed-source-layout)
-places shared behavior and native views in separate targets. These paths
-illustrate how the same feature could span them. The Windows target name
-is a placeholder.
-
-```text
-ui/Sources/
-├─ OdyApplication/
-│  └─ Features/CommandBar/
-│     ├─ Controller.swift
-│     ├─ ViewModel.swift
-│     └─ Search.swift
-├─ Ody/                     macOS
-│  └─ Features/CommandBar/
-│     ├─ CommandBarView.swift
-│     └─ TextField.swift
-└─ Windows/                 future
-   └─ Features/CommandBar/
-      ├─ CommandBarView
-      └─ TextInput
-```
-
-The controller starts and stops searches and resolves commands. The view
-model exposes rows, selection and loading state. `Search.swift` describes
-the input and result values the controller needs. Only the platform views
-handle composition, keyboard events, first responder and drawing.
-
-A good first exercise is to type a query in one profile, switch profiles
-and let the old query finish. The old answer must never replace the new
-profile’s suggestions. Enforce that rule in shared logic once. Check
-keyboard focus separately in each native view.
 
 ## Where ODK fits in the UI redesign
 
 A feature can ask for a capability without importing the whole engine.
-For example, a window can supply a search service for its active context.
-The live implementation would use ODK, while a headless implementation
+The live implementation would use ODK. A headless implementation
 could return controlled answers with no native view.
 
 | Responsibility | Today | Proposed owner |
@@ -93,27 +43,6 @@ page while the tab and its content records survive. A move would still
 need [engine acceptance](../../architecture/core/README.mdx#move-replace-or-remove)
 before a controller changes holders. A dialog that arrives afterwards
 must reach the current holder.
-
-### What happens to a late event?
-
-Imagine the map in a split has content ID `C1`. Its page `P1` starts
-loading a new address. Memory pressure unloads it, and later the user
-returns to the map.
-
-| Proposed operation | Tab | Content | Live ODK page |
-| --- | --- | --- | --- |
-| Show the map | T1 | C1 | P1 |
-| Unload the map | T1 | C1 | None |
-| Show it again | T1 | C1 | P2 |
-| Move to another window in the same context | T1 | C1 | P2 if accepted |
-| Recreate in another profile | T2 | C2 | P3 when loaded |
-
-A late title from P1 still names the right destination, but it comes
-from the wrong page. The content controller would check the current
-binding and operation lifetime before publishing a change to the store.
-The store would keep the saved content, while the controller would own
-the live ODK reference. Today [WindowModel.observe][observe] makes a
-similar check using the tab ID and the page’s object identity.
 
 ## What prevents a Windows build today?
 
@@ -171,7 +100,61 @@ Until those checks pass, use the [current folder map](../../architecture/README.
 and the [current ownership rules](../../primitives/README.md) for changes
 to the shipping app.
 
-[observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4309-L4331
+## Example · Command bar
+
+<details>
+<summary>Compare today’s autocomplete with the proposed platform layout</summary>
+
+**Current implementation**
+
+1. [WindowModel][cache] caches an autocomplete service by context ID within
+   the window. A second window can have its own query in the same profile.
+2. [CommandBar][start] passes text, a UTF-16 cursor position, inline
+   completion policy and the current address when relevant.
+3. [ChromiumAutocomplete][adapter] translates that input for
+   `ODYAutocomplete`. Chromium can update the answer several times.
+   [The Swift contract][contract] exposes the corresponding input,
+   matches, additional results and whether all providers have finished.
+4. [CommandBar][rank] combines the results with product state to build rows.
+   The same file also [uses NSColor][color] for a site icon’s dominant
+   color. Moving the file unchanged would bring AppKit along with it.
+
+**Possible target layout**
+
+The [UI controller draft](../ui-architecture/README.mdx#proposed-source-layout)
+places shared behavior and native views in separate targets. These paths
+illustrate how the same feature could span them. The Windows target name
+is a placeholder.
+
+```text
+ui/Sources/
+├─ OdyApplication/
+│  └─ Features/CommandBar/
+│     ├─ Controller.swift
+│     ├─ ViewModel.swift
+│     └─ Search.swift
+├─ Ody/                     macOS
+│  └─ Features/CommandBar/
+│     ├─ CommandBarView.swift
+│     └─ TextField.swift
+└─ Windows/                 future
+   └─ Features/CommandBar/
+      ├─ CommandBarView
+      └─ TextInput
+```
+
+The controller starts and stops searches and resolves commands. The view
+model exposes rows, selection and loading state. `Search.swift` describes
+the input and result values the controller needs. Only the platform views
+handle composition, keyboard events, first responder and drawing.
+
+A good first exercise is to type a query in one profile, switch profiles
+and let the old query finish. The old answer must never replace the new
+profile’s suggestions. Enforce that rule in shared logic once. Check
+keyboard focus separately in each native view.
+
+</details>
+
 [cache]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L975-L980
 [start]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/CommandBar.swift#L446-L453
 [adapter]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumAutocomplete.swift#L20-L32

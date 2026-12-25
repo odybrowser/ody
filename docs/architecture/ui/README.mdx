@@ -1,185 +1,155 @@
 ---
-title: UI and native windows
-description: Follow a sidebar action through WindowModel, the shared store, SwiftUI and the native page host. Locate the source for each step.
+title: UI architecture
+description: The current Ody UI package, its shared state, window models, native views and contracts with the engine.
 ---
 
-import { EngineFlow, FolderMap } from '@site/src/components/EngineDiagrams';
+import { FolderMap } from '@site/src/components/EngineDiagrams';
+import styles from './structure.module.css';
 
-Open two standard windows on the same Space. **Select a tab** and only
-one window changes selection. **Pin it** and both sidebars change. The
-same row can initiate a window command or a shared edit.
+Ody’s UI is one Swift library, `Ody`. It owns the browser’s product state,
+window behavior and native interface. Both `OdyLive` and `OdyStub` use
+that library. It depends on the [ODK protocols](../odk/README.mdx) for
+browser services and live pages.
 
-This chapter follows the code you can run today. For the redesign, see
-[embedded tab content](../../decisions/tab-composition/README.mdx) and
-[controllers and native rendering](../../decisions/ui-architecture/README.mdx).
+<figure className={styles.map}>
+  <figcaption>Current macOS architecture</figcaption>
+  <a href="#application-and-shared-state">
+    <span>Application</span>
+    <strong>ApplicationDelegate · SidebarStore</strong>
+    <small>Shared records, services and open windows</small>
+  </a>
+  <div className={styles.window}>
+    <span>Per window</span>
+    <div>
+      <a href="#window-model">
+        <strong>WindowModel</strong>
+        <small>Selection, command targets and live pages</small>
+      </a>
+      <a href="#native-presentation">
+        <strong>AppKit and SwiftUI</strong>
+        <small>Window, layout, input and page hosts</small>
+      </a>
+    </div>
+  </div>
+  <a href="#engine-boundary">
+    <span>Engine interface</span>
+    <strong>BrowserApplication · BrowserContext · Browser · Page</strong>
+    <small>Profile services, navigation, native surfaces and events</small>
+  </a>
+</figure>
 
-## Follow an interaction
-
-Choose a path. Each numbered step opens its Swift implementation.
-The selection example starts with an ordinary tab that isn’t selected.
-
-<EngineFlow label="From input to visible change" routes={[
-  {
-    name: "Select a tab",
-    steps: [
-      ["TabRow", "press()", "ui/Sources/Ody/SidebarView.swift#L1279-L1294"],
-      ["WindowModel", "select(tabID)", "ui/Sources/Ody/WindowModel.swift#L1219-L1228"],
-      ["SidebarState", "presentedTabIDs(with:)", "ui/Sources/Ody/BaseModels/SidebarSplitViewData.swift#L133-L136"],
-      ["WindowModel", "Set selection → ensurePage", "ui/Sources/Ody/WindowModel.swift#L1236-L1242"],
-      ["Pane", "PageContentView", "ui/Sources/Ody/WindowContents/SplitViewContentPanes.swift#L218-L227"],
-      ["Native host", "Attach page.view", "ui/Sources/Ody/BrowserWindowView.swift#L340-L359"]
-    ],
-    result: "Selection belongs to this window. Once the page is available here, SwiftUI places its native view in the pane. Another window can keep its selection even if it gives up the page."
-  },
-  {
-    name: "Pin a tab",
-    steps: [
-      ["Main menu", "Pin/Unpin Tab", "ui/Sources/Ody/MainMenu.swift#L482-L487"],
-      ["Window controller", "togglePin(_:)", "ui/Sources/Ody/BrowserWindowController.swift#L455"],
-      ["WindowModel", "Resolve selectedTabID", "ui/Sources/Ody/WindowModel.swift#L2544-L2547"],
-      ["SidebarState", "Move to pinned root", "ui/Sources/Ody/SidebarState.swift#L805-L812"],
-      ["SidebarStore", "Reconcile → schedule save", "ui/Sources/Ody/SidebarStore.swift#L129-L139"],
-      ["Sidebar", "Read rows for this Space", "ui/Sources/Ody/App/SidebarPagingContainerView.swift#L152-L159"]
-    ],
-    result: "The active window chooses the target. The store changes membership for everyone sharing that Space. A tab in a split takes the whole split with it."
-  },
-  {
-    name: "Create a Space",
-    steps: [
-      ["SpaceCreationView", "Submit the draft", "ui/Sources/Ody/SpaceCreation/SpaceCreationView.swift#L133-L150"],
-      ["WindowModel", "triggerSpaceCreation()", "ui/Sources/Ody/WindowModel.swift#L2045-L2051"],
-      ["WindowModel", "completeSpaceCreation()", "ui/Sources/Ody/WindowModel.swift#L2053-L2064"],
-      ["SidebarState", "addSpace(…)", "ui/Sources/Ody/SidebarState.swift#L547-L561"],
-      ["SidebarStore", "Reconcile each window", "ui/Sources/Ody/SidebarStore.swift#L129-L139"],
-      ["Initiating window", "selectSpace(created.id)", "ui/Sources/Ody/WindowModel.swift#L2065-L2067"]
-    ],
-    result: "The name is a local draft until completion. The store inserts the Space with its two roots. By default only the initiating window switches to the result."
-  },
-  {
-    name: "Page title",
-    steps: [
-      ["ODKLive", "Update page.title", "odk/Sources/ODKLive/ChromiumPage.swift#L191-L199"],
-      ["WindowModel", "Check page identity", "ui/Sources/Ody/WindowModel.swift#L4309-L4331"],
-      ["WindowModel", "settledTitle(of:)", "ui/Sources/Ody/WindowModel.swift#L4334-L4342"],
-      ["SidebarStore", "setSavedPage", "ui/Sources/Ody/SidebarStore.swift#L221-L223"],
-      ["SidebarState", "Update the tab record", "ui/Sources/Ody/SidebarState.swift#L900-L908"],
-      ["TabRow", "Render the label", "ui/Sources/Ody/SidebarView.swift#L1108-L1117"]
-    ],
-    result: "For a successful load, the original tab can receive its title while another tab is selected. A custom title still takes precedence. This write waits for the next save."
-  }
-]} />
+The [UI redesign](../../decisions/ui-architecture/README.mdx) describes
+a proposed division of these responsibilities. The types and
+[folders](#ui-folder-map) below exist in the current checkout.
 
 <a id="1-own-shared-product-data-and-each-windows-decisions" />
+<a id="where-state-lives" />
 
-## Where state lives
+## Application and shared state
 
-| Scope | Owner | What to look for |
-| --- | --- | --- |
-| Application | [ApplicationDelegate][app] | Shared services, window controllers, [startup and quit](../startup/README.md). |
-| Shared sidebar | [SidebarStore][store] and [SidebarState][state] | Profiles, Spaces, the item tree and Archive. The store coordinates edits and persistence. |
-| Window | [WindowModel][model] | Selected Space, selection per Space, live pages by tab ID and pending page creation. |
-| Native presentation | [BrowserWindowController][controller] and [WindowLayoutController][layout] | AppKit window lifetime, input, sidebar layout and hosting SwiftUI content. |
-| Web page | [ODK Page](../../reference/page/README.md) | Navigation history, document state, native view and page events. |
+[ApplicationDelegate][app] holds the engine, the shared store and the
+open window controllers. It also coordinates application-wide services
+such as downloads. Those services can outlive the window that started
+their work.
 
-[ApplicationDelegate][open] creates a [BrowserWindowController][setup]
-with access to the shared store. Each standard window gets a `WindowModel`
-and a [WindowLayoutController][mount]. The latter installs
-`NSHostingView(rootView: BrowserWindowView(…))`. This is where AppKit
-hands the window’s content to SwiftUI.
-
-### Follow Create Space
-
-[SpaceCreationState][draft] holds a draft for one window. A name containing
-only whitespace makes `canCreate` false. With a valid name,
-`triggerSpaceCreation` starts the [animation][animation] or completes
-immediately with Reduce Motion.
-
-[Completion][complete] resolves the profile again. If the original profile
-disappeared, it tries the current Space’s profile. The shared edit creates
-the Space and its pinned and unpinned roots. Only after that edit returns
-can the window move requested items and select the new Space.
-
-To change validation, edit the draft. To change the insertion position,
-edit `SidebarState.addSpace`. To change the input control, try the
-[SwiftUI exercise](../../guides/ui/README.md). You can do all three with
-[OdyStub](../../learn/README.md).
-
-<a id="2-compose-native-presentation-and-manage-page-hosts" />
-
-## From a selected tab to a visible page
-
-`WindowModel.select` asks the sidebar which tabs to present. In a
-[split](../../features/split-view/README.md), a single selection can
-reveal several tabs. For each one, `ensurePage` checks what already exists.
-
-| What the window finds | What it does |
-| --- | --- |
-| Its own page or pending creation | Reuses the work already in progress. |
-| A page held by another window | Asks ODK to [move the page](../../reference/page/README.md#pagemovetowindow) before changing the holder. |
-| Creation pending in another window | Takes the creation token and any pending URL. |
-| No page or pending creation | Asks the tab’s browser context to create a page. |
-
-A window asking for close approval skips taking a page or pending creation
-from another window.
-
-After the asynchronous call, the window still holding the token receives
-the result. A missing tab or owner makes the page unusable, so Ody drops
-it. If ownership changed, Ody checks the move result before installation.
-
-### Which pane gets the keyboard?
-
-Selecting a tab in a split can leave both pages visible. The sidebar
-highlights the split. `selectedTabID` identifies the focused tab, and
-`presentedTabIDs` returns the panes in layout order. [Compare the
-lookups](../../primitives/windows/README.md) before changing command routing.
-
-[SplitViewContentPanes][panes] first checks for a placeholder. For a live
-page, [PageContentView][content] shows a crash view or passes `page.view`
-to [PageHostView][host]. This is the second AppKit boundary. SwiftUI now
-hosts the engine’s native view.
-
-- **Attach.** A container remembers where it borrowed the view. Updating
-  an outgoing container with the same view must leave the new host alone.
-- **Activate.** Once the container joins a window, [activatePresented][activate]
-  checks that the page is current and that no Peek, command bar, dialog or
-  extension request takes precedence.
-- **Detach.** A departing container can return the view only if it still
-  owns the subview and the earlier host still expects it. Detaching leaves
-  the engine page alive.
-
-If the address bar loses focus when a background tab finishes loading,
-inspect the activation and selection checks before changing the renderer.
-
-<a id="3-coordinate-engine-decisions-saved-state-and-feature-services" />
-
-## How changes come back
-
-[Observation][observe] and the [page event loop][events] answer different
-questions. A title is a value you can reread. A dialog is a request that
-somebody has to handle.
+[SidebarState][state] is the **value** containing profiles, Spaces, the
+item tree and the Archive. [SidebarStore][store] is the **observable
+object** that owns the value, registers window models and coordinates
+persistence. A window’s `state` property reads through to the store.
 
 ```swift
-guard let self, let page = pages[tabID], ObjectIdentifier(page) == identity else { return }
-save(page, for: tabID)
+var state: SidebarState { store.state }
 ```
 
-This check runs after observation schedules work on the main actor.
-A different selected tab is fine. A replacement page under the original
-tab ID makes the old callback stale. A separate selection counter prevents
-late focus changes from undoing a more recent selection.
+Two store methods illustrate how writes differ.
 
-A dialog follows the page’s current holder. `listen(to:)` keeps one
-consumer for the lifetime of the page. On a successful transfer, future
-requests reach the new window. If ODK refuses, the old holder stays
-responsible. Try [both handoff outcomes](../../learn/page-ownership/README.mdx)
-or [trace the reply into Core](../core/README.mdx#follow-a-dialog-and-its-reply).
+| Interface | Effect |
+| --- | --- |
+| [`edit(_:)`][edit] | Apply a shared mutation, repair structural invariants, reconcile registered windows and schedule a save. |
+| [`setSavedPage(_:title:url:)`][metadata] | Update eligible page metadata in memory. The next save includes it. |
+
+Both the store and window model run on the main actor. See
+[shared mutations](../../programming/state/README.mdx) for the rules
+inside an edit and [persistence](../../programming/persistence/README.md)
+for the guarantees on disk.
+
+## Window model
+
+Each [BrowserWindowController][setup] creates a [WindowModel][model].
+The model holds the state specific to one window and routes commands to
+the shared store or the appropriate ODK object.
+
+| Property | Meaning |
+| --- | --- |
+| `selectedSpaceID` | Space displayed in this window |
+| `selectedTabIDs` | Remembered tab selection keyed by Space ID |
+| `pages` | Primary live pages held here, keyed by tab ID |
+| `placeholders` | Frames retained for tabs whose live page moved elsewhere |
+| `browsers` | ODK browsers for the profiles used by this window |
+
+**Selection, page ownership and visibility are independent.** A window
+can retain a background page. It can also select a tab whose page another
+window holds. In a split, `selectedTabID` identifies the focused tab and
+`presentedTabIDs` gives the panes in layout order. The
+[window reference](../../primitives/windows/README.md) lists which
+lookup to use for each responsibility.
+
+<a id="2-compose-native-presentation-and-manage-page-hosts" />
+<a id="from-a-selected-tab-to-a-visible-page" />
+<a id="which-pane-gets-the-keyboard" />
+
+## Native presentation
+
+AppKit and SwiftUI meet at two hosting boundaries. They have opposite
+directions.
+
+| Host | What it embeds | Responsibility |
+| --- | --- | --- |
+| [`WindowLayoutController`][mount] | SwiftUI inside an AppKit window | Install `BrowserWindowView` in an `NSHostingView` and coordinate window layout. |
+| [`PageHostView`][host] | An AppKit view inside SwiftUI | Attach the engine’s `NSView` to the current pane, size it and return it safely on teardown. |
+
+[SplitViewContentPanes][panes] resolves a placeholder or a page for
+each pane. [PageContentView][content] supplies the native host or a crash
+view. A host can disappear while its page remains alive. An outgoing
+host may hand a view back only if it still contains that view and the
+previous host still expects it.
+
+**Keyboard focus** belongs to the native responder system. A focused
+pane can remain the target of navigation commands while an input field
+has keyboard focus. [`activatePresented`][activate] checks the current page
+and competing UI before requesting engine activation.
+
+<a id="3-coordinate-engine-decisions-saved-state-and-feature-services" />
+<a id="how-changes-come-back" />
+
+## Engine boundary
+
+A **browser context** isolates one profile and browsing mode. A
+**browser** represents a window in that context. A **page** has its own
+lifetime, history and native view. A saved tab can exist without a page.
+The [ODK object map](../odk/README.mdx#choose-the-object-by-its-lifetime)
+shows how many instances a window can use.
+
+## Data flow
+
+| Channel | Direction | Contract |
+| --- | --- | --- |
+| Direct call | View or menu → window model | Resolve a target ID in the window. Delegate shared changes to the store and engine work to ODK. |
+| Observation | Store or page → readers | Read the current value. Deferred page updates must still match the original page object. |
+| Page events | ODK → current holder | Keep one consumer per page. Resolve the holder when delivering each event. |
+| Native attachment | Pane host ↔ page view | Check the current host before reattaching a view. Attachment does not determine page lifetime. |
+
+[Observation][observe] verifies object identity because a tab ID can
+survive a page replacement. A separate selection counter protects focus
+from stale callbacks. The [event loop][events] stays with the page across
+a handoff. The old window releases the page only after
+[ODK accepts the move](../../reference/page/README.md#pagemovetowindow).
 
 ## UI folder map
 
-The [Swift package][package] builds the same `Ody` target for both
-executables. Start in `ui/Sources/` below. Expand a directory to jump
-to a representative file. Some of the largest features still span the
-root of `Ody/` and several subdirectories.
+[`ui/Package.swift`][package] defines the library and both executables.
+Expand a directory to open a source file. The `Ody/` group includes
+types that still span several features.
 
 <FolderMap root="ui/Sources" files={[]} groups={[
   ["Ody", "Window and shared state", [
@@ -232,23 +202,28 @@ root of `Ody/` and several subdirectories.
   ["OdyStub", "Stub executable", [["main.swift", "Choose ODKStub"]]]
 ]} />
 
-The [proposed folder layout](../../decisions/ui-architecture/README.mdx#proposed-source-layout)
-separates shared controllers from native rendering. Use the map above when
-opening a change against the current branch.
+<a id="follow-an-interaction" />
+<a id="follow-create-space" />
+<a id="current-implementation" />
 
-## Current implementation
+## Related documentation
 
-Each split pane has its own tab today. In the [redesign](../../decisions/tab-composition/README.mdx)
-one tab contains several destinations. The feature notes below describe
-the existing behavior.
+- [UI code examples](../../guides/ui-examples/README.mdx) trace selection, pinning, Space creation and title changes through the Swift source.
+- [UI redesign](../../decisions/ui-architecture/README.mdx) covers proposed controller ownership, feature contracts and target boundaries.
+- [Tab composition](../../decisions/tab-composition/README.mdx) defines the redesign’s tab, content, page and pane identities.
 
-### State and persistence
+<details>
+<summary>Feature notes by area</summary>
+
+<a id="state-and-persistence" />
+**State and persistence**
 
 - <a id="sidebar-state"></a>[Sidebar state](../../features/sidebar/README.md) covers the tree, window selection, Archive and page recovery.
 - <a id="favorites"></a>[Favorites](../../features/favorites/README.md) covers profile scope and placement.
 - <a id="files"></a>[Saved state and recovery](../../features/saved-state/README.md) covers file formats, backups and Restore Data.
 
-### Presentation and input
+<a id="presentation-and-input" />
+**Presentation and input**
 
 - <a id="sidebar-motion"></a>[Sidebar motion](../../features/sidebar-motion/README.md) covers the pager, resizing, the floating sidebar and Space gestures.
 - <a id="peek"></a>[Peek](../../features/peek/README.md) follows a preview from link routing to dismissal.
@@ -256,7 +231,8 @@ the existing behavior.
 - <a id="key-bindings"></a>[Shortcuts](../../features/key-bindings/README.md) explains how a window and its page share keyboard input.
 - <a id="tab-switcher"></a>[Recent-tab switcher](../../features/tab-switcher/README.md) covers the window’s recent tabs and keyboard selection.
 
-### Engine services
+<a id="engine-services" />
+**Engine services**
 
 - <a id="downloads"></a>[Downloads](../../features/downloads/README.md) covers the Library, flyout and quit confirmation.
 - <a id="context-menu"></a>[Page context menu](../../features/context-menu/README.md) follows an engine command into the app.
@@ -265,22 +241,20 @@ the existing behavior.
 
 See the [feature inventory](../../features/README.md) for coverage and verification limits.
 
+</details>
+
 [app]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ApplicationDelegate.swift
 [store]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift
 [state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift
 [model]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift
-[controller]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowController.swift
-[layout]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/App/WindowLayoutController.swift
-[draft]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SpaceCreation/SpaceCreationState.swift
 [host]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowView.swift#L340-L387
-[open]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ApplicationDelegate.swift#L665-L690
 [setup]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowController.swift#L34-L48
 [mount]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/App/WindowLayoutController.swift#L165-L174
-[animation]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SpaceCreation/SpaceCreationView.swift#L46-L58
-[complete]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L2047-L2067
 [panes]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowContents/SplitViewContentPanes.swift#L214-L230
 [content]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/CrashedPageView.swift#L34-L52
 [activate]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L1384-L1388
 [observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4309-L4342
 [events]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3831-L3869
 [package]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Package.swift
+[edit]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L129-L139
+[metadata]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L221-L223

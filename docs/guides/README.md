@@ -8,6 +8,7 @@ operation and follow its callers before introducing a new API.
 | Goal | Guide |
 | --- | --- |
 | Give an existing command a new entry point | [Make your first change](first-change/README.md) |
+| Trace an interaction to its Swift implementation | [UI code examples](ui-examples/README.mdx) |
 | Edit a draft from a SwiftUI view | [Add a SwiftUI component](ui/README.md) |
 | Introduce a rule shared across windows | [Add a mutation](../programming/state/README.mdx#add-a-mutation) |
 | Store a value across launches | [Add a saved field](../programming/persistence/README.md#add-a-saved-field) |

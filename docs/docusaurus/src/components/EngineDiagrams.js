@@ -142,15 +142,15 @@ export function ContextMap() {
 export function PlatformSplit() {
   return (
     <figure className={styles.diagram}>
-      <figcaption>Proposed · One feature on two platforms</figcaption>
+      <figcaption>Proposed · Shared and native layers</figcaption>
       <div className={styles.split}>
         <div><strong>macOS</strong>SwiftUI and AppKit</div>
         <div><strong>Windows</strong>Native controls</div>
-        <div><strong>Shared command bar</strong>Input → query → ranked rows → selection</div>
-        <div><strong>Search capability</strong>Start, stop and observe a query for one profile</div>
+        <div><strong>Shared application</strong>Domain records, controllers and view models</div>
+        <div><strong>Engine capabilities</strong>Profile services, page commands and events</div>
         <div><strong>Mac adapter</strong>ODKLive and Objective-C++</div>
         <div><strong>Windows adapter</strong>Native bridge to be chosen</div>
-        <div><strong>Core and Chromium</strong>Profile services and autocomplete providers</div>
+        <div><strong>Core and Chromium</strong>Browser services and page rendering</div>
       </div>
     </figure>
   );
