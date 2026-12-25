@@ -15,6 +15,7 @@ package struct EditRejection: Error, Hashable, Sendable, Codable {
         case scope
         case layout
         case nothingToRestore
+        case changedSince
         case invariant
     }
 

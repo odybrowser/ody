@@ -1,6 +1,8 @@
 import Foundation
 
 package enum TabEdit: Hashable, Sendable, Codable {
+    case expect([Expectation])
+
     case recognizeWindow(WindowID)
     case retireWindow(WindowID)
     case addSpace(Space)

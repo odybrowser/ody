@@ -3,6 +3,7 @@ import Foundation
 extension ContextRecords {
     package mutating func apply(_ edit: TabEdit) throws(EditRejection) {
         switch edit {
+        case .expect(let expectations): try check(expectations)
         case .recognizeWindow(let window): windows.insert(window)
         case .retireWindow(let window): try retire(window)
         case .addSpace(let space): try add(space)

@@ -62,8 +62,13 @@ package final class TabStore {
         var candidate = records
         var inverses: [[TabEdit]]? = []
         for edit in edits {
-            if let inverse = candidate.inverse(of: edit) { inverses?.append(inverse) } else { inverses = nil }
+            let before = candidate
             try candidate.apply(edit)
+            if let inverse = before.inverse(of: edit, applied: candidate) {
+                inverses?.append(inverse)
+            } else {
+                inverses = nil
+            }
         }
         do throws(InvariantViolation) {
             try candidate.validate()
