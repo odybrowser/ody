@@ -12,13 +12,4 @@ package enum LibrarySection: String, CaseIterable, Codable, Sendable {
         case .archive: "Archived Tabs"
         }
     }
-
-    package var symbol: String {
-        switch self {
-        case .media: "photo.on.rectangle.angled"
-        case .downloads: "arrow.down.circle"
-        case .spaces: "square.on.square"
-        case .archive: "archivebox"
-        }
-    }
 }

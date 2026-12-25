@@ -6,7 +6,7 @@ package enum LibraryAction {
     case previewMedia(MediaItem, among: [MediaItem])
     case preview(LibraryFile.ID)
     case closePreview
-    case hideDownload(DownloadItem.ID)
+    case download(DownloadCommand, DownloadItem.ID)
     case hideMedia(MediaItem)
     case deleteCapture(MediaItem)
     case window(LibraryWindowAction)
