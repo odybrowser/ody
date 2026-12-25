@@ -1,0 +1,93 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Thu, 24 Dec 2026 23:10:42 -0700
+Subject: [PATCH] ody: export the classes of ODYCore.h from the framework, as
+ ArcCore does
+
+Lists each class of ody/objc/ODYCore.h in the framework's exported symbols, so the Ody app can link the framework at launch and bind the classes it imports, as Arc's and Dia's bind ArcCore's. The order file names them after _ChromeMain: they are data, which follows all text, so the export check passes as it is.
+---
+ chrome/app/framework.exports | 32 ++++++++++++++++++++++++++++++++
+ chrome/app/framework.order   | 33 +++++++++++++++++++++++++++++++++
+ 2 files changed, 65 insertions(+)
+
+diff --git a/chrome/app/framework.exports b/chrome/app/framework.exports
+index a5401a13ecfbcde1c838d16c405eb3ebdbbb2a3b..94313780b49a0d8c10a22c2ccfc3513f61f41648 100644
+--- a/chrome/app/framework.exports
++++ b/chrome/app/framework.exports
+@@ -20,3 +20,35 @@ _ChromeAppModeStart_v8
+ _ChromeMain
+ _ChromeWebAppShortcutCopierMain
+ _ODYCoreMain
++
++# The classes of ody/objc/ODYCore.h, which the Ody app binds at launch.
++_OBJC_CLASS_$_ODYPageDialog
++_OBJC_CLASS_$_ODYPagePermissionRequest
++_OBJC_CLASS_$_ODYPageExtensionRequest
++_OBJC_CLASS_$_ODYPagePasswordSaveRequest
++_OBJC_CLASS_$_ODYPageAutofillSaveRequest
++_OBJC_CLASS_$_ODYPageMediaPosition
++_OBJC_CLASS_$_ODYPageWebDialog
++_OBJC_CLASS_$_ODYPageDevTools
++_OBJC_CLASS_$_ODYPage
++_OBJC_CLASS_$_ODYDownload
++_OBJC_CLASS_$_ODYDownloads
++_OBJC_CLASS_$_ODYSiteSetting
++_OBJC_CLASS_$_ODYImportSource
++_OBJC_CLASS_$_ODYImportSourceProfile
++_OBJC_CLASS_$_ODYBookmarkTreeNode
++_OBJC_CLASS_$_ODYHistoryEntry
++_OBJC_CLASS_$_ODYMostVisitedURL
++_OBJC_CLASS_$_ODYSiteEngagementDetails
++_OBJC_CLASS_$_ODYSearchEngine
++_OBJC_CLASS_$_ODYPreferences
++_OBJC_CLASS_$_ODYAutocompleteMatch
++_OBJC_CLASS_$_ODYAutocompleteResult
++_OBJC_CLASS_$_ODYAutocomplete
++_OBJC_CLASS_$_ODYExtension
++_OBJC_CLASS_$_ODYExtensions
++_OBJC_CLASS_$_ODYExtensionToolbarAction
++_OBJC_CLASS_$_ODYBrowser
++_OBJC_CLASS_$_ODYProfileAttributes
++_OBJC_CLASS_$_ODYProfile
++_OBJC_CLASS_$_ODYEngine
+diff --git a/chrome/app/framework.order b/chrome/app/framework.order
+index 555068243a607c3c5d79d7da4e7cbdeffa8de418..ebb4a27d7736bc85dafb446f6c4374dd22b2a02a 100644
+--- a/chrome/app/framework.order
++++ b/chrome/app/framework.order
+@@ -34,3 +34,36 @@ _ODYCoreMain
+ 
+ # _ChromeMain must be listed last.  That's the whole point of this file.
+ _ChromeMain
++
++# The classes of ody/objc/ODYCore.h. They are data, which follows all text, so
++# they come after _ChromeMain without moving it.
++_OBJC_CLASS_$_ODYPageDialog
++_OBJC_CLASS_$_ODYPagePermissionRequest
++_OBJC_CLASS_$_ODYPageExtensionRequest
++_OBJC_CLASS_$_ODYPagePasswordSaveRequest
++_OBJC_CLASS_$_ODYPageAutofillSaveRequest
++_OBJC_CLASS_$_ODYPageMediaPosition
++_OBJC_CLASS_$_ODYPageWebDialog
++_OBJC_CLASS_$_ODYPageDevTools
++_OBJC_CLASS_$_ODYPage
++_OBJC_CLASS_$_ODYDownload
++_OBJC_CLASS_$_ODYDownloads
++_OBJC_CLASS_$_ODYSiteSetting
++_OBJC_CLASS_$_ODYImportSource
++_OBJC_CLASS_$_ODYImportSourceProfile
++_OBJC_CLASS_$_ODYBookmarkTreeNode
++_OBJC_CLASS_$_ODYHistoryEntry
++_OBJC_CLASS_$_ODYMostVisitedURL
++_OBJC_CLASS_$_ODYSiteEngagementDetails
++_OBJC_CLASS_$_ODYSearchEngine
++_OBJC_CLASS_$_ODYPreferences
++_OBJC_CLASS_$_ODYAutocompleteMatch
++_OBJC_CLASS_$_ODYAutocompleteResult
++_OBJC_CLASS_$_ODYAutocomplete
++_OBJC_CLASS_$_ODYExtension
++_OBJC_CLASS_$_ODYExtensions
++_OBJC_CLASS_$_ODYExtensionToolbarAction
++_OBJC_CLASS_$_ODYBrowser
++_OBJC_CLASS_$_ODYProfileAttributes
++_OBJC_CLASS_$_ODYProfile
++_OBJC_CLASS_$_ODYEngine

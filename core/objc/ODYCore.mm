@@ -2863,8 +2863,7 @@ struct ReadyTarget {
 
 void RunReady(void* target) {
   auto* ready = static_cast<ReadyTarget*>(target);
-  ready->callback(ready->context.get(),
-                  (__bridge void*)[ODYEngine sharedEngine]);
+  ready->callback(ready->context.get(), [ODYEngine sharedEngine]);
 }
 
 }  // namespace
