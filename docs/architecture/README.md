@@ -58,6 +58,59 @@ and the app replies to the caller.
   On the way back up, `pageDidChangeState` tells `ChromiumPage` to refresh
   properties such as `canGoBack`.
 
+## Current folder structure
+
+The two Swift packages live in `ui/` and `odk/`. Start in either executable's
+`main.swift` to see how it supplies the engine, or in `BrowserEngine.swift`
+for the protocols both engines implement.
+
+```text
+ody/
+├─ ui/
+│  ├─ Package.swift
+│  └─ Sources/
+│     ├─ Ody/
+│     │  ├─ AppEngine.swift
+│     │  ├─ SidebarUI/
+│     │  ├─ SpaceCreation/
+│     │  └─ …
+│     ├─ OdyLive/main.swift
+│     └─ OdyStub/main.swift
+├─ odk/
+│  ├─ Package.swift
+│  ├─ Sources/ODK/
+│  │  ├─ BrowserEngine.swift
+│  │  └─ …
+│  ├─ Sources/ODKLive/
+│  │  ├─ ChromiumPage.swift
+│  │  ├─ ODYCore.swift
+│  │  └─ …
+│  └─ Sources/ODKStub/
+│     ├─ StubPage.swift
+│     └─ …
+├─ core/
+│  ├─ public/
+│  ├─ objc/ODYCore.h
+│  ├─ browser/page_impl.mm
+│  └─ …
+├─ chromium/
+│  ├─ VERSION
+│  ├─ patches/
+│  └─ …
+├─ scripts/
+│  ├─ build.sh
+│  ├─ run.sh
+│  └─ …
+└─ docs/
+   ├─ architecture/
+   ├─ features/
+   └─ docusaurus/
+```
+
+`chromium/` holds the version pin, build flags and patches. `scripts/build.sh`
+downloads Chromium into `.local/chromium/` and links `core/` into that
+checkout as `src/ody`.
+
 ## Target dependencies
 
 Each arrow means “depends on”. Both executables use the same `Ody` library.
