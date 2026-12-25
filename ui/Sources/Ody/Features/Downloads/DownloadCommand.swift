@@ -1,7 +1,7 @@
 package enum DownloadCommand: Hashable, Sendable {
     case open, copy, reveal, share(DownloadShareService), cancel, hide, trash
 
-    package func action(on id: DownloadItem.ID) -> DownloadsAction? {
+    package func action(on id: DownloadItem.ID) -> DownloadsAction {
         switch self {
         case .open: .open(id)
         case .copy: .copy(id)
@@ -9,7 +9,7 @@ package enum DownloadCommand: Hashable, Sendable {
         case .share(let service): .share(id, service)
         case .cancel: .cancel(id)
         case .trash: .trash(id)
-        case .hide: nil
+        case .hide: .remove(id)
         }
     }
 }
