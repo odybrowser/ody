@@ -117,6 +117,86 @@ ODK as ArcCore's preferences are. With Ask every time, Chromium shows its
 Save panel as a sheet on the page's window; cancelling it leaves no row and no
 file.
 
+## In the source
+
+The list, its text, the menus' commands and the Library's view state are
+shared code in `ui/Sources/Ody/Features/Downloads` and `Features/Library`;
+only what draws them or reaches AppKit sits in their `macOS` folders.
+
+One downloads controller serves the application. It follows the regular and
+the incognito context of every profile the sidebar records and the engine
+still has: asking the engine for the downloads of a profile it lost would make
+that profile anew. Reading the list loads every profile, so past downloads are
+there from launch. As seen in Arc, an incognito context's downloads are listed
+with the rest in every window, unmarked, until the context goes. A download
+the engine hasn't placed yet has no row, as none shows in Arc for a Save sheet
+that was cancelled.
+
+The application subscribes once to each engine context's download events. The
+controller and every Little window's tray read that one subscription; the
+controller is told the list so far when it joins late and a tray never is. A
+change to the recorded profiles is taken in before the next event or command
+is applied, and the engine isn't asked for its profiles on every progress
+update. An event still queued for a profile that was deleted opens nothing,
+and one from an earlier subscription can't reach a profile added again under
+the same identifier.
+
+The menus are decided once for the Library row, the flyout row and the
+preview, and a command is checked again against the download as it is when the
+command arrives: a menu left open over a download that has since finished,
+ended or gone does nothing it no longer offers. The flyout's four comes from
+one limit.
+
+A file an incognito window downloaded stays marked as such in Media. Hide from
+Ody on it is remembered in memory only, for every window, and forgotten with
+the download: it is never written to `hidden-media.json`, and neither is a
+later hide of a regular file. A hide that arrives after the private download
+has gone does nothing. A preview of such a file closes when its download goes.
+
+The Library's sections are saved by Arc's `HomePageID` names: `MediaPage`,
+`DownloadsPage`, `SpacesPage` and `ArchivePage`. The section last shown is kept
+as Arc's `StorableHome.json` keeps it, one for the app, across launches. It is
+Downloads until a section is chosen, Ody's own: Arc's first value wasn't
+traced.
+
+Measurements and names behind the Library's views:
+
+- The Library is 417 pt wide, or as wide as the section's page asks, up to the
+  window less the 56 pt of the page card left showing, Arc's rule. How Arc
+  moves the page between sections of different widths wasn't measured; the
+  spring is Ody's own.
+- The edge between the rail and the page is Arc's, in fixed colours whatever
+  the theme: a glow that rises across the rail, a line, and a shade that runs
+  into the page.
+- Arc's rail icons are its own animations, drawn in two of the theme's
+  colours: the outline in the strongest, at 70% until its page is chosen, and
+  then the inside in the cutout colour. Ody's symbols take the same colours.
+  The rail has its own window buttons, a little lower and further in than the
+  header's, as measured in Arc.
+- A rail item is Arc's `PageSidebarItemButtonStyle`: the label in the label
+  colour, at 70% until its page is chosen, over a fill of the same colour at
+  10% when chosen and 5% under the pointer, which draws in by 2 pt while
+  pressed.
+- A list's header is 56 pt, with a 36 pt rounded translucent search field
+  beside a Filter toggle and no divider beneath. The filter panel replaces the
+  list column in place. The empty state's spacing is Ody's own.
+- The Library button, as measured on Arc, is a filled archive box about 14 by
+  16.5 pt in a 32 pt button, in the header's grey.
+- Media finds screenshots by the system's capture attribute,
+  `kMDItemIsScreenCapture`, and the `com.apple.screencapture` location, both
+  named in Arc. Matching by file name also picks up CleanShot recordings.
+- The preview is a borderless window of its own, as Arc's, the size of the
+  browser window and above it. It takes the keyboard and never becomes main,
+  so switching apps and back returns the keyboard to it and not to the page
+  beneath. Its 16 pt corners are a titled window's on macOS 26, which keeps
+  the dim inside the browser window's. Close Window closes the browser window
+  beneath, preview and all; ⌘W closes the preview and the tab beneath stays.
+- The preview's card has no shadow, as measured. Its file is Arc's
+  `MediaPreviewView` and the body behind it Arc's `BlurredItemContent`. The
+  enlarged blur takes no clicks, or it would catch those meant for the
+  backdrop beyond the card. Quick Look's view is closed where SwiftUI
+  dismantles it, which also covers a step from a file to an image.
+
 ## Not there yet
 
 The download's flight into the Library button, the Library's other sections,
