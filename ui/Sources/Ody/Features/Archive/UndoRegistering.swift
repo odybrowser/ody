@@ -1,0 +1,8 @@
+import Foundation
+
+@MainActor
+package protocol UndoRegistering: AnyObject {
+    func register(_ name: String, id: UUID, _ action: @escaping @MainActor () -> Void)
+    func remove(id: UUID)
+    func removeAll()
+}
