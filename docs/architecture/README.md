@@ -111,6 +111,30 @@ ody/
 downloads Chromium into `.local/chromium/` and links `core/` into that
 checkout as `src/ody`.
 
+### Where macOS and Windows would differ
+
+Ody builds for macOS today. A Windows port could split native views by
+platform within each feature. In `SpaceCreation/`, both views would share
+the same state and actions.
+
+```text
+SpaceCreation/
+├─ SpaceCreationState.swift
+├─ SpaceCreationAction.swift
+├─ macOS/
+│  └─ SpaceCreationView.swift
+└─ Windows/
+   └─ SpaceCreationView.swift
+```
+
+The shared state would enable **Create Space** once the name contains a
+non-whitespace character. Each view would handle focus and keyboard input
+on its platform. Sharing the state would first require isolating the AppKit
+dependencies in `SpaceStyleEditor`.
+
+App startup and hosting a page in a native window would also depend on the
+platform. The choice of live or stub engine is separate.
+
 ## Target dependencies
 
 Each arrow means “depends on”. Both executables use the same `Ody` library.
