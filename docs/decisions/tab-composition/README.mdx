@@ -1,22 +1,27 @@
 ---
 title: "UI redesign · Tab composition"
-description: See how a tab embeds ordered content, how selection differs from focus and what happens when a live page goes away.
+description: The tab, content, page and pane identities in the redesign, their ownership and their lifetimes.
 ---
 
 import TabIdentity from '@site/src/components/TabIdentity';
 
-A map and a timetable share a split. If you click the timetable, what
-should change in the sidebar? What should the Back button do?
+**Design decision · Awaiting implementation.** A tab will embed an
+ordered collection of content records. The window selects a tab and
+tracks the focused destination separately. [Ody today](../../primitives/windows/README.md)
+still represents a split as a group of separate tabs.
 
-:::info[Design decision · Awaiting implementation]
-The redesign gives the split **one tab with ordered, embedded content**.
-The shipping app still groups separate tabs in a
-[split item](../../features/split-view/README.md).
-Use [the current lookups](../../primitives/windows/README.md) when
-debugging the app.
-:::
+## Identities
 
-## What does the sidebar hold?
+| Object | Represents | Lifetime |
+| --- | --- | --- |
+| Tab | The item a user organizes and selects | Survives changes to layout, focus and live pages. |
+| Content | One embedded destination with a saved address, title and optional session association | Survives navigation, unloading and movement between tabs in the same context. |
+| Page | The live ODK object that navigates and maintains history | Ends on teardown. The next load can allocate another page. |
+| Pane | A place in a window’s presentation for one destination | Can be replaced while the content and page survive. |
+
+<a id="what-does-the-sidebar-hold" />
+
+## Split representation
 
 <div className="tab-models">
   <div>
@@ -24,48 +29,31 @@ debugging the app.
     <div>
       <span>Split item</span>
       <div className="destinations">
-        <div>Tab A<br />Map</div>
-        <div>Tab B<br />Timetable</div>
+        <div>Tab A</div>
+        <div>Tab B</div>
       </div>
     </div>
   </div>
   <div>
     <strong>Redesign</strong>
     <div>
-      <span>Tab · Trip</span>
+      <span>Tab T1</span>
       <div className="destinations">
-        <div>Content C1<br />Map</div>
-        <div>Content C2<br />Timetable</div>
+        <div>Content C1</div>
+        <div>Content C2</div>
       </div>
     </div>
   </div>
 </div>
 
-Today, a split groups two to four tabs. Each pane shows a separate tab.
-Focusing the timetable changes `selectedTabID` while the highlighted
-sidebar row can stay the same. In the redesign, the window selects
-**Trip** and tracks the focused content separately.
-
-## Walk through a change
-
-Select the timetable, open the command bar, then close it. Unload the
-map and select it again. Watch which ID changes. This example assumes
-successful page creation and attachment. It simulates the design in the
-handbook without opening browser pages.
-
-<TabIdentity />
-
-The **tab** is what you organize. The **content** is a destination with a
-saved address, title and optional session association. The **page** is
-the engine object serving that destination now. A **pane** is where a
-window presents it. Keyboard focus can leave a pane while that content
-remains the target of navigation commands.
+Today `selectedTabID` identifies the focused tab inside a split. In the
+redesign, the tab ID stays fixed as focus moves between content IDs.
 
 ## How embedded content works
 
-The tab holds the ordered records themselves. The store also needs a
-fast way to answer “Which tab contains C2 now?” A reverse index maps
-each content ID to its current tab.
+The tab owns the ordered records. The context store maintains
+`tabByContent` as a reverse index so a live controller can find the
+current tab for any content ID.
 
 ```swift
 // Interface sketch for the redesign
@@ -85,20 +73,10 @@ struct TabStoreState {
 The sketch uses Swift Identified Collections. [Today’s package][package]
 has no such dependency. Its [SidebarState][state] uses UUIDs.
 
-Suppose the user separates the timetable into a new tab T2.
-
-| Lookup | Before | After |
-| --- | --- | --- |
-| T1 contents | C1, C2 | C1 |
-| T2 contents | No such tab | C2 |
-| `tabByContent[C2]` | T1 | T2 |
-| Live page for C2 | P2 | P2 if still live in the same context |
-
-The mutation must update the ordered records and reverse index together.
-A callback that captured T1 when P2 was created would now update the
-wrong tab. The [content controller](../ui-architecture/README.mdx#content-and-page-lifetime)
-would verify the page identity and resolve the owner through C2 at
-delivery time.
+The ordered records and reverse index must change together. The
+[content controller](../ui-architecture/README.mdx#content-and-page-lifetime)
+checks the page identity and resolves the current owner before committing
+an update.
 
 ## Space ownership and membership
 
@@ -115,26 +93,19 @@ state stays private and in memory.
 | Ordinary tabs | Shared by Space | One list per Space and window |
 | Selection | Per window and Space | Per window and Space |
 
-In the redesigned model, two windows showing Work would share its pins.
-Opening an ordinary tab in A would leave B’s ordinary list alone.
-Switching A to Personal and back would return to A’s Work list.
+<a id="what-would-have-to-change" />
 
-## What would have to change?
+## Transfer rules
 
-When someone says “move the tab”, first identify which relationship
-changes.
+| Operation | Membership and identity | Live state |
+| --- | --- | --- |
+| Hand off a shared tab’s page | Same container, tab and content | The holder changes only after [engine acceptance](../../learn/page-ownership/README.mdx). |
+| Move an ordinary tab to another window in the same context | New list, same tab and content | Each live destination that follows needs a handoff. |
+| Move to another profile | Recreate the tab and ordered content with fresh IDs. | Source pages and session links stay in the source profile. |
 
-- **Hand off a live page.** B needs a shared pin’s page. The tab stays
-  in its container. The holder and engine parent change only after
-  [a successful move](../../learn/page-ownership/README.mdx).
-- **Move an ordinary tab to B.** Its membership changes to B’s list.
-  Tab and content identities survive within a context. Each live
-  destination that follows needs a handoff.
-- **Move to another profile.** Recreate the tab and its ordered contents
-  with new IDs in the destination store. Keep source pages and session
-  links out of the other profile. A failed or cancelled move must leave
-  the source available. Today [moving between profiles](../../features/profiles/README.md)
-  can preserve the tab ID.
+A failed or cancelled cross-profile move must leave the source available.
+[Current profile moves](../../features/profiles/README.md) can preserve
+the tab ID.
 
 ## Open questions
 
@@ -143,6 +114,31 @@ changes.
 - How should ordinary tabs be recovered after their window closes?
 - What should happen if one live pane moves and the other refuses?
 - How should recovery handle an interruption between two profile stores?
+
+<a id="walk-through-a-change" />
+
+## Example · One tab with two destinations
+
+<details>
+<summary>Explore pane focus, keyboard input and page replacement</summary>
+
+Select the timetable, open the command bar, then close it. Unload the
+map and select it again. Watch which ID changes. This example assumes
+successful page creation and attachment. It simulates the design in the
+handbook without opening browser pages.
+
+<TabIdentity />
+
+Suppose the user separates the timetable into a new tab T2.
+
+| Lookup | Before | After |
+| --- | --- | --- |
+| T1 contents | C1, C2 | C1 |
+| T2 contents | No such tab | C2 |
+| `tabByContent[C2]` | T1 | T2 |
+| Live page for C2 | P2 | P2 if still live in the same context |
+
+</details>
 
 Continue to [UI controllers and native rendering](../ui-architecture/README.mdx)
 for the working design above ODK.

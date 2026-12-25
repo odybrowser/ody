@@ -1,0 +1,35 @@
+.map {
+  display: grid;
+  gap: .85rem;
+  margin: 1.4rem 0;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 1rem;
+  background: var(--ody-panel);
+  color: var(--ody-ink);
+  padding: clamp(.8rem, 2vw, 1.3rem);
+  line-height: 1.45;
+}
+.map figcaption { font-weight: 650; }
+.map a, .window {
+  display: grid;
+  gap: .25rem;
+  padding: .8rem 1rem;
+  background: var(--ifm-background-surface-color);
+  color: inherit;
+  border-radius: .7rem;
+  border: 1px solid var(--ifm-color-emphasis-300);
+  overflow-wrap: anywhere;
+}
+.map a:hover { text-decoration: none; border-color: var(--ifm-color-primary); }
+.map a:hover strong { text-decoration: underline; }
+.map span { color: var(--ifm-color-primary); font-size: .8rem; font-weight: 650; }
+.map strong { font-size: .95rem; }
+.map small { font-size: .86rem; }
+.window { gap: .6rem; background: var(--ody-ink); color: var(--ody-panel); }
+.map .window > span { color: var(--ody-panel); }
+.window > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  gap: .65rem;
+}
+.window a { color: var(--ody-ink); padding: .7rem; }

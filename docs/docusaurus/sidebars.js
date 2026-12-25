@@ -18,7 +18,7 @@ const sidebars = {
       items: [
         page("architecture", "System overview"),
         page("architecture/startup", "Startup and shutdown"),
-        page("architecture/ui", "UI and native windows"),
+        page("architecture/ui", "UI architecture"),
         page("architecture/odk", "ODK"),
         page("architecture/core", "Core"),
         page("architecture/chromium", "Chromium"),
@@ -50,6 +50,7 @@ const sidebars = {
         page("guides", "Choose a guide"),
         page("guides/first-change", "Make your first change"),
         page("guides/ui", "Add a SwiftUI component"),
+        page("guides/ui-examples", "UI code examples"),
         page("guides/go-back", "Trace the Back command"),
         page("guides/engine", "Add an ODK capability"),
         page("guides/chromium", "Extend Core or patch Chromium"),
@@ -72,7 +73,7 @@ const sidebars = {
       label: "Design decisions",
       items: [
         page("decisions/tab-composition", "Tab composition · Redesign"),
-        page("decisions/ui-architecture", "UI controllers · Draft"),
+        page("decisions/ui-architecture", "UI redesign · Draft"),
         page("decisions/platforms", "Platform support · Proposal"),
       ],
     },

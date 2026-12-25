@@ -68,8 +68,8 @@ and the app replies to the caller.
 
 - **How does the app get an engine?** Follow [startup and shutdown](startup/README.md)
   from the executable to the first native window.
-- **What happens when a user selects or pins a tab?** Follow [an interaction through
-  the UI](ui/README.mdx#follow-an-interaction) and find the [Swift files](ui/README.mdx#ui-folder-map).
+- **How is the UI organized?** Review [the application and window scopes](ui/README.mdx)
+  and find their [Swift files](ui/README.mdx#ui-folder-map).
 - **How does the engine answer?** Compare [page creation paths](odk/README.mdx#from-a-tab-to-a-page)
   and [follow a command or a dialog through Core](core/README.mdx).
 - **Who owns a value?** [Primitives](../primitives/README.md) separates
