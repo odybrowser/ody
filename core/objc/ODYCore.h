@@ -6,6 +6,8 @@
 
 #import <AppKit/AppKit.h>
 
+#define ODY_EXPORT __attribute__((visibility("default")))
+
 NS_ASSUME_NONNULL_BEGIN
 
 @class ODYPage;
@@ -97,7 +99,7 @@ typedef NS_ENUM(NSInteger, ODYPageDialogKind) {
   ODYPageDialogKindBeforeUnload,
 };
 
-@interface ODYPageDialog : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPageDialog : NSObject
 @property(nonatomic, readonly) ODYPageDialogKind kind;
 @property(nonatomic, readonly) NSString* title;
 @property(nonatomic, readonly) NSString* message;
@@ -116,7 +118,7 @@ typedef NS_ENUM(NSInteger, ODYPagePermissionResponse) {
   ODYPagePermissionResponseDismiss,
 };
 
-@interface ODYPagePermissionRequest : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPagePermissionRequest : NSObject
 @property(nonatomic, readonly) NSString* nameOrOrigin;
 @property(nonatomic, readonly) BOOL nameIsOrigin;
 // `ody::PermissionKind` values, in Chromium's order for the merged request.
@@ -132,7 +134,7 @@ typedef NS_ENUM(NSInteger, ODYPageExtensionRequestKind) {
 
 // Chrome asking before it installs or removes an extension, as ArcCore's two
 // consent calls on the page.
-@interface ODYPageExtensionRequest : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPageExtensionRequest : NSObject
 @property(nonatomic, readonly) ODYPageExtensionRequestKind kind;
 @property(nonatomic, readonly) NSString* extensionIdentifier;
 @property(nonatomic, readonly) NSString* name;
@@ -147,7 +149,7 @@ typedef NS_ENUM(NSInteger, ODYPageExtensionRequestKind) {
 
 // Chrome asking whether to keep the password of a sign-in, as ArcCore's login
 // credentials save request. Only the first answer counts.
-@interface ODYPagePasswordSaveRequest : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPagePasswordSaveRequest : NSObject
 @property(nonatomic, readonly) BOOL isUpdate;
 - (instancetype)init NS_UNAVAILABLE;
 - (void)save;
@@ -158,7 +160,7 @@ typedef NS_ENUM(NSInteger, ODYPageExtensionRequestKind) {
 // Chrome asking whether to keep the card or the address a form was sent with,
 // as ArcCore's ArcCreditCardInfoSaveRequest and ArcAddressEntrySaveRequest:
 // neither says which. Only the first answer counts.
-@interface ODYPageAutofillSaveRequest : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPageAutofillSaveRequest : NSObject
 - (instancetype)init NS_UNAVAILABLE;
 - (void)save;
 - (void)cancel;
@@ -167,7 +169,7 @@ typedef NS_ENUM(NSInteger, ODYPageExtensionRequestKind) {
 // A WebUI dialog Chrome shows over the page, such as print preview, as
 // ArcCore's ArcWebDialog. `view` is the engine's until the dialog closes.
 // As ArcCore's ArcMediaPosition, in seconds, read when it was asked for.
-@interface ODYPageMediaPosition : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPageMediaPosition : NSObject
 @property(nonatomic, readonly) double currentTime;
 // Infinite for a live stream.
 @property(nonatomic, readonly) double duration;
@@ -176,7 +178,7 @@ typedef NS_ENUM(NSInteger, ODYPageExtensionRequestKind) {
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
-@interface ODYPageWebDialog : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPageWebDialog : NSObject
 @property(nonatomic, readonly) NSString* title;
 @property(nonatomic, readonly) NSString* accessibleTitle;
 @property(nonatomic, readonly) NSSize preferredSize;
@@ -194,6 +196,7 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
 
 @class ODYPageDevTools;
 
+NS_SWIFT_UI_ACTOR
 @protocol ODYPageDevToolsDelegate <NSObject>
 // As ArcCore's webContentsDevTools:displayAs:, as the frontend opens and
 // whenever its dock side changes.
@@ -205,7 +208,7 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
 @end
 
 // A page's DevTools, as ArcCore's ArcWebContentsDevTools.
-@interface ODYPageDevTools : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPageDevTools : NSObject
 @property(nonatomic, weak, nullable) id<ODYPageDevToolsDelegate> delegate;
 // The frontend's view, from the first display until closed.
 @property(nonatomic, readonly, nullable) NSView* view;
@@ -221,6 +224,7 @@ typedef NS_ENUM(NSInteger, ODYPageDevToolsDisplay) {
 - (void)currentPanelWithCompletion:(void (^)(NSString* panel))completion;
 @end
 
+NS_SWIFT_UI_ACTOR
 @protocol ODYPageDelegate <NSObject>
 - (void)pageDidChangeState:(ODYPage*)page;
 - (void)page:(ODYPage*)page didChangeStatusText:(NSString*)text;
@@ -309,7 +313,7 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
   ODYStyleSheetResultTimedOut,
 };
 
-@interface ODYPage : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPage : NSObject
 @property(nonatomic, weak, nullable) id<ODYPageDelegate> delegate;
 // Nil once the page is closed or dropped.
 @property(nonatomic, readonly, nullable) NSView* view;
@@ -386,7 +390,7 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 - (void)showCertificateDialog;
 - (void)resetZoomAndScaleFactors;
 - (void)savePage;
-- (void)print;
+- (void)print NS_SWIFT_NAME(printPage());
 // As ArcCore's isCastEnabled and cast: Chrome's Cast dialog for the page.
 @property(nonatomic, readonly) BOOL canCast;
 - (BOOL)cast;
@@ -424,7 +428,8 @@ typedef NS_ENUM(NSInteger, ODYStyleSheetResult) {
 - (BOOL)requestPictureInPicture;
 - (BOOL)requestPictureInPictureForMutedVideo;
 // NO when the page has no picture-in-picture video.
-- (BOOL)exitPictureInPictureAndPause:(BOOL)pause;
+- (BOOL)exitPictureInPictureAndPause:(BOOL)pause
+    NS_SWIFT_NAME(exitPictureInPicture(pausing:));
 // The page's media session, as ADK's calls of these names.
 - (void)playMediaSession;
 - (void)pauseMediaSession;
@@ -447,7 +452,7 @@ typedef NS_ENUM(NSInteger, ODYDownloadState) {
 };
 
 // A download at the time of an event, as ArcCore's ArcDownloadItem reads it.
-@interface ODYDownload : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYDownload : NSObject
 @property(nonatomic, readonly) NSString* identifier;
 @property(nonatomic, readonly) ODYDownloadState state;
 @property(nonatomic, readonly) int64_t receivedBytes;
@@ -473,6 +478,7 @@ typedef NS_ENUM(NSInteger, ODYDownloadState) {
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+NS_SWIFT_UI_ACTOR
 @protocol ODYDownloadsDelegate <NSObject>
 // With the downloads Chromium's history brought back; for an incognito
 // context, each time Chromium makes it, with none.
@@ -483,7 +489,7 @@ typedef NS_ENUM(NSInteger, ODYDownloadState) {
 @end
 
 // A browser context's downloads, as ArcCore's ArcBrowserContextDownloads.
-@interface ODYDownloads : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYDownloads : NSObject
 // Setting it the first time loads the profile and starts the events.
 @property(nonatomic, weak, nullable) id<ODYDownloadsDelegate> delegate;
 - (instancetype)init NS_UNAVAILABLE;
@@ -497,7 +503,7 @@ typedef NS_ENUM(NSInteger, ODYDownloadState) {
 @end
 
 // `type` is an `ody::SiteSettingType`, `value` an `ody::SiteSettingValue`.
-@interface ODYSiteSetting : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYSiteSetting : NSObject
 @property(nonatomic, readonly) NSInteger type;
 @property(nonatomic, readonly) NSInteger value;
 - (instancetype)init NS_UNAVAILABLE;
@@ -528,7 +534,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 };
 
 // A browser installed on this Mac, as ArcCore's ArcImportSource.
-@interface ODYImportSource : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYImportSource : NSObject
 @property(nonatomic, readonly) NSInteger sourceID;
 @property(nonatomic, readonly) NSInteger type;
 @property(nonatomic, readonly) NSString* appPath;
@@ -536,7 +542,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // One profile of a source, as ArcCore's ArcImportSourceProfile.
-@interface ODYImportSourceProfile : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYImportSourceProfile : NSObject
 @property(nonatomic, readonly) NSString* name;
 // The account signed in to it, empty when none is.
 @property(nonatomic, readonly) NSString* profileName;
@@ -547,7 +553,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // As ArcCore's ArcBookmarkTreeNode. A folder has no `url`.
-@interface ODYBookmarkTreeNode : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYBookmarkTreeNode : NSObject
 @property(nonatomic, readonly) NSString* title;
 @property(nonatomic, readonly, nullable) NSString* url;
 @property(nonatomic, readonly) BOOL isFolder;
@@ -557,6 +563,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 
 // As ArcCore's import delegate, held until the import ends. A category that
 // ended with no error is in the profile, and history is on disk.
+NS_SWIFT_UI_ACTOR
 @protocol ODYImportDelegate <NSObject>
 - (void)didImportCategoryStart:(ODYImportCategory)category;
 - (void)didImportCategoryEnd:(ODYImportCategory)category
@@ -564,7 +571,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (void)didImportEnd:(nullable NSString*)error;
 @end
 
-@interface ODYHistoryEntry : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYHistoryEntry : NSObject
 @property(nonatomic, readonly) NSString* url;
 @property(nonatomic, readonly) NSString* title;
 @property(nonatomic, readonly) NSDate* visitTime;
@@ -572,7 +579,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // One of Chromium's most visited pages, as ArcCore's ArcMostVisitedURL.
-@interface ODYMostVisitedURL : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYMostVisitedURL : NSObject
 @property(nonatomic, readonly) NSString* url;
 @property(nonatomic, readonly) NSString* title;
 - (instancetype)init NS_UNAVAILABLE;
@@ -580,14 +587,14 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 
 // An origin's total score, as ArcCore's bridge of Chromium's engagement
 // details.
-@interface ODYSiteEngagementDetails : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYSiteEngagementDetails : NSObject
 @property(nonatomic, readonly) NSString* origin;
 @property(nonatomic, readonly) double score;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
 // One of Chromium's search engines, as ArcCore's ArcSearchEngine.
-@interface ODYSearchEngine : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYSearchEngine : NSObject
 @property(nonatomic, readonly) NSString* name;
 @property(nonatomic, readonly) NSString* keyword;
 // Chromium's URL template, with {searchTerms}.
@@ -600,13 +607,14 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 
 @class ODYPreferences;
 
+NS_SWIFT_UI_ACTOR
 @protocol ODYPreferencesDelegate <NSObject>
 // Once the profile has loaded, then after each change from anywhere.
 - (void)preferencesDidChange:(ODYPreferences*)preferences;
 @end
 
 // A profile's preferences, as ArcCore's ArcBrowserContextPreferences.
-@interface ODYPreferences : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPreferences : NSObject
 // Setting it the first time loads the profile and starts the events.
 @property(nonatomic, weak, nullable) id<ODYPreferencesDelegate> delegate;
 // Where downloads go and a Save panel starts, read from the profile. Nil
@@ -633,7 +641,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // A Chromium omnibox match, as ArcCore's ArcAutocompleteMatch.
-@interface ODYAutocompleteMatch : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYAutocompleteMatch : NSObject
 // Chromium's match type string, such as "history-url".
 @property(nonatomic, readonly) NSString* type;
 // Chromium's provider name, such as "HistoryURL".
@@ -657,7 +665,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // As ArcCore's ArcAutocompleteResult.
-@interface ODYAutocompleteResult : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYAutocompleteResult : NSObject
 // Chromium's combined result, in its order; it holds at most 8 matches.
 @property(nonatomic, readonly) NSArray<ODYAutocompleteMatch*>* combinedMatches;
 // Every provider's own matches, provider by provider.
@@ -667,7 +675,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // Chromium's omnibox in one profile, as ArcCore's ArcBrowser runs it.
-@interface ODYAutocomplete : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYAutocomplete : NSObject
 - (instancetype)init NS_UNAVAILABLE;
 // Replaces a running query; before the profile has loaded, the last start
 // waits for it. `cursorPosition` is in UTF-16 code units. `completion` runs at
@@ -685,7 +693,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // An installed extension, as ArcCore's ArcExtensionInfo.
-@interface ODYExtension : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYExtension : NSObject
 @property(nonatomic, readonly) NSString* identifier;
 @property(nonatomic, readonly) NSString* name;
 @property(nonatomic, readonly) NSString* extensionDescription;
@@ -696,6 +704,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
+NS_SWIFT_UI_ACTOR
 @protocol ODYExtensionsDelegate <NSObject>
 // Once, when the profile's extension system is ready.
 - (void)extensionsDidInitialize:(NSArray<ODYExtension*>*)extensions;
@@ -707,7 +716,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // A profile's extensions, as ArcCore's ArcBrowserContextExtensions.
-@interface ODYExtensions : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYExtensions : NSObject
 // Setting it the first time loads the profile and starts the events.
 @property(nonatomic, weak, nullable) id<ODYExtensionsDelegate> delegate;
 - (instancetype)init NS_UNAVAILABLE;
@@ -719,7 +728,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 
 // An extension's toolbar action for a window's active page, as ArcCore's
 // ArcExtensionToolbarAction.
-@interface ODYExtensionToolbarAction : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYExtensionToolbarAction : NSObject
 @property(nonatomic, readonly) NSString* identifier;
 @property(nonatomic, readonly) NSString* accessibleName;
 @property(nonatomic, readonly) NSString* tooltip;
@@ -733,6 +742,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 
 @class ODYBrowser;
 
+NS_SWIFT_UI_ACTOR
 @protocol ODYBrowserDelegate <NSObject>
 // The whole list, after any of it changed and when the active page did.
 - (void)browser:(ODYBrowser*)browser
@@ -761,7 +771,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 @end
 
 // One window's side in one profile, as ArcCore's ArcBrowser.
-@interface ODYBrowser : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYBrowser : NSObject
 - (instancetype)init NS_UNAVAILABLE;
 // As a click on its toolbar button, for the window's active page.
 - (void)executeExtensionAction:(NSString*)identifier;
@@ -774,13 +784,13 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 
 // A profile as Chromium lists it, loaded or not, as ArcCore's browser context
 // attributes. Chromium keeps the name; the app stores none.
-@interface ODYProfileAttributes : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYProfileAttributes : NSObject
 @property(nonatomic, readonly) NSString* identifier;
 @property(nonatomic, readonly) NSString* name;
 - (instancetype)init NS_UNAVAILABLE;
 @end
 
-@interface ODYProfile : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYProfile : NSObject
 @property(nonatomic, readonly) ODYDownloads* downloads;
 @property(nonatomic, readonly) ODYPreferences* preferences;
 @property(nonatomic, readonly) ODYExtensions* extensions;
@@ -851,6 +861,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 - (void)setUserVisibleName:(NSString*)name;
 @end
 
+NS_SWIFT_UI_ACTOR
 @protocol ODYEngineDelegate <NSObject>
 // As ArcCore's didCreateNewBrowser: a popup Browser Chromium made itself, as
 // for a little window answer. It holds its pages until a window claims it.
@@ -859,7 +870,7 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
                      incognito:(BOOL)incognito;
 @end
 
-@interface ODYEngine : NSObject
+ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYEngine : NSObject
 @property(nonatomic, weak, nullable) id<ODYEngineDelegate> delegate;
 - (void)setBlockLists:(NSArray<NSString*>*)lists
            completion:(void (^)(BOOL success))completion;
@@ -913,12 +924,19 @@ typedef NS_ENUM(NSInteger, ODYPasswordsImportResult) {
 NS_ASSUME_NONNULL_END
 
 typedef void (*ODYCoreReadyCallback)(void* _Nullable context,
-                                     void* _Nonnull engine);
+                                     ODYEngine* _Nonnull engine);
 
-extern "C" __attribute__((visibility("default"))) int ODYCoreMain(
-    int argc,
-    const char* _Nullable* _Nonnull argv,
-    ODYCoreReadyCallback _Nonnull ready,
-    void* _Nullable context);
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+ODY_EXPORT int ODYCoreMain(int argc,
+                           const char* _Nullable* _Nonnull argv,
+                           ODYCoreReadyCallback _Nonnull ready,
+                           void* _Nullable context);
+
+#ifdef __cplusplus
+}  // extern "C"
+#endif
 
 #endif  // ODY_OBJC_ODYCORE_H_
