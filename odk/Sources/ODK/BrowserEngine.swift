@@ -164,15 +164,6 @@ extension BrowserContext {
     public func browser(windowID: UUID, type: BrowserType) -> any Browser {
         browser(windowID: windowID, type: type, claiming: nil)
     }
-
-    /// As Arc's `siteSearchDominantColor`: the dominant colour of the favicon of the newest page the history search
-    /// finds for `host`, darkened. Nil without such a page, icon or colour. Asked each time, as Arc keeps no cache.
-    public func siteSearchDominantColor(host: String) async -> NSColor? {
-        guard let entry = await history(matching: host, maxResults: 1).first,
-            let icon = await favicon(forPageAt: entry.url)
-        else { return nil }
-        return DominantColor.color(of: icon)?.darkened(byLightness: 0.15)
-    }
 }
 
 public struct ProfileDocument: Sendable {

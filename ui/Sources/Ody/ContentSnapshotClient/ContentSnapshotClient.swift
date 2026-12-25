@@ -1,4 +1,5 @@
 import AppKit
+import ODK
 import Observation
 
 /// Arc's `ContentSnapshotClient`: pages' pictures kept in memory by page, for what shows a page that isn't drawn, as
@@ -6,7 +7,7 @@ import Observation
 /// thumbnails the engine makes of a page, and a picture goes with its page.
 @MainActor
 @Observable
-public final class ContentSnapshotClient {
+final class ContentSnapshotClient {
     private struct Entry {
         weak var page: (any Page)?
         var image: NSImage
@@ -18,15 +19,13 @@ public final class ContentSnapshotClient {
     private var entries: [UUID: Entry] = [:]
     @ObservationIgnored private var leastRecentlyUsed: [UUID] = []
 
-    public init() {}
-
-    public func snapshot(of page: any Page) -> NSImage? {
+    func snapshot(of page: any Page) -> NSImage? {
         guard let image = entries[page.id]?.image else { return nil }
         use(page.id)
         return image
     }
 
-    public func storeSnapshot(_ image: NSImage, of page: any Page) {
+    func storeSnapshot(_ image: NSImage, of page: any Page) {
         entries = entries.filter { $0.value.page != nil }
         entries[page.id] = Entry(page: page, image: image)
         use(page.id)
