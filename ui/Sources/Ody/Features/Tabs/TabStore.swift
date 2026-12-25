@@ -1,0 +1,75 @@
+import Foundation
+import OdyDomain
+
+@MainActor
+package final class TabStore {
+    package private(set) var records: ContextRecords
+    package private(set) var revision: Revision = 0
+    private var observers: [UUID: AsyncStream<TabStoreChange>.Continuation] = [:]
+
+    package init(_ records: ContextRecords) throws(InvariantViolation) {
+        try records.validate()
+        self.records = records
+    }
+
+    package var context: ContextID { records.context }
+
+    @discardableResult
+    package func commit(_ edits: [TabEdit]) throws(EditRejection) -> TabStoreChange {
+        let prepared = try prepare(edits)
+        let changes = RecordChanges(from: records, to: prepared.records)
+        guard !changes.isEmpty else {
+            return TabStoreChange(context: context, revision: revision, changes: changes, inverse: nil)
+        }
+        records = prepared.records
+        revision += 1
+        let change = TabStoreChange(
+            context: context, revision: revision, changes: changes, inverse: prepared.inverse)
+        for observer in observers.values { observer.yield(change) }
+        return change
+    }
+
+    @discardableResult
+    package func commit(_ edit: TabEdit) throws(EditRejection) -> TabStoreChange {
+        try commit([edit])
+    }
+
+    package func rejection(of edits: [TabEdit]) -> EditRejection? {
+        do throws(EditRejection) {
+            _ = try prepare(edits)
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    package func changes() -> AsyncStream<TabStoreChange> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<TabStoreChange>.makeStream()
+        observers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { @MainActor in self?.observers[id] = nil }
+        }
+        return stream
+    }
+
+    package func end() {
+        for observer in observers.values { observer.finish() }
+        observers.removeAll()
+    }
+
+    private func prepare(_ edits: [TabEdit]) throws(EditRejection) -> (records: ContextRecords, inverse: [TabEdit]?) {
+        var candidate = records
+        var inverses: [[TabEdit]]? = []
+        for edit in edits {
+            if let inverse = candidate.inverse(of: edit) { inverses?.append(inverse) } else { inverses = nil }
+            try candidate.apply(edit)
+        }
+        do throws(InvariantViolation) {
+            try candidate.validate()
+        } catch {
+            throw EditRejection(.invariant, "\(error.rule.rawValue) \(error.subject)")
+        }
+        return (candidate, inverses.map { $0.reversed().flatMap { $0 } })
+    }
+}

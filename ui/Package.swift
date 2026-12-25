@@ -19,7 +19,8 @@ let sharedFeatureSources: [String: [String]] = [
         "LibrarySection.swift",
         "LibraryViewModel.swift", "MediaItem.swift",
     ],
-    "Spaces": ["SpaceDirectory.swift"],
+    "Spaces": ["ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift"],
+    "Tabs": ["TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift"],
 ]
 let nativeFeatureFolders = ["Downloads/macOS", "Library/macOS"]
 
