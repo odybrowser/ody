@@ -119,9 +119,9 @@ struct DownloadPreviewView: View {
             }
             Spacer(minLength: 0)
             Menu {
-                Button("Send via iMessage") { model.downloads.share(entry, with: .composeMessage) }
-                Button("AirDrop") { model.downloads.share(entry, with: .sendViaAirDrop) }
-                Button("Show in Finder") { model.downloads.reveal(entry) }
+                Button("Send via iMessage") { model.downloads.perform(.share(entry.id, .message)) }
+                Button("AirDrop") { model.downloads.perform(.share(entry.id, .airDrop)) }
+                Button("Show in Finder") { model.downloads.perform(.reveal(entry.id)) }
             } label: {
                 Image(systemName: "ellipsis")
             }
@@ -130,7 +130,7 @@ struct DownloadPreviewView: View {
             .fixedSize()
             if let app = entry.application {
                 Button("Open in \(app)") {
-                    model.downloads.open(entry)
+                    model.downloads.perform(.open(entry.id))
                     model.closeFilePreview()
                 }
                 .buttonStyle(.borderedProminent)

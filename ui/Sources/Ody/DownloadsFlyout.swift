@@ -116,7 +116,7 @@ private struct FlyoutRow: View {
             FlyoutLabel(title: entry.name, subtitle: subtitle)
             if entry.isRunning {
                 Button {
-                    model.downloads.cancel(entry)
+                    model.downloads.perform(.cancel(entry.id))
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
@@ -145,7 +145,7 @@ private struct FlyoutRow: View {
         switch entry.status {
         case .finished: DownloadText.age(entry.startedAt)
         default:
-            DownloadText.subtitle(entry, opening: model.downloads.openingWhenFinished.contains(entry.id))
+            DownloadText.subtitle(entry, opening: model.downloads.opensWhenFinished(entry.id))
         }
     }
 
@@ -155,18 +155,18 @@ private struct FlyoutRow: View {
         let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
         switch entry.status {
         case .finished:
-            Button("Copy \(entry.kind?.name ?? "File")") { downloads.copy(entry) }
+            Button("Copy \(entry.kind?.name ?? "File")") { downloads.perform(.copy(entry.id)) }
             Divider()
-            Button("Send via iMessage") { downloads.share(entry, with: .composeMessage) }
-            Button("AirDrop") { downloads.share(entry, with: .sendViaAirDrop) }
+            Button("Send via iMessage") { downloads.perform(.share(entry.id, .message)) }
+            Button("AirDrop") { downloads.perform(.share(entry.id, .airDrop)) }
             Divider()
-            if let app = entry.application { Button("Open in \(app)") { downloads.open(entry) } }
-            Button("Show in Finder") { downloads.reveal(entry) }
+            if let app = entry.application { Button("Open in \(app)") { downloads.perform(.open(entry.id)) } }
+            Button("Show in Finder") { downloads.perform(.reveal(entry.id)) }
             Divider()
             Button("Hide from \(appName)") { model.hideDownload(entry) }
-            Button("Move to Trash") { downloads.trash(entry) }
+            Button("Move to Trash") { downloads.perform(.trash(entry.id)) }
         case .inProgress, .paused, .notStarted:
-            Button("Cancel Download") { downloads.cancel(entry) }
+            Button("Cancel Download") { downloads.perform(.cancel(entry.id)) }
         case .cancelled, .failed:
             EmptyView()
         }

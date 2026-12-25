@@ -1,5 +1,6 @@
 import AppKit
 import ODK
+import OdyApplication
 import SwiftUI
 
 @MainActor
@@ -31,7 +32,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsStore, pictureInPicture: PictureInPicture, softwareUpdate: SoftwareUpdate, spaceID: UUID,
+        downloads: DownloadsController, pictureInPicture: PictureInPicture, softwareUpdate: SoftwareUpdate,
+        spaceID: UUID,
         restoring record: WindowRecord? = nil, didClose: @escaping (BrowserWindowController) -> Void
     ) {
         self.engine = engine

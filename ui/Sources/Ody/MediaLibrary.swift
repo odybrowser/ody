@@ -82,7 +82,7 @@ struct MediaPage: View {
     @State private var search = ""
 
     private var files: [URL] {
-        model.downloads.entries.compactMap { $0.isFinished ? $0.file : nil }
+        model.downloads.finishedFiles
     }
 
     private struct MediaSources: Equatable {

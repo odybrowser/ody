@@ -420,9 +420,7 @@ private struct LibraryEmptyState: View {
 
 private struct DownloadsPage: View {
     let model: WindowModel
-    @State private var gone: Set<DownloadItem.ID> = []
-    @State private var search = ""
-    @State private var profileID: UUID?
+    @State private var filter = DownloadFilter()
     @State private var filtering = false
 
     var body: some View {
@@ -433,9 +431,9 @@ private struct DownloadsPage: View {
                 } content: {
                     LibraryFilterSection(heading: "Profiles") {
                         ForEach(model.profiles) { profile in
-                            let chosen = profileID == profile.id
+                            let chosen = filter.profileID == profile.id
                             LibraryFilterChip(title: profile.name, selected: chosen) {
-                                profileID = chosen ? nil : profile.id
+                                filter.profileID = chosen ? nil : profile.id
                             }
                         }
                     }
@@ -443,7 +441,7 @@ private struct DownloadsPage: View {
             } else {
                 VStack(spacing: 0) {
                     LibrarySearchHeader(
-                        prompt: "Search Downloads…", search: $search, hasFilters: profileID != nil
+                        prompt: "Search Downloads…", search: $filter.search, hasFilters: filter.isNarrowed
                     ) {
                         filtering = true
                     }
@@ -458,7 +456,7 @@ private struct DownloadsPage: View {
                             }
                             ForEach(Array(groups.enumerated()), id: \.element.title) { index, group in
                                 LibrarySectionHeader(title: group.title, isFirst: index == 0)
-                                ForEach(group.entries) { DownloadRow(model: model, entry: $0) }
+                                ForEach(group.items) { DownloadRow(model: model, entry: $0) }
                             }
                         }
                         .padding(.horizontal, 8)
@@ -467,26 +465,10 @@ private struct DownloadsPage: View {
                 }
             }
         }
-        .onAppear { gone = model.downloads.gone }
+        .onAppear { filter.excluded = model.downloads.gone }
     }
 
-    /// As Arc: what was cancelled, failed or lost its file before the page opened isn't listed; one that ends so
-    /// while it shows stays until the next time.
-    private var groups: [(title: String, entries: [DownloadItem])] {
-        var groups: [(title: String, entries: [DownloadItem])] = []
-        for entry in model.downloads.entries
-        where !gone.contains(entry.id) && (profileID == nil || entry.context.profileID == profileID)
-            && (search.isEmpty || entry.name.localizedCaseInsensitiveContains(search))
-        {
-            let title = DownloadText.day(entry.startedAt)
-            if groups.last?.title == title {
-                groups[groups.count - 1].entries.append(entry)
-            } else {
-                groups.append((title, [entry]))
-            }
-        }
-        return groups
-    }
+    private var groups: [DownloadGroup] { model.downloads.groups(matching: filter) }
 }
 
 private struct ArchivePage: View {
@@ -692,7 +674,7 @@ private struct DownloadRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(
-                    DownloadText.subtitle(entry, opening: model.downloads.openingWhenFinished.contains(entry.id))
+                    DownloadText.subtitle(entry, opening: model.downloads.opensWhenFinished(entry.id))
                 )
                 .font(.system(size: 12))
                 .foregroundStyle(Color.primary.opacity(0.6))
@@ -740,18 +722,18 @@ struct DownloadMenu: View {
         let downloads = model.downloads
         let finished = entry.isFinished
         Button("Open \(entry.menuKind)") {
-            if finished { downloads.open(entry) } else { downloads.toggleOpenWhenFinished(entry) }
+            downloads.perform(.open(entry.id))
         }
         .disabled(!finished && !entry.isRunning)
-        Button("Copy \(entry.menuKind)") { downloads.copy(entry) }.disabled(!finished)
-        Button("Show in Finder") { downloads.reveal(entry) }.disabled(!finished)
+        Button("Copy \(entry.menuKind)") { downloads.perform(.copy(entry.id)) }.disabled(!finished)
+        Button("Show in Finder") { downloads.perform(.reveal(entry.id)) }.disabled(!finished)
         Divider()
         if entry.isRunning {
-            Button("Cancel Download") { downloads.cancel(entry) }
+            Button("Cancel Download") { downloads.perform(.cancel(entry.id)) }
             Divider()
         }
         Button("Hide from \(appName)") { model.hideDownload(entry) }
-        if finished { Button("Move to Trash") { downloads.trash(entry) } }
+        if finished { Button("Move to Trash") { downloads.perform(.trash(entry.id)) } }
     }
 
     private var appName: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody" }
