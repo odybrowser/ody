@@ -1,16 +1,17 @@
 import AppKit
 import ODK
+import ODYCore
 import Observation
 
 @MainActor
 @Observable
-final class ChromiumPageDevTools: NSObject, PageDevTools, CorePageDevToolsDelegate {
+final class ChromiumPageDevTools: NSObject, PageDevTools, ODYPageDevToolsDelegate {
     private(set) var display: DevToolsDisplay?
-    @ObservationIgnored private let core: CorePageDevTools
+    @ObservationIgnored private let core: ODYPageDevTools
 
     var view: NSView? { display == nil ? nil : core.view }
 
-    init(core: CorePageDevTools) {
+    init(core: ODYPageDevTools) {
         self.core = core
         super.init()
         core.delegate = self
@@ -34,19 +35,20 @@ final class ChromiumPageDevTools: NSObject, PageDevTools, CorePageDevToolsDelega
         }
     }
 
-    func devTools(_ devTools: CorePageDevTools, displayAs display: Int) {
+    func devTools(_ devTools: ODYPageDevTools, displayAs display: ODYPageDevToolsDisplay) {
         let display: DevToolsDisplay =
             switch display {
-            case 0: .undocked
-            case 1: .left
-            case 3: .bottom
-            default: .right
+            case .undocked: .undocked
+            case .left: .left
+            case .bottom: .bottom
+            case .right: .right
+            @unknown default: .right
             }
         if display != self.display { self.display = display }
     }
 
-    func devToolsDidClose(_ devTools: CorePageDevTools) { display = nil }
+    func devToolsDidClose(_ devTools: ODYPageDevTools) { display = nil }
 
     /// As Arc's `onDevToolsNeedsFocus`: the frontend takes the keyboard.
-    func devToolsNeedsFocus(_ devTools: CorePageDevTools) { core.focus() }
+    func devToolsNeedsFocus(_ devTools: ODYPageDevTools) { core.focus() }
 }

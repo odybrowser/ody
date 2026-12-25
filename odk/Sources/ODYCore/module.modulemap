@@ -1,0 +1,4 @@
+module ODYCore {
+  header "../../../core/objc/ODYCore.h"
+  export *
+}

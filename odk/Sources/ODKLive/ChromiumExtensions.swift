@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ODK
+import ODYCore
 import Observation
 
 /// Chromium's extensions for a profile, kept current by OdyCore's events as ADK's life cycle manager is by ArcCore's.
@@ -8,14 +9,14 @@ import Observation
 @Observable
 final class ChromiumExtensions: Extensions {
     private(set) var items: [BrowserExtension] = []
-    @ObservationIgnored private let core: CoreExtensions?
+    @ObservationIgnored private let core: ODYExtensions?
     @ObservationIgnored private let delegate = ExtensionsDelegate()
 
     @ObservationIgnored private let formatterPreference: String
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var installWhenReady = false
 
-    init(core: CoreExtensions?, profileID: UUID) {
+    init(core: ODYExtensions?, profileID: UUID) {
         formatterPreference = "hasInstalledJSONFormatter.\(profileID.uuidString)"
         self.core = core
         delegate.extensions = self
@@ -37,8 +38,8 @@ final class ChromiumExtensions: Extensions {
         }
     }
 
-    func setEnabled(_ enabled: Bool, id: BrowserExtension.ID) { core?.setExtension(identifier: id, enabled: enabled) }
-    func uninstall(_ id: BrowserExtension.ID) { core?.uninstallExtension(identifier: id) }
+    func setEnabled(_ enabled: Bool, id: BrowserExtension.ID) { core?.setExtensionWithIdentifier(id, enabled: enabled) }
+    func uninstall(_ id: BrowserExtension.ID) { core?.uninstallExtension(withIdentifier: id) }
 
     fileprivate func initialized(_ extensions: [BrowserExtension]) {
         items = extensions.sorted(by: Self.byName)
@@ -70,22 +71,21 @@ final class ChromiumExtensions: Extensions {
 }
 
 @MainActor
-private final class ExtensionsDelegate: NSObject, CoreExtensionsDelegate {
+private final class ExtensionsDelegate: NSObject, ODYExtensionsDelegate {
     weak var extensions: ChromiumExtensions?
 
-    func extensionsDidInitialize(_ extensions: [NSObject]) {
-        self.extensions?.initialized(
-            extensions.map { BrowserExtension(core: unsafeBitCast($0, to: CoreExtension.self)) })
+    func extensionsDidInitialize(_ extensions: [ODYExtension]) {
+        self.extensions?.initialized(extensions.map { BrowserExtension(core: $0) })
     }
 
-    func extensionWasInstalled(_ extension: CoreExtension) { extensions?.changed(BrowserExtension(core: `extension`)) }
-    func extensionWasUninstalled(identifier: String) { extensions?.removed(identifier) }
-    func extensionWasEnabled(_ extension: CoreExtension) { extensions?.changed(BrowserExtension(core: `extension`)) }
-    func extensionWasDisabled(_ extension: CoreExtension) { extensions?.changed(BrowserExtension(core: `extension`)) }
+    func extensionWasInstalled(_ extension: ODYExtension) { extensions?.changed(BrowserExtension(core: `extension`)) }
+    func extensionWasUninstalled(withIdentifier identifier: String) { extensions?.removed(identifier) }
+    func extensionWasEnabled(_ extension: ODYExtension) { extensions?.changed(BrowserExtension(core: `extension`)) }
+    func extensionWasDisabled(_ extension: ODYExtension) { extensions?.changed(BrowserExtension(core: `extension`)) }
 }
 
 extension BrowserExtension {
-    @MainActor fileprivate init(core: CoreExtension) {
+    @MainActor fileprivate init(core: ODYExtension) {
         self.init(
             id: core.identifier, name: core.name, description: core.extensionDescription, version: core.version,
             isEnabled: core.isEnabled, hasAction: core.hasAction, isFromWebStore: core.isFromWebstore)
