@@ -1,25 +1,89 @@
 # Architecture
 
-This documentation describes how Ody will work: what each layer owns, how the
-layers communicate, and which design decisions remain open. The UI, ODK, Core and Chromium
-chapters cover product state and native presentation, the Swift engine interface,
-native integration and browser infrastructure.
+Ody owns the native macOS app. Chromium loads and renders pages. The Ody
+Development Kit (ODK) and Core connect the two. The same app can also run
+on a stub without Chromium.
 
 ## Four layers
 
+Each build uses one of the two paths below. Commands and configuration
+travel down. Delegates carry events and requests for a decision back up,
+and the app replies to the caller.
+
+```text
+┌───────────────────────────┐
+│ Ody · native macOS UI     │
+│ Spaces, tabs and sidebar  │
+│ Windows and settings      │
+└─────────────┬─────────────┘
+              ▼
+┌───────────────────────────┐
+│ ODK · Swift protocols     │
+│ Models and events         │
+└──────┬──────────────┬─────┘
+       ▼              ▼
+┌─────────────┐ ┌───────────┐
+│   ODKLive   │ │  ODKStub  │
+└──────┬──────┘ └───────────┘
+       ▼
+┌─────────────┐
+│    Core     │
+└──────┬──────┘
+       ▼
+┌─────────────┐
+│  Chromium   │
+└─────────────┘
+```
+
 | Layer | Responsibility |
 | --- | --- |
-| [UI](ui/README.md) | Product model, native presentation, windows and user decisions |
-| [ODK](odk/README.md) | Swift engine interface and translation between app and native engine |
-| [Core](core/README.md) | Native adapters, ownership and integration with Chromium |
-| [Chromium](chromium/README.md) | Browser infrastructure, rendering, networking, services and engine extensions |
+| [UI](ui/README.md) | Product state, native presentation, windows and user decisions |
+| [ODK](odk/README.md) | Swift engine interface, live adapter and stub |
+| [Core](core/README.md) | Objective-C++ and C++ adapters, object lifetimes and integration with Chromium |
+| [Chromium](chromium/README.md) | Navigation, rendering, networking, storage and browser services |
 
-Calls and configuration generally travel downward; events and requests for a
-decision travel upward. A reply travels back to the requester. Every feature
-does not necessarily cross all four layers.
+- `scripts/run.sh --stub` builds `OdyStub` with placeholder pages. It needs
+  no Chromium checkout.
+- `scripts/run.sh` builds `OdyLive` and requires a Chromium build. Core ships
+  inside Chromium Framework, which `ODKLive` loads with `dlopen`.
 
-These are logical responsibilities. Packaging the engine and integration code
-in one framework does not combine their architectural responsibilities.
+### How far does a command travel?
+
+- **Create a Space** in an existing profile. `WindowModel` calls
+  `SidebarState.addSpace` to insert the Space and its sidebar roots. The UI
+  owns that edit.
+- **Go Back** in a live page with history. `WindowModel` calls
+  `Page.goBack()`. `ChromiumPage` forwards it through `ODYPage` to
+  `PageImpl::GoBack()`, which calls Chromium's navigation controller.
+  On the way back up, `pageDidChangeState` tells `ChromiumPage` to refresh
+  properties such as `canGoBack`.
+
+## Target dependencies
+
+Each arrow means “depends on”. Both executables use the same `Ody` library.
+Each entry point supplies one engine adapter. The app and both adapters
+depend on the Swift interface in `ODK`.
+
+```text
+┌─────────┐
+│ OdyLive ├──▶ Ody ─────▶ ODK
+└────┬────┘
+     └───────▶ ODKLive ─▶ ODK
+
+┌─────────┐
+│ OdyStub ├──▶ Ody ─────▶ ODK
+└────┬────┘
+     └───────▶ ODKStub ─▶ ODK
+```
+
+### Proposed native bindings
+
+Today, `ODKLive` mirrors `core/objc/ODYCore.h` in `ODYCore.swift`. The proposal
+would expose the header through an internal Clang module in
+`odk/Sources/ODYCore/`. Only `ODKLive` would import it. The live executable
+would link against Chromium Framework at launch, replacing the runtime
+lookup and handwritten Swift declarations. The stub would stay independent
+of Chromium.
 
 ## How to read this documentation
 
