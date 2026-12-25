@@ -9,7 +9,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// As ADK's `incognitoDisabled`: the app's `IncognitoModeAvailability` default is 1, as read at launch.
     private let incognitoDisabled: Bool
     private let store: SidebarStore
-    private let downloads: DownloadsStore
+    private let downloads: DownloadsController
     private let pictureInPicture: PictureInPicture
     private var windows: [BrowserWindowController] = []
     private var mainMenu: MainMenu?
@@ -53,29 +53,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine, recovery: recovery)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
-        downloads = DownloadsStore(dependencies: Self.downloadsDependencies(engine: engine, store: store))
+        downloads = DownloadsController(dependencies: .engine(engine) { [store] in store.state.profiles.map(\.id) })
         pictureInPicture = PictureInPicture(store: store)
         super.init()
         store.didCreateProfile = { [weak self] in self?.settings.profileCreated($0) }
         store.showShortcut = { [weak self] in self?.settings.showShortcuts(selecting: $0) }
         downloads.start()
-    }
-
-    private static func downloadsDependencies(engine: any BrowserApplication, store: SidebarStore)
-        -> DownloadsDependencies
-    {
-        DownloadsDependencies(
-            contexts: {
-                let listed = Set(engine.allProfiles() + [SidebarProfile.defaultID])
-                return store.state.profiles.filter { listed.contains($0.id) }.flatMap { profile in
-                    [false, true].map { DownloadContext(profileID: profile.id, isIncognito: $0) }
-                }
-            },
-            source: { context in
-                let type: BrowserContextType = context.isIncognito ? .incognito : .normal
-                return EngineDownloadSource(
-                    engine.browserContext(id: context.profileID, type: type).downloads, context: context)
-            })
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {

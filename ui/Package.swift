@@ -7,7 +7,11 @@ let frameworksRunpath: [LinkerSetting] = [
 
 let sharedFeatureSources: [String: [String]] = [
     "Application": ["ControllerLifetime.swift"],
-    "Downloads": ["DownloadItem.swift", "DownloadKind.swift", "DownloadText.swift", "DownloadsDependencies.swift"],
+    "Downloads": [
+        "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift", "DownloadText.swift",
+        "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift",
+        "DownloadsQueries.swift",
+    ],
 ]
 let nativeFeatureFolders = ["Downloads/macOS"]
 

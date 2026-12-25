@@ -172,7 +172,7 @@ final class WindowModel {
     @ObservationIgnored var claimedBrowser: CreatedBrowser?
     /// The Space a Little window of the profile would move its page to.
     @ObservationIgnored var littleDestination: (_ profileID: UUID) -> UUID? = { _ in nil }
-    @ObservationIgnored let downloads: DownloadsStore
+    @ObservationIgnored let downloads: DownloadsController
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
     @ObservationIgnored private var shownPages: [any Page] = []
@@ -568,7 +568,8 @@ final class WindowModel {
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsStore, pictureInPicture: PictureInPicture, softwareUpdate: SoftwareUpdate, spaceID: UUID
+        downloads: DownloadsController, pictureInPicture: PictureInPicture, softwareUpdate: SoftwareUpdate,
+        spaceID: UUID
     ) {
         self.id = id
         self.style = style
@@ -2621,12 +2622,12 @@ final class WindowModel {
     }
 
     var previewedDownload: DownloadItem? {
-        previewedDownloadID.flatMap { id in downloads.entries.first { $0.id == id } }
+        previewedDownloadID.flatMap(downloads.item)
     }
 
     var flyoutEntries: [LibraryFile] {
         let sources = home.flyoutSources
-        var recent = sources.contains(.downloads) ? downloads.flyoutEntries.map(LibraryFile.download) : []
+        var recent = sources.contains(.downloads) ? downloads.recent.map(LibraryFile.download) : []
         if sources.contains(.captures) {
             let captures = captureLibrary.items.lazy.filter {
                 !self.captureLibrary.hidden.contains($0.file) && FileManager.default.fileExists(atPath: $0.file.path)
@@ -2637,7 +2638,7 @@ final class WindowModel {
     }
 
     func previewFromFlyout(_ file: LibraryFile) {
-        if case .download(let entry) = file, entry.isRunning { downloads.toggleOpenWhenFinished(entry); return }
+        if case .download(let entry) = file, entry.isRunning { downloads.perform(.open(entry.id)); return }
         guard file.canPreview(in: captureLibrary) else { return }
         previewingFlyout = true
         showFilePreview(file)
@@ -2645,16 +2646,16 @@ final class WindowModel {
 
     func hideDownload(_ entry: DownloadItem) {
         do {
-            if entry.isFinished, let file = entry.file, entry.fileExists {
+            if entry.isFinished, !entry.context.isIncognito, let file = entry.file, entry.fileExists {
                 try captureLibrary.hide(file)
             }
-            downloads.removeFromHistory(entry)
+            downloads.perform(.remove(entry.id))
         } catch { window?.presentError(error) }
     }
 
     func activate(_ entry: DownloadItem) {
         if entry.isRunning {
-            downloads.toggleOpenWhenFinished(entry)
+            downloads.perform(.open(entry.id))
         } else if entry.isFinished, entry.fileExists {
             previewingFlyout = false
             showFilePreview(.download(entry))
@@ -2688,7 +2689,7 @@ final class WindowModel {
         } else if previewedMedia != nil {
             order = mediaOrder.map(LibraryFile.media)
         } else {
-            order = downloads.entries.map(LibraryFile.download)
+            order = downloads.items.map(LibraryFile.download)
         }
         guard let index = order.firstIndex(where: { $0.id == current.id }) else { return nil }
         var candidate = index + offset

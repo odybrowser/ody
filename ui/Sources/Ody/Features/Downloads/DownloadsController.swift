@@ -1,85 +1,51 @@
-import AppKit
 import Foundation
 import Observation
-import OdyApplication
 
 @MainActor
 @Observable
-final class DownloadsStore {
-    private(set) var entries: [DownloadItem] = []
-    private(set) var openingWhenFinished: Set<DownloadItem.ID> = []
+package final class DownloadsController {
+    package private(set) var items: [DownloadItem] = []
+    package private(set) var openingWhenFinished: Set<DownloadItem.ID> = []
     @ObservationIgnored private var records: [DownloadContext: [DownloadItem]] = [:]
     @ObservationIgnored private var sources: [DownloadContext: any DownloadSource] = [:]
     @ObservationIgnored private let dependencies: DownloadsDependencies
     @ObservationIgnored private let lifetime = ControllerLifetime()
 
-    init(dependencies: DownloadsDependencies) {
+    package init(dependencies: DownloadsDependencies) {
         self.dependencies = dependencies
     }
 
-    func start() {
+    package func start() {
         followContexts()
     }
 
-    func stop() {
+    package func stop() {
         lifetime.end()
         sources.removeAll()
     }
 
-    var running: [DownloadItem] { entries.filter(\.isRunning) }
-
-    var flyoutEntries: [DownloadItem] {
-        Array(entries.lazy.filter { !$0.isFinished || $0.fileExists }.prefix(4))
+    package func perform(_ action: DownloadsAction) {
+        guard !lifetime.hasEnded, let item = item(action.id) else { return }
+        switch action {
+        case .open:
+            if item.isFinished {
+                item.file.map(dependencies.files.open)
+            } else if item.isRunning, openingWhenFinished.remove(item.id) == nil {
+                openingWhenFinished.insert(item.id)
+            }
+        case .reveal: finishedFile(of: item).map(dependencies.files.reveal)
+        case .copy: finishedFile(of: item).map(dependencies.files.copy)
+        case .share(_, let service): finishedFile(of: item).map { dependencies.files.share($0, with: service) }
+        case .cancel: sources[item.context]?.cancel(item.id)
+        case .remove: sources[item.context]?.remove(item.id)
+        case .trash:
+            guard let file = finishedFile(of: item), dependencies.files.trash(file) else { return }
+            sources[item.context]?.remove(item.id)
+        }
     }
 
-    var progress: Double? {
-        let running = running
-        guard !running.isEmpty else { return nil }
-        let total = running.reduce(0) { $0 + ($1.totalBytes ?? 0) }
-        let received = running.reduce(0) { $0 + $1.receivedBytes }
-        return total > 0 ? min(1, Double(received) / Double(total)) : 0
-    }
-
-    var gone: Set<DownloadItem.ID> {
-        Set(entries.filter { $0.hasEnded || $0.isFinished && !$0.fileExists }.map(\.id))
-    }
-
-    func toggleOpenWhenFinished(_ entry: DownloadItem) {
-        guard entry.isRunning else { return }
-        if openingWhenFinished.remove(entry.id) == nil { openingWhenFinished.insert(entry.id) }
-    }
-
-    func open(_ entry: DownloadItem) {
-        if let file = entry.file { NSWorkspace.shared.open(file) }
-    }
-
-    func reveal(_ entry: DownloadItem) {
-        if let file = entry.file { NSWorkspace.shared.activateFileViewerSelecting([file]) }
-    }
-
-    func copy(_ entry: DownloadItem) {
-        guard let file = entry.file else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([file as NSURL])
-    }
-
-    func cancel(_ entry: DownloadItem) {
-        sources[entry.context]?.cancel(entry.id)
-    }
-
-    func removeFromHistory(_ entry: DownloadItem) {
-        sources[entry.context]?.remove(entry.id)
-    }
-
-    func trash(_ entry: DownloadItem) {
-        guard let file = entry.file,
-            (try? FileManager.default.trashItem(at: file, resultingItemURL: nil)) != nil
-        else { return }
-        removeFromHistory(entry)
-    }
-
-    func share(_ entry: DownloadItem, with service: NSSharingService.Name) {
-        if let file = entry.file { NSSharingService(named: service)?.perform(withItems: [file]) }
+    private func finishedFile(of item: DownloadItem) -> URL? {
+        item.isFinished ? item.file : nil
     }
 
     private func followContexts() {
@@ -130,16 +96,16 @@ final class DownloadsStore {
     private func refresh() {
         let placed = records.values.joined().filter { $0.file != nil }
             .sorted { ($0.startedAt, $0.id) > ($1.startedAt, $1.id) }
-        if placed != entries { entries = placed }
+        if placed != items { items = placed }
         openFinished()
     }
 
     private func openFinished() {
         for id in openingWhenFinished {
-            let entry = entries.first { $0.id == id }
-            if entry?.isRunning == true { continue }
+            let item = item(id)
+            if item?.isRunning == true { continue }
             openingWhenFinished.remove(id)
-            if let entry, entry.isFinished { open(entry) }
+            if let item, item.isFinished, let file = item.file { dependencies.files.open(file) }
         }
     }
 }

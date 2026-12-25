@@ -152,7 +152,7 @@ extension WindowModel {
     }
 
     private func littleDownload(_ download: Download) -> DownloadData? {
-        DownloadData(download, opensWhenFinished: self.downloads.openingWhenFinished.contains(download.id))
+        DownloadData(download, opensWhenFinished: self.downloads.opensWhenFinished(download.id))
     }
 
     /// As Arc's tray: a finished card opens its file, and any other does nothing.
