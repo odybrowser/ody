@@ -38,7 +38,10 @@ at `/Applications/Xcode.app`. Open Xcode once to finish its setup.
 
    This builds the Swift app, assembles `.build/native/Ody.app` around the
    Chromium build and opens it. You should see a native window with a page in it.
-   Run the build command again after changing `core/` or the patches. Use
+   Run the build command again after changing `core/` or the patches: the app
+   binds Core's classes when it starts, so `scripts/run.sh` and
+   `scripts/package.sh` stop with a rebuild message when the Chromium build
+   exports other classes than `core/objc/ODYCore.h` declares. Use
    `ODY_DATA_DIRECTORY=/tmp/ody-dev scripts/run.sh` for a separate data directory.
 
    Without a Chromium build, `scripts/run.sh --stub` runs the app on placeholder
@@ -50,11 +53,23 @@ stub. `scripts/run.sh` and `scripts/package.sh` build `OdyLive`;
 `scripts/run.sh --stub` builds `OdyStub` and compiles no Chromium adapter. Both
 are installed as `Contents/MacOS/Ody`.
 
+The adapter imports `core/objc/ODYCore.h` itself, as the `ODYCore` module, and
+`OdyLive` links the Chromium framework, as Arc links ArcCore. At build time
+`odk/Sources/ODYCore/Chromium Framework.tbd` stands for the framework: it names
+the framework's place in the bundle and the classes the header exports, so
+both products build without a Chromium checkout.
+
 A bundle no longer changes engine when it is launched. `ODY_ENGINE=stub
 scripts/run.sh` is the same as `--stub`, so it builds the stub app with the
 stub's bundle ID and profile. The app itself no longer reads `ODY_ENGINE`: a
-live app opened with `ODY_ENGINE=stub`, or without its Chromium framework,
-prints the reason and exits instead of starting on the stub.
+live app opened with `ODY_ENGINE=stub` prints the reason and exits instead of
+starting on the stub.
+
+macOS loads the Chromium framework before the live app's own code runs. Opened
+without the framework, or with one that lacks a class the app binds, the app
+does not start: dyld reports `Library not loaded` or `Symbol not found` and
+macOS writes a crash report. The scripts' check above keeps such a bundle from
+being assembled.
 
 The Chromium checkout and build output live in `.local/chromium/` inside
 your Ody checkout. Each project keeps its own Chromium build. The live and
@@ -270,6 +285,13 @@ commit on the `ody-patches` branch in `.local/chromium/src`, exported with
 `scripts/patches.sh export` into `chromium/patches/`, which you commit here.
 `scripts/patches.sh status` shows whether the checkout matches the series. After
 a Chromium update, rerun `scripts/generate_forwarding_delegate.py`.
+
+A class added to `core/objc/ODYCore.h` is marked `ODY_EXPORT` and named in
+three lists: Chromium's `chrome/app/framework.exports` and
+`chrome/app/framework.order`, through the patch that exports Core's classes,
+and `odk/Sources/ODYCore/Chromium Framework.tbd`. The framework's link fails
+on a class the first list names and the header hides, and the scripts stop
+when the lists disagree.
 
 Swift is formatted with `swift format --in-place --recursive ui odk`; C++ in
 `core/` follows Chromium style (`git cl format` in the checkout).
