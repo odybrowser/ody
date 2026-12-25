@@ -5,6 +5,8 @@ import ODK
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {
     private let engine: any BrowserApplication
+    /// As ADK's `incognitoDisabled`: the app's `IncognitoModeAvailability` default is 1, as read at launch.
+    private let incognitoDisabled: Bool
     private let store: SidebarStore
     private let downloads: DownloadsStore
     private let pictureInPicture: PictureInPicture
@@ -33,8 +35,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// once the way they did before.
     static let restoresWindowsThroughAppKitKey = "restoresWindowsThroughAppKit"
 
-    static func start(engine: any BrowserApplication, recovery: ImportRecoveryFiles) {
-        let delegate = ApplicationDelegate(engine: engine, recovery: recovery)
+    static func start(engine: any BrowserApplication, recovery: ImportRecoveryFiles, incognitoDisabled: Bool) {
+        let delegate = ApplicationDelegate(engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
         current = delegate
         let application = NSApplication.shared
         application.setActivationPolicy(.regular)
@@ -44,8 +46,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         menu.install(in: application, store: delegate.store)
     }
 
-    private init(engine: any BrowserApplication, recovery: ImportRecoveryFiles) {
+    private init(engine: any BrowserApplication, recovery: ImportRecoveryFiles, incognitoDisabled: Bool) {
         self.engine = engine
+        self.incognitoDisabled = incognitoDisabled
         store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine, recovery: recovery)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
@@ -195,7 +198,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
         menu.addItem(withTitle: "New Window", action: #selector(createNewWindow), keyEquivalent: "")
-        if !engine.incognitoDisabled {
+        if !incognitoDisabled {
             menu.addItem(
                 withTitle: "New Incognito Window", action: #selector(createNewIncognitoWindow), keyEquivalent: "")
         }
@@ -379,7 +382,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// `createWindow` takes it for the incognito style, with its own sidebar kept in memory; the command bar opens,
     /// as for any new window.
     @objc func newIncognitoWindow(_ sender: Any?) {
-        guard !engine.incognitoDisabled else {
+        guard !incognitoDisabled else {
             return NSLog("Ody: attempted to create an incognito window but incognito is disabled.")
         }
         openWindow(style: .standard(sidebarContext: .incognito), profileID: lastFocusedProfileID)
@@ -388,7 +391,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// As Arc's `onOpenLinkInIncognitoWindow`: a new tab at the top of the newest incognito window, whatever its
     /// profile, which comes forward, else of a new one with no command bar.
     private func openLinkInIncognitoWindow(_ url: URL, profileID: UUID) {
-        guard !engine.incognitoDisabled else { return }
+        guard !incognitoDisabled else { return }
         let model =
             windows.last { $0.model.sidebarContext == .incognito }?.model
             ?? openWindow(style: .standard(sidebarContext: .incognito), profileID: profileID, empty: true)
@@ -476,7 +479,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             // As Arc: not while Settings is key, and incognito not while it is disabled.
             guard !(NSApplication.shared.keyWindow?.windowController is SettingsWindowController) else { return false }
             return item.action == #selector(blankWindow(_:))
-                || !engine.incognitoDisabled
+                || !incognitoDisabled
         }
         if item.action == #selector(checkForUpdates(_:)) {
             item.title = softwareUpdate.checkForUpdatesMenuTitle
