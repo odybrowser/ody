@@ -1,5 +1,6 @@
 import AppKit
 import ODK
+import OdyApplication
 import SwiftUI
 
 /// Arc's `LittleBrowserDownloadsTrayViewController`: one row of cards along the bottom of the content, oldest first,
@@ -98,8 +99,7 @@ private struct LittleBrowserDownloadCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let entry = DownloadsStore.Entry(download: download.download, profileID: model.little?.profile ?? UUID())
-        let subtitle = DownloadText.subtitle(entry, opening: false)
+        let subtitle = DownloadText.subtitle(download.item(in: model.little?.profile ?? UUID()), opening: false)
         let ink: Color = colorScheme == .dark ? .white : .black
         HStack(spacing: 10) {
             LittleBrowserDownloadIcon(download: download)

@@ -3,6 +3,7 @@ import Carbon.HIToolbox
 import Foundation
 import ODK
 import Observation
+import OdyApplication
 
 /// A window's selection over the shared sidebar state, and the pages it holds. A page exists only once the
 /// tab was shown here; one live page per tab across windows, and it moves to the window that shows the tab.
@@ -113,7 +114,7 @@ final class WindowModel {
     private var mediaOrder: [MediaItem] = []
     private var previewingFlyout = false
     private(set) var previewedMedia: MediaItem?
-    private var previewedDownloadID: Download.ID?
+    private var previewedDownloadID: DownloadItem.ID?
     private(set) var dialogs: [UUID: [PageDialog]] = [:]
     /// By page, as Arc's ADK keeps `pendingPermissionRequests`; the engine sends one at a time, while the page is front.
     private(set) var permissionRequests: [UUID: [PagePermissionRequest]] = [:]
@@ -2619,7 +2620,7 @@ final class WindowModel {
         library = nil
     }
 
-    var previewedDownload: DownloadsStore.Entry? {
+    var previewedDownload: DownloadItem? {
         previewedDownloadID.flatMap { id in downloads.entries.first { $0.id == id } }
     }
 
@@ -2642,19 +2643,19 @@ final class WindowModel {
         showFilePreview(file)
     }
 
-    func hideDownload(_ entry: DownloadsStore.Entry) {
+    func hideDownload(_ entry: DownloadItem) {
         do {
-            if entry.download.status == .finished, let file = entry.download.file, entry.fileExists {
+            if entry.isFinished, let file = entry.file, entry.fileExists {
                 try captureLibrary.hide(file)
             }
             downloads.removeFromHistory(entry)
         } catch { window?.presentError(error) }
     }
 
-    func activate(_ entry: DownloadsStore.Entry) {
+    func activate(_ entry: DownloadItem) {
         if entry.isRunning {
             downloads.toggleOpenWhenFinished(entry)
-        } else if entry.download.status == .finished, entry.fileExists {
+        } else if entry.isFinished, entry.fileExists {
             previewingFlyout = false
             showFilePreview(.download(entry))
         }

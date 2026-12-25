@@ -1,4 +1,5 @@
 import AppKit
+import OdyApplication
 import QuickLookThumbnailing
 import SwiftUI
 import UniformTypeIdentifiers
@@ -81,7 +82,7 @@ struct MediaPage: View {
     @State private var search = ""
 
     private var files: [URL] {
-        model.downloads.entries.compactMap { $0.download.status == .finished ? $0.download.file : nil }
+        model.downloads.entries.compactMap { $0.isFinished ? $0.file : nil }
     }
 
     private struct MediaSources: Equatable {

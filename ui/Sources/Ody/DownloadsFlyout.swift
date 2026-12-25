@@ -1,8 +1,8 @@
-import ODK
+import OdyApplication
 import SwiftUI
 
 enum LibraryFile: Identifiable {
-    case download(DownloadsStore.Entry)
+    case download(DownloadItem)
     case media(MediaItem)
 
     enum ID: Hashable {
@@ -19,14 +19,14 @@ enum LibraryFile: Identifiable {
 
     var date: Date {
         switch self {
-        case .download(let entry): entry.download.startedAt
+        case .download(let entry): entry.startedAt
         case .media(let item): item.date
         }
     }
 
     @MainActor func canPreview(in library: CaptureLibrary) -> Bool {
         switch self {
-        case .download(let entry): entry.download.status == .finished && entry.fileExists
+        case .download(let entry): entry.isFinished && entry.fileExists
         case .media(let item):
             !library.hidden.contains(item.file) && FileManager.default.fileExists(atPath: item.file.path)
         }
@@ -101,12 +101,12 @@ private struct FlyoutLabel: View {
 
 private struct FlyoutRow: View {
     let model: WindowModel
-    let entry: DownloadsStore.Entry
+    let entry: DownloadItem
     @Environment(\.theme) private var theme
     @State private var hovering = false
 
     var body: some View {
-        let finished = entry.download.status == .finished
+        let finished = entry.isFinished
         HStack(spacing: 12) {
             if entry.isRunning {
                 DownloadRing(progress: entry.fraction, size: 32).frame(width: 40, height: 40)
@@ -136,14 +136,14 @@ private struct FlyoutRow: View {
         .onTapGesture { model.previewFromFlyout(.download(entry)) }
         .onHover { hovering = $0 }
         .onDrag {
-            (finished ? entry.download.file.flatMap { NSItemProvider(contentsOf: $0) } : nil) ?? NSItemProvider()
+            (finished ? entry.file.flatMap { NSItemProvider(contentsOf: $0) } : nil) ?? NSItemProvider()
         }
         .contextMenu { menu }
     }
 
     private var subtitle: String {
-        switch entry.download.status {
-        case .finished: DownloadText.age(entry.download.startedAt)
+        switch entry.status {
+        case .finished: DownloadText.age(entry.startedAt)
         default:
             DownloadText.subtitle(entry, opening: model.downloads.openingWhenFinished.contains(entry.id))
         }
@@ -153,9 +153,9 @@ private struct FlyoutRow: View {
     @ViewBuilder private var menu: some View {
         let downloads = model.downloads
         let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
-        switch entry.download.status {
+        switch entry.status {
         case .finished:
-            Button("Copy \(entry.kind ?? "File")") { downloads.copy(entry) }
+            Button("Copy \(entry.kind?.name ?? "File")") { downloads.copy(entry) }
             Divider()
             Button("Send via iMessage") { downloads.share(entry, with: .composeMessage) }
             Button("AirDrop") { downloads.share(entry, with: .sendViaAirDrop) }

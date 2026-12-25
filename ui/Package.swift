@@ -1,10 +1,14 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
-// SwiftPM gives an executable no path to the bundle's Frameworks, where Sparkle.framework goes.
 let frameworksRunpath: [LinkerSetting] = [
     .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])
 ]
+
+let sharedFeatureSources: [String: [String]] = [
+    "Downloads": ["DownloadItem.swift", "DownloadKind.swift", "DownloadText.swift"]
+]
+let nativeFeatureFolders = ["Downloads/macOS"]
 
 let package = Package(
     name: "Ody",
@@ -15,20 +19,24 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../odk"),
-        // The version Arc bundles, for its public suffix list.
         .package(url: "https://github.com/Dashlane/SwiftDomainParser", exact: "1.0.0"),
-        // Ody's own choice of version: Arc bundles a fork of 2.9.4.
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
     ],
     targets: [
-        // Keeps the app's module name, and with it Ody_Ody.bundle.
+        .target(
+            name: "OdyApplication",
+            path: "Sources/Ody/Features",
+            exclude: nativeFeatureFolders
+        ),
         .target(
             name: "Ody",
             dependencies: [
+                "OdyApplication",
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ],
+            exclude: sharedFeatureSources.flatMap { feature, files in files.map { "Features/\(feature)/\($0)" } },
             resources: [
                 .copy("Resources/ThemeTextures"), .copy("Resources/mark-github.svg"),
                 .copy("Resources/web_content_behavior.json"), .copy("Resources/Credits.html"),

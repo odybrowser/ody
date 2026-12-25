@@ -1,4 +1,5 @@
 import ODK
+import OdyApplication
 import QuickLookThumbnailing
 import SwiftUI
 
@@ -419,7 +420,7 @@ private struct LibraryEmptyState: View {
 
 private struct DownloadsPage: View {
     let model: WindowModel
-    @State private var gone: Set<Download.ID> = []
+    @State private var gone: Set<DownloadItem.ID> = []
     @State private var search = ""
     @State private var profileID: UUID?
     @State private var filtering = false
@@ -471,13 +472,13 @@ private struct DownloadsPage: View {
 
     /// As Arc: what was cancelled, failed or lost its file before the page opened isn't listed; one that ends so
     /// while it shows stays until the next time.
-    private var groups: [(title: String, entries: [DownloadsStore.Entry])] {
-        var groups: [(title: String, entries: [DownloadsStore.Entry])] = []
+    private var groups: [(title: String, entries: [DownloadItem])] {
+        var groups: [(title: String, entries: [DownloadItem])] = []
         for entry in model.downloads.entries
-        where !gone.contains(entry.id) && (profileID == nil || entry.profileID == profileID)
+        where !gone.contains(entry.id) && (profileID == nil || entry.context.profileID == profileID)
             && (search.isEmpty || entry.name.localizedCaseInsensitiveContains(search))
         {
-            let title = DownloadText.day(entry.download.startedAt)
+            let title = DownloadText.day(entry.startedAt)
             if groups.last?.title == title {
                 groups[groups.count - 1].entries.append(entry)
             } else {
@@ -670,11 +671,11 @@ private struct ArchiveRow: View {
 
 private struct DownloadRow: View {
     let model: WindowModel
-    let entry: DownloadsStore.Entry
+    let entry: DownloadItem
     @State private var hovering = false
 
     var body: some View {
-        let ended = entry.download.status == .cancelled || entry.download.status == .failed
+        let ended = entry.hasEnded
         HStack(spacing: 12) {
             Group {
                 if entry.isRunning {
@@ -733,11 +734,11 @@ private struct DownloadRow: View {
 /// finishes; a cancelled or failed one keeps the first three, disabled.
 struct DownloadMenu: View {
     let model: WindowModel
-    let entry: DownloadsStore.Entry
+    let entry: DownloadItem
 
     var body: some View {
         let downloads = model.downloads
-        let finished = entry.download.status == .finished
+        let finished = entry.isFinished
         Button("Open \(entry.menuKind)") {
             if finished { downloads.open(entry) } else { downloads.toggleOpenWhenFinished(entry) }
         }
@@ -758,22 +759,22 @@ struct DownloadMenu: View {
 
 /// A finished file's Quick Look thumbnail, else its type's icon; nothing for one that was cancelled or failed.
 struct DownloadIcon: View {
-    let entry: DownloadsStore.Entry
+    let entry: DownloadItem
     @State private var thumbnail: NSImage?
 
     var body: some View {
         Group {
-            if entry.download.status == .cancelled || entry.download.status == .failed {
+            if entry.hasEnded {
                 RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.1))
             } else if let thumbnail {
                 Image(nsImage: thumbnail).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 3))
-            } else if let file = entry.download.file {
+            } else if let file = entry.file {
                 Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: file.pathExtension) ?? .data))
                     .resizable()
             }
         }
-        .task(id: entry.download.status) {
-            guard entry.download.status == .finished, let file = entry.download.file else { return }
+        .task(id: entry.status) {
+            guard entry.isFinished, let file = entry.file else { return }
             let request = QLThumbnailGenerator.Request(
                 fileAt: file, size: CGSize(width: 64, height: 64), scale: 2, representationTypes: .thumbnail)
             thumbnail = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request).nsImage
