@@ -4,16 +4,17 @@ import Observation
 @MainActor
 @Observable
 package final class LibraryViewModel {
-    package private(set) var previewedMedia: MediaItem?
+    private(set) var shownMedia: MediaItem?
     private var previewedDownloadID: DownloadItem.ID?
     private var previewingFlyout = false
-    private var mediaOrder: [MediaItem] = []
+    var mediaOrder: [MediaItem] = []
 
     @ObservationIgnored package let downloads: DownloadsController
     @ObservationIgnored package let captures: any LibraryCaptures
     @ObservationIgnored private let archive: any ArchiveReader
     @ObservationIgnored private let host: any LibraryHost
-    @ObservationIgnored private var hasEnded = false
+    @ObservationIgnored private(set) var hasEnded = false
+    @ObservationIgnored var followsPrivateOrigin = false
 
     package init(dependencies: LibraryDependencies) {
         downloads = dependencies.downloads
@@ -34,7 +35,7 @@ package final class LibraryViewModel {
     }
 
     package func visibleMedia(_ items: [MediaItem], matching search: String) -> [MediaItem] {
-        items.filter { !captures.hidden.contains($0.file) && $0.matches(search) }
+        items.filter { isShown($0) && $0.matches(search) }
     }
 
     package func report(_ error: any Error) {
@@ -65,8 +66,8 @@ package final class LibraryViewModel {
         case .closePreview: closePreview()
         case .hideDownload(let id): hideDownload(id)
         case .hideMedia(let item):
-            guard attempt({ try captures.hide(item.file) }) else { return }
-            if previewedMedia == item { closePreview() }
+            guard hideFromMedia(item.file, isPrivate: item.privateDownload != nil) else { return }
+            if shownMedia?.file == item.file { closePreview() }
         case .deleteCapture(let item): _ = attempt { try captures.remove(item.file) }
         case .window(let action): host.perform(action)
         }
@@ -93,12 +94,12 @@ package final class LibraryViewModel {
     private func hideDownload(_ id: DownloadItem.ID) {
         guard let item = downloads.item(id) else { return }
         if item.isFinished, !item.context.isIncognito, let file = item.file, item.fileExists {
-            guard attempt({ try captures.hide(file) }) else { return }
+            guard hideFromMedia(file, isPrivate: false) else { return }
         }
         downloads.perform(.remove(id))
     }
 
-    private func attempt(_ work: () throws -> Void) -> Bool {
+    func attempt(_ work: () throws -> Void) -> Bool {
         do { try work(); return true } catch { host.report(error); return false }
     }
 
@@ -106,20 +107,21 @@ package final class LibraryViewModel {
         switch file {
         case .media(let item):
             previewedDownloadID = nil
-            previewedMedia = item
+            shownMedia = item
+            followPrivateOrigin()
         case .download(let item):
-            previewedMedia = nil
+            shownMedia = nil
             previewedDownloadID = item.id
         }
     }
 
-    private func closePreview() {
+    func closePreview() {
         clearPreview()
         host.previewClosed()
     }
 
     private func clearPreview() {
-        previewedMedia = nil
+        shownMedia = nil
         mediaOrder = []
         previewedDownloadID = nil
         previewingFlyout = false
@@ -129,7 +131,7 @@ package final class LibraryViewModel {
 extension LibraryViewModel {
     var previewOrder: [LibraryFile] {
         if previewingFlyout { return flyoutEntries }
-        if previewedMedia != nil { return mediaOrder.map(LibraryFile.media) }
+        if previewedMedia != nil { return mediaOrder.filter(isCurrent).map(LibraryFile.media) }
         return downloads.items.map(LibraryFile.download)
     }
 }

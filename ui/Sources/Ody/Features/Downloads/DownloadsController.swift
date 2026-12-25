@@ -6,6 +6,7 @@ import Observation
 package final class DownloadsController {
     package private(set) var items: [DownloadItem] = []
     package private(set) var openingWhenFinished: Set<DownloadItem.ID> = []
+    package private(set) var privatelyHidden: Set<DownloadItem.ID> = []
     @ObservationIgnored private var records: [DownloadContext: [DownloadItem]] = [:]
     @ObservationIgnored private var sources: [DownloadContext: any DownloadSource] = [:]
     @ObservationIgnored private let dependencies: DownloadsDependencies
@@ -43,6 +44,8 @@ package final class DownloadsController {
         case .trash:
             guard let file = finishedFile(of: item), dependencies.files.trash(file) else { return }
             source.remove(item.id)
+        case .hidePrivately:
+            if item.context.isIncognito { privatelyHidden.insert(item.id) }
         }
     }
 
@@ -104,7 +107,14 @@ package final class DownloadsController {
         let placed = records.values.joined().filter { $0.file != nil }
             .sorted { ($0.startedAt, $0.id) > ($1.startedAt, $1.id) }
         if placed != items { items = placed }
+        forgetPrivateHides()
         openFinished()
+    }
+
+    private func forgetPrivateHides() {
+        guard !privatelyHidden.isEmpty else { return }
+        let hidden = privatelyHidden.intersection(items.lazy.filter(\.context.isIncognito).map(\.id))
+        if hidden != privatelyHidden { privatelyHidden = hidden }
     }
 
     private func openFinished() {

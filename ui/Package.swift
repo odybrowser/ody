@@ -9,12 +9,13 @@ let sharedFeatureSources: [String: [String]] = [
     "Application": ["ChangeFlag.swift", "ControllerLifetime.swift"],
     "Downloads": [
         "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift", "DownloadText.swift",
-        "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift",
+        "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift",
         "DownloadsQueries.swift",
     ],
     "Library": [
         "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
-        "LibraryDependencies.swift", "LibraryFile.swift", "LibraryProjections.swift", "LibrarySection.swift",
+        "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift",
+        "LibrarySection.swift",
         "LibraryViewModel.swift", "MediaItem.swift",
     ],
 ]

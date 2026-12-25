@@ -20,7 +20,7 @@ extension LibraryViewModel {
     package func canPreview(_ file: LibraryFile) -> Bool {
         switch file {
         case .download(let item): item.isFinished && item.fileExists
-        case .media(let item): !captures.hidden.contains(item.file) && item.fileExists
+        case .media(let item): isShown(item) && item.fileExists
         }
     }
 

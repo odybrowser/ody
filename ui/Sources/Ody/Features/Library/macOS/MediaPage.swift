@@ -8,12 +8,12 @@ struct MediaPage: View {
     @State private var refresh = 0
     @State private var search = ""
 
-    private var files: [URL] {
+    private var files: [DownloadedFile] {
         library.downloads.finishedFiles
     }
 
     private struct MediaSources: Equatable {
-        let files: [URL]
+        let files: [DownloadedFile]
         let captures: [MediaItem]
         let refresh: Int
     }
@@ -49,7 +49,7 @@ struct MediaPage: View {
         }
     }
 
-    private func load(_ files: [URL]) async {
+    private func load(_ files: [DownloadedFile]) async {
         let directory = MediaItem.screenshotDirectory
         let captures = library.captures.items
         let found = await Task.detached(priority: .utility) {

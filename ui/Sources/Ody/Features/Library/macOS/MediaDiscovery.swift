@@ -28,7 +28,7 @@ extension MediaItem {
         }
     }
 
-    static func discover(files: [URL], screenshots: URL, saved: [MediaItem]) -> [Self] {
+    static func discover(files: [DownloadedFile], screenshots: URL, saved: [MediaItem]) -> [Self] {
         let keys: Set<URLResourceKey> = [
             .isRegularFileKey, .creationDateKey, .contentModificationDateKey, .contentTypeKey,
         ]
@@ -41,16 +41,22 @@ extension MediaItem {
                 || getxattr(file.path, "com.apple.metadata:kMDItemIsScreenCapture", nil, 0, 0, 0) >= 0
         }
         let library = Dictionary(uniqueKeysWithValues: saved.map { ($0.file, $0) })
-        return Set((files + captures + library.keys).map(canonicalFile))
-            .compactMap { file in
+        let owners = Dictionary(
+            files.compactMap { entry in entry.privateDownload.map { (canonicalFile(entry.file), $0) } },
+            uniquingKeysWith: { first, _ in first })
+        return Set((files.map(\.file) + captures + library.keys).map(canonicalFile))
+            .compactMap { file -> Self? in
                 guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true,
                     let type = values.contentType ?? UTType(filenameExtension: file.pathExtension),
                     type.conforms(to: .image) || type.conforms(to: .movie)
                 else { return nil }
-                return library[file]
+                var item =
+                    library[file]
                     ?? Self(
                         file: file, date: values.creationDate ?? values.contentModificationDate ?? .distantPast,
                         isMovie: type.conforms(to: .movie))
+                item.privateDownload = owners[file]
+                return item
             }.sorted(by: newestFirst)
     }
 }
