@@ -5,13 +5,10 @@ import ODK
 import Observation
 import OdyApplication
 
-/// A window's selection over the shared sidebar state, and the pages it holds. A page exists only once the
-/// tab was shown here; one live page per tab across windows, and it moves to the window that shows the tab.
 @MainActor
 @Observable
 final class WindowModel {
     let id: UUID
-    /// Arc's `WindowStyle`; a Little window's carries its state.
     private(set) var style: WindowStyle {
         didSet { store.windowStateChanged() }
     }
@@ -40,7 +37,6 @@ final class WindowModel {
         didSet {
             selectionCount += 1
             if little?.isPresented == false, selectedTabID != nil { little?.modalState = .presented }
-            // A close's replacement in a split is the pane the window comes back to, as one clicked is.
             for tabID in selectedTabIDs.values {
                 if let splitID = state.splitViewID(containing: tabID) { focusedPaneIDs[splitID] = tabID }
             }
@@ -51,44 +47,28 @@ final class WindowModel {
     private(set) var pages: [UUID: any Page] = [:] {
         didSet { presentationChanged() }
     }
-    /// Last settled live title for a pinned tab whose page has left its address, held steady while loading.
     private var settledLiveTitles: [UUID: String] = [:]
-    /// Last frames of pages that left for another window while their tab stayed selected here.
     private(set) var placeholders: [UUID: NSImage] = [:]
-    /// Pages shown over the window as Arc's Peek: by the tab they were opened from, whose state they are, or by
-    /// the Archive entry they show.
     private(set) var peeks: [UUID: any Page] = [:] {
         didSet { peekTransition.keep(Set(peeks.values.map(\.id))) }
     }
     let peekTransition = PeekTransition()
-    /// Arc's `awaitingDismissConfirmation`: the Peek whose Escape asks for a second one, and the wait for it.
     @ObservationIgnored private var peekAwaitingDismissal: (pageID: UUID, wait: Task<Void, Never>)?
-    /// Arc's `isActivelyConsumingEscapeStatus` at `consuming`: pages that took the Escape key down now being typed.
     @ObservationIgnored private var pagesConsumingEscape: Set<UUID> = []
-    /// As Arc's `WindowState.spaceCreationState`: while it is open the window shows nothing selected.
     private(set) var spaceCreation: SpaceCreationState? {
         didSet {
             updateCommandBarForSelection()
             presentationChanged()
         }
     }
-    /// As Arc's `WindowState.spaceStyleEditorPresentation`.
     private(set) var spaceStyleEditor: WindowSpaceStyleEditorPresentation?
-    /// As Arc: the window keeps the editor's preset page, for every editor it opens.
     var spaceStyleEditorPresetPage = 0
-    /// As Arc's per-window `spacesWithCollapsedPinnedSections`: the Spaces whose pinned tabs this window folds away.
     private(set) var collapsedPinnedSpaces: Set<UUID> = []
-    /// As Arc's per-window `expandedItems`: the folders expanded in this window.
     private(set) var expandedFolderIDs: Set<UUID> = []
-    /// Folder currently in inline rename (set when created inline so it focuses and scrolls into view).
     var editingFolderID: UUID?
-    /// The sidebar row asked to open its name field: a tab, or the split holding it.
     var renamingItemID: UUID?
-    /// Counts the asks to bring the selected tab's row into view.
     private(set) var sidebarReveals = 0
     private(set) var liveFolderReveal: (id: UUID, start: Date)?
-    /// Tabs kept peeked under collapsed folders for 100 ms after selection leaves them, as Arc's
-    /// `reparentPeekingIfNecessary(for:requiresDelay:)`.
     private var departingPeekTargets: [UUID: Set<UUID>] = [:]
     @ObservationIgnored private var departingPeekTasks: [UUID: Task<Void, Never>] = [:]
     private(set) var multiSelection = SidebarMultiSelection()
@@ -104,69 +84,44 @@ final class WindowModel {
     var lastLibrarySection: LibrarySection {
         librarySections.contains(store.home.lastSelectedHomePage) ? store.home.lastSelectedHomePage : librarySections[0]
     }
-    /// As seen in Arc: an incognito window's Library has only Media, Downloads and Easels, of which Ody has Media and Downloads.
     var librarySections: [LibrarySection] {
         sidebarContext == .incognito ? [.media, .downloads] : LibrarySection.allCases
     }
-    /// As Arc's `WindowState.sidebarMode` and width: the window's own, saved with it.
     private(set) var sidebarMode: SidebarMode
     private(set) var sidebarWidth: CGFloat
     private(set) var dialogs: [UUID: [PageDialog]] = [:]
-    /// By page, as Arc's ADK keeps `pendingPermissionRequests`; the engine sends one at a time, while the page is front.
     private(set) var permissionRequests: [UUID: [PagePermissionRequest]] = [:]
     private var answeredPermissionRequest: (pageID: UUID, request: PagePermissionRequest)?
-    /// By page, as Arc's ADK queues an install consent on its page.
     private(set) var extensionRequests: [UUID: [PageExtensionRequest]] = [:]
-    /// Ody's own, as Arc's is unknown: a save sheet still up when its window closes is declined, so the engine isn't
-    /// left waiting on a tab that moved to another window.
     private var openSaveDeclines: [ObjectIdentifier: () -> Void] = [:]
-    /// The engine's dialog shown over this window, as Arc's `currentWebDialog`: one that comes while another is shown
-    /// is never shown, and its page waits until it closes some other way.
     private(set) var webDialog: WebDialog?
-    /// By profile, as ADK keeps a browser per window and profile: from the window's first page in the profile on.
     private(set) var browsers: [UUID: any Browser] = [:]
-    /// Where a Little window's Open in button is, for the list that opens over it.
     var littleMoveButtonFrame = CGRect.zero
-    /// Run by the window's controller once the window has closed.
     @ObservationIgnored var afterClose: (() -> Void)?
     private(set) var commandBar: CommandBar?
-    /// When this window last showed a tab and when a tab was made through it, as Arc's per-window
-    /// `itemLastActiveDates` and `itemCreatedDates`, which order its empty command bar.
     private(set) var lastActiveDates: [UUID: Date] = [:]
     private(set) var createdDates: [UUID: Date] = [:]
-    /// As Arc's `WindowState.modalItemSwitcherPresentation`: the ⌃⇥ switcher while it is up.
     private(set) var modalItemSwitcher: ModalItemSwitcher?
     let regionCapture = RegionCapture()
     let portraitCapture = PortraitCaptureController()
     private(set) var toast: WindowToast?
-    /// By page: the find bars this window has open.
     var findInPage: [UUID: FindInPage.State] = [:]
-    /// Arc's `WindowState.findInPageQuery`: what was last put in this window's find field. In memory only, as seen in
-    /// Arc, where a window back from a relaunch opened its find field empty.
     @ObservationIgnored var findInPageQuery: String?
-    /// Arc's `WindowState.queuedHotkey`: the menu item a consumed shortcut asked about, while its toast is up.
     @ObservationIgnored private weak var queuedHotkey: NSMenuItem?
     @ObservationIgnored private var toastRemoval: Task<Void, Never>?
     @ObservationIgnored var hoversToast = false
     @ObservationIgnored private var commandBarSelection: (spaceID: UUID, tabID: UUID?)?
     @ObservationIgnored var bringToFront: () -> Void = {}
     @ObservationIgnored weak var window: NSWindow?
-    /// A restored window's wait for the engine's restored pages in its Space's profile, with the tab it showed.
     @ObservationIgnored private var awaitedRestoration: (profileID: UUID, tabID: UUID?)?
-    /// Opens another window on this one's Space with the tab selected; the tab's page follows it there.
     @ObservationIgnored var openWindow: (_ tabID: UUID) -> Void = { _ in }
-    /// The global window a Blank Window's tabs go to for a Space, opened when there is none.
     @ObservationIgnored var globalWindow: (_ spaceID: UUID) -> WindowModel? = { _ in nil }
     @ObservationIgnored var openLinkInIncognitoWindow: (_ url: URL, _ profileID: UUID) -> Void = { _, _ in }
-    /// A link's new window from a window with a sidebar of its own, which holds none of another window's tabs.
     @ObservationIgnored var openURLInNewWindow: (_ url: URL) -> Void = { _ in }
-    /// As Arc's `createOrFocusLittleBrowserWindow`, on the profile given or the last used one.
     @ObservationIgnored var openLittleWindow: (_ entryPoint: LittleBrowserEntryPoint, _ profileID: UUID?) -> Void = {
         _, _ in
     }
-    /// The browser the engine made for this Little window's page, claimed as the window's own appears.
     @ObservationIgnored var claimedBrowser: CreatedBrowser?
-    /// The Space a Little window of the profile would move its page to.
     @ObservationIgnored var littleDestination: (_ profileID: UUID) -> UUID? = { _ in nil }
     @ObservationIgnored let downloads: DownloadsController
     @ObservationIgnored private let downloadEvents: EngineDownloadEvents
@@ -177,7 +132,6 @@ final class WindowModel {
     @ObservationIgnored let engine: any BrowserApplication
     @ObservationIgnored private var calendarSignIns: [UUID: (schedule: GoogleCalendarSchedule, previous: UUID?)] = [:]
     @ObservationIgnored private let store: SidebarStore
-    /// Arc's `previouslySelectedItem`, which its `recentTabDidExpire` clears five minutes after it was last set.
     @ObservationIgnored private var previousTabID: UUID? {
         didSet {
             guard previousTabID != oldValue else { return }
@@ -190,41 +144,24 @@ final class WindowModel {
         }
     }
     @ObservationIgnored private var previousExpiry: Task<Void, Never>?
-    /// Arc's `deselectedItemIDs`: pinned tabs closed and Favorites deselected here, until selected again.
     @ObservationIgnored private var deselectedTabIDs: Set<UUID> = []
-    /// Arc's `reopenableItemID`: the pinned tab or Favorite whose close left this window's selection, until the next
-    /// selection. ⇧⌘T selects it again before it takes anything off the stack.
     @ObservationIgnored private var reopenableTabID: UUID?
-    /// Arc's `referrerPool`: the tabs of the opener group being worked through here.
     @ObservationIgnored private var openerPool: Set<UUID> = []
-    /// Arc's `nextItemToSelect` of a close back to the referrer, by the closing tab.
     @ObservationIgnored private var referrerSelections: [UUID: UUID] = [:]
     @ObservationIgnored private var focusedPaneIDs: [UUID: UUID] = [:]
     @ObservationIgnored private var selectionCount = 0
-    /// Arc's `interactionState.proposedWindowContentDropTarget`, while a tab is dragged over the page.
     var proposedSplitViewDropTarget: SplitViewDropTarget?
-    /// As Arc's empty pane, which isn't stored: where Add Split View's command bar puts what it opens.
     private(set) var emptySplitViewPaneIndex: Int?
-    /// As Arc's `addPanel(…, orientation:)`: the toolbar's Add Top and Add Bottom Split stack a lone page with it.
     private var emptySplitViewPaneOrientation: SidebarSplitViewData.LayoutOrientation = .horizontal
-    /// Arc's `SplitViewLayoutCache` entry for the window, as seen: its own pane sizes for the split it shows, given
-    /// by a resize here; another window, and this one once it has shown something else, start from the stored ones.
     private var splitViewLayout: WindowSplitViewLayout?
-    /// The length the shown split's panes share, which its view reports.
     @ObservationIgnored var splitViewLength: CGFloat = 0
     @ObservationIgnored private var pendingURLs: [UUID: URL] = [:]
     @ObservationIgnored private var creating: [UUID: UUID] = [:]
-    /// By tab, the page that last left this window for another and when, as the creation date of Arc's placeholder
-    /// content.
     @ObservationIgnored private var departures: [UUID: (pageID: UUID, date: Date)] = [:]
-    /// From the eject before the window asks its pages until it closes or a page keeps it.
     @ObservationIgnored private var askingToClose = false
-    /// By profile: ArcCore keeps one omnibox per window.
     @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
     @ObservationIgnored private var browserListeners: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
-    /// As Arc's `ClosedSidebarItemsCache`: what the user closed from this window, a group for each close with a step
-    /// for each tab, the last ten, in memory and gone with the window.
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
     @ObservationIgnored var undoManager: ArcUndoManager?
     private var archivePeekID: UUID?
@@ -239,7 +176,6 @@ final class WindowModel {
         }
         return url
     }
-    /// The Spaces the window pages through: the global sidebar's, or the one of its own container.
     var spaces: [SidebarSpace] {
         guard let container = style.container(of: id) else { return state.spaces }
         return state.containers[container].map { [$0] } ?? []
@@ -407,11 +343,8 @@ final class WindowModel {
     var space: SidebarSpace? { state.space(selectedSpaceID) }
     var selectedTabID: UUID? { spaceCreation == nil ? selectedTabIDs[selectedSpaceID] : nil }
     var selectedTab: SidebarTab? { selectedTabID.flatMap { state.tree.tab($0) } }
-    /// As Arc's `SplitViewState.windowContentIDs`, its focused one the selected tab: the selected tab's split in
-    /// pane order, or the tab alone.
     var presentedTabIDs: [UUID] { selectedTabID.map(state.presentedTabIDs(with:)) ?? [] }
     var page: (any Page)? { selectedTabID.flatMap { pages[$0] } }
-    /// The pages of the tabs the window shows, the focused pane's first.
     var presentedPages: [any Page] {
         let tabIDs = presentedTabIDs
         return (tabIDs.filter { $0 == selectedTabID } + tabIDs.filter { $0 != selectedTabID }).compactMap { pages[$0] }
@@ -423,11 +356,8 @@ final class WindowModel {
             $0.values.contains { !$0.tabTraits.isDisjoint(with: TabTrait.traitsPreventingClosing) }
         }
     }
-    /// What the toolbar commands act on: the Peek while one is shown.
     var frontPage: (any Page)? { peek ?? page }
 
-    /// Arc's `canNavigateSidebarTabBackToReferrer`: a Today tab outside a split view whose opener is still in the
-    /// window's sidebar, in whichever Space of it.
     private func canNavigateBackToReferrer(_ tabID: UUID) -> Bool {
         guard let openerID = state.tree.tab(tabID)?.openerID,
             let openerSpaceID = spaceToShow(openerID), spaces.contains(where: { $0.id == openerSpaceID }),
@@ -436,14 +366,11 @@ final class WindowModel {
         return state.splitViewID(containing: tabID) == nil
     }
 
-    /// Arc's `canNavigateWindowContent`, back: the page's own history, else its tab's referrer.
     func canGoBack(_ page: (any Page)?) -> Bool {
         guard let page else { return false }
         return page.canGoBack || tabID(of: page.id).map(canNavigateBackToReferrer) == true
     }
 
-    /// Arc's `navigateWindowContent`, back: the page's own history first, else its tab closes as ⌘W closes it and
-    /// the referrer is selected.
     func goBack(_ page: (any Page)?) {
         guard let page else { return }
         if page.canGoBack { return page.goBack() }
@@ -451,37 +378,27 @@ final class WindowModel {
         referrerSelections[tabID] = state.tree.tab(tabID)?.openerID
         close(tabID)
     }
-    /// Over the whole window as Arc draws it, so a tab's own page can ask while its Peek is up.
     var dialog: PageDialog? { [peek, page].lazy.compactMap { $0.flatMap { self.dialogs[$0.id]?.last } }.first }
     var permissionRequest: PagePermissionRequest? {
         guard let page = frontPage, answeredPermissionRequest?.pageID != page.id else { return nil }
         return permissionRequests[page.id]?.first
     }
-    /// Over the whole window, as a dialog is. Ody's own: it waits with its page while another tab is shown; what Arc
-    /// does with it on a tab switch is unknown.
     var extensionRequest: PageExtensionRequest? {
         [peek, page].lazy.compactMap { $0.flatMap { self.extensionRequests[$0.id]?.first } }.first
     }
-    /// Something over the whole window that takes its clicks.
     var coversWindow: Bool {
         dialog != nil || extensionRequest != nil || commandBar != nil || (peek != nil && showingArchive)
     }
-    /// The selected tab's profile, else the Space's: whose extensions the window shows.
     var profileID: UUID? {
         selectedTabID.flatMap { profile(containing: $0)?.id } ?? shownProfileID
     }
-    /// As Arc's `focusedProfile`: a Little window's own profile, whatever its hidden Space's is, else the shown
-    /// Space's.
     var shownProfileID: UUID? { little?.profile ?? space?.profileID }
 
-    /// As Arc reads a Little window's pages: all of the window's own profile, also one a profile switch left
-    /// running in the profile before.
     private func profile(containing tabID: UUID) -> SidebarProfile? {
         little.flatMap { state.profile($0.profile) } ?? state.profile(containing: tabID)
     }
     var browser: (any Browser)? { profileID.flatMap { browsers[$0] } }
     func profileName(_ id: UUID) -> String { engine.userVisibleName(of: id) ?? "" }
-    /// The engine's profiles in its order, read when asked, as Arc's menus list them.
     var profiles: [ProfileState] { store.visibleProfiles(in: engine) }
     var extensions: [BrowserExtension] { profileID.map { engine.browserContext(id: $0).extensions.items } ?? [] }
     func enteredDeveloperMode(for tabID: UUID) {
@@ -491,7 +408,6 @@ final class WindowModel {
 
     var extensionActions: [ExtensionAction] { browser?.extensionActions ?? [] }
 
-    /// Arc's `ExtensionPickerState`, plus which Site Controls button took it.
     struct ExtensionPicker {
         let id = UUID()
         var focusedExtension: ExtensionAction.ID?
@@ -500,13 +416,11 @@ final class WindowModel {
     var extensionPicker: ExtensionPicker?
     var canShowSiteControls: Bool { ["http", "https", "chrome"].contains(frontPage?.url?.scheme) }
 
-    /// As seen in Arc: Site Controls with the first extension ringed.
     func openExtensionsPicker() {
         guard canShowSiteControls else { return }
         extensionPicker = ExtensionPicker(focusedExtension: extensionActions.first?.id)
     }
 
-    /// As Arc's: the neighbour, round the ends, and the first with none ringed.
     func moveExtensionPickerFocus(by step: Int) {
         let ids = extensionActions.map(\.id)
         guard let picker = extensionPicker, !ids.isEmpty else { return }
@@ -520,17 +434,12 @@ final class WindowModel {
         return actions.filter { $0.pinnedPosition != nil }.sorted { $0.pinnedPosition! < $1.pinnedPosition! }
     }
     var extensionPopup: ExtensionPopup? { browsers.values.lazy.compactMap(\.extensionPopup).first }
-    /// What the prompt draws: the answered request stays until its popover has closed.
     var promptedPermissionRequest: PagePermissionRequest? { permissionRequest ?? answeredPermissionRequest?.request }
     private var peekOwnerID: UUID? { showingArchive ? archivePeekID : selectedTabID }
-    /// What the address field shows: the live page's URL, else the tab's saved one while its page is pending. As Arc:
-    /// a Peek's while one is up.
     var address: URL? { frontPage?.url ?? selectedTab?.url }
     var favorites: [SidebarTab] { state.favorites(for: selectedSpaceID) }
     var pinnedTabs: [SidebarTab] { state.tabs(in: selectedSpaceID, pinned: true) }
     var unpinnedTabs: [SidebarTab] { state.tabs(in: selectedSpaceID, pinned: false) }
-    /// As Arc's `selectableItemInfo`, whose root for a split's tab is the split: a split counts once, as the pane
-    /// this window focuses in it.
     var selectableTabs: [SidebarTab] {
         let entries =
             state.favoriteEntries(for: selectedSpaceID)
@@ -545,7 +454,6 @@ final class WindowModel {
         }
     }
     var canRestoreLastClosed: Bool { reopenableTabID != nil || closedGroups.contains { !$0.steps.isEmpty } }
-    /// As Arc's sweep reads a Little window: every page was last active before `date`, and none plays or records.
     func isLittleIdle(since date: Date) -> Bool {
         let tabs = state.tabs(in: selectedSpaceID)
         guard isLittle, !tabs.isEmpty else { return false }
@@ -588,10 +496,6 @@ final class WindowModel {
         loadExtensions()
     }
 
-    /// As Arc: a restored window comes back on its Space and doesn't build its contents itself: they come with the
-    /// engine's restored pages. As seen in Arc, the tab it showed is selected from its first frame, over the page's
-    /// card, when the last session had a page for it. Its dates come back too, as Ody's own: Arc saves them with the
-    /// window, and what its restore does with them is unknown.
     func restore(_ record: WindowRecord) {
         if state.space(record.selectedSpaceID) != nil { selectedSpaceID = record.selectedSpaceID }
         sidebarMode = record.sidebarMode
@@ -612,22 +516,17 @@ final class WindowModel {
         }
     }
 
-    /// The selected tab's page is on its way: being made, or a restored one.
     var awaitsPage: Bool {
         guard let tabID = selectedTabID, pages[tabID] == nil else { return false }
         return creating[tabID] != nil || awaitedRestoration?.tabID == tabID
     }
 
-    /// A pinned tab whose page has left its address reads "/ live title", as in Arc; a Favorite, whose tile has no
-    /// text, gives the window the live title as Arc's does. Ody's own: the live title is the last one a finished load
-    /// gave, and the address's host until one has.
     func title(for tab: SidebarTab) -> String {
         guard let url = leftAddress(tab), let page = pages[tab.id] else { return tab.displayTitle }
         let settled = settledLiveTitles[tab.id] ?? settledTitle(of: page)
         let live =
             tab.customTitle ?? settled.map { TidyTitleConfiguration.tidyTitle($0, at: url) ?? $0 } ?? url.host()
             ?? url.absoluteString
-        // As seen in Arc: a split's pane shows no "/".
         return state.isFavorite(tab.id) || state.splitViewID(containing: tab.id) != nil ? live : "/ " + live
     }
 
@@ -640,17 +539,14 @@ final class WindowModel {
         return url
     }
 
-    /// The live page's favicon, wherever the page lives, else the saved one, as Arc shows it.
     func favicon(for tab: SidebarTab) -> NSImage? {
         livePage(for: tab.id)?.favicon ?? store.savedFavicon(tab.id)
     }
 
-    /// Where the tab's page is now, wherever it lives, else its saved address.
     func liveURL(of tabID: UUID) -> URL? {
         livePage(for: tabID)?.url ?? state.tree.tab(tabID)?.url
     }
 
-    /// As Arc's `liveItemSubtitle`: a Live Folder row's PR, while its page is on the PR or one of the PR's pages.
     func liveSubtitle(of tab: SidebarTab, at url: URL?) -> String? {
         guard let live = tab.liveURL, let request = state.pullRequest(for: tab.id), let url else { return nil }
         let address = url.absoluteString
@@ -683,7 +579,6 @@ final class WindowModel {
         livePage(for: tab.id)?.canShareThisTab == true
     }
 
-    /// As Arc's `onDidClickShareThisTabButton`: the tab is selected, then the share switches to it.
     func shareThisTab(_ tabID: UUID) {
         select(tabID)
         livePage(for: tabID)?.shareThisTab()
@@ -693,15 +588,10 @@ final class WindowModel {
         if sidebarContext == .global, window?.isKeyWindow == true { store.lastFocusedSpaceID = selectedSpaceID }
     }
 
-    /// Ody's own, for the window a launch opens with none to restore: first unpinned, else first pinned. Any other
-    /// new window starts with nothing selected, as Arc's.
     func showFirst() {
         if let first = state.firstTabID(in: selectedSpaceID) { select(first) } else { openCommandBar(.newTab) }
     }
 
-    /// As Arc's Site Controls: read when it opens and after each change, for the site of the page in front, a Peek's
-    /// while one is up, in its tab's profile; only a secure page lists its settings. Automatic picture-in-picture is
-    /// always among them and allowed unless blocked, Chrome's Ask included.
     func siteSettings() -> [SiteSetting] {
         guard let page = frontPage, page.securityLevel == .secure, let url = page.url, let context = siteContext
         else { return [] }
@@ -711,13 +601,11 @@ final class WindowModel {
             + [SiteSetting(type: .automaticPictureInPicture, value: pictureInPicture == .block ? .block : .allow)]
     }
 
-    /// As Arc: allowed becomes blocked and anything else allowed, with no reload.
     func toggle(_ setting: SiteSetting) {
         guard let url = frontPage?.url, let context = siteContext else { return }
         context.setSiteSetting(setting.type, to: setting.value.isAllowed ? .block : .allow, for: url)
     }
 
-    /// As Arc: in a Peek over the tab (arc-site-controls.md §1).
     func openAllSiteSettings() {
         guard let tabID = selectedTabID, let url = frontPage?.url, let profile = profile(containing: tabID),
             var components = URLComponents(string: "chrome://settings/content/siteDetails")
@@ -740,10 +628,6 @@ final class WindowModel {
         return context(for: profile.id).changedSiteSettings(for: url)?.first { $0.type == type }?.value
     }
 
-    /// As Arc's presentation updates, which its picture-in-picture rule answers: the pages that left the ones the
-    /// window shows and those that joined them, so a pane that only lost the focus isn't named. The pane focused
-    /// before comes first. A page's thumbnails are observed from the first time a window shows it, as Arc starts when
-    /// its view loads.
     private func presentationChanged() {
         let pages = presentedPages
         let left = shownPages.filter { shown in !pages.contains { $0.id == shown.id } }
@@ -757,22 +641,18 @@ final class WindowModel {
         selectedTabID.flatMap { profile(containing: $0) }.map { context(for: $0.id) }
     }
 
-    /// As ADK's `browserContextID(for:)`: an incognito window's pages are its profile's incognito context's.
     private func context(for profileID: UUID) -> any BrowserContext {
         engine.browserContext(id: profileID, type: sidebarContext == .incognito ? .incognito : .normal)
     }
 
-    /// Read as a Space is shown, so the engine has reported its profile's by the time the Extensions menu opens.
     private func loadExtensions() {
         if let profileID = shownProfileID { _ = engine.browserContext(id: profileID).extensions.items }
     }
 
-    /// As Arc: the Chrome Web Store's extensions page in a new tab.
     func addExtension() {
         if let url = URL(string: "https://chromewebstore.google.com/category/extensions") { newTab(url) }
     }
 
-    /// As Arc's Manage Extensions…: Chrome's page in a new tab.
     func manageExtensions() {
         if let url = URL(string: "chrome://extensions/") { newTab(url) }
     }
@@ -801,18 +681,13 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `ensureBrowsersCreated`, as the window appears: its browser in every profile it has a Space of.
     func ensureBrowsersCreated() {
-        // As Arc's `ensureBrowsersCreated`: a Little window adds its one profile.
         for profileID in little.map({ [$0.profile] }) ?? Array(Set(spaces.map(\.profileID))) {
             ensureBrowser(for: profileID)
         }
         subscribeToLittleDownloads()
     }
 
-    /// As Arc's `setupSubscriptions`: a Little window hears of every download of its profile from then on,
-    /// whichever window starts it, and of none of an incognito context. As seen in Arc, a profile switch doesn't
-    /// move it: the tray goes on with the profile the window was made in.
     private func subscribeToLittleDownloads() {
         guard littleDownloads == nil, let profileID = little?.profile else { return }
         littleDownloads = downloadEvents.listen(toRegularContextOf: profileID) { [weak self] event in
@@ -842,9 +717,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `restoreTab`: each restored page takes the sidebar item that had its tab in the last session, and one
-    /// with no item, or whose item has a page, goes. Ody's own: with no page for the tab the window showed, the
-    /// window is as Arc's with its switch off.
     private func receive(_ restored: [RestoredPage], in profileID: UUID) {
         for entry in restored {
             guard
@@ -877,8 +749,6 @@ final class WindowModel {
         if let tabID = awaited.tabID, pages[tabID] != nil { select(tabID) } else { openCommandBar(.newTab) }
     }
 
-    /// A page the engine made itself, as an extension's `chrome.tabs.create`. Ody's own: at the top of the shown Space
-    /// when it is the profile's, else of the profile's first; where Arc puts one is unknown.
     private func place(_ page: any Page, isActive: Bool, in profileID: UUID) {
         let shown = isLittle || space?.profileID == profileID ? selectedSpaceID : nil
         guard let spaceID = shown ?? spaces.first(where: { $0.profileID == profileID })?.id else {
@@ -892,7 +762,6 @@ final class WindowModel {
         if isActive { show(tab.id) }
     }
 
-    /// As Arc: at the top of the Space's unpinned tabs.
     func newTab(_ url: URL) {
         let tab = makeTab(url: url)
         store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
@@ -900,8 +769,6 @@ final class WindowModel {
         select(tab.id)
     }
 
-    /// As Arc's reuse of a Little window: it was opened on this very address, shows a page of its host, and that
-    /// page can't go back, by its history or to the page that opened it.
     func reusesLittleWindow(for url: URL) -> Bool {
         guard let page, let tab = selectedTab, little?.session.entryPoint.url == url, page.url?.host() == url.host(),
             !page.canGoBack
@@ -909,7 +776,6 @@ final class WindowModel {
         return tab.openerID.flatMap { state.tree.tab($0) } == nil
     }
 
-    /// As Arc's, on a match: a new page in front, opened from the one shown.
     func openLittleLink(_ url: URL) {
         let tab = makeTab(url: url, opener: selectedTabID)
         store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
@@ -917,8 +783,6 @@ final class WindowModel {
         select(tab.id)
     }
 
-    /// As seen in Arc: a new tab every time, even where one is at that URL. Ody's own for a background one, whose
-    /// selection in Arc wasn't read: it stays behind, and the window where it is.
     func openRoutedLink(_ url: URL, in spaceID: UUID, background: Bool = false, from opener: (any Page)? = nil) {
         guard !background else {
             let tab = makeTab(url: url)
@@ -932,19 +796,14 @@ final class WindowModel {
         newTab(url)
     }
 
-    /// As Arc's ⌥⌘U: a new tab at the top of the Space, not the engine's view source, which opens after the page.
     func viewSource() {
         if let url = frontPage?.url, let source = URL(string: "view-source:" + url.absoluteString) { newTab(source) }
     }
 
-    /// As Arc: Chromium's History page in a new tab at the top of the Space, in the Space's profile.
     func viewHistory() {
         if let url = URL(string: "chrome://history/") { newTab(url) }
     }
 
-    /// As Arc: ⌘L edits the front page, the Peek included, and does nothing over a dialog; with no tab selected it
-    /// makes one as ⌘T does. As Arc's `handleCommandBarPlaceholderClick`: from the sidebar's URL field the bar opens
-    /// over that field.
     func openCommandBar(_ destination: CommandBar.Destination, over anchor: CGRect? = nil) {
         if destination == .currentTab, dialog != nil { return }
         let editing = destination == .currentTab && selectedTabID != nil
@@ -965,7 +824,6 @@ final class WindowModel {
         refreshProfileState(of: bar, in: context)
     }
 
-    /// An answer for a bar that has closed or taken another profile is dropped.
     private func refreshProfileState(of bar: CommandBar, in context: any BrowserContext) {
         store.commandBarProfileStates.refresh(for: context) { [weak self, weak bar] state in
             guard let bar, self?.commandBar === bar, bar.contextID == context.id else { return }
@@ -983,8 +841,6 @@ final class WindowModel {
     var topBarColors: TopBarColorClient { store.topBarColors }
     var keyBindings: KeyBindingsClient { store.keyBindings }
 
-    /// As Arc's `updateTopBarTrackedContent`: the window's visible pages, its Peek's among them, while their
-    /// toolbar is shown.
     func trackToolbarPage(_ shown: Bool) {
         store.topBarColors.setTrackedPage(shown ? page : nil, for: ToolbarOwner.window(id))
     }
@@ -1003,7 +859,6 @@ final class WindowModel {
         case pane(UUID, UUID)
     }
 
-    /// As seen in Arc: a Little window that is its bar alone goes with it.
     func closeCommandBar() {
         endCommandBar()
         if little?.isPresented == false { window?.close() }
@@ -1022,7 +877,6 @@ final class WindowModel {
         guard let bar = commandBar, let opened = commandBarSelection,
             opened.spaceID != selectedSpaceID || opened.tabID != selectedTabID
         else { return }
-        // As seen in Arc: the open bar follows a swipe between Spaces with no selected tab.
         guard opened.tabID == nil, selectedTabID == nil, let profileID = shownProfileID else {
             return closeCommandBar()
         }
@@ -1034,8 +888,6 @@ final class WindowModel {
         refreshProfileState(of: bar, in: context)
     }
 
-    /// As Arc's `WindowData.currentItem`, ⌘L's first row with nothing typed. Ody's own: over a Peek it is the Peek's
-    /// page, whose address ⌘L edits.
     var commandBarCurrentPage: CommandBarRanking.Page? {
         guard let url = address else { return nil }
         let tab = peek == nil ? selectedTab : nil
@@ -1045,12 +897,8 @@ final class WindowModel {
             isCurrent: true)
     }
 
-    /// As Arc's command bar: the profile's Favorites and the tabs of all its Spaces but the selected tab, each with
-    /// an address.
     var commandBarTabs: [CommandBarRanking.Tab] {
-        // As seen in Arc: a Little window's bar offers no tab.
         guard let space, !isLittle else { return [] }
-        // As seen in Arc: a Blank Window offers only its own tabs.
         let others = spaces.filter { $0.profileID == space.profileID && $0.id != space.id }
         let tabs: [(SidebarTab, String?)] =
             state.selectableTabs(in: space.id).map { ($0, nil) }
@@ -1060,7 +908,6 @@ final class WindowModel {
             guard !presentedTabIDs.contains(tab.id), let url = livePage(for: tab.id)?.url ?? tab.url else {
                 return nil
             }
-            // As seen in Arc: a split is one row, Switch to Split View. Its title here is its focused pane's, Ody's own.
             var row = CommandBarRanking.Tab(
                 tab: tab, url: url, spaceName: spaceName, activeAt: lastActiveDates[tab.id] ?? createdDates[tab.id],
                 isVisible: store.windows.contains { $0.presentedTabIDs.contains(tab.id) },
@@ -1081,14 +928,11 @@ final class WindowModel {
     }
 
     private func perform(_ action: CommandBar.Action, in destination: CommandBar.Destination) {
-        // As seen in Arc: the bar over the sidebar's URL field opens a tab of its own and the empty pane goes unfilled.
         let paneIndex = commandBar?.anchor == nil ? emptySplitViewPaneIndex : nil
         let orientation = emptySplitViewPaneOrientation
         endCommandBar()
         switch action {
         case .switchTo(let tabID):
-            // As seen in Arc: Switch to Tab from the empty pane moves that tab into it. Ody's own: a split's row
-            // switches to it, where Arc's rule from the empty pane wasn't made out.
             guard let anchorID = selectedTabID, paneIndex != nil,
                 state.canOpenInSplitView(tabID, beside: anchorID, in: selectedSpaceID)
             else { return show(tabID) }
@@ -1098,7 +942,6 @@ final class WindowModel {
             }
             select(tabID)
         case .open(let url, background: false) where paneIndex != nil, .openInSplitView(let url):
-            // Ody's own where the tab can't take a pane, as a full split: a new tab.
             guard !isLittle, let anchorID = selectedTabID,
                 state.canAddSplitViewPane(beside: anchorID, in: selectedSpaceID)
             else { return newTab(url) }
@@ -1124,8 +967,6 @@ final class WindowModel {
                 peek.load(url)
                 return peek.activate()
             }
-            // As Arc's `navigateWindowContent`: an address given to a tab is judged as the tab's links are. A routed
-            // one opens where its route sends it, and one a pinned tab or Favorite turns away opens a tab.
             if routesToLittleWindow(url, from: tabID) { return openLittleWindow(.internalLink(url), nil) }
             if let route = route(for: url, from: tabID) { return openRoutedLink(url, in: route.spaceID) }
             if navigationPolicy(for: tabID, to: url) == .newPage { return newTab(url) }
@@ -1219,10 +1060,7 @@ final class WindowModel {
 
     func select(_ tabID: UUID, restoring sessionID: PageSessionID? = nil, keepingMultiSelection: Bool = false) {
         guard state.isSelectable(tabID, in: selectedSpaceID) else { return }
-        // As Arc's `selectItem(params:)`: any selection ends the multi-selection, even of a row already in it.
         if !keepingMultiSelection { multiSelection = SidebarMultiSelection() }
-        // Ody's own, as for a Space: a tab chosen with the Create a Space panel open closes it. Arc keeps the panel
-        // under the ⌘T bar; what it does once a tab is chosen wasn't seen.
         cancelSpaceCreation()
         guard selectedTabID != tabID else { return }
         library = nil
@@ -1243,8 +1081,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `reparentPeekingIfNecessary(for:requiresDelay:)`: leaving a tab inside a collapsed folder keeps it
-    /// peeked for 100 ms before the collapsed folder closes over it.
     private func scheduleDepartingPeek(leaving oldTabID: UUID, goingTo newTabID: UUID, in spaceID: UUID) {
         let collapsedOld = Set(state.folderAncestors(of: oldTabID).filter { !expandedFolderIDs.contains($0) })
         guard !collapsedOld.isEmpty else { return }
@@ -1262,9 +1098,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `selectItem(params:)`, whatever made the selection: the item shown before becomes the previous one,
-    /// or none when nothing was; the new one is no longer deselected; the opener pool lets go of the group when the
-    /// selection leaves it, and narrows to a pinned tab or Favorite of it.
     private func noteSelection(of tabID: UUID, after current: UUID?) {
         let presented = state.presentedTabIDs(with: tabID)
         deselectedTabIDs.subtract(presented)
@@ -1277,8 +1110,6 @@ final class WindowModel {
         if current.map({ !presented.contains($0) }) ?? true { previousTabID = current }
     }
 
-    /// As Arc's `createTab`: the opener's group gains the tab, a tab with no opener starts one with the tab shown,
-    /// and a Peek's page starts one with the Peek's owner.
     private func makeTab(url: URL?, title: String = "", opener openerID: UUID? = nil, peekOwner: UUID? = nil)
         -> SidebarTab
     {
@@ -1295,8 +1126,6 @@ final class WindowModel {
         return tab
     }
 
-    /// As Arc's selection after a close, an ordinary one: recorded and stamped.
-    /// Arc's close clears a closed item as the previous one; a deselected item stays it.
     private func show(_ next: UUID?, after previous: UUID?, in spaceID: UUID) {
         selectedTabIDs[spaceID] = next
         guard spaceID == selectedSpaceID else { return }
@@ -1307,8 +1136,6 @@ final class WindowModel {
         ensurePresentedPages()
     }
 
-    /// Visible rows in the shown Space that are multi-selected (tabs and folders), in display order; none until there
-    /// are two.
     var multiSelectedItemIDs: [UUID] {
         guard multiSelection != SidebarMultiSelection() else { return [] }
         let visible =
@@ -1320,8 +1147,6 @@ final class WindowModel {
         return ids.count > 1 ? ids : []
     }
 
-    /// Arc's multi-selection as tab-only actions (Copy Links, ⌘W) take it: the selected tab rows in row order; none
-    /// until there are two. Ody's own: a split and its panes don't join.
     var multiSelectedTabIDs: [UUID] {
         let ids = multiSelectedItemIDs.filter { state.tree.tab($0) != nil }
         return ids.count > 1 ? ids : []
@@ -1337,8 +1162,6 @@ final class WindowModel {
         return state.tree.tab(itemID) != nil && state.splitViewID(containing: itemID) == nil
     }
 
-    /// As seen in Arc's ⌘-click: a row joins the selection or leaves it, and the page stays. The selected tab leaves
-    /// for another member, which is shown; alone, it stays. Ody's own: the first member in row order is shown.
     func toggleMultiSelection(_ itemID: UUID) {
         guard isMultiSelectable(itemID) else { return }
         guard itemID == selectedTabID else { return multiSelection.toggle(itemID) }
@@ -1348,8 +1171,6 @@ final class WindowModel {
         select(next, keepingMultiSelection: true)
     }
 
-    /// As seen in Arc's ⇧-click: the visible rows from the anchor to this one in its section, in place of the last
-    /// range. Ody's own: a range across the pinned and Today lists does nothing, as Arc's first click across does.
     func extendMultiSelection(to itemID: UUID) {
         let anchor = multiSelection.anchorID.flatMap { isMultiSelectable($0) ? $0 : nil } ?? selectedTabID
         guard let anchor, isMultiSelectable(anchor), isMultiSelectable(itemID),
@@ -1363,8 +1184,6 @@ final class WindowModel {
         multiSelection.select(range: Array(rows[min(from, to)...max(from, to)]))
     }
 
-    /// As seen in Arc: ⌘W or Archive Tabs takes every tab at once, pins too, in one step, and ⇧⌘T brings the selected
-    /// tab back first, then the rest from the bottom.
     func archiveTabs(_ tabIDs: [UUID]) {
         multiSelection = SidebarMultiSelection()
         let selected = selectedTabID.flatMap { tabIDs.contains($0) ? $0 : nil }
@@ -1373,8 +1192,6 @@ final class WindowModel {
             undoPrompt: tabIDs.count == 1 ? UndoStrings.archiveTab : UndoStrings.archiveTabs, completionToast: nil)
     }
 
-    /// As seen in Arc: a window comes back to the pane it focused in a split, and to the last pane of a split it
-    /// hasn't shown. Arc's stored `focusItemID` isn't kept up to date and isn't read here.
     func focusedTabID(of splitID: UUID) -> UUID? {
         let tabIDs = state.tree[splitID]?.childIDs ?? []
         return focusedPaneIDs[splitID].flatMap { tabIDs.contains($0) ? $0 : nil } ?? tabIDs.last
@@ -1396,7 +1213,6 @@ final class WindowModel {
         selectedTabID.map { state.canOpenInSplitView(tabID, beside: $0, in: selectedSpaceID) } ?? false
     }
 
-    /// As Arc's Open in Split View: the tab joins the selected one on its right and takes the focus.
     func openInSplitView(_ tabID: UUID) {
         guard let anchorID = selectedTabID, canOpenInSplitView(tabID) else { return }
         editSplitView(taking: [anchorID, tabID]) {
@@ -1410,7 +1226,6 @@ final class WindowModel {
         return tabIDs.dropFirst().allSatisfy { state.canJoinSplitView($0, of: anchorID, in: selectedSpaceID) }
     }
 
-    /// As seen in Arc: several tabs make one split in row order where the first was, the last one focused.
     func openInSplitView(_ tabIDs: [UUID]) {
         guard let anchorID = tabIDs.first, let last = tabIDs.last, canOpenInSplitView(tabIDs) else { return }
         let spaceID = selectedSpaceID
@@ -1420,19 +1235,14 @@ final class WindowModel {
         select(last)
     }
 
-    /// A row's tab, or the first of a split's.
     private func combineAnchor(_ rowID: UUID) -> UUID? {
         state.splitView(rowID) != nil ? state.tree[rowID]?.childIDs.first : rowID
     }
 
-    /// As seen in Arc: a full split still lights up under a held tab, and the drop does nothing.
     func canCombineIntoSplitView(_ tabID: UUID, onto rowID: UUID) -> Bool {
         combineAnchor(rowID).map { state.canJoinSplitView(tabID, of: $0, in: selectedSpaceID) } ?? false
     }
 
-    /// As seen in Arc: a tab dropped on a row's middle makes a split with that row's tab where it is, a pinned one's
-    /// in the pinned section, or joins the row's split, before the row's tabs from its left half and after them from
-    /// its right half; it takes the focus. Both tabs move as they are, with no copy left behind.
     func combineIntoSplitView(_ tabID: UUID, onto rowID: UUID, last: Bool) {
         guard let anchorID = combineAnchor(rowID),
             state.canOpenInSplitView(tabID, beside: anchorID, in: selectedSpaceID)
@@ -1450,10 +1260,6 @@ final class WindowModel {
                 .prefix(max(SidebarSplitViewData.maxNumberSplit - panes, 0)))
     }
 
-    /// As seen in Arc: dragged rows dropped on a row's middle make one split with it, and the leftmost pane is shown.
-    /// The rows go on the side of the row's half they are held on, LIKELY as a single tab's: Arc's were only seen
-    /// from the left half, before the row. Ody's own: the rows in the sidebar's order, where Arc reverses them, and those past four panes
-    /// stay rows, where Arc leaves out one it picks.
     func combineIntoSplitView(_ tabIDs: [UUID], onto rowID: UUID, last: Bool) {
         let tabIDs = combinedTabIDs(tabIDs, onto: rowID)
         guard let anchorID = combineAnchor(rowID), let first = tabIDs.first else { return }
@@ -1466,7 +1272,6 @@ final class WindowModel {
         select(first)
     }
 
-    /// As seen in Arc: a link dropped in the list is a tab at the line, its page loaded in the background.
     func openDroppedLink(_ url: URL, into parentID: UUID, at index: Int?) {
         guard state.tree.folder(parentID)?.gitHub == nil, let spaceID = state.space(containingItem: parentID)?.id else {
             return
@@ -1485,8 +1290,6 @@ final class WindowModel {
         return state.canAddSplitViewPane(beside: anchorID, in: selectedSpaceID)
     }
 
-    /// As seen in Arc: a link dropped on a split's cell is its first pane, loaded in the background, and the split
-    /// isn't selected. From the cell's right half it is the last, LIKELY as a dropped tab.
     func openDroppedLink(_ url: URL, inSplitView splitID: UUID, last: Bool) {
         guard canDropLink(inSplitView: splitID), let anchorID = state.tree[splitID]?.childIDs.first else { return }
         let tab = makeTab(url: url)
@@ -1499,8 +1302,6 @@ final class WindowModel {
         ensurePage(tab.id)
     }
 
-    /// As seen in Arc: a lone pinned tab or Favorite among `tabIDs` goes into the split as its own item and page, and
-    /// a copy keeps its place, its page loaded at once at the address the page was at.
     private func editSplitView(taking tabIDs: [UUID], _ change: (inout SidebarState) -> Void) {
         let spaceID = selectedSpaceID
         var copies: [(original: UUID, copy: UUID)] = []
@@ -1525,7 +1326,6 @@ final class WindowModel {
         store.edit { $0.resetSplitViewNameAndIcon(splitID) }
     }
 
-    /// As seen in Arc: the copy isn't selected, and its pages load at once in the background.
     func duplicateSplitView(_ splitID: UUID) {
         var tabIDs: [UUID] = []
         store.edit { tabIDs = $0.duplicateSplitView(splitID) }
@@ -1535,30 +1335,16 @@ final class WindowModel {
         }
     }
 
-    /// As seen in Arc: Move to ▸ takes a tab, a split or a folder whole to that Space, a pinned one staying pinned.
-    /// A shown one takes the window to that Space with it; one that isn't leaves the window where it is and its
-    /// page running. A Space of another profile asks first, and as a page can't change profile, the item's pages close
-    /// and load again in that profile, at once when the window follows and once selected otherwise, with nothing of
-    /// the old profile's.
     func moveItem(_ itemID: UUID, toSpace spaceID: UUID) {
         moveItems([itemID], toSpace: spaceID)
     }
 
-    /// As seen in Arc: several items land in their order, and without the shown tab among
-    /// them the window stays and says where they went.
-    ///
-    /// From a Blank Window, as Arc's `moveItemsToGlobalDestination`: the items keep their IDs and live pages and go
-    /// into the window `globalWindow` picks, which comes forward. It shows the Space and the tab only when the tab
-    /// was the one shown here. As seen in Arc, no toast, and this window stays, empty or not, unless `closingWindow`
-    /// (Arc's `hasCloseWindowIntent`, the header's Move to…). As Arc's `beginMoveItems`, a Space of another profile
-    /// asks first, and as seen in Arc on that window, which comes forward for it; a sheet there is Ody's own.
     func moveItems(_ itemIDs: [UUID], toSpace spaceID: UUID, closingWindow: Bool = false) {
         let standalone = sidebarContext == .standalone || isLittle
         let itemIDs = itemIDs.filter { canMoveItem($0, toSpace: spaceID) }
         guard !itemIDs.isEmpty, let space = state.space(spaceID), !standalone || state.isGlobal(spaceID) else { return }
         let tabIDs = itemIDs.flatMap { id in state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id) }
         let focused = presentedTabIDs.contains(where: tabIDs.contains) ? selectedTabID : nil
-        // Ody's own, as Arc's wasn't seen: a folder with no tabs has nothing to load again, so it isn't asked about.
         let crossesProfile = tabIDs.first.map { profile(containing: $0)?.id != space.profileID } ?? false
         let sourceSpaceID = selectedSpaceID
         guard let destination = standalone ? globalWindow(spaceID) : self else { return }
@@ -1567,12 +1353,9 @@ final class WindowModel {
             let itemIDs = itemIDs.filter { canMoveItem($0, toSpace: spaceID) }
             guard !itemIDs.isEmpty else { return }
             multiSelection = SidebarMultiSelection()
-            // As seen in Arc: a page a profile switch left in the Little window's old profile doesn't outlive the
-            // window in a Space of its new one.
             let lost = tabIDs.filter {
                 isLittle && !crossesProfile && pages[$0]?.profileID ?? space.profileID != space.profileID
             }
-            // As seen in Arc: Open in closes the DevTools window of the page it moves.
             if isLittle {
                 for case let devTools? in tabIDs.map({ pages[$0]?.devTools }) where devTools.display == .undocked {
                     devTools.setOpen(false)
@@ -1593,7 +1376,6 @@ final class WindowModel {
                     tabIDs: state.tree[id]?.childIDs ?? [], focusedTabID: nil)
             }
             store.edit { $0.move(itemIDs, toSpace: spaceID) }
-            // As Arc's `completeMoveItems` reads. Ody's own: not from a Blank or Little window, whose items leave it.
             if !standalone {
                 undoManager?.registerUndos(
                     [.moveItems(places, splits: splits)],
@@ -1623,9 +1405,6 @@ final class WindowModel {
         moveItems(state.entries(in: selectedSpaceID, pinned: false).map(\.id), toSpace: spaceID, closingWindow: true)
     }
 
-    /// As seen in Arc: a Favorite moved to another profile keeps its ID, last in that profile's grid. Its page closes
-    /// and loads again there from its saved address, at once when shown, the window following, else once selected.
-    /// Ody's own: the sheet names the profile, and the window follows to the profile's first Space.
     func moveFavorite(_ tabID: UUID, toProfile profileID: UUID) {
         guard state.isFavorite(tabID), profile(containing: tabID)?.id != profileID,
             let spaceID = state.spaces.first(where: { $0.profileID == profileID })?.id
@@ -1649,13 +1428,11 @@ final class WindowModel {
         return state.space(containingItem: itemID)?.id != spaceID
     }
 
-    /// As seen in Arc: the tab is selected, alone, right after the split it left.
     func separateFromSplitView(_ tabID: UUID) {
         store.edit { $0.removeFromSplitView([tabID]) }
         select(tabID)
     }
 
-    /// As seen in Arc: the focused tab stays selected.
     func separateAllSplitViewChildren(_ splitID: UUID) {
         store.edit { $0.separateAllSplitViewChildren(splitID) }
     }
@@ -1669,17 +1446,11 @@ final class WindowModel {
         return panes
     }
 
-    /// The shown split's, or the one a drop on a lone page proposes.
     var splitViewLayoutOrientation: SidebarSplitViewData.LayoutOrientation {
         selectedTabID.flatMap(state.splitViewID(containing:)).flatMap(state.splitView)?.layoutOrientation
             ?? proposedSplitViewDropTarget?.layoutOrientation ?? emptySplitViewPaneOrientation
     }
 
-    /// Arc's `handleSidebarItemDroppedOnSplitView`, as seen: at an edge the tab becomes a pane there, in a split made
-    /// with the lone page in the edge's orientation; on a pane of a split it replaces that pane's tab; on a lone
-    /// page it is only selected. The tab takes the focus.
-    /// A tab the window already shows gets `addPanel` instead, as seen: the tab is in the slot it was dropped on and
-    /// the empty pane where it was. As seen in Arc, a Favorite's drop there does nothing.
     func acceptSplitViewDrop(of tabID: UUID) {
         guard let proposed = proposedSplitViewDropTarget else { return }
         proposedSplitViewDropTarget = nil
@@ -1690,8 +1461,6 @@ final class WindowModel {
             return addSplitViewPane(at: index > 0 ? 0 : 1, orientation: proposed.layoutOrientation)
         }
         if case .replaceContent = proposed.target, presented.count < 2 {
-            // Ody's own: a tab of another Space moves to the top of this one's list and is shown here, as the card
-            // over the page says. Arc's goes back to its own Space and the window with it, moving nothing.
             guard !state.isFavorite(tabID), state.space(containing: tabID)?.id != spaceID,
                 let unpinnedRootID = space?.unpinnedRootID
             else { return show(tabID) }
@@ -1701,7 +1470,6 @@ final class WindowModel {
             }
         }
         guard let anchorID = selectedTabID, let unpinnedRootID = space?.unpinnedRootID else { return }
-        // As seen in Arc: a tab of another Space leaves it for the split here.
         let arrives = !state.isFavorite(tabID) && state.space(containing: tabID)?.id != spaceID
         confirmingProfileChange(of: arrives ? [tabID] : [], into: unpinnedRootID) { [self] in
             switch proposed.target {
@@ -1728,7 +1496,6 @@ final class WindowModel {
             && selectedTabID.map { state.canAddSplitViewPane(beside: $0, in: selectedSpaceID) } ?? false
     }
 
-    /// Arc's `addPanel`: an empty pane, the last one unless a pane's menu placed it, and the command bar to fill it.
     func addSplitViewPane(
         at index: Int? = nil, orientation: SidebarSplitViewData.LayoutOrientation = .horizontal
     ) {
@@ -1738,13 +1505,11 @@ final class WindowModel {
         openCommandBar(.newTab)
     }
 
-    /// Arc's `switchToSplitViewPane(at:)`.
     func switchToSplitViewPane(at index: Int) {
         let tabIDs = presentedTabIDs
         if tabIDs.count > 1, tabIDs.indices.contains(index) { select(tabIDs[index]) }
     }
 
-    /// Arc's `switchToAdjacentSplitViewPane(offset:)`, with wraparound.
     func switchToAdjacentSplitViewPane(offset: Int) {
         let tabIDs = presentedTabIDs
         guard tabIDs.count > 1, let index = selectedTabID.flatMap(tabIDs.firstIndex(of:)) else { return }
@@ -1755,7 +1520,6 @@ final class WindowModel {
         store.edit { $0.moveSplitViewPane(tabID, by: offset) }
     }
 
-    /// As seen in Arc: every pane turns, and the factors stay.
     func flipSplitViewLayoutOrientation(_ splitID: UUID) {
         store.edit {
             $0.updateSplitView(splitID) {
@@ -1764,22 +1528,17 @@ final class WindowModel {
         }
     }
 
-    /// The window's own shares for the split it shows, else the stored ones.
     func paneShares(of splitID: UUID) -> [CGFloat] {
         var data = state.splitView(splitID) ?? SidebarSplitViewData()
         if let layout = splitViewLayout, layout.splitID == splitID { data.itemWidthFactors = layout.itemWidthFactors }
         return data.shares(of: state.tree[splitID]?.childIDs ?? [])
     }
 
-    /// As Arc's `handleSplitViewPanesResized`: the window keeps the layout, and the split's factors take it once
-    /// the resize ends.
     func resizeSplitViewPanes(_ splitID: UUID, to factors: [UUID: CGFloat], ended: Bool) {
         splitViewLayout = WindowSplitViewLayout(splitID: splitID, itemWidthFactors: factors)
         if ended { store.edit { $0.updateSplitView(splitID) { $0.itemWidthFactors = factors } } }
     }
 
-    /// As seen in Arc: the focused pane takes all the width the others' least leaves it, and a second time changes
-    /// nothing.
     func expandFocusedSplitViewPane() {
         guard let tabID = selectedTabID, let splitID = state.splitViewID(containing: tabID) else { return }
         let tabIDs = state.tree[splitID]?.childIDs ?? []
@@ -1791,7 +1550,6 @@ final class WindowModel {
         resizeSplitViewPanes(splitID, to: factors, ended: true)
     }
 
-    /// As seen in Arc: the Space's pinned tabs that left their saved address, shown or not, load it again.
     private var movedPinnedTabs: [SidebarTab] {
         (space?.pinnedRootID).map(state.tree.tabs(under:))?.filter { liveLeftAddress($0) != nil } ?? []
     }
@@ -1804,19 +1562,15 @@ final class WindowModel {
         if let tabID = focusedTabID(of: splitID) { select(tabID) }
     }
 
-    /// As Arc's `selectItem`: a tab the window shows by a selection is stamped for the window and for itself.
     private func markViewed(_ tabID: UUID) {
         lastActiveDates[tabID] = .now
         store.markViewed(tabID)
     }
 
-    /// Arc's pass each minute over what a window shows.
     func markShownViewed() {
         if !showingArchive { presentedTabIDs.forEach(markViewed) }
     }
 
-    /// As Arc's `sortedLastActiveOrNewestItemIDs` under its switcher's filter: the tabs this window showed or made,
-    /// newest first behind the one it shows, in the window's profile and whatever their Space.
     private var recentTabIDs: [UUID] {
         let dates = createdDates.merging(lastActiveDates) { $1 }
         var tabIDs = dates.keys.sorted { dates[$0]! > dates[$1]! }
@@ -1824,10 +1578,7 @@ final class WindowModel {
             tabIDs.removeAll { $0 == selectedTabID }
             tabIDs.insert(selectedTabID, at: 0)
         }
-        // As Arc's list: a pinned tab or Favorite closed here stays out until it is selected again.
         tabIDs.removeAll(where: deselectedTabIDs.contains)
-        // As Arc's filter, which keeps the items that are their own selectable root: a split is one card, here the
-        // pane this window focuses in it.
         var cards = Set<UUID>()
         return tabIDs.filter { state.tree.tab($0) != nil && profile(containing: $0)?.id == shownProfileID }
             .compactMap { tabID in
@@ -1836,9 +1587,6 @@ final class WindowModel {
             }
     }
 
-    /// As Arc's `onHighlightAdjacentRecentTab`: the command bar closes and the switcher comes up over the recent
-    /// tabs, or not at all with none. The shown page and its Peek's are asked for a fresh thumbnail, the others have
-    /// their last.
     func highlightAdjacentRecentTab(_ target: ModalItemSwitcher.Target) {
         closeCommandBar()
         guard modalItemSwitcher == nil,
@@ -1849,32 +1597,21 @@ final class WindowModel {
         modalItemSwitcher = switcher
     }
 
-    /// As Arc's `dismissModalItemSwitcher(itemToSelect:)`: a commit selects as a click on the tab would, its Space
-    /// first when it is in another.
     func dismissModalItemSwitcher(selecting tabID: UUID? = nil) {
         guard modalItemSwitcher != nil else { return }
         modalItemSwitcher = nil
         if let tabID { show(tabID) }
     }
 
-    /// As Arc's `updateModalItemSwitcher(confirmedItemIDsToClose:)`: once a tab has closed, the list is built again
-    /// without it, and the switcher goes with its last card. Only its close path calls it, so the card of a pinned
-    /// tab or Favorite that was only deselected stays until then.
     private func updateModalItemSwitcher(closing tabID: UUID) {
         guard let switcher = modalItemSwitcher else { return }
         let tabIDs = recentTabIDs.filter { $0 != tabID }
         if tabIDs.isEmpty { dismissModalItemSwitcher() } else { switcher.update(itemIDs: tabIDs) }
     }
 
-    /// As Arc's `onWebContentsDidConsumeShortcut`. A shortcut whose binding prompts shows its toast and waits, and
-    /// the same one consumed again while the toast is up runs its menu item, which the page has had first both
-    /// times. Another shortcut takes the toast and the wait, and a key with no modifier is nobody's shortcut here.
     private func webContentDidConsume(
         keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, type: KeyEventType, pageID: UUID
     ) {
-        // As Arc's `webContentDidConsumeKeyboardInputEvent`, which takes every Escape. Chromium reports an Escape's
-        // char as consumed whoever had its key down, so the key down tells a page that takes Escape apart and the
-        // char alone asks: one press counts once.
         if keyCode == kVK_Escape {
             guard page?.id == pageID || peek?.id == pageID else { return }
             if type == .rawKeyDown { pagesConsumingEscape.insert(pageID) }
@@ -1902,7 +1639,6 @@ final class WindowModel {
         queuedHotkey = item
     }
 
-    /// One toast at a time, for as long as Arc shows its kind; a new one takes the place of the one that is up.
     func present(_ type: ToastType, at location: WindowToast.Location) {
         dismissToast()
         let toast = WindowToast(type: type, location: location)
@@ -1916,15 +1652,11 @@ final class WindowModel {
         }
     }
 
-    /// As seen in Arc: a background tab's toast stays while the pointer is on it, looked at again every five seconds.
-    /// Whether Arc's other toasts do is unchecked.
     private func holds(_ toast: WindowToast) -> Bool {
         guard case .backgroundTabCreated = toast.type else { return false }
         return hoversToast
     }
 
-    /// As Arc's background tab affordance: only with the sidebar hidden. Ody's own: also with it shown for a tab in
-    /// a Space the window doesn't show, as a routed link's, whose row is out of sight.
     private func announceBackgroundTab(_ tabID: UUID, from page: (any Page)?) {
         let space = state.space(containing: tabID).flatMap { $0.id == selectedSpaceID ? nil : $0 }
         guard sidebarMode == .noChrome || space != nil else { return }
@@ -1935,21 +1667,18 @@ final class WindowModel {
         present(.backgroundTabCreated(tabID, space: space?.name), at: location)
     }
 
-    /// The wait ends with the toast, as Arc's does.
     func dismissToast() {
         toastRemoval?.cancel()
         toast = nil
         queuedHotkey = nil
     }
 
-    /// As Arc's "Edit the shortcut": the toast goes, and Settings opens on the binding.
     func editShortcut(of toast: WindowToast) {
         guard case .webContentConsumedHotkey(let identifier?, _, _) = toast.type else { return }
         dismissToast()
         store.showShortcut(identifier)
     }
 
-    /// Nothing for a tab without a page, as Arc's card for an unloaded tab is blank.
     func snapshot(for tab: SidebarTab) -> NSImage? {
         livePage(for: tab.id).flatMap(store.contentSnapshots.snapshot(of:)) ?? modalItemSwitcher?.keptSnapshots[tab.id]
     }
@@ -1958,7 +1687,6 @@ final class WindowModel {
         peeks[tab.id].flatMap(store.contentSnapshots.snapshot(of:))
     }
 
-    /// Wraps at either end. With no selection, forward selects the first tab and backward the last.
     func selectAdjacentTab(_ offset: Int) {
         let tabs = selectableTabs
         guard let last = tabs.indices.last else { return }
@@ -1973,8 +1701,6 @@ final class WindowModel {
         if tabs.indices.contains(index) { select(tabs[index].id) }
     }
 
-    /// As seen in Arc: wraps at either end, and never into the Library. As Arc's `canWrapAround`, a drag paging
-    /// Spaces stops at the first and the last.
     func selectAdjacentSpace(_ offset: Int, canWrapAround: Bool = true) {
         let spaces = spaces
         guard let index = spaces.firstIndex(where: { $0.id == selectedSpaceID }),
@@ -1983,19 +1709,16 @@ final class WindowModel {
         selectSpace(at: (index + offset + spaces.count) % spaces.count)
     }
 
-    /// Ody's own: out of the Library, as a swipe to the Space goes.
     func selectSpace(at index: Int) {
         guard spaces.indices.contains(index) else { return }
         exitLibrary()
         selectSpace(spaces[index].id)
     }
 
-    /// As seen in Arc: switching to an empty Space doesn't open the command bar.
     func selectSpace(_ spaceID: UUID) {
         guard spaces.contains(where: { $0.id == spaceID }) else { return }
         cancelSpaceCreation()
         guard spaceID != selectedSpaceID else { return }
-        // As seen in Arc: a Space switch ends the multi-selection.
         multiSelection = SidebarMultiSelection()
         let current = selectedTabID
         selectedSpaceID = spaceID
@@ -2005,7 +1728,6 @@ final class WindowModel {
         store.windowStateChanged()
     }
 
-    /// On becoming key, the selected tab takes its page back from the window that holds or is making it.
     func showSelected() {
         for tabID in presentedTabIDs
         where pages[tabID] == nil && hasPage(for: tabID) {
@@ -2013,9 +1735,6 @@ final class WindowModel {
         }
     }
 
-    /// Arc's Create a Space panel, on the window's Space's profile, after `spaceID` or, as Arc's `.absolute(-1)`, at
-    /// the end. As Arc, it leaves the Library and changes neither the Space nor the selection. As seen in Arc, the
-    /// Library's + of a window with a sidebar of its own does nothing.
     func beginSpaceCreation(after spaceID: UUID? = nil, moving itemIDs: [UUID] = []) {
         guard spaceCreation == nil, sidebarContext == .global, let space else { return }
         closeCommandBar()
@@ -2023,7 +1742,6 @@ final class WindowModel {
         spaceCreation = SpaceCreationState(insertAfter: spaceID, profileID: space.profileID, moving: itemIDs)
     }
 
-    /// Where the panel's page and dock item sit among the Spaces: where the Space will go.
     var spaceCreationIndex: Int? {
         guard let creation = spaceCreation else { return nil }
         let spaces = state.spaces
@@ -2036,15 +1754,12 @@ final class WindowModel {
         spaceCreation = creation
     }
 
-    /// As Arc: a cancel during the splash still makes the Space, without showing it.
     func cancelSpaceCreation() {
         guard let creation = spaceCreation else { return }
         if creation.phase == .animating { return completeSpaceCreation(selecting: false) }
         spaceCreation = nil
     }
 
-    /// As Arc's `didTriggerCreateSpace`: the panel plays its splash, then `completeSpaceCreation` makes the Space, at
-    /// once with Reduce Motion.
     func triggerSpaceCreation() {
         guard spaceCreation?.canCreate == true, spaceCreation?.phase == .editing else { return }
         if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return completeSpaceCreation() }
@@ -2055,7 +1770,6 @@ final class WindowModel {
         guard let creation = spaceCreation, creation.canCreate else { return }
         spaceCreation = nil
         let name = creation.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Ody's own: a profile deleted while the panel was open gives way to the window's Space's.
         guard let profileID = state.profile(creation.profileID)?.id ?? space?.profileID else { return }
         var created: SidebarSpace?
         store.edit {
@@ -2067,7 +1781,6 @@ final class WindowModel {
         if selecting, let created { selectSpace(created.id) }
     }
 
-    /// As Arc: a new window starts with the collapsed sections and expanded folders of the window it came from.
     func inheritCollapsedPinnedSpaces(from source: WindowModel) {
         collapsedPinnedSpaces = source.collapsedPinnedSpaces
         expandedFolderIDs = source.expandedFolderIDs
@@ -2077,8 +1790,6 @@ final class WindowModel {
         if collapsedPinnedSpaces.remove(spaceID) == nil { collapsedPinnedSpaces.insert(spaceID) }
         store.windowStateChanged()
     }
-
-    // MARK: - Folders
 
     func peekedTargets(in spaceID: UUID, includeDeparting: Bool = true) -> Set<UUID> {
         var targets = includeDeparting ? (departingPeekTargets[spaceID] ?? []) : []
@@ -2108,7 +1819,6 @@ final class WindowModel {
         if changed { store.windowStateChanged() }
     }
 
-    /// The selected tab's row, which is its split's for a pane.
     var selectedRowID: UUID? { selectedTabID.map { state.splitViewID(containing: $0) ?? $0 } }
 
     func revealSelectedRow() {
@@ -2123,7 +1833,6 @@ final class WindowModel {
         renamingItemID = id
     }
 
-    /// As seen in Arc: every folder of the shown Space, nested ones too.
     func setAllFoldersExpanded(_ expanded: Bool) {
         guard let rootID = space?.pinnedRootID else { return }
         let ids = Set(state.tree.descendants(of: rootID).compactMap(\.folder?.id))
@@ -2132,7 +1841,6 @@ final class WindowModel {
         if expandedFolderIDs != before { store.windowStateChanged() }
     }
 
-    /// As Arc's `duplicate:`: the multi-selection, else the selected tab, or its split whole.
     func duplicateSelection() {
         let ids = multiSelectedItemIDs.isEmpty ? selectedRowID.map { [$0] } ?? [] : multiSelectedItemIDs
         for id in ids {
@@ -2145,10 +1853,6 @@ final class WindowModel {
         if let tab = selectedTab, let url = tab.url { livePage(for: tab.id)?.load(url) }
     }
 
-    /// As Arc's `resetTabToSavedURL(_:shouldSelect:shouldSeparateCurrent:)` with both set, a tile's ⌘-click: the page
-    /// this window holds leaves for a new tab at the top of the shown Space and the Favorite loads its saved address
-    /// again. One with no page here is only selected. The toast shows with the sidebar too, as Arc's does on this
-    /// path. Ody's own: the new tab's name follows its page, where Arc stores the page's title as the tab's own name.
     func separatePage(of tabID: UUID) {
         guard state.tree.tab(tabID)?.url != nil else { return }
         if let peek = peeks[tabID] { close(peek: peek, inArchive: false) }
@@ -2163,8 +1867,6 @@ final class WindowModel {
         if presentedTabIDs.contains(tabID) { ensurePresentedPages() } else { select(tabID) }
     }
 
-    /// As Arc's `WindowData.recursivelyExpandParents(for:)`: expands every enclosing folder (and uncollapses the
-    /// Space's pinned section) so `id` is directly visible.
     func expandAncestors(of id: UUID) {
         guard state.isPinnedItem(id) else { return }
         let ancestors = state.folderAncestors(of: id)
@@ -2231,8 +1933,6 @@ final class WindowModel {
         store.edit { $0.toggleLiveFolderRepository(name, in: id, keeping: current) }
     }
 
-    /// As Arc's `newSpaceFromFolder(itemID:)` reads: the window goes to the new Space, with no toast and nothing for
-    /// Undo. Ody's own, as Arc's wasn't seen: a tab shown from the folder stays shown there.
     func newSpaceFromFolder(_ folderID: UUID) {
         let tabIDs = state.tree.tabs(under: folderID).map(\.id)
         let focused = presentedTabIDs.contains(where: tabIDs.contains) ? selectedTabID : nil
@@ -2246,7 +1946,6 @@ final class WindowModel {
         if let focused { select(focused) }
     }
 
-    /// As Arc's folder Duplicate reads: nothing in the copy is opened, and nothing is registered for Undo.
     func duplicateFolder(_ folderID: UUID) {
         store.edit { $0.duplicateFolder(folderID) }
     }
@@ -2303,15 +2002,10 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `acceptTabListDrop`, which focuses the Space dropped in: a release on a Space's icon gets there
-    /// before the hover has switched to it.
     private func showSpace(droppedIn parentID: UUID) {
         if library == nil, let space = state.space(containingItem: parentID) { selectSpace(space.id) }
     }
 
-    /// Arc's `maybeMove` before a drop: items a drag takes into a Space of another profile ask first, and as a page
-    /// can't change profile their pages close, to load again in that one. As Arc's
-    /// `deleteAndReloadWindowContentsFor`, the last of them is then selected, which a drop within a profile never is.
     private func confirmingProfileChange(of itemIDs: [UUID], into parentID: UUID, _ move: @escaping () -> Void) {
         let tabIDs = state.topLevelItemIDs(in: itemIDs).flatMap { id in
             state.tree.tab(id) != nil ? [id] : state.tree.tabs(under: id).map(\.id)
@@ -2326,8 +2020,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc: empty folders delete immediately; non-empty folders archive all descendant tabs in one undoable group
-    /// and remove the folder once its tabs have closed.
     func deleteFolder(_ id: UUID) {
         guard let closed = state.closedFolder(id) else { return }
         multiSelection = SidebarMultiSelection()
@@ -2355,7 +2047,6 @@ final class WindowModel {
         store.edit { $0.setSpaceIcon(icon, for: spaceID) }
     }
 
-    /// The theme the window draws a Space in: while its editor is open, the one the editor makes.
     func theme(of space: SidebarSpace) -> WindowTheme { customTheme(of: space) ?? .default }
 
     func customTheme(of space: SidebarSpace) -> WindowTheme? {
@@ -2365,8 +2056,6 @@ final class WindowModel {
         return presentation.editor.theme
     }
 
-    /// As Arc's `presentStyleEditor`: from the editor's state built from the Space's theme. Ody's own: the window
-    /// shows the Space first, as it does for the icon picker.
     func presentSpaceStyleEditor(for spaceID: UUID, from origin: WindowSpaceStyleEditorPresentation.Origin) {
         guard let space = state.space(spaceID) else { return }
         dismissSpaceStyleEditor()
@@ -2375,7 +2064,6 @@ final class WindowModel {
             spaceID: spaceID, origin: origin, editor: SpaceStyleEditor(theme: space.customInfo?.windowTheme))
     }
 
-    /// A change in the open editor. What it returns is the state Arc files an "Update Theme" undo step for.
     func updateSpaceStyleEditor(_ change: (inout SpaceStyleEditor) -> SpaceStyleEditor.State?) {
         guard var presentation = spaceStyleEditor else { return }
         let old = change(&presentation.editor)
@@ -2383,7 +2071,6 @@ final class WindowModel {
         if let old { registerThemeUndo(presentation.editor.theme(for: old), for: presentation.spaceID) }
     }
 
-    /// As Arc: the theme is written as the editor closes, however it closes, and there is no Cancel.
     func dismissSpaceStyleEditor() {
         guard let presentation = spaceStyleEditor else { return }
         spaceStyleEditor = nil
@@ -2400,7 +2087,6 @@ final class WindowModel {
         undoManager?.registerUndos([.updateSpaceTheme(spaceID: spaceID, theme: theme)], UndoStrings.updateTheme)
     }
 
-    /// As Arc: the new profile has its Favorites and site searches from the start, and Settings selects it.
     func createProfile(named name: String) async -> UUID? {
         guard let profileID = await engine.createBrowserContext(userVisibleName: name) else { return nil }
         SiteSearchMigrations.seed(engine.browserContext(id: profileID))
@@ -2409,11 +2095,6 @@ final class WindowModel {
         return profileID
     }
 
-    /// As Arc's `didSetProfileForSpaceIDs`. A page can't change profile, so the Spaces' pages go with nothing kept
-    /// and each tab loads again in the new profile once selected, at its saved address. A window showing a moved
-    /// Space selects its bottom-most unpinned tab. Arc leaves the pages another window holds alive in the old
-    /// profile and blank; in Ody a tab has one page, which goes wherever it is. Ody's own: an open command bar, which
-    /// searches the old profile, closes.
     func setProfile(_ profileID: UUID, forSpaces spaceIDs: [UUID]) {
         let spaceIDs = spaceIDs.filter { state.space($0).map { $0.profileID != profileID } ?? false }
         let tabIDs = spaceIDs.flatMap { state.tabs(in: $0).map(\.id) }
@@ -2427,9 +2108,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `changeProfileInLittleBrowser`: the window's own profile changes, and its hidden Space's with it,
-    /// as seen in Arc's file. The shown page is made again in the profile on its tab, and the others go on in the
-    /// profile and Browser they have. A window opened on a link teaches the link's host its profile.
     func setLittleProfile(_ profileID: UUID) {
         guard let little, let space, little.profile != profileID, state.profile(profileID) != nil else { return }
         endCommandBar()
@@ -2442,7 +2120,6 @@ final class WindowModel {
         if let url = little.session.entryPoint.url { LittleBrowserPreferences.setPreferredProfile(profileID, for: url) }
     }
 
-    /// As seen in Arc: the window closes at once, a page at a time into the Archive, with no stack and no toast.
     func archiveLittlePages() {
         guard isLittle else { return }
         for tab in state.tabs(in: selectedSpaceID) {
@@ -2450,8 +2127,6 @@ final class WindowModel {
         }
     }
 
-    /// As seen in Arc: a Little window whose page moved out closes, its other pages into the Archive, and after
-    /// them a moved page that is lost with it, from the Space it reached.
     private func littlePageMoved(losing lost: [UUID], in destination: WindowModel) {
         afterClose = { [weak destination] in destination?.endLittlePages(lost) }
         window?.close()
@@ -2461,7 +2136,6 @@ final class WindowModel {
         for tabID in tabIDs { end(tabID, reason: .manual, closedBy: nil) { page, _ in page.drop() } }
     }
 
-    /// Before a profile is deleted: its Favorites' pages and the window's browser and omnibox for it.
     func forgetProfile(_ id: UUID) {
         if let profile = state.profile(id) { dropPages(of: state.tree.tabs(under: profile.favoritesRootID).map(\.id)) }
         browserListeners.removeValue(forKey: id)?.cancel()
@@ -2481,9 +2155,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc: every live page of the Space closes at once as the user would; the ones that ask come forward one
-    /// after another, and any that stays keeps the Space. Its Peeks go without asking or an entry; Arc runs their
-    /// handlers and unloads them, Ody drops them. Then this window moves to the neighbor above, else below.
     func deleteSpace(_ spaceID: UUID) {
         guard state.spaces.count > 1, state.space(spaceID) != nil, store.deletingSpaces[spaceID] == nil else { return }
         let tabIDs = state.tabs(in: spaceID).map(\.id)
@@ -2497,13 +2168,10 @@ final class WindowModel {
         }
         let live = store.windows.flatMap { window in tabIDs.compactMap { window.pages[$0] } }
         guard !live.isEmpty else { return removeSpace(spaceID) }
-        // As Arc: the window stays where it is, and a page that asks to leave comes forward itself.
         store.deletingSpaces[spaceID] = ClosingSpace(id: spaceID, window: self, closing: Set(live.map(\.id)))
         for page in live { page.close() }
     }
 
-    /// As Arc: the step is this window's alone, whether it shows the Space is read once the pages have closed, and the
-    /// toast shows on a redo too.
     private func removeSpace(_ spaceID: UUID) {
         guard let closed = state.closedSpace(spaceID, wasFocused: selectedSpaceID == spaceID) else { return }
         let spaces = state.spaces
@@ -2513,9 +2181,6 @@ final class WindowModel {
         present(.undo("Space deleted"), at: .window)
     }
 
-    /// As Arc's `turnSpaceIntoFolder` reads: a Space of another profile asks first, as a move does, the window goes
-    /// to the destination, and the toast and Undo follow. Ody's own, as Arc's wasn't seen: a tab shown from the
-    /// Space stays shown, and one that changes profile loads again.
     func turnSpaceIntoFolder(_ spaceID: UUID, in destinationID: UUID) {
         guard let space = state.space(spaceID), let destination = state.space(destinationID),
             store.deletingSpaces[spaceID] == nil
@@ -2559,14 +2224,10 @@ final class WindowModel {
         if state.isFavorite(tabID) { unfavorite(tabID) } else { favorite(tabID, at: nil) }
     }
 
-    /// A tile dropped on the tab list, Ody's own way to Arc's command-bar Unfavorite Tab.
     func unfavorite(_ tabID: UUID) {
         store.edit { $0.unfavoriteTab(tabID, in: selectedSpaceID) }
     }
 
-    /// Arc's `acceptAppTrayDrop`: a drop lands in the grid shown at the slot, a row joining it and a tile moving
-    /// there, behind `maybeMove` when a drag paged to another profile's. As seen in Arc, dragged rows all become
-    /// Favorites from the slot. Ody's own: in the sidebar's order.
     func favorite(_ tabIDs: [UUID], at index: Int) {
         guard let space else { return }
         var seen = Set<UUID>()
@@ -2584,8 +2245,6 @@ final class WindowModel {
         store.edit { $0.favoriteTab(tabID, at: index) }
     }
 
-    /// Remove Favorite: archived under no Space once its page has closed, and nothing selected in its place, as
-    /// Arc does.
     func removeFavorite(_ tabID: UUID, group: ClosedGroup? = nil) {
         guard state.isFavorite(tabID) else { return }
         guard let page = store.windows.lazy.compactMap({ $0.pages[tabID] }).first else {
@@ -2596,7 +2255,6 @@ final class WindowModel {
         page.close()
     }
 
-    /// As seen in Arc: the window's mode changes, and with it the one a new window takes.
     func setSidebarMode(_ mode: SidebarMode) {
         guard mode != sidebarMode else { return }
         sidebarMode = mode
@@ -2620,16 +2278,10 @@ final class WindowModel {
         library = nil
     }
 
-    /// As Arc's `unarchiveAndPutBackItem`: a route to another Space than the shown one wins; else back to the Space it
-    /// came from, else the shown one. The Default doesn't apply, and the tab isn't selected but loads at once, a fresh
-    /// page of the saved URL, even in a hidden Space.
     func restoreArchived(_ id: UUID) {
         guard let entry = state.archive.first(where: { $0.id == id }) else { return }
         let origin = entry.spaceID.flatMap { state.isGlobal($0) || $0 == selectedSpaceID ? $0 : nil } ?? selectedSpaceID
         let spaceID = store.routedSpace(for: entry.url, from: selectedSpaceID) ?? origin
-        // Ody's own, as Arc's wasn't seen: a page can't change profile, so a tab an undone Delete Space brought back
-        // drops its page, and its split's, when the restore takes it into a Space of another profile, and loads
-        // again there.
         if let profileID = state.profile(containing: id)?.id, profileID != state.space(spaceID)?.profileID {
             let tabIDs = state.splitViewID(containing: id).map { state.tree.tabs(under: $0).map(\.id) } ?? [id]
             for window in store.windows { window.dropPages(of: tabIDs) }
@@ -2649,7 +2301,6 @@ final class WindowModel {
         select(id)
     }
 
-    /// As Arc: no history, and the entry stays.
     func peekArchived(_ entryID: UUID) {
         guard let entry = state.archive.first(where: { $0.id == entryID }), let url = entry.url,
             let profileID = (entry.spaceID.flatMap { state.space($0) } ?? space)?.profileID
@@ -2671,8 +2322,6 @@ final class WindowModel {
     func expandPeek() {
         guard let ownerID = peekOwnerID, let page = peeks.removeValue(forKey: ownerID) else { return }
         guard ownerID != archivePeekID else { return expandArchivePeek(page, entryID: ownerID) }
-        // As seen in Arc: Expand follows Air Traffic Control and moves the live page, with a new tab even where one is
-        // at that URL. Across profiles Arc opens no Peek; a page that got there since loads afresh, Ody's own.
         let spaceID = store.routedSpace(for: page.url, from: selectedSpaceID) ?? selectedSpaceID
         guard state.space(spaceID)?.profileID == profile(containing: ownerID)?.id else {
             discardPeekPage(page)
@@ -2690,10 +2339,8 @@ final class WindowModel {
         select(tab.id)
     }
 
-    /// As seen in Arc: into the shown Space, not through Air Traffic Control.
     private func expandArchivePeek(_ page: any Page, entryID: UUID) {
         archivePeekID = nil
-        // Another window brought the entry back; selecting its tab is Ody's own, after Arc's ⇧⌘T.
         if let spaceID = state.space(containing: entryID)?.id {
             discardPeekPage(page)
             selectSpace(spaceID)
@@ -2721,7 +2368,6 @@ final class WindowModel {
             && selectedTabID.map { state.canAddSplitViewPane(beside: $0, in: selectedSpaceID) } ?? false
     }
 
-    /// Arc's `addModalToSplit`: the Peek's page becomes a tab on the right of the one it was opened from, focused.
     func addPeekToSplitView() {
         guard canAddPeekToSplitView, let ownerID = peekOwnerID, let page = peeks.removeValue(forKey: ownerID) else {
             return
@@ -2738,8 +2384,6 @@ final class WindowModel {
         select(tab.id)
     }
 
-    /// Closes as the user would, so a `beforeunload` handler can keep the Peek, as Arc does. The page is asked once
-    /// its card is back at its source, Ody's own order: when Arc's dismissal asks the page wasn't traced.
     func closePeek() {
         guard let page = peek, let ownerID = peekOwnerID else { return }
         let inArchive = ownerID == archivePeekID
@@ -2748,23 +2392,17 @@ final class WindowModel {
         }
     }
 
-    /// For a card that is already out of sight, as after a swipe.
     func closePeekAtOnce() {
         guard let page = peek else { return }
         close(peek: page, inArchive: peekOwnerID == archivePeekID)
     }
 
-    /// The Peek is given, as the selection can move on while its card collapses.
     private func close(peek page: any Page, inArchive: Bool) {
         if peekAwaitingDismissal?.pageID == page.id { endPeekDismissConfirmation() }
         if !inArchive { store.closing[page.id] = .window(id) }
         page.close()
     }
 
-    /// As Arc's `onEscapeKeyPressed`, for an Escape a page reported: a load in front stops first, and the Peek
-    /// closes, or asks for a second Escape where the page took the key or has a text field active, unless the `exit`
-    /// binding says otherwise. Arc also closes its translation bubble first, which Ody has none of. The load is the
-    /// front page's, where Arc's is its current content's, untraced for a Peek.
     private func escapeKeyPressed(consumedKeyDown: Bool, by pageID: UUID) {
         if let front = frontPage, front.isLoading { return front.stopLoading() }
         var prefersConfirmation = consumedKeyDown || page(id: pageID)?.isTextFieldActive == true
@@ -2776,7 +2414,6 @@ final class WindowModel {
         guard let peek, peek.id == pageID else { return }
         guard prefersConfirmation, peekAwaitingDismissal?.pageID != pageID else { return closePeek() }
         endPeekDismissConfirmation()
-        // Arc's `showDismissConfirmation`: a second for an Escape, and nothing seen on the card meanwhile.
         let wait = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1), tolerance: .zero)
             if !Task.isCancelled, self?.peekAwaitingDismissal?.pageID == pageID { self?.peekAwaitingDismissal = nil }
@@ -2789,8 +2426,6 @@ final class WindowModel {
         peekAwaitingDismissal = nil
     }
 
-    /// As Arc's `reopenLastClosedTab`: the newest step of this window's newest close. A tab that is open again is
-    /// selected; one that is gone returns where it was with its history. Restore and the Archive Peek load fresh.
     func restoreLastClosed() {
         if let tabID = reopenableTabID {
             reopenableTabID = nil
@@ -2800,7 +2435,6 @@ final class WindowModel {
             let closed = closedGroups[index].removeLast()
         else { return }
         let group = closedGroups[index]
-        // As Arc's `removeUndos` after the last step: ⌘Z has nothing left of this close to bring back.
         if group.steps.isEmpty {
             closedGroups.remove(at: index)
             undoManager?.removeUndos(group.id.uuidString)
@@ -2808,8 +2442,6 @@ final class WindowModel {
         reopen(closed.steps, of: group, selecting: closed.selectedID)
     }
 
-    /// Steps back where they were, a split closed whole as one. The selected tab comes with its history; the others
-    /// are rows without a page.
     private func reopen(_ steps: [ClosedPage], of group: ClosedGroup, selecting selectedID: UUID?) {
         let missing = steps.filter { state.tree.tab($0.id) == nil }
         store.edit { state in
@@ -2838,12 +2470,8 @@ final class WindowModel {
         }
     }
 
-    /// As Arc replays what its undo manager sends back. An undone close returns whole, the tab the window was
-    /// showing shown again; a group that ⇧⌘T emptied or that fell off the ten kept brings nothing, as Arc's.
-    /// The redone close leaves nothing selected in its place, as Arc's does.
     func perform(_ action: UndoAction) {
         switch action {
-        // As Arc: an undo with the editor open on the Space sets the theme and starts the editor over from it.
         case .updateSpaceTheme(let spaceID, let theme):
             guard let space = state.space(spaceID) else { return }
             let editing = spaceStyleEditor?.spaceID == spaceID
@@ -2856,8 +2484,6 @@ final class WindowModel {
             undoManager?.registerUndos([.deleteFolder(closed.id)], UndoStrings.deleteFolder)
         case .deleteFolder(let folderID):
             deleteFolder(folderID)
-        // As Arc's `undoTurnSpaceIntoFolder` reads: the Space is back and the window goes to it. Ody's own, as
-        // Arc's wasn't seen: a tab shown from it stays shown, and one that changes profile loads again.
         case .undoTurnSpaceIntoFolder(let turned):
             let tabIDs = state.tree.tabs(under: turned.folderID).map(\.id)
             let focused = presentedTabIDs.contains(where: tabIDs.contains) ? selectedTabID : nil
@@ -2873,10 +2499,7 @@ final class WindowModel {
                 UndoStrings.turnIntoFolder)
         case .turnSpaceIntoFolder(let spaceID, let destinationID):
             turnSpaceIntoFolder(spaceID, in: destinationID)
-        // As Arc's move undo reads: the items back where they were, and a redo moves them again. Ody's own, as
-        // Arc's wasn't seen: the window follows the tab it shows, and pages that change profile load again.
         case .moveItems(let places, let splits):
-            // A split the move left with one tab is gone, so a pane's place is read through where the split was.
             func home(_ parentID: UUID) -> UUID {
                 state.tree[parentID] == nil ? splits.first { $0.id == parentID }?.parentID ?? parentID : parentID
             }
@@ -2907,11 +2530,7 @@ final class WindowModel {
             undoManager?.registerUndos(
                 [.moveItems(back, splits: splits)],
                 back.count == 1 ? UndoStrings.moveItem : UndoStrings.moveItems)
-        // As Arc: the window shows the Space only if it was showing it at the delete, no tab is selected and
-        // nothing loads.
         case .undoDeleteSpace(let closed):
-            // Ody's own timing: Arc brings the Space back on its deleted profile, crashes once one of its tabs loads,
-            // and moves it to the default profile with this alert at the next launch.
             var profileMissing = false
             store.edit { state in
                 state.restoreSpace(closed)
@@ -2923,12 +2542,9 @@ final class WindowModel {
             if profileMissing { DispatchQueue.main.async { MissingProfileAlert.show(for: [space.name]) } }
             if closed.wasFocused { selectSpace(closed.space.id) }
             undoManager?.registerUndos([.deleteSpace(closed.space.id)], UndoStrings.deleteSpace)
-        // As Arc: a redo is a delete again, so a Space with tabs asks again.
         case .deleteSpace(let spaceID):
             guard let space = state.space(spaceID) else { return }
             SpaceDeletion.confirm(space, in: self)
-            // Ody's own: a redo that ends with the Space still there, waiting for the dialog or its pages, files a
-            // step to take away once the redo is over. Arc's leaves one that does nothing.
             guard state.space(spaceID) != nil else { return }
             let pending = UUID().uuidString
             undoManager?.registerUndos([.deleteSpace(spaceID)], UndoStrings.deleteSpace, pending)
@@ -2960,14 +2576,10 @@ final class WindowModel {
         case .closeItems(let tabIDs, let undoPrompt):
             let tabIDs = tabIDs.filter { state.tree.tab($0) != nil }
             guard let first = tabIDs.first else { return }
-            // Ody's own: on the stack before its pages have closed, so the step is filed while the redo runs and
-            // the other redos stay. Arc files it when they have, and a redone close of a loaded tab leaves a
-            // second step that does nothing.
             let group = ClosedGroup(
                 undoPrompt: undoPrompt, splitViews: closedSplitViews(among: tabIDs), order: tabIDs,
                 siblings: closedSiblings(of: tabIDs))
             push(group)
-            // A Favorite and a pinned tab are archived one at a time, by their own closes.
             if state.isFavorite(first) {
                 removeFavorite(first, group: group)
             } else if state.isPinned(first) {
@@ -2984,8 +2596,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc: the Peek's tab is selected and the Peek returns over it with its history, its Archive entry gone.
-    /// Nothing shows when the tab already has a Peek, or when the tab is gone, which also keeps the entry.
     private func reopenPeek(_ closed: ClosedPage) {
         guard case .peek(let ownerID) = closed.place, let profile = profile(containing: ownerID) else { return }
         store.edit { $0.removeArchived(closed.id) }
@@ -3011,10 +2621,6 @@ final class WindowModel {
         store.edit { $0.clearArchive() }
     }
 
-    /// ⌘W. An unpinned tab's page, wherever it lives, is closed as the user would and the tab archived once it is
-    /// gone, so a `beforeunload` handler can keep both, as Arc does; a pinned one keeps its entry and drops its
-    /// page; a Favorite is only deselected, its page reloading the saved URL in the background when it has left
-    /// it, as Arc does.
     func close(_ tabID: UUID, reason: SidebarArchivedTab.Reason = .manual, group: ClosedGroup? = nil) {
         if let owner = store.windows.first(where: { $0.calendarSignIns[tabID] != nil }) {
             owner.calendarSignIns[tabID]?.schedule.cancelConnection()
@@ -3035,10 +2641,6 @@ final class WindowModel {
         page.close()
     }
 
-    /// The switcher's W. As seen in Arc, a pinned tab or Favorite is not closed as ⌘W closes it: whether or not the
-    /// window shows it, it is deselected and its page dropped, nothing takes its place and ⇧⌘T has nothing to
-    /// select again, and its card keeps its picture. A window that shows it too keeps it selected and has its page.
-    /// Ody's own: a pane of a split closes as ⌘W, what Arc does with one wasn't traced.
     func closeModalItemSwitcherItem(_ tabID: UUID) {
         guard state.isPinned(tabID) || state.isFavorite(tabID), state.splitViewID(containing: tabID) == nil else {
             return close(tabID)
@@ -3056,7 +2658,6 @@ final class WindowModel {
         }
     }
 
-    /// A pinned row's ✕, which archives it as a Today row's does, as Arc's close button does.
     func archivePinned(_ tabID: UUID, group: ClosedGroup? = nil) {
         guard state.isPinned(tabID) else { return close(tabID, group: group) }
         store.archivingPins.insert(tabID)
@@ -3069,8 +2670,6 @@ final class WindowModel {
 
     var canClearTabs: Bool { !unpinnedTabs.isEmpty }
 
-    /// As Arc's Clear: the Space's unpinned tabs but the selected row, which goes too when it is the last.
-    /// ⇧⌘T brings the last selected back first, as Arc's did.
     func clearTabs(in spaceID: UUID? = nil) {
         let spaceID = spaceID ?? selectedSpaceID
         var tabIDs = state.tabs(in: spaceID, pinned: false).map(\.id)
@@ -3078,15 +2677,12 @@ final class WindowModel {
         closeTogether(tabIDs.sorted { lastActiveDates[$0] ?? .distantPast < lastActiveDates[$1] ?? .distantPast })
     }
 
-    /// Arc's `clearTabAction`: Clear keeps the window's selected row only when it is one of several in Today, a split
-    /// counting as one.
     func clearsAllTabs(in spaceID: UUID) -> Bool {
         let rowIDs = state.entries(in: spaceID, pinned: false).map(\.id)
         let selectedID = selectedTabID.map { state.splitViewID(containing: $0) ?? $0 }
         return rowIDs.count == 1 || !(selectedID.map(rowIDs.contains) ?? false)
     }
 
-    /// As Arc's: the unpinned tabs below this one, the selected one included; ⇧⌘T brings them back from the top.
     func archiveTabs(below tabID: UUID) {
         guard let space = state.space(containing: tabID) else { return }
         let tabIDs = state.tabs(in: space.id, pinned: false).map(\.id)
@@ -3094,8 +2690,6 @@ final class WindowModel {
         closeTogether(tabIDs[(index + 1)...].reversed())
     }
 
-    /// As Arc's `archiveItemsAbove`: the unpinned tabs above this one, which stays and is shown in place of the
-    /// selected one when that goes.
     func archiveTabs(above tabID: UUID) {
         guard let space = state.space(containing: tabID) else { return }
         let tabIDs = state.tabs(in: space.id, pinned: false).map(\.id)
@@ -3103,8 +2697,6 @@ final class WindowModel {
         closeTogether(tabIDs[..<index].reversed(), selectingInstead: tabID)
     }
 
-    /// As Arc's `archiveUnpinnedTabs(in:excluding:)`: the Space's unpinned tabs but these, as Clear does; pinned
-    /// tabs and Favorites stay, and so does the multi-selection.
     func archiveOtherTabs(keeping tabIDs: [UUID]) {
         guard let first = tabIDs.first, let space = state.space(containing: first) else { return }
         let others = state.tabs(in: space.id, pinned: false).map(\.id).filter { !tabIDs.contains($0) }
@@ -3116,8 +2708,6 @@ final class WindowModel {
         return state.tabs(in: space.id, pinned: false).contains { !tabIDs.contains($0.id) }
     }
 
-    /// As seen in Arc: the copy isn't selected, and its page loads at once in the background, a clone of the tab's
-    /// live page with its history.
     func duplicate(_ tabID: UUID) {
         multiSelection = SidebarMultiSelection()
         let holder = store.windows.first { $0.pages[tabID] != nil }
@@ -3129,32 +2719,25 @@ final class WindowModel {
         guard let copyID else { return }
         createdDates[copyID] = .now
         guard let holder, let clone = page?.duplicate() else { return ensurePage(copyID) }
-        // As Arc's clone: unmoved, with the window holding the source page, and a window showing the copy takes it.
         holder.install(clone, for: copyID)
         listen(to: clone)
     }
 
-    /// As Arc's Replace Pinned URL with Current: the page's address, title and favicon become the tab's, with no
-    /// reload.
     func replacePinnedURLWithCurrent(_ tabID: UUID) {
         guard let page = livePage(for: tabID), let url = page.url else { return }
         store.edit { $0.setPinnedURL(tabID, to: url, title: page.title) }
         if let favicon = page.favicon { store.setSavedFavicon(tabID, favicon) }
     }
 
-    /// As Arc's Edit Pinned URL: the tab opens at the new address, its title waits for the page's, and a live page goes
-    /// there at once.
     func editPinnedURL(_ tabID: UUID, to url: URL) {
         store.edit { $0.setPinnedURL(tabID, to: url, title: "") }
         livePage(for: tabID)?.load(url)
     }
 
-    /// Whether the tab's page plays sound and is muted; nil while it has no page.
     func audio(of tabID: UUID) -> (isAudible: Bool, isMuted: Bool)? {
         livePage(for: tabID).map { ($0.isAudible, $0.isMuted) }
     }
 
-    /// As Arc's `toggleMuted`: the live page's sound, and the tab's saved status for its next page.
     func toggleMuted(_ tabID: UUID) {
         guard let page = livePage(for: tabID) else { return }
         page.isMuted.toggle()
@@ -3166,7 +2749,6 @@ final class WindowModel {
         if let tabID = tabID(of: pageID) { toggleMuted(tabID) }
     }
 
-    /// As Arc's `toggleMuted` for several: all muted when any page isn't, else all unmuted, each saved.
     func toggleMuted(_ tabIDs: [UUID]) {
         let pages = tabIDs.compactMap(livePage(for:))
         let muted = pages.isEmpty || pages.contains { !$0.isMuted }
@@ -3186,13 +2768,10 @@ final class WindowModel {
         store.edit { $0.renameSplitView(splitID, to: title) }
     }
 
-    /// As seen in Arc: ⌘W on a Favorite split leaves nothing selected, its pages hidden, not unloaded.
     func deselectSplitView() {
         selectedTabIDs[selectedSpaceID] = nil
     }
 
-    /// As seen in Arc: ⌘W and the "—" of a pinned split unload all its pages and leave nothing selected, and the
-    /// split stays pinned.
     func closeSplitViewPages(_ splitID: UUID) {
         let tabIDs = state.tree[splitID]?.childIDs ?? []
         guard let first = tabIDs.first, let spaceID = state.space(containing: first)?.id else { return }
@@ -3200,7 +2779,6 @@ final class WindowModel {
         for tabID in tabIDs where store.windows.contains(where: { $0.pages[tabID] != nil }) { close(tabID) }
     }
 
-    /// As seen in Arc: a split's ✕ archives its tabs in one step, "Archive Tabs" to undo.
     func closeSplitView(_ splitID: UUID) {
         guard state.splitView(splitID) != nil else { return }
         closeTogether(
@@ -3223,7 +2801,6 @@ final class WindowModel {
         Set(tabIDs.compactMap(state.tree.rootID(of:))).flatMap { state.tree.descendants(of: $0).map(\.id) }
     }
 
-    /// One close of several tabs from this window, one entry on its stack, the steps going back from the last.
     private func closeTogether(
         _ tabIDs: [UUID], undoPrompt: String? = nil, completionToast: CloseItemsCompletionToast? = .clearedTabs,
         folder: ClosedFolder? = nil, selectingInstead keptID: UUID? = nil
@@ -3235,7 +2812,6 @@ final class WindowModel {
             focusedTabID: selectedTabID.flatMap { closing.contains($0) ? $0 : nil },
             completionToast: completionToast, splitViews: folder == nil ? closedSplitViews(among: tabIDs) : [],
             folder: folder, order: tabIDs, siblings: closedSiblings(of: tabIDs))
-        // AppKit needs the inverse during redo, even when live pages report their closes later.
         if window?.undoManager?.isRedoing == true { push(group) }
         if let selected = selectedTabID, closing.contains(selected) {
             let next =
@@ -3256,8 +2832,6 @@ final class WindowModel {
         request.respond(response)
     }
 
-    /// As Arc: the prompt's close dismisses the request its page holds by then, so one queued behind an answered
-    /// request is never shown (arc-permissions.md §11 L7).
     func permissionPromptClosed() {
         guard let answered = answeredPermissionRequest else { return }
         answeredPermissionRequest = nil
@@ -3278,11 +2852,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `tryToEjectWindowContentsForClosing`, before the window asks: a closing global window hands each page
-    /// to the global window whose placeholder for its tab is the newest, else to the first one. A page with no window
-    /// to go to, or that the engine didn't move, stays to be asked. Ody's own, where Arc's weren't seen: the order of
-    /// windows without a placeholder, and a page still being made stays. A window with a sidebar of its own neither
-    /// gives nor takes: as seen in Arc, its pages end with it, a Peek's with no Archive entry.
     func ejectPagesForClose() {
         askingToClose = true
         guard sidebarContext == .global else { return }
@@ -3298,16 +2867,13 @@ final class WindowModel {
         departures[tabID].flatMap { $0.pageID == page.id ? $0.date : nil } ?? .distantPast
     }
 
-    /// As Arc's cancelled close: pages that left stay where they went.
     func cancelClose() { askingToClose = false }
 
-    /// What the eject left ends with the window: pages that were asked, or still being made, and Peeks.
     func dropAll() {
         for (tabID, signIn) in calendarSignIns {
             signIn.schedule.cancelConnection()
             finishCalendarSignIn(tabID)
         }
-        // A window closed without being asked.
         if !askingToClose { ejectPagesForClose() }
         for tabID in Array(pages.keys) { release(tabID)?.drop() }
         if sidebarContext == .global { archivePeeks() }
@@ -3328,15 +2894,12 @@ final class WindowModel {
         creating = [:]
     }
 
-    /// As Arc: closing the window or quitting archives each Peek's page.
     func archivePeeks() {
         for (ownerID, page) in peeks where ownerID != archivePeekID && state.tree.tab(ownerID) != nil {
             archivePeek(page, of: ownerID)
         }
     }
 
-    /// As Arc's `beginCloseWindowContent`, which archives nothing of an incognito window: its Peek leaves no entry.
-    /// `saving` is for a caller outside an edit and a reconcile, where the entry needs its own save.
     private func archivePeek(_ page: any Page, of ownerID: UUID, saving: Bool = false) {
         guard sidebarContext != .incognito else { return }
         let spaceID = spaceID(ofPeekOwner: ownerID)
@@ -3347,7 +2910,6 @@ final class WindowModel {
         }
     }
 
-    /// Lets go of the page for `tabID` without ending it. Another window takes it over this way.
     @discardableResult
     func release(_ tabID: UUID) -> (any Page)? {
         creating.removeValue(forKey: tabID)
@@ -3356,7 +2918,6 @@ final class WindowModel {
         return pages.removeValue(forKey: tabID)
     }
 
-    /// After a state edit: selections, placeholders and pages of tabs or Spaces that are gone go too.
     func reconcile() {
         for (tabID, signIn) in calendarSignIns where state.tree.tab(tabID) == nil {
             calendarSignIns.removeValue(forKey: tabID)
@@ -3366,7 +2927,6 @@ final class WindowModel {
         for (spaceID, tabID) in selectedTabIDs where !state.isSelectable(tabID, in: spaceID) {
             selectedTabIDs.removeValue(forKey: spaceID)
         }
-        // As seen in Arc: a closed pin that is archived before the press comes back off the stack instead.
         if let tabID = reopenableTabID, state.tree.tab(tabID) == nil { reopenableTabID = nil }
         for tabID in Array(pages.keys) where state.tree.tab(tabID) == nil { release(tabID)?.drop() }
         for (ownerID, page) in peeks where ownerID != archivePeekID && state.tree.tab(ownerID) == nil {
@@ -3377,7 +2937,6 @@ final class WindowModel {
         for tabID in Array(creating.keys) where state.tree.tab(tabID) == nil { release(tabID) }
         for tabID in Array(placeholders.keys) where state.tree.tab(tabID) == nil { placeholders[tabID] = nil }
         for tabID in Array(departures.keys) where state.tree.tab(tabID) == nil { departures[tabID] = nil }
-        // Ody's own: Arc's last-active dates were never seen to be removed.
         for tabID in Array(lastActiveDates.keys) where state.tree.tab(tabID) == nil { lastActiveDates[tabID] = nil }
         for tabID in Array(createdDates.keys) where state.tree.tab(tabID) == nil { createdDates[tabID] = nil }
         if let previousTabID, state.tree.tab(previousTabID) == nil { self.previousTabID = nil }
@@ -3387,7 +2946,6 @@ final class WindowModel {
         expandedFolderIDs = expandedFolderIDs.filter { state.tree.folder($0) != nil }
         if let editingFolderID, state.tree.folder(editingFolderID) == nil { self.editingFolderID = nil }
         if renamingItemID != selectedRowID { renamingItemID = nil }
-        // Arc's `restorableSplitViewLayout` is for the panes it was made with.
         if let layout = splitViewLayout,
             Set(layout.itemWidthFactors.keys) != Set(state.tree[layout.splitID]?.childIDs ?? [])
         {
@@ -3396,10 +2954,6 @@ final class WindowModel {
         presentationChanged()
     }
 
-    /// Arc's `navigationAction(for:to:)` for a pinned tab or a Favorite: in a split view its links navigate freely,
-    /// as an unpinned tab's. Hosts, not origins: Arc peeks example.com → www.example.com and navigates an
-    /// http → https change in place. The Peek setting is not asked, as in Arc: it only picks a Peek or a tab for
-    /// the page a link turned away opens.
     private func navigationPolicy(for tabID: UUID, to target: URL) -> NavigationPolicy {
         guard state.keepsAddress(tabID), state.splitViewID(containing: tabID) == nil,
             let saved = state.tree.tab(tabID)?.url
@@ -3410,22 +2964,16 @@ final class WindowModel {
             updateURLLock(of: page, for: tabID)
             if case .unlockedForAuthenticationFlow = store.urlLocks[page.id]?.state { return .navigate }
         }
-        // As Arc, whose page state is locked and on the tab's saved address before the engine has made the page
-        // and before the page's first commit.
         let current = page?.committedURL ?? saved
         if target.host == current.host || target.host == saved.host { return .navigate }
         return target.isKnownAuthFlowURL(from: current) ? .navigate : .newPage
     }
 
-    /// As Arc, which hands a link another app opens to that app before it asks the tab's rules or the route. Here the
-    /// engine hands it over once the link navigates.
     private func opensInAnotherApp(_ url: URL) -> Bool {
         guard let scheme = url.scheme, !["http", "https", "file"].contains(scheme) else { return false }
         return NSWorkspace.shared.urlForApplication(toOpen: url) != nil
     }
 
-    /// As Arc's `onWebContentURLUpdated`: the lock follows the page's committed address, from the one it leaves, and
-    /// the first one it leaves is the tab's saved address, where Arc's page state starts.
     private func updateURLLock(of page: any Page, for tabID: UUID) {
         let tab = state.tree.tab(tabID)
         let seen = store.urlLocks[page.id] ?? (tab?.url, .intrinsic)
@@ -3444,7 +2992,6 @@ final class WindowModel {
         return selectedSpaceID
     }
 
-    /// The page stays in `peeks`, unshown, until it reports closed.
     private func closeArchivePeek() {
         guard let entryID = archivePeekID, let page = peeks[entryID] else { return }
         archivePeekID = nil
@@ -3458,8 +3005,6 @@ final class WindowModel {
         guard let spaceID = state.space(containing: tabID)?.id else { return }
         let pinned = state.isPinned(tabID)
         let wasSelected = selectedTabIDs[spaceID] == tabID
-        // As Arc: a close of several picks the next selection up front, so a tab of it shown later by its "Leave
-        // site?" leaves none.
         let deselecting = pinned && !store.archivingPins.contains(tabID)
         let referrer = referrerSelections.removeValue(forKey: tabID)
         let next =
@@ -3470,11 +3015,8 @@ final class WindowModel {
         let page = left ? nil : store.windows.compactMap { $0.release(tabID) }.first
         for window in store.windows {
             if !left { window.placeholders[tabID] = nil }
-            // As Arc's close: a pinned tab keeps when a window last showed it, not when one made it.
             window.createdDates[tabID] = nil
         }
-        // As seen in Arc: a Blank Window's last tab goes unarchived, and the window closes with it; a Little window's
-        // last page is archived as its others are, and the window closes too.
         let closesWindow =
             (sidebarContext == .standalone || isLittle)
             && state.tabs(in: spaceID).map(\.id) == [tabID]
@@ -3488,14 +3030,10 @@ final class WindowModel {
         if deselecting { deselectedTabIDs.insert(tabID) }
         if deselecting, wasSelected, spaceID == selectedSpaceID { reopenableTabID = tabID }
         if wasSelected { show(next, after: deselecting ? tabID : nil, in: spaceID) }
-        // Ody's own: a referrer in another Space is shown there. What Arc's close does with it wasn't traced.
         if wasSelected, let referrer, referrer != next { show(referrer) }
         if !deselecting { for window in store.windows { window.updateModalItemSwitcher(closing: tabID) } }
     }
 
-    /// A close the user asked for goes on the stack of the window they asked in, as Arc's does. The session ID
-    /// goes with it, Ody's own: Arc keeps it in the window that held the page, so a close from another window comes
-    /// back with a fresh load there.
     private func archive(
         _ tabID: UUID, reason: SidebarArchivedTab.Reason, closedBy request: CloseRequest?, sessionID: PageSessionID?
     ) {
@@ -3508,13 +3046,11 @@ final class WindowModel {
         }
         let requester = store.windows.first { $0.id == request?.windowID }
         let focused = requester?.selectedTabID == tabID
-        // As seen in Arc: an incognito tab closes without an Archive entry, and ⇧⌘T still brings it back.
         if sidebarContext == .incognito {
             store.edit { $0.removeTab(tabID) }
         } else {
             store.edit { $0.archiveTab(tabID, reason: reason) }
         }
-        // As Arc's: a Little window has no stack of closed pages.
         if let closed, requester?.isLittle != true {
             requester?.remember(
                 closed,
@@ -3538,8 +3074,6 @@ final class WindowModel {
         push(group)
     }
 
-    /// As Arc's close: the group goes on the window's ten and its undo step, under the group's ID, on the window's
-    /// undo manager. A group that falls off the ten leaves its step behind, as Arc's does.
     private func push(_ group: ClosedGroup) {
         closedGroups.append(group)
         if closedGroups.count > 10 { closedGroups.removeFirst() }
@@ -3547,7 +3081,6 @@ final class WindowModel {
         if group.completionToast == .clearedTabs { present(.undo("Cleared Tabs"), at: .window) }
     }
 
-    /// A Favorite's page stays as it is, hidden, as Arc keeps it.
     private func deselect(_ tabID: UUID) {
         guard selectedTabID == tabID else { return }
         deselectedTabIDs.insert(tabID)
@@ -3555,18 +3088,13 @@ final class WindowModel {
         show(nextSelection(closing: tabID, deselecting: true, in: selectedSpaceID), after: tabID, in: selectedSpaceID)
     }
 
-    /// As Arc: the opener's group first; else the tab shown before, where a deselect stops; else a Today tab's row
-    /// above, else below, never crossing into pinned; else the window's most recently active tab that still has its
-    /// page here.
     private func nextSelection(
         closing tabID: UUID, deselecting: Bool, in spaceID: UUID, alsoClosing others: Set<UUID> = []
     ) -> UUID? {
-        // As seen in Arc: closing a pane focuses the next one, or the one before the last.
         let panes = state.presentedTabIDs(with: tabID).filter { $0 == tabID || !others.contains($0) }
         if panes.count > 1, let index = panes.firstIndex(of: tabID) {
             return panes[index + 1 < panes.count ? index + 1 : index - 1]
         }
-        // As Arc: a deselected item is passed over, and a deselect only looks back.
         let excluded = others.union(deselectedTabIDs)
         if !deselecting, let opened = openerSelection(closing: tabID, in: spaceID, excluding: excluded) {
             return opened
@@ -3590,8 +3118,6 @@ final class WindowModel {
         return active.max { $0.1 < $1.1 }?.0
     }
 
-    /// As Arc's: a tab it opened right above or below it in Today; then, while the window's opener pool holds it, the
-    /// next tab below from the same opener; then the tab shown when it was made, if still in the pool.
     private func openerSelection(closing tabID: UUID, in spaceID: UUID, excluding excluded: Set<UUID>) -> UUID? {
         guard let tab = state.tree.tab(tabID) else { return nil }
         let today = state.tabs(in: spaceID, pinned: false).filter { $0.id == tabID || !excluded.contains($0.id) }
@@ -3612,9 +3138,6 @@ final class WindowModel {
         return before
     }
 
-    /// As Arc's ingest, in one step: the last window to select a tab takes its page from the window that holds it, or
-    /// the page still being made from the window making it.
-    /// Whether any window holds the tab's page or is making it.
     private func hasPage(for tabID: UUID) -> Bool {
         store.windows.contains { $0.pages[tabID] != nil || $0.creating[tabID] != nil }
     }
@@ -3623,7 +3146,6 @@ final class WindowModel {
         guard pages[tabID] == nil, creating[tabID] == nil else { return }
         let holder = store.windows.first { $0 !== self && $0.pages[tabID] != nil }
         let maker = store.windows.first { $0 !== self && $0.creating[tabID] != nil }
-        // Ody's own, as Arc's wasn't seen: a closing window that is shown a page to ask about takes none back.
         if askingToClose, holder != nil || maker != nil { return }
         if let holder {
             adopt(tabID, from: holder, keepingFrame: true)
@@ -3652,8 +3174,6 @@ final class WindowModel {
         }
     }
 
-    /// As seen in Arc: the page of a pinned tab or Favorite deselected here stays with a window that still shows it,
-    /// and that window keeps it selected. False with no such window.
     private func leavePage(of tabID: UUID) -> Bool {
         guard store.windows.contains(where: { $0 !== self && $0.presentedTabIDs.contains(tabID) }) else { return false }
         placeholders[tabID] = nil
@@ -3661,7 +3181,6 @@ final class WindowModel {
         return true
     }
 
-    /// As Arc's eject on deselection, a page still being made goes too.
     private func handOff(_ tabID: UUID) {
         guard let heir = store.windows.first(where: { $0 !== self && $0.shows(tabID) }) else { return }
         heir.takePage(of: tabID, from: self)
@@ -3677,8 +3196,6 @@ final class WindowModel {
         if let url = maker.pendingURLs.removeValue(forKey: tabID) { pendingURLs[tabID] = url }
     }
 
-    /// The tab's Peek comes along, as Arc's does. Ody's own, where Arc drops `takeOwnership`'s status: a page the
-    /// engine didn't move stays with its holder, and so does its Peek.
     @discardableResult
     private func adopt(_ tabID: UUID, from holder: WindowModel, keepingFrame: Bool = false) -> Bool {
         guard let page = holder.pages[tabID] else { return false }
@@ -3697,15 +3214,12 @@ final class WindowModel {
         return true
     }
 
-    /// The engine's question isn't tied to the window that showed it, so it goes where its page goes.
     private func takeExtensionRequests(of page: any Page, from holder: WindowModel) {
         if let requests = holder.extensionRequests.removeValue(forKey: page.id) {
             extensionRequests[page.id] = requests
         }
     }
 
-    /// Asked before the page leaves, while it still draws here, and not waited for, as Arc's ingest does. An engine
-    /// can answer at once, so the frame is kept a turn later, when the page has left or stayed.
     private func keepFrame(of page: any Page, for tabID: UUID) {
         guard presentedTabIDs.contains(tabID) else { return }
         page.snapshot { [weak self] image in
@@ -3732,8 +3246,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc, whose ADK observes a page with `.initial`: what the page already shows counts, since tracking only
-    /// reports changes and a page opened by script may have its title before it arrives here.
     private func install(_ page: any Page, for tabID: UUID) {
         pages[tabID] = page
         if let profile = profile(containing: tabID) { ensureBrowser(for: profile.id) }
@@ -3741,32 +3253,27 @@ final class WindowModel {
         observe(page, for: tabID)
     }
 
-    /// The stream has one consumer, so a page gets one loop for its life, delivering to whichever window holds it.
     private func listen(to page: any Page) {
         let store = store
         let pictureInPicture = pictureInPicture
         let pageID = page.id
         DevToolsWindowController.follow(page)
         WebContentReadiness.follow(page)
-        // As Arc's `webContentCanExternallyNavigate`: only back, by the page's tab in the window that holds it.
         page.canNavigateExternally = { [weak store] direction in
             guard direction == .back, let window = store?.windows.first(where: { $0.holds(pageID) }) else {
                 return false
             }
             return window.tabID(of: pageID).map(window.canNavigateBackToReferrer) == true
         }
-        // As Arc's `decidePolicyForWebContentFrameNavigation`: by the window that holds the page.
         page.navigationPolicy = { [weak store] url, disposition in
             store?.windows.first { $0.holds(pageID) }?.decidePolicy(for: pageID, to: url, disposition: disposition)
                 ?? .navigate
         }
         Task {
             for await event in page.events {
-                // The app's one window for it, whichever window holds the page, or none any more.
                 if case .pictureInPicture(let event) = event {
                     pictureInPicture.handle(event, for: pageID)
                 } else if case .webDialogClosed(let dialog) = event {
-                    // The engine closes a page's dialog after the page, when no window holds it any more.
                     for window in store.windows where window.webDialog === dialog { window.webDialog = nil }
                 } else if let window = store.windows.first(where: { $0.holds(pageID) }) {
                     window.handle(event, for: pageID)
@@ -3787,8 +3294,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `showSavePasswordPrompt`: a sheet on the page's window, named after the page's address, and a
-    /// cancel when the page has no window. The sheet outlives its tab, as Arc's.
     private func showSavePasswordPrompt(_ request: PagePasswordSaveRequest, url: URL?) {
         guard let window else { return request.respond(.cancel) }
         let key = ObjectIdentifier(request)
@@ -3802,8 +3307,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc's `showSaveCreditCardPrompt` and `showSaveAddressEntryPrompt`: a sheet on the page's window with Arc's
-    /// text, naming no site, and a cancel when the page has no window.
     private func showSavePrompt(_ request: PageAutofillSaveRequest, address: Bool) {
         guard let window else { return request.respond(save: false) }
         let key = ObjectIdentifier(request)
@@ -3832,12 +3335,10 @@ final class WindowModel {
         pages.first { $0.value.id == pageID }?.key
     }
 
-    /// A tab's page or a Peek's.
     func page(id pageID: UUID) -> (any Page)? {
         pages.values.first { $0.id == pageID } ?? peeks.values.first { $0.id == pageID }
     }
 
-    /// As for a page that asks to be shown: its tab, or the tab its Peek is over.
     func showPage(_ pageID: UUID) {
         if let ownerID = peekOwner(of: pageID) {
             if ownerID != archivePeekID { show(ownerID) } else { bringToFront() }
@@ -3851,12 +3352,10 @@ final class WindowModel {
     }
 
     private func handle(_ event: PageEvent, for pageID: UUID) {
-        // As Arc's quit recording: pages that unload on quit leave the sidebar as it is.
         if case .closed = event, store.quitting { return }
         if case .closed = event { findInPage[pageID] = nil }
         switch event {
         case .dialog(let dialog):
-            // As Arc: a page asks to be shown first, and a "Leave site?" its window still can't show leaves unasked.
             if case .beforeUnload = dialog.kind, page?.id != pageID, peek?.id != pageID {
                 return dialog.accept()
             }
@@ -3894,14 +3393,10 @@ final class WindowModel {
         case .findResult(let result):
             return found(result, on: pageID)
         case .thumbnail(let thumbnail):
-            // As Arc's thumbnail listener: every thumbnail is kept as its page's snapshot, then goes to the toolbar's
-            // colours, which sample a shown page's. An incognito page's too: as seen in Arc's defaults, its host's hash
-            // and colour are cached like any other's.
             let page = page(id: pageID)
             if let page { store.contentSnapshots.storeSnapshot(thumbnail, of: page) }
             return store.topBarColors.process(thumbnail: thumbnail, ofPage: pageID, at: page?.url)
         case .navigateExternally(let direction):
-            // As Arc's `onNavigateExternally`: only back has anywhere to go.
             if direction == .back { goBack(page(id: pageID)) }
             return
         case .closeCancelled:
@@ -3914,7 +3409,6 @@ final class WindowModel {
             }
             return
         case .openLinkInLittleWindow(let url):
-            // As Arc's `littleWindow(profile: nil)`.
             return openLittleWindow(.internalLink(url), nil)
         default:
             break
@@ -3941,7 +3435,6 @@ final class WindowModel {
         }
     }
 
-    /// A refused auto-archive counts as a view, so the next sweep doesn't ask again.
     private func closeCancelled(_ pageID: UUID) {
         peekTransition.restore(pageID)
         let request = store.closing.removeValue(forKey: pageID)
@@ -3969,8 +3462,6 @@ final class WindowModel {
         if deletion.closing.isEmpty, !deletion.kept { deletion.window.removeSpace(deletion.id) }
     }
 
-    /// A Peek the user closed leaves an entry under its tab's Space, as Arc does; one that closed itself, or showed
-    /// an Archive entry, leaves none.
     private func peekEnded(_ ownerID: UUID, sessionID: PageSessionID?) {
         guard let page = peeks.removeValue(forKey: ownerID) else { return }
         dialogs[page.id] = nil
@@ -3990,31 +3481,21 @@ final class WindowModel {
 
     private var allowsShiftClickToPeek: Bool { store.peekOnShiftClick && !isLittle }
 
-    /// As Arc's placement for a background page, asked before the engine makes it: with ⌘⌥ among the keys held and
-    /// its switch on, a Little window, whose page the engine makes in a browser of its own. Ody's own: not from an
-    /// incognito window, where Arc's Little window claims no browser and its page runs unseen.
     private var backgroundPagePolicy: NavigationPolicy {
         let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
         return held.isSuperset(of: [.command, .option]) && sidebarContext != .incognito
             && LittleBrowserPreferences.opensOnOptionCommandClick ? .littleWindow : .navigate
     }
 
-    /// As Arc's, asked before the engine makes a page: placement first, where a popup, a Shift-click, a split and a
-    /// Little window are never routed, then the tab's own rules (`navigationAction(for:to:)`), then the route.
     private func decidePolicy(for pageID: UUID, to url: URL, disposition: OpenDisposition?) -> NavigationPolicy {
-        // As Arc, before placement: a page out of sight opens no page.
         if disposition != nil, !isInSight(pageID) { return .ignore }
         switch disposition {
         case .backgroundTab:
-            // As Arc's placement: ⌘⌥ a Little window, and with ⌥ among the keys held a split, made in `place`. Ody's
-            // own in a Little window, as its ⌘-click there: the page it shows goes there.
             let policy = backgroundPagePolicy
             guard policy == .navigate, !isLittle, !NSEvent.modifierFlags.contains(.option),
                 let tabID = tabID(of: pageID)
             else { return policy }
             return routedPolicy(for: url, from: tabID, background: true) ?? .navigate
-        // As Arc's placement for a request ADK made a split view, with ⌥ held: a new page beside this one. Ody's own
-        // in a Little window, as its ⌘-click there: the page it shows goes there.
         case .splitView: return isLittle ? .navigate : .splitView
         case .foregroundTab:
             guard let tabID = tabID(of: pageID) else { return .navigate }
@@ -4023,26 +3504,18 @@ final class WindowModel {
             guard let tabID = tabID(of: pageID) else { return .navigate }
             if isLittle { return littleLinkPolicy(for: url) }
             if let policy = routedPolicy(for: url, from: tabID, background: false) { return policy }
-            // As Arc's `.createNewTab(S)`, which makes a link in the tab a new page in front: the tab keeps its own.
             return route(for: url, from: tabID) == nil ? navigationPolicy(for: tabID, to: url) : .newPage
         case .newWindow, .popup: return .navigate
         }
     }
 
-    /// As seen in Arc, for a link in a Little window's page: no route takes it out of the window. One routed to Little
-    /// Arc opens another Little window, whose page the engine makes in a browser of its own, and one routed to a Space
-    /// a new page in front here.
     private func littleLinkPolicy(for url: URL) -> NavigationPolicy {
         if opensInAnotherApp(url) { return .navigate }
         if store.routesInAppLinkToLittleWindow(url) { return .littleWindow }
         return store.routedSpace(for: url, from: selectedSpaceID) == nil ? .navigate : .newPage
     }
 
-    /// As Arc's `.createNewTab(S)`: routed to a Space of another profile, the engine makes no page, and the address
-    /// opens there afresh, with no Referer, once the engine has its answer.
     private func routedPolicy(for url: URL, from tabID: UUID, background: Bool) -> NavigationPolicy? {
-        // As Arc's `.createNewTabInLittleArc`, answered `littleWindow` whatever the request: the engine makes the
-        // page in a browser of its own, with the request's Referer.
         if routesToLittleWindow(url, from: tabID) { return .littleWindow }
         guard let route = route(for: url, from: tabID), !route.inOwnProfile else { return nil }
         let opener = pages[tabID]
@@ -4050,9 +3523,6 @@ final class WindowModel {
         return .ignore
     }
 
-    /// As Arc's `navigationAction(for:to:)`: a tab that doesn't keep its address, or any tab in a split view, asks the
-    /// route for every link, and a pinned tab or Favorite for one its rules turn away. Ody's own: no route from an
-    /// incognito window, where Arc's wasn't read. A Little window's links have their own rules (`littleLinkPolicy`).
     private func asksRoute(for url: URL, from tabID: UUID) -> Bool {
         guard !isLittle, sidebarContext != .incognito else { return false }
         let asksItsRules = state.keepsAddress(tabID) && state.splitViewID(containing: tabID) == nil
@@ -4063,9 +3533,6 @@ final class WindowModel {
         asksRoute(for: url, from: tabID) && store.routesInAppLinkToLittleWindow(url)
     }
 
-    /// As Arc, from the Space in front. Ody's own: the profile compared is the opener's, which is the Space in front's
-    /// for any page in sight; for a page out of sight navigating itself, Arc's would put a page of one profile into a
-    /// Space of another. A route to Little Arc is none here, as Arc's for a page the engine has made.
     private func route(for url: URL, from tabID: UUID) -> (spaceID: UUID, inOwnProfile: Bool)? {
         guard asksRoute(for: url, from: tabID), !store.routesInAppLinkToLittleWindow(url),
             let spaceID = store.routedSpace(for: url, from: selectedSpaceID)
@@ -4073,22 +3540,15 @@ final class WindowModel {
         return (spaceID, state.space(spaceID)?.profileID == profile(containing: tabID)?.id)
     }
 
-    /// As Arc's `visibleWindowContentIDs`: the pages the window shows, its Peek's included.
     private func isInSight(_ pageID: UUID) -> Bool {
         peek?.id == pageID || presentedTabIDs.contains { pages[$0]?.id == pageID }
     }
 
-    /// As Arc; a Shift-click arrives as the page's own new window, and the engine's, as its page menu's Open Link in
-    /// New Window, opens a window on this Space with the page as its selected tab. A page from an Archive Peek has no
-    /// tab to join, and the top of the shown Space is Ody's own.
     private func place(
         _ page: any Page, url: URL?, disposition: OpenDisposition, byPage: Bool, from openerID: UUID,
         insidePeek: Bool
     ) {
-        // As Arc's policy for a background page, with ⌘⌥ answered before the engine made it
-        // (`backgroundPagePolicy`): with ⌥ among the keys held, as an ⌥-clicked link, a split.
         let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
-        // As seen in Arc: a ⌘-click or middle click in a Little window loads in the page it shows.
         if isLittle, disposition == .backgroundTab || disposition == .splitView {
             page.drop()
             if let url { frontPage?.load(url) }
@@ -4096,12 +3556,9 @@ final class WindowModel {
         }
         let splits = held.contains(.option)
         let disposition = disposition == .backgroundTab && splits ? .splitView : disposition
-        // As seen in Arc, in any window: a Shift-click inside a Peek opens no second Peek but a window.
-        // A Little window has no Peek, as Arc's: its Shift-click is a window too.
         let inWindow =
             disposition == .newWindow
             && (!byPage || insidePeek || !allowsShiftClickToPeek)
-        // As Arc's `createTabInNewWindow(url:isIncognito:)`: only the address goes, and loads afresh there.
         if inWindow, insidePeek || sidebarContext != .global {
             page.drop()
             if let url { openURLInNewWindow(url) }
@@ -4121,9 +3578,6 @@ final class WindowModel {
         let asksSplit = disposition == .splitView
         let split = asksSplit && spaceID == selectedSpaceID
         let fromKeptTab = !background && !asksSplit && state.keepsAddress(openerID)
-        // As Arc's routed container: a link routed to a Space of the opener's profile goes there when no Peek takes
-        // it, a background one too. As seen in Arc: a popup goes there as well, a pinned tab's or Favorite's with no
-        // Peek. Ody's own for a popup routed to another profile's Space, where Arc's wasn't seen: it stays here.
         let routedSpaceID =
             insidePeek || inWindow || asksSplit
             ? nil : url.flatMap { route(for: $0, from: openerID) }.flatMap { $0.inOwnProfile ? $0.spaceID : nil }
@@ -4141,15 +3595,11 @@ final class WindowModel {
             if background { announceBackgroundTab(tab.id, from: pages[openerID]) } else { show(tab.id) }
             return
         }
-        // As seen in Arc: the link's page on the right of the one it came from, focused, a pinned tab or Favorite
-        // going in as itself. Ody's own where that one can't take a pane: a tab.
-        // As seen in Arc: at its four panes a split takes no more, and the page opens behind it, after a toast.
         let full = split && state.presentedTabIDs(with: openerID).count >= SidebarSplitViewData.maxNumberSplit
         let splitSpaceID = split && !full ? routedSplitSpace(for: url, from: openerID) : nil
         editSplitView(taking: split && !full ? [openerID] : []) {
             $0.openTab(tab, from: openerID, in: spaceID)
             guard split, !full else { return }
-            // As seen in Arc: the new page is the last pane, also in a split the opener is already in.
             $0.openInSplitView(tab.id, beside: openerID, in: spaceID)
             if let splitSpaceID, let splitID = $0.splitViewID(containing: tab.id) {
                 $0.move([splitID], toSpace: splitSpaceID)
@@ -4165,9 +3615,6 @@ final class WindowModel {
         if inWindow { openWindow(tab.id) } else if !background { select(tab.id) }
     }
 
-    /// As seen in Arc: a split a pinned tab or Favorite asks for, with a link its rules turn away, is made where a route
-    /// sends the link, and the window goes there. Ody's own for a route to another profile's Space, where Arc's split
-    /// keeps running the opener's pages: the split stays here, as a tab's page belongs to its Space's profile.
     private func routedSplitSpace(for url: URL?, from openerID: UUID) -> UUID? {
         guard let url, navigationPolicy(for: openerID, to: url) == .newPage,
             let route = route(for: url, from: openerID),
@@ -4176,7 +3623,6 @@ final class WindowModel {
         return route.spaceID
     }
 
-    /// Ody's own: a new Peek replaces the tab's current one, archived at once.
     private func peek(_ page: any Page, from openerID: UUID) {
         if let current = peeks[openerID] {
             archivePeek(current, of: openerID, saving: true)
@@ -4185,18 +3631,14 @@ final class WindowModel {
         peeks[openerID] = page
         presentPeek(page, openedBy: pages[openerID])
         listen(to: page)
-        // As Arc, whose card for a tab left with a Peek on it has the Peek's picture from its page's load.
         page.startObservingThumbnails()
     }
 
-    /// A Peek made out of sight, behind another tab, is open when its tab is shown.
     private func presentPeek(_ page: any Page, openedBy opener: (any Page)?) {
         guard peek?.id == page.id else { return }
         peekTransition.present(page.id) { [weak self] in await self?.peekSource(openedBy: opener) }
     }
 
-    /// Switches to the tab's Space and raises the window, as Arc does for a page asking to be shown and for another
-    /// Space's tab picked in the command bar.
     func show(_ tabID: UUID) {
         guard let spaceID = spaceToShow(tabID), spaces.contains(where: { $0.id == spaceID }),
             state.isSelectable(tabID, in: spaceID)
@@ -4211,8 +3653,6 @@ final class WindowModel {
         bringToFront()
     }
 
-    /// As Arc's `spaceToSwitchTo(whenSelecting:)`: a tab's own Space; a Favorite stays when the Space shares its
-    /// profile, else goes to the first Space of its profile in the sidebar's order.
     private func spaceToShow(_ tabID: UUID) -> UUID? {
         if let space = state.space(containing: tabID) { return space.id }
         guard let profile = profile(containing: tabID) else { return nil }
@@ -4235,8 +3675,6 @@ final class WindowModel {
             Task { @MainActor [weak self] in
                 guard let self, let page = pages[tabID], ObjectIdentifier(page) == identity else { return }
                 save(page, for: tabID)
-                // As Arc's `onDidFocus`: the pane whose page takes the keyboard is the focused one. A page the window
-                // gave the keyboard itself, before it selected another, isn't followed.
                 if page.hasFocus, presentedTabIDs.contains(tabID), selections == selectionCount {
                     select(tabID, keepingMultiSelection: true)
                 }
@@ -4245,8 +3683,6 @@ final class WindowModel {
         }
     }
 
-    /// As Arc: a tab's title stays untouched while a page loads or fails. Ody's own, where Arc gives a tab with no
-    /// saved title one at once: such a tab waits too, so it shows its host steadily instead of flashing URL titles.
     private func settledTitle(of page: any Page) -> String? {
         guard page.url != nil, !page.isLoading, page.navigationResult == .loaded, !page.title.isEmpty else {
             return nil
@@ -4254,11 +3690,8 @@ final class WindowModel {
         return page.title
     }
 
-    /// As Arc: a page that has loaded with no favicon clears an unpinned tab's, and a tab that keeps its address never
-    /// loses its own.
     private func save(_ page: any Page, for tabID: UUID) {
         updateURLLock(of: page, for: tabID)
-        // The authorization tab belongs to this profile. Keep its transient Microsoft URLs out of the sidebar.
         if let flow = store.outlookSignIns[tabID] {
             guard let url = page.url, OutlookAuthorization.isCallback(url) else { return }
             let opener = state.tree.tab(tabID)?.openerID
@@ -4275,7 +3708,6 @@ final class WindowModel {
         } else {
             settledLiveTitles[tabID] = nil
         }
-        // As seen in Arc, which keeps no favicon of an incognito page.
         guard sidebarContext != .incognito else { return }
         let favicon = page.favicon
         guard favicon != nil || (page.navigationResult == .loaded && !state.keepsAddress(tabID)) else { return }
@@ -4284,8 +3716,6 @@ final class WindowModel {
         store.setSavedFavicon(tabID, favicon)
     }
 
-    /// A Favorite's page that ends leaves the tile, as a pinned tab's leaves its row, unless Remove Favorite asked
-    /// for the close.
     private func pageEnded(_ tabID: UUID, sessionID: PageSessionID?) {
         guard let page = pages[tabID] else { return }
         dialogs[page.id] = nil

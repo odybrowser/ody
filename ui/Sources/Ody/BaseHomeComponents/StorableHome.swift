@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import OdyApplication
 
-/// As Arc's `StorableHome.json`: the Library section last shown, one for the app, kept across launches.
 @MainActor
 @Observable
 final class StorableHome {
@@ -12,7 +11,6 @@ final class StorableHome {
     }
 
     @ObservationIgnored private let url: URL
-    /// Downloads until a section is chosen, Ody's own: Arc's first value wasn't traced.
     var lastSelectedHomePage: LibrarySection {
         didSet { if oldValue != lastSelectedHomePage { save() } }
     }

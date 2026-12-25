@@ -154,6 +154,24 @@ its last update left it. A download cancelled elsewhere reads "Cancelled · from
 asks where to save, there is no card, and cancelling there leaves none.
 Several downloads from one page raise the permission card.
 
+The window's record keeps the tray as Arc's `DownloadsState`: a list of Arc's
+`DownloadData`, each a download as the window last heard of it, saved under
+Arc's keys. A status is coded as Arc's, the case's name over its fraction or
+over `true`. A paused one is written without its fraction and has no arm to
+read it back, so its window's style reads as a standard one, as Arc's. The
+site's registrable domain is Ody's own field and isn't saved: Arc works the
+site out from `sourceURL` where it shows it. The line under the name is the
+Library's, made from the saved download.
+
+The tray takes the engine's events as Arc's `LittleBrowser` reducer takes its
+download manager's: `create`, `update` and `cancel` only, and never the list
+the context already had. The app keeps one subscription to each engine
+context's downloads, and the window listens through it to the regular context
+of the profile it was made in; the ✕ cancels through the same context. The ✕
+takes the card away first and cancels after. The listener ends with the
+window. A Little window that reads the application's downloads controller
+instead of the engine's events is left to the Little window redesign.
+
 ## Saved state
 
 A Little window is a window style, as Arc's: its record in `windows.json` has

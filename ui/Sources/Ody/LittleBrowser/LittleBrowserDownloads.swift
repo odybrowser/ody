@@ -3,12 +3,10 @@ import Foundation
 import ODK
 import OdyApplication
 
-/// Arc's `DownloadsState`, as a Little window's record keeps it.
 struct LittleBrowserDownloads: Codable {
     var downloads: [DownloadData] = []
 }
 
-/// Arc's `DownloadData`: a download as a Little window last heard of it, saved under Arc's keys.
 struct DownloadData: Codable, Equatable, Identifiable {
     enum Status: Equatable {
         case inProgress(Double), paused(Double), notStarted, completed, failed, cancelled
@@ -33,7 +31,6 @@ struct DownloadData: Codable, Equatable, Identifiable {
     var timeRemaining: TimeRemaining
     var createdAt: Date?
     var isOpening = false
-    /// Not Arc's, and not saved: Arc works the site out from `sourceURL` where it shows it.
     var sourceDomain: String?
 
     var id: String { downloadableID }
@@ -43,7 +40,6 @@ struct DownloadData: Codable, Equatable, Identifiable {
         case openOnDownloadFinished, bytesDownloaded, totalBytes, currentSpeed, timeRemaining, createdAt, isOpening
     }
 
-    /// Nil until the engine has chosen the file.
     init?(_ download: Download, opensWhenFinished: Bool) {
         guard let file = download.file else { return nil }
         let fraction = download.totalBytes.map { $0 > 0 ? min(1, Double(download.receivedBytes) / Double($0)) : 0 } ?? 0
@@ -71,7 +67,6 @@ struct DownloadData: Codable, Equatable, Identifiable {
         sourceDomain = download.sourceDomain
     }
 
-    /// For the words the Library has for it.
     func item(in profileID: UUID) -> DownloadItem {
         let status: DownloadItem.Status =
             switch status {
@@ -92,8 +87,6 @@ struct DownloadData: Codable, Equatable, Identifiable {
     }
 }
 
-/// Arc's coding: the case's name over its fraction, or over `true`. A paused one is written without its fraction and
-/// has no arm to read it back, so its window's style reads as a standard one, as Arc's.
 extension DownloadData.Status: Codable {
     private enum Key: String, CodingKey { case inProgress, paused, notStarted, completed, failed, cancelled }
 
@@ -124,8 +117,6 @@ extension DownloadData.Status: Codable {
 }
 
 extension WindowModel {
-    /// As Arc's `LittleBrowser` reducer takes its download manager's events. A failed or paused download stays as
-    /// it last progressed, as Arc's, and the downloads the context already had are not listed.
     func receiveLittleDownload(_ event: DownloadEvent) {
         guard var downloads = little?.downloads.downloads else { return }
         switch event {
@@ -155,7 +146,6 @@ extension WindowModel {
         DownloadData(download, opensWhenFinished: self.downloads.opensWhenFinished(download.id))
     }
 
-    /// As Arc's tray: a finished card opens its file, and any other does nothing.
     func openLittleDownload(_ id: DownloadData.ID) {
         guard let data = little?.downloads.downloads.first(where: { $0.id == id }), data.status == .completed else {
             return
@@ -163,7 +153,6 @@ extension WindowModel {
         NSWorkspace.shared.open(data.localURL)
     }
 
-    /// As Arc's ✕: the card goes first, then the download is cancelled unless it finished or was cancelled.
     func closeLittleDownload(_ id: DownloadData.ID) {
         guard let index = little?.downloads.downloads.firstIndex(where: { $0.id == id }),
             let data = little?.downloads.downloads.remove(at: index)

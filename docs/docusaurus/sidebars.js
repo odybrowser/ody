@@ -110,6 +110,7 @@ const sidebars = {
           label: "Tabs and windows",
           items: [
             page("features/sidebar", "Sidebar state"),
+            page("features/window-model", "Window model decisions"),
             page("features/favorites", "Favorites"),
             page("features/peek", "Peek"),
             page("features/little-ody", "Little Ody"),
