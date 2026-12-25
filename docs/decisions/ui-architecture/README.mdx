@@ -1,29 +1,30 @@
 ---
 title: "UI redesign · Application architecture"
-description: Proposed UI modules, controller ownership, feature interfaces, presentation, focus and resource lifetimes.
+description: Planned UI modules, controller ownership, feature interfaces, presentation, focus and resource lifetimes.
 ---
 
 import { ControllerMap, EngineFlow } from '@site/src/components/EngineDiagrams';
 
-**Working draft.** The redesign separates the domain model, application
-behavior and native rendering. [Embedded tab content](../tab-composition/README.mdx)
-is a design decision. Controller names, interfaces and package boundaries
-are still under discussion. See [UI architecture](../../architecture/ui/README.mdx)
-for the current implementation.
+**Target architecture.** This is the migration plan for the UI layer.
+The [current implementation](../../architecture/ui/README.mdx) still uses
+`WindowModel` and `SidebarStore`. Downloads is the first planned migration.
+The controller names and Swift signatures below illustrate the contracts.
 
 ## Module boundaries
 
-| Proposed target | Owns | Boundary |
+| Planned target | Owns | Boundary |
 | --- | --- | --- |
 | `OdyDomain` | Identities, records, membership and mutation rules | Plain Swift values. No views, window controllers or live pages. |
 | `OdyApplication` | Controllers, stores, commands, queries and presentation state | Uses domain types and explicit service interfaces. |
-| `OdyPersistence` | Storage, migration and recovery | Saves durable records and reports outcomes to the application. |
+| `OdyPersistence` | Storage, migration and recovery | Implements application storage interfaces using GRDB and SQLite. |
 | `Ody` on macOS | AppKit and SwiftUI views, native input, page hosting and engine adapters | Connects the shared application to the Mac and ODK. |
 | Future Windows host | Windows controls, native input, page hosting and engine adapters | Uses the same feature contracts. The toolkit and target name are open. |
 
-`OdyLive` and `OdyStub` would continue to supply the engine. The
-[proposed source layout](#proposed-source-layout) shows where the
-boundaries could become SwiftPM targets.
+`OdyApplication` depends on `OdyDomain`. `OdyPersistence` depends on
+`OdyApplication` and implements its storage interfaces. The Mac target
+assembles both with ODK. `OdyLive` and `OdyStub` supply the engine.
+[Source layout](#proposed-source-layout) explains how one feature can
+span targets.
 
 ## Controller ownership
 
@@ -37,7 +38,7 @@ serve several windows. A window can use several contexts.
 
 | Scope | Controller | Responsibility |
 | --- | --- | --- |
-| Application | `ApplicationController` | Compose profiles, window coordination and application-wide services. |
+| Application | `ApplicationController` | Order Space references across stores and coordinate profiles, windows and shared services. |
 | Browser context | `BrowserContextController` | Own one `TabStore` for a profile and browsing mode. |
 | All windows | `WindowCoordinator` | Track open windows and coordinate handoffs. |
 | Window | `WindowController` | Own selection, command targeting and window features. |
@@ -46,7 +47,8 @@ serve several windows. A window can use several contexts.
 The parent retains its children. Children receive operations or weak
 delegates for communicating upward. A store publishes changes without
 retaining controllers. Closing a window can release its presentation
-while its context store remains available to other windows.
+while its context store remains available to other windows. The last
+private window releases its private context and its in-memory records.
 
 Today `SidebarStore` combines shared state and window registration.
 `WindowModel` combines selection, engine integration and presentation.
@@ -96,22 +98,35 @@ ID. A controller must check the binding before writing a late result.
 
 ```swift
 enum ContentRuntimeState {
+    case absent
     case creating
     case live(PageID)
     case transferring(PageID)
+    case releasing(PageID)
     case closing(PageID)
     case failed(ContentFailure)
     case terminated
 }
 ```
 
-A page can still produce events during a transfer or a close request.
-Keeping the page ID in those states lets the controller check the sender
-before acting.
+The coordinator tracks a holder and generation for each active
+`(contextID, contentID)` pair. The first request reserves a generation.
+Concurrent requests join it. On completion, verify the context, content,
+generation and page binding. Release obsolete results through the adapter
+that created them. A valid background load can finish without taking focus.
 
-A successful transfer keeps the page and its event loop. A refusal leaves
-the original holder in charge. The [current implementation][adopt] already
-checks the engine result before releasing a page.
+### Handoff and close
+
+| Event | Required outcome |
+| --- | --- |
+| ODK accepts a handoff | Move the controller, update the holder and redirect requests. Keep one event subscription. |
+| One page of a split refuses to move | Keep each confirmed move. Leave the refused page with its holder, show a placeholder where needed and retry only outstanding pages. |
+| A page cancels an ordinary tab’s group close | Keep the tab and its contents. Reload already closed destinations as needed. Archive the group only after all pages approve and close. |
+| A window fails its leave check | Allow it to receive content again. Keep completed handoffs and reconcile both presentations. |
+
+The [current handoff][adopt] already checks the engine result. The
+[page close contract](../../reference/page/README.md#closing-and-teardown)
+distinguishes a close request from confirmation.
 
 ## Presentation and focus
 
@@ -145,66 +160,39 @@ never tear down a context store still serving another window.
 
 ## Proposed source layout
 
-The proposed tree groups shared code by module and native code by
-operating system. Compare it with the [current UI folders](../../architecture/ui/README.mdx#ui-folder-map).
+Organize files by feature. Keep decisions, actions and display state
+in the parent. Put native controls and adapters under `macOS/` from
+the first migration. Here is the planned Downloads pilot.
 
 ```text
-ui/Sources/
-├─ OdyDomain/
-│  ├─ Identity/
-│  ├─ Tabs/
-│  ├─ Spaces/
-│  ├─ Containers/
-│  └─ Mutations/
-├─ OdyApplication/
-│  ├─ Foundation/
-│  ├─ Application/
-│  ├─ Profiles/
-│  ├─ TabStore/
-│  ├─ Windowing/
-│  ├─ Content/
-│  ├─ Presentation/
-│  └─ Features/
-│     ├─ Sidebar/
-│     ├─ CommandBar/
-│     ├─ Downloads/
-│     └─ SpaceCreation/
-├─ OdyPersistence/
-├─ Platforms/
-│  ├─ macOS/
-│  │  ├─ Application/
-│  │  ├─ Engine/
-│  │  ├─ Windowing/
-│  │  ├─ PageHosting/
-│  │  ├─ Features/
-│  │  └─ Resources/
-│  └─ Windows/
-│     ├─ Application/
-│     ├─ Engine/
-│     ├─ Windowing/
-│     ├─ PageHosting/
-│     ├─ Features/
-│     └─ Resources/
-├─ OdyLive/
-└─ OdyStub/
+Features/
+└─ Downloads/
+   ├─ DownloadsController.swift
+   ├─ DownloadsViewModel.swift
+   ├─ DownloadsAction.swift
+   └─ macOS/
+      ├─ DownloadsFlyout.swift
+      ├─ DownloadRow.swift
+      └─ DownloadFileActions.swift
 ```
 
-`OdyApplication/Windowing/` would coordinate selection and transfers
-between windows. Each platform’s `Windowing/` folder would create native
-windows and handle focus. Its `PageHosting/` code would attach the
-engine’s page surface to a window.
-
-The Mac `Ody` target would take its sources from `Platforms/macOS/`.
-A Windows target would use `Platforms/Windows/`. Both would depend on
-`OdyApplication`. See the [matching feature folders](../../architecture/ui/README.mdx#platform-specific-folders)
-and the [remaining platform dependencies](../platforms/README.mdx).
+The plan uses `ui/Package.swift` to assign portable files to
+`OdyApplication` and Mac files to `Ody`. The pilot must verify that each file compiles
+in exactly one target and that both executables still load bundled resources.
+See the [current folders](../../architecture/ui/README.mdx#ui-folder-map)
+and the [future Windows example](../../architecture/ui/README.mdx#platform-specific-folders).
 
 ## Open questions
 
-- How should two windows requesting the same unloaded content share pending work?
-- What happens if only one pane of a multi-page transfer succeeds?
-- Which operations survive a cancelled close, a declined unload or a window closing during creation?
-- How should an interrupted move between stores recover, and how should existing data migrate?
+The remaining quit issue is a release blocker. The plan flushes product
+edits before [leave checks](../../reference/browser/README.md), then saves
+final session links while pages still exist. If that last write fails,
+retry before calling `saveSessionsForQuit()`. ODK has no explicit way to
+reset a successful leave check. Before activation, verify that browsing can
+resume and a second quit runs fresh checks, or extend both engine adapters.
+
+See [tab migration and recovery](../tab-composition/README.mdx#migration-and-recovery)
+for the proposed conversion and the remaining Space ownership decision.
 
 <a id="from-an-action-to-a-visible-result" />
 
@@ -259,7 +247,7 @@ the full store or the registry of open windows.
 
 <a id="what-needs-to-redraw" />
 
-The draft separates the outline, which tracks membership, from the
+The design separates the outline, which tracks membership, from the
 observable state of individual rows. A title update should affect one
 row. A structural edit can affect several outlines. These are intended
 update boundaries. Actual rendering costs still need measurement.
@@ -271,7 +259,7 @@ Each step links to its contract above. The
 [current Swift examples](../../guides/ui-examples/README.mdx) show what
 the app does today.
 
-<EngineFlow label="Draft · How the sidebar would update" routes={[
+<EngineFlow label="Redesign · How the sidebar would update" routes={[
   {
     name: "Select a tab",
     steps: [

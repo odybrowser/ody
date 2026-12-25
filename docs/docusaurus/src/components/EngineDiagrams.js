@@ -65,7 +65,7 @@ export function FolderMap({ root, files, groups }) {
 export function ControllerMap() {
   return (
     <figure className={styles.diagram}>
-      <figcaption>Draft · Who retains what?</figcaption>
+      <figcaption>Redesign · Who retains what?</figcaption>
       <div className={styles.owners}>
         <strong>ApplicationController</strong>
         <section>
@@ -75,7 +75,7 @@ export function ControllerMap() {
               <ul><li>TabStore</li></ul>
             </li>
           </ul>
-          <p>One store per context. It survives window closure.</p>
+          <p>Regular stores outlive windows. Private stores end with their last window.</p>
         </section>
         <section>
           <strong>WindowCoordinator</strong>

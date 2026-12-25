@@ -22,8 +22,10 @@ with an engine adapter for that platform.
 
 <PlatformSplit />
 
-The [proposed UI folders](../../architecture/ui/README.mdx#platform-specific-folders)
-show where each native host would live alongside the shared application.
+The [Downloads folder map](../../architecture/ui/README.mdx#platform-specific-folders)
+shows where the native files belong inside a feature. Windows is a
+future example throughout this proposal. Add a platform directory
+only when it has an implementation.
 
 ## Where ODK fits in the UI redesign
 
@@ -122,28 +124,23 @@ to the shipping app.
    The same file also [uses NSColor][color] for a site icon’s dominant
    color. Moving the file unchanged would bring AppKit along with it.
 
-**Possible target layout**
+**One feature across targets**
 
-The [UI controller draft](../ui-architecture/README.mdx#proposed-source-layout)
-places shared behavior and native views in separate targets. These paths
-illustrate how the same feature could span them.
+The [target boundaries](../ui-architecture/README.mdx#proposed-source-layout)
+let two renderers use the same command bar logic. The parent files belong
+to the shared application. Each native target compiles its own child folder.
 
 ```text
-ui/Sources/
-├─ OdyApplication/
-│  └─ Features/CommandBar/
-│     ├─ Controller.swift
-│     ├─ ViewModel.swift
-│     └─ Search.swift
-└─ Platforms/
-   ├─ macOS/
-   │  └─ Features/CommandBar/
-   │     ├─ CommandBarView.swift
-   │     └─ TextField.swift
-   └─ Windows/
-      └─ Features/CommandBar/
-         ├─ CommandBarView
-         └─ TextInput
+Features/CommandBar/
+├─ Controller.swift
+├─ ViewModel.swift
+├─ Search.swift
+├─ macOS/
+│  ├─ CommandBarView.swift
+│  └─ TextField.swift
+└─ Windows/
+   ├─ CommandBarView
+   └─ TextInput
 ```
 
 The controller starts and stops searches and resolves commands. The view
