@@ -90,7 +90,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Task {
-            await engine.adBlocker.start()
+            await store.adBlocker.start()
             finishLaunching()
         }
     }

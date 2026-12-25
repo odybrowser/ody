@@ -8,7 +8,6 @@ import Observation
 public final class StubBrowserApplication: BrowserApplication {
     private var contexts: [UUID: StubBrowserContext] = [:]
     private var incognitoContexts: [UUID: StubBrowserContext] = [:]
-    public let adBlocker: AdBlocker
     public let incognitoDisabled = UserDefaults.standard.integer(forKey: "IncognitoModeAvailability") == 1
     public let chromiumVersion: String? = nil
     private let profilesFile: URL
@@ -26,7 +25,6 @@ public final class StubBrowserApplication: BrowserApplication {
 
     public init(directory: URL) {
         (createdBrowsers, createdContinuation) = AsyncStream<CreatedBrowser>.makeStream()
-        adBlocker = AdBlocker(directory: directory, apply: { _ in true }, exclude: { _ in })
         profilesFile = directory.appendingPathComponent("StubProfiles.json")
         profiles = (try? JSONDecoder().decode([StubProfile].self, from: Data(contentsOf: profilesFile))) ?? []
     }
@@ -38,6 +36,8 @@ public final class StubBrowserApplication: BrowserApplication {
         return 0
     }
 
+    public func setBlockLists(_ texts: [String]) async -> Bool { true }
+    public func setAdBlockExcludedHosts(_ hosts: [String]) {}
     public func setRestoresLastSession(_ restores: Bool) {}
     public func finishedRestoringWindows() {}
     public let supportsTaskManager = false

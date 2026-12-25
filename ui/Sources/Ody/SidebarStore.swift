@@ -91,6 +91,7 @@ final class SidebarStore {
     }
 
     @ObservationIgnored let previewPreferences = PreviewPreferences()
+    @ObservationIgnored let adBlocker: AdBlocker
     @ObservationIgnored let developerMode: DeveloperModeClient
     @ObservationIgnored let linkRouting: LinkRoutingClient
     @ObservationIgnored let sessionRestoration: SessionRestorationClient
@@ -112,6 +113,7 @@ final class SidebarStore {
         home = StorableHome(directory: directory)
         keyBindings = KeyBindingsClient(directory: directory)
         developerMode = DeveloperModeClient(directory: directory)
+        adBlocker = AdBlocker(directory: directory, engine: engine)
         linkRouting = LinkRoutingClient(directory: directory)
         sessionRestoration = SessionRestorationClient(directory: directory)
         state = persistence.loadSidebar() ?? .initial()
