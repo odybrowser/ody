@@ -1,0 +1,23 @@
+import Foundation
+
+package enum LibraryAction {
+    case activate(DownloadItem.ID)
+    case previewFromFlyout(LibraryFile.ID)
+    case previewMedia(MediaItem, among: [MediaItem])
+    case preview(LibraryFile.ID)
+    case closePreview
+    case hideDownload(DownloadItem.ID)
+    case hideMedia(MediaItem)
+    case deleteCapture(MediaItem)
+    case window(LibraryWindowAction)
+}
+
+package enum LibraryWindowAction: Sendable {
+    case show(LibrarySection?)
+    case exit
+    case openSource(URL)
+    case setFlyoutSource(FlyoutSource, shown: Bool)
+    case peekArchived(UUID)
+    case restoreArchived(UUID)
+    case deleteArchived(UUID)
+}

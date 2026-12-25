@@ -1,4 +1,5 @@
 import ODK
+import OdyApplication
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -14,7 +15,7 @@ struct SidebarView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let recent = showingFlyout ? model.flyoutEntries : []
+        let recent = showingFlyout ? model.libraryModel.flyoutEntries : []
         let flyoutVisible = !recent.isEmpty
         VStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -34,7 +35,7 @@ struct SidebarView: View {
             }
             .overlay(alignment: .bottom) {
                 if flyoutVisible {
-                    DownloadsFlyout(model: model, entries: recent)
+                    DownloadsFlyout(library: model.libraryModel, entries: recent)
                         .sidebarMenuExclusion(includingItemMenus: true)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.size.height
@@ -104,11 +105,13 @@ struct SidebarView: View {
         // As measured in open-arch's recording: its disabled buttons sit at 0.86 of their fade while the panel is in.
         let fade = (1 - creation) * (model.spaceCreation == nil ? 1 : 0.86)
         return HStack(spacing: 2) {
-            LibraryButton(model: model)
-                .modifier(DockHoverFill())
-                .onHover { overLibraryButton = $0 }
-                .opacity(fade)
-                .allowsHitTesting(creation == 0)
+            LibraryButton(
+                library: model.libraryModel, shortcut: model.keyBindings.state.shortcut(for: "viewLibrary")
+            )
+            .modifier(DockHoverFill())
+            .onHover { overLibraryButton = $0 }
+            .opacity(fade)
+            .allowsHitTesting(creation == 0)
             if model.sidebarContext == .global {
                 SidebarDock(model: model, layout: layout)
             } else {

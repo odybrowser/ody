@@ -1,0 +1,135 @@
+import Foundation
+import Observation
+
+@MainActor
+@Observable
+package final class LibraryViewModel {
+    package private(set) var previewedMedia: MediaItem?
+    private var previewedDownloadID: DownloadItem.ID?
+    private var previewingFlyout = false
+    private var mediaOrder: [MediaItem] = []
+
+    @ObservationIgnored package let downloads: DownloadsController
+    @ObservationIgnored package let captures: any LibraryCaptures
+    @ObservationIgnored private let archive: any ArchiveReader
+    @ObservationIgnored private let host: any LibraryHost
+    @ObservationIgnored private var hasEnded = false
+
+    package init(dependencies: LibraryDependencies) {
+        downloads = dependencies.downloads
+        captures = dependencies.captures
+        archive = dependencies.archive
+        host = dependencies.host
+    }
+
+    package var sections: [LibrarySection] { host.sections }
+    package var profiles: [LibraryProfile] { host.profiles }
+    package var flyoutSources: Set<FlyoutSource> { host.flyoutSources }
+    package var archiveSpaces: [ArchiveSpace] { archive.spaces }
+    package var previewedDownload: DownloadItem? { previewedDownloadID.flatMap(downloads.item) }
+    package var isPreviewing: Bool { previewedMedia != nil || previewedDownload != nil }
+
+    package func archiveGroups(matching filter: ArchiveFilter, now: Date = .now) -> [ArchiveGroup] {
+        filter.groups(of: archive.entries, now: now)
+    }
+
+    package func visibleMedia(_ items: [MediaItem], matching search: String) -> [MediaItem] {
+        items.filter { !captures.hidden.contains($0.file) && $0.matches(search) }
+    }
+
+    package func report(_ error: any Error) {
+        guard !hasEnded else { return }
+        host.report(error)
+    }
+
+    package func sectionChanged(to section: LibrarySection?) {
+        if section != .media, previewedMedia != nil { closePreview() }
+    }
+
+    package func end() {
+        guard !hasEnded else { return }
+        hasEnded = true
+        clearPreview()
+    }
+
+    package func perform(_ action: LibraryAction) {
+        guard !hasEnded else { return }
+        switch action {
+        case .activate(let id): activate(id)
+        case .previewFromFlyout(let id): previewFromFlyout(id)
+        case .previewMedia(let item, let items):
+            previewingFlyout = false
+            mediaOrder = items
+            show(.media(item))
+        case .preview(let id): file(id).map(show)
+        case .closePreview: closePreview()
+        case .hideDownload(let id): hideDownload(id)
+        case .hideMedia(let item):
+            guard attempt({ try captures.hide(item.file) }) else { return }
+            if previewedMedia == item { closePreview() }
+        case .deleteCapture(let item): _ = attempt { try captures.remove(item.file) }
+        case .window(let action): host.perform(action)
+        }
+    }
+
+    private func activate(_ id: DownloadItem.ID) {
+        guard let item = downloads.item(id) else { return }
+        if item.isRunning {
+            downloads.perform(.open(id))
+        } else if item.isFinished, item.fileExists {
+            previewingFlyout = false
+            show(.download(item))
+        }
+    }
+
+    private func previewFromFlyout(_ id: LibraryFile.ID) {
+        guard let file = file(id) else { return }
+        if case .download(let item) = file, item.isRunning { downloads.perform(.open(item.id)); return }
+        guard canPreview(file) else { return }
+        previewingFlyout = true
+        show(file)
+    }
+
+    private func hideDownload(_ id: DownloadItem.ID) {
+        guard let item = downloads.item(id) else { return }
+        if item.isFinished, !item.context.isIncognito, let file = item.file, item.fileExists {
+            guard attempt({ try captures.hide(file) }) else { return }
+        }
+        downloads.perform(.remove(id))
+    }
+
+    private func attempt(_ work: () throws -> Void) -> Bool {
+        do { try work(); return true } catch { host.report(error); return false }
+    }
+
+    private func show(_ file: LibraryFile) {
+        switch file {
+        case .media(let item):
+            previewedDownloadID = nil
+            previewedMedia = item
+        case .download(let item):
+            previewedMedia = nil
+            previewedDownloadID = item.id
+        }
+    }
+
+    private func closePreview() {
+        clearPreview()
+        host.previewClosed()
+    }
+
+    private func clearPreview() {
+        previewedMedia = nil
+        mediaOrder = []
+        previewedDownloadID = nil
+        previewingFlyout = false
+    }
+}
+
+extension LibraryViewModel {
+    var previewOrder: [LibraryFile] {
+        if previewingFlyout { return flyoutEntries }
+        if previewedMedia != nil { return mediaOrder.map(LibraryFile.media) }
+        return downloads.items.map(LibraryFile.download)
+    }
+}

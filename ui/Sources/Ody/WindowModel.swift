@@ -96,7 +96,7 @@ final class WindowModel {
         didSet {
             if let library { store.home.lastSelectedHomePage = library }
             if library != .archive { closeArchivePeek() }
-            if library != .media, previewedMedia != nil { closeFilePreview() }
+            libraryModel.sectionChanged(to: library)
         }
     }
     var captureLibrary: CaptureLibrary { store.captureLibrary }
@@ -111,10 +111,6 @@ final class WindowModel {
     /// As Arc's `WindowState.sidebarMode` and width: the window's own, saved with it.
     private(set) var sidebarMode: SidebarMode
     private(set) var sidebarWidth: CGFloat
-    private var mediaOrder: [MediaItem] = []
-    private var previewingFlyout = false
-    private(set) var previewedMedia: MediaItem?
-    private var previewedDownloadID: DownloadItem.ID?
     private(set) var dialogs: [UUID: [PageDialog]] = [:]
     /// By page, as Arc's ADK keeps `pendingPermissionRequests`; the engine sends one at a time, while the page is front.
     private(set) var permissionRequests: [UUID: [PagePermissionRequest]] = [:]
@@ -173,6 +169,7 @@ final class WindowModel {
     /// The Space a Little window of the profile would move its page to.
     @ObservationIgnored var littleDestination: (_ profileID: UUID) -> UUID? = { _ in nil }
     @ObservationIgnored let downloads: DownloadsController
+    @ObservationIgnored let libraryModel: LibraryViewModel
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
     @ObservationIgnored private var shownPages: [any Page] = []
@@ -576,11 +573,16 @@ final class WindowModel {
         self.engine = engine
         self.store = store
         self.downloads = downloads
+        let libraryHost = LibraryWindowHost()
+        libraryModel = LibraryViewModel(
+            dependencies: LibraryDependencies(
+                downloads: downloads, captures: store.captureLibrary, archive: libraryHost, host: libraryHost))
         self.pictureInPicture = pictureInPicture
         self.softwareUpdate = softwareUpdate
         selectedSpaceID = spaceID
         sidebarMode = store.sidebarViewPreferences.sidebarMode
         sidebarWidth = store.sidebarViewPreferences.sidebarWidth
+        libraryHost.model = self
         loadExtensions()
     }
 
@@ -2621,94 +2623,6 @@ final class WindowModel {
         library = nil
     }
 
-    var previewedDownload: DownloadItem? {
-        previewedDownloadID.flatMap(downloads.item)
-    }
-
-    var flyoutEntries: [LibraryFile] {
-        let sources = home.flyoutSources
-        var recent = sources.contains(.downloads) ? downloads.recent.map(LibraryFile.download) : []
-        if sources.contains(.captures) {
-            let captures = captureLibrary.items.lazy.filter {
-                !self.captureLibrary.hidden.contains($0.file) && FileManager.default.fileExists(atPath: $0.file.path)
-            }
-            recent += captures.prefix(4).map(LibraryFile.media)
-        }
-        return Array(recent.sorted { $0.date > $1.date }.prefix(4))
-    }
-
-    func previewFromFlyout(_ file: LibraryFile) {
-        if case .download(let entry) = file, entry.isRunning { downloads.perform(.open(entry.id)); return }
-        guard file.canPreview(in: captureLibrary) else { return }
-        previewingFlyout = true
-        showFilePreview(file)
-    }
-
-    func hideDownload(_ entry: DownloadItem) {
-        do {
-            if entry.isFinished, !entry.context.isIncognito, let file = entry.file, entry.fileExists {
-                try captureLibrary.hide(file)
-            }
-            downloads.perform(.remove(entry.id))
-        } catch { window?.presentError(error) }
-    }
-
-    func activate(_ entry: DownloadItem) {
-        if entry.isRunning {
-            downloads.perform(.open(entry.id))
-        } else if entry.isFinished, entry.fileExists {
-            previewingFlyout = false
-            showFilePreview(.download(entry))
-        }
-    }
-
-    func previewMedia(_ item: MediaItem, among items: [MediaItem]) {
-        previewingFlyout = false
-        mediaOrder = items
-        showFilePreview(.media(item))
-    }
-
-    func showFilePreview(_ file: LibraryFile) {
-        switch file {
-        case .media(let item):
-            previewedDownloadID = nil
-            previewedMedia = item
-        case .download(let entry):
-            previewedMedia = nil
-            previewedDownloadID = entry.id
-        }
-    }
-
-    func adjacentPreview(_ offset: Int) -> LibraryFile? {
-        guard offset == 1 || offset == -1 else { return nil }
-        guard let current = previewedMedia.map(LibraryFile.media) ?? previewedDownload.map(LibraryFile.download)
-        else { return nil }
-        let order: [LibraryFile]
-        if previewingFlyout {
-            order = flyoutEntries
-        } else if previewedMedia != nil {
-            order = mediaOrder.map(LibraryFile.media)
-        } else {
-            order = downloads.items.map(LibraryFile.download)
-        }
-        guard let index = order.firstIndex(where: { $0.id == current.id }) else { return nil }
-        var candidate = index + offset
-        while order.indices.contains(candidate) {
-            let file = order[candidate]
-            if file.canPreview(in: captureLibrary) { return file }
-            candidate += offset
-        }
-        return nil
-    }
-
-    func closeFilePreview() {
-        previewedMedia = nil
-        mediaOrder = []
-        previewedDownloadID = nil
-        previewingFlyout = false
-        frontPage?.activate()
-    }
-
     /// As Arc's `unarchiveAndPutBackItem`: a route to another Space than the shown one wins; else back to the Space it
     /// came from, else the shown one. The Default doesn't apply, and the tab isn't selected but loads at once, a fresh
     /// page of the saved URL, even in a hidden Space.
@@ -3411,6 +3325,7 @@ final class WindowModel {
         browserListeners.values.forEach { $0.cancel() }
         browserListeners = [:]
         littleDownloads?.listener.cancel()
+        libraryModel.end()
         browsers = [:]
         archivePeekID = nil
         creating = [:]

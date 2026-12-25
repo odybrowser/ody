@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import OdyApplication
 import SwiftUI
 
 /// Arc's window layout controller, the window's content: it derives how the sidebar is shown from its mode, the
@@ -621,7 +622,8 @@ final class WindowLayoutController: NSViewController {
     var sidebarWidth: CGFloat { resizingWidth ?? model.sidebarWidth }
 
     func libraryWidth(for section: LibrarySection) -> CGFloat {
-        LibraryView.width(for: section, spaces: model.spaces.count, in: size.width)
+        let content = section == .spaces ? SpaceManagementSpacesPage.contentWidth(for: model.spaces.count) : 0
+        return max(417, min(size.width - 56, content))
     }
 
     func resizeSidebar(by translation: CGFloat, velocity: CGFloat) {
