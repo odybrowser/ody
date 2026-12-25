@@ -24,14 +24,14 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/mac/coordinate_conversion.h"
 
-@interface ODYVideoOverlayView : NSView
+@interface VideoOverlayView : NSView
 - (instancetype)initWithFrame:(NSRect)frame
                         layer:(CALayer*)layer
                         owner:(ody::VideoOverlayWindowImpl*)owner;
 - (void)clearOwner;
 @end
 
-@implementation ODYVideoOverlayView {
+@implementation VideoOverlayView {
   raw_ptr<ody::VideoOverlayWindowImpl> _owner;
 }
 
@@ -73,7 +73,7 @@ VideoOverlayWindowImpl::VideoOverlayWindowImpl(
   // built while the layer has none.
   CALayer* layer = [CALayer layer];
   display_ca_layer_tree_ = std::make_unique<ui::DisplayCALayerTree>(layer);
-  view_ = [[ODYVideoOverlayView alloc]
+  view_ = [[VideoOverlayView alloc]
       initWithFrame:NSMakeRect(0, 0, source.width(), source.height())
               layer:layer
               owner:this];

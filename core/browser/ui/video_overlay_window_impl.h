@@ -12,7 +12,7 @@
 #include "ody/public/page.h"
 #include "ui/accelerated_widget_mac/accelerated_widget_mac.h"
 
-@class ODYVideoOverlayView;
+@class VideoOverlayView;
 
 namespace content {
 class VideoPictureInPictureWindowController;
@@ -90,7 +90,7 @@ class VideoOverlayWindowImpl : public content::VideoOverlayWindow,
   std::unique_ptr<ui::LayerSurface> surface_layer_;
   std::unique_ptr<ui::DisplayCALayerTree> display_ca_layer_tree_;
   viz::SurfaceId surface_id_;
-  ODYVideoOverlayView* __strong view_;
+  VideoOverlayView* __strong view_;
 };
 
 }  // namespace ody
