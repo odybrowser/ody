@@ -59,11 +59,16 @@ The adapter imports `core/objc/ODYCore.h` itself, as the `ODYCore` module, and
 the framework's place in the bundle and the classes the header exports, so
 both products build without a Chromium checkout.
 
-A bundle no longer changes engine when it is launched. `ODY_ENGINE=stub
-scripts/run.sh` is the same as `--stub`, so it builds the stub app with the
-stub's bundle ID and profile. The app itself no longer reads `ODY_ENGINE`: a
-live app opened with `ODY_ENGINE=stub` prints the reason and exits instead of
-starting on the stub.
+A bundle keeps the engine it was built with. `ODY_ENGINE=stub scripts/run.sh`
+is the same as `--stub`, so it builds the stub app with the stub's bundle ID
+and profile. A built app reads `ODY_ENGINE` only to refuse it: a live app
+opened with `ODY_ENGINE=stub` prints the reason and exits, and the stub app
+ignores the variable.
+
+The two engines can share a data directory, so each executable names its own
+records of an unfinished import: `PendingImport.json` and `PendingHistory.json`
+for `OdyLive`, `StubPendingImport.json` and `StubPendingHistory.json` for
+`OdyStub`.
 
 macOS loads the Chromium framework before the live app's own code runs. Opened
 without the framework, or with one that lacks a class the app binds, the app
@@ -238,8 +243,8 @@ camera, microphone or location access again.
 
 The former `OA_DATA_DIRECTORY`, `OA_ENGINE`, `OA_ASSEMBLE_ONLY` and
 `OA_OUTLOOK_CLIENT_ID` variables are accepted when their `ODY_` equivalents
-are unset. `OA_ENGINE` follows `ODY_ENGINE`: `scripts/run.sh` reads it and the
-app does not. An existing Chromium checkout keeps its old marker, revision file
+are unset. `OA_ENGINE` follows `ODY_ENGINE`: `scripts/run.sh` builds the stub
+app for it and a live app refuses it. An existing Chromium checkout keeps its old marker, revision file
 and build lock. The new patch branches start from the pinned revisions. Your
 old `oa-patches` branches and `refs/oa/base` remain available in Chromium and
 DevTools. Port any local commits from those branches to `ody-patches` before
