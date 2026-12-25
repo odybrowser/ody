@@ -475,7 +475,7 @@ final class WindowModel {
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
         downloads: DownloadsController, downloadEvents: EngineDownloadEvents, pictureInPicture: PictureInPicture,
-        softwareUpdate: SoftwareUpdate, spaceID: UUID
+        softwareUpdate: SoftwareUpdate, spaceID: UUID, archive: WindowArchive? = nil
     ) {
         self.id = id
         self.style = style
@@ -483,10 +483,11 @@ final class WindowModel {
         self.store = store
         self.downloads = downloads
         self.downloadEvents = downloadEvents
-        let libraryHost = LibraryWindowHost()
+        let libraryHost = LibraryWindowHost(archive: archive)
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
-                downloads: downloads, captures: store.captureLibrary, archive: libraryHost, host: libraryHost))
+                downloads: downloads, captures: store.captureLibrary, archive: libraryHost.reader, host: libraryHost
+            ))
         self.pictureInPicture = pictureInPicture
         self.softwareUpdate = softwareUpdate
         selectedSpaceID = spaceID

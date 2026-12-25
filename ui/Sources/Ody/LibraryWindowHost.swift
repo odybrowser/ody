@@ -4,6 +4,15 @@ import OdyApplication
 @MainActor
 final class LibraryWindowHost: LibraryHost, ArchiveReader {
     weak var model: WindowModel?
+    private let archive: WindowArchive?
+
+    init(archive: WindowArchive? = nil) {
+        self.archive = archive
+    }
+
+    var reader: any ArchiveReader {
+        if let archive { archive } else { self }
+    }
 
     var sections: [LibrarySection] { model?.librarySections ?? [] }
     var flyoutSources: Set<FlyoutSource> { model?.home.flyoutSources ?? [] }
@@ -27,8 +36,10 @@ final class LibraryWindowHost: LibraryHost, ArchiveReader {
         case .setFlyoutSource(let source, let shown):
             if shown { model.home.flyoutSources.insert(source) } else { model.home.flyoutSources.remove(source) }
         case .peekArchived(let id): model.peekArchived(id)
-        case .restoreArchived(let id): model.restoreArchived(id)
-        case .deleteArchived(let id): model.deleteArchived(id)
+        case .restoreArchived(let id):
+            if let archive { archive.restore(id) } else { model.restoreArchived(id) }
+        case .deleteArchived(let id):
+            if let archive { archive.delete(id) } else { model.deleteArchived(id) }
         }
     }
 

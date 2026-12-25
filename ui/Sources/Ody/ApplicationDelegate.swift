@@ -9,6 +9,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// As ADK's `incognitoDisabled`: the app's `IncognitoModeAvailability` default is 1, as read at launch.
     private let incognitoDisabled: Bool
     private let store: SidebarStore
+    private let candidate: CandidateModel?
     private let downloads: DownloadsController
     private let downloadEvents: EngineDownloadEvents
     private let pictureInPicture: PictureInPicture
@@ -54,6 +55,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine, recovery: recovery)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
+        candidate = CandidateModel.make(from: store)
         downloadEvents = EngineDownloadEvents(engine: engine)
         downloads = DownloadsController(
             dependencies: .engine(engine, events: downloadEvents) { [store] in store.state.profiles.map(\.id) })
@@ -134,6 +136,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         pendingLinks.removeAll()
         store.startAutoArchive()
         store.startLittleAutoArchive()
+        candidate?.rehearse(
+            legacy: store, opening: { [weak self] in self?.openWindow(style: $0, empty: true) },
+            closing: { [weak self] id in self?.windows.first { $0.model.id == id }?.window?.close() })
         globalHotkey = GlobalHotkeyManager(keyBindings: store.keyBindings) { [weak self] in
             self?.createOrFocusLittleWindow(.globalHotkey, profileID: nil)
         }
@@ -677,10 +682,13 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         let controller = BrowserWindowController(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
             downloadEvents: downloadEvents, pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate,
-            spaceID: spaceID ?? openerSpaceID ?? lastFocusedSpaceID, restoring: record
+            spaceID: spaceID ?? openerSpaceID ?? lastFocusedSpaceID, archive: candidate?.archive(for: id),
+            restoring: record
         ) { [weak self] closed in
             self?.windows.removeAll { $0 === closed }
+            self?.candidate?.detach(closed.model.id)
         }
+        candidate?.attach(controller.model, undo: controller.window?.undoManager)
         controller.model.openWindow = { [weak self, weak model = controller.model] tabID in
             self?.openWindow(selecting: tabID, from: model)
         }
