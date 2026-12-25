@@ -30,7 +30,7 @@ build and how to use an isolated data directory.
 
 | If the change concerns… | Begin with… |
 | --- | --- |
-| Layout, input or a window’s selection | [UI architecture](../architecture/ui/README.md) |
+| Layout, input or a window’s selection | [UI architecture](../architecture/ui/README.mdx) |
 | An edit that other windows should see | [State and mutations](../programming/state/README.mdx) |
 | A Swift command, event or request from the engine | [ODK](../architecture/odk/README.mdx) and its [protocols](../reference/README.md) |
 | Native objects, delegates or ownership in Chromium | [Core](../architecture/core/README.mdx) |

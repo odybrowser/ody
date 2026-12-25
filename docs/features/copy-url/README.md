@@ -1,6 +1,6 @@
 # Copy URL
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 Edit ▸ Copy URL ⇧⌘C copies the address of the page in front, as Arc's does: a

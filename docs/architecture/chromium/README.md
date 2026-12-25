@@ -2,7 +2,7 @@
 
 A live Ody window contains a native sidebar and toolbar around a Chromium
 page. Chromium manages the browser session, network requests, page history
-and rendering. The [UI](../ui/README.md) decides where the page appears.
+and rendering. The [UI](../ui/README.mdx) decides where the page appears.
 [Core](../core/README.mdx) connects the two inside Chromium’s framework.
 
 <a id="1-keep-chromiums-browser-infrastructure-behind-a-native-interface"></a>

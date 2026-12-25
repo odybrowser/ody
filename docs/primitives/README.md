@@ -58,10 +58,9 @@ delete the tab or create a second page based on that lookup alone.
 ## What does “content” mean?
 
 In the current implementation a split contains separate tabs. The UI
-redesign proposes one tab containing several independently identified
-destinations, called *contents*. That distinction matters when discussing
-future ownership. Today `WindowModel.pages` is keyed by tab ID. The
-[tab composition proposal](../decisions/tab-composition/README.mdx) explains
+redesign embeds an ordered collection of *content* in each tab. Every
+destination has a content ID. Today `WindowModel.pages` is keyed by tab ID. The
+[tab composition decision](../decisions/tab-composition/README.mdx) explains
 what would need to change.
 
 Continue with [the shared sidebar tree](sidebar/README.md) and

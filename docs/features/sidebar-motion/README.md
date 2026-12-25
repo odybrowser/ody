@@ -1,6 +1,6 @@
 # Sidebar motion
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 How the sidebar is shown and how it moves: docked or hidden, the floating panel

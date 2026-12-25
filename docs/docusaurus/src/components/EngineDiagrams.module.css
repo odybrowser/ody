@@ -95,6 +95,28 @@
   .tree a, .tree summary { grid-template-columns: auto minmax(0,1fr); gap: .2rem .5rem; padding-right: 1.8rem; }
   .tree span { grid-column: 2; padding-right: 0; }
 }
+.owners {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 1rem;
+  align-items: start;
+  margin-top: .8rem;
+  overflow-wrap: anywhere;
+  font-size: .88rem;
+}
+.owners > strong, .owners section { border-radius: .7rem; padding: 1rem; }
+.owners > strong { grid-column: 1 / -1; text-align: center; color: var(--ody-panel); background: var(--ody-ink); }
+.owners section { background: var(--paper); border: 1px solid var(--border); }
+.owners section > strong { color: var(--ifm-color-primary); }
+.owners section ul { list-style: none; padding: 0; margin: 0 0 0 .25rem; }
+.owners section li { position: relative; padding: .55rem 0 0 .85rem; margin: 0; border-left: 1px solid var(--border); }
+.owners li::before { content: ""; position: absolute; left: 0; top: 1.17rem; width: .58rem; border-top: 1px solid var(--border); }
+.owners section p { color: var(--ifm-color-emphasis-800); font-size: .85rem; }
+@container (width < 38rem) {
+  .owners { grid-template-columns: 1fr; }
+  .owners section { padding: .75rem; }
+  .owners section li { padding-left: .65rem; }
+}
 .contexts, .contexts section {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -52,8 +52,10 @@ the engine object exists nor who should receive its next event.
   explains when each operation is appropriate.
 
 Work through [the interactive handoff](../../learn/page-ownership/README.mdx)
-to see which window receives the next dialog. For the model being considered
-for future splits, read [the proposal](../../decisions/tab-composition/README.mdx).
+to see which window receives the next dialog. In the redesign, a
+[tab embeds its content](../../decisions/tab-composition/README.mdx) and the
+[controller draft](../../decisions/ui-architecture/README.mdx) separates
+the live page from the window that presents it.
 
 [window]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L409-L428
 [row]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L2111

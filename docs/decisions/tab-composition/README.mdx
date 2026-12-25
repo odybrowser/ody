@@ -1,16 +1,19 @@
 ---
-title: "Proposal · Tab composition"
-description: Compare today’s split with the proposed model of one tab holding several destinations.
+title: "UI redesign · Tab composition"
+description: See how a tab embeds ordered content, how selection differs from focus and what happens when a live page goes away.
 ---
 
-Imagine planning a trip. You put a map on the left and the ferry timetable
-on the right. When you click the timetable, should your tab selection change,
-or only the pane that receives keyboard input?
+import TabIdentity from '@site/src/components/TabIdentity';
 
-:::info[UI redesign · Under discussion]
-The model labeled **Proposed** describes a proposal. Use
-[Split View](../../features/split-view/README.md) for the behavior in the
-current app.
+A map and a timetable share a split. If you click the timetable, what
+should change in the sidebar? What should the Back button do?
+
+:::info[Design decision · Awaiting implementation]
+The redesign gives the split **one tab with ordered, embedded content**.
+The shipping app still groups separate tabs in a
+[split item](../../features/split-view/README.md).
+Use [the current lookups](../../primitives/windows/README.md) when
+debugging the app.
 :::
 
 ## What does the sidebar hold?
@@ -27,51 +30,122 @@ current app.
     </div>
   </div>
   <div>
-    <strong>Proposed</strong>
+    <strong>Redesign</strong>
     <div>
       <span>Tab · Trip</span>
       <div className="destinations">
-        <div>Content A<br />Map</div>
-        <div>Content B<br />Timetable</div>
+        <div>Content C1<br />Map</div>
+        <div>Content C2<br />Timetable</div>
       </div>
     </div>
   </div>
 </div>
 
-Today, a split groups two to four tabs. Each pane shows a separate tab,
-and each of those tabs can have a live page. The proposal gives the trip
-one tab ID. Inside it, an ordered list of **content IDs** identifies the
-destinations independently of their current layout.
+Today, a split groups two to four tabs. Each pane shows a separate tab.
+Focusing the timetable changes `selectedTabID` while the highlighted
+sidebar row can stay the same. In the redesign, the window selects
+**Trip** and tracks the focused content separately.
 
 ## Walk through a change
 
-1. **Focus the timetable.** The window still selects Trip. It now targets
-   the timetable pane for navigation commands.
-2. **Follow a link to tomorrow’s departures.** The timetable changes its
-   address and history. The map keeps its own navigation history.
-3. **Release the map’s page.** The map keeps its content ID and position in
-   Trip. Loading it again can create a [Page](../../reference/page/README.md)
-   with a different page ID.
-4. **Move Trip.** The destinations belong together. Moving a live page
-   between windows is a separate operation with its own
-   [success or failure](../../reference/page/README.md#pagemovetowindow).
+Select the timetable, open the command bar, then close it. Unload the
+map and select it again. Watch which ID changes. This example assumes
+successful page creation and attachment. It simulates the design in the
+handbook without opening browser pages.
+
+<TabIdentity />
+
+The **tab** is what you organize. The **content** is a destination with a
+saved address, title and optional session association. The **page** is
+the engine object serving that destination now. A **pane** is where a
+window presents it. Keyboard focus can leave a pane while that content
+remains the target of navigation commands.
+
+## How embedded content works
+
+The tab holds the ordered records themselves. The store also needs a
+fast way to answer “Which tab contains C2 now?” A reverse index maps
+each content ID to its current tab.
+
+```swift
+// Interface sketch for the redesign
+struct Tab {
+    let id: TabID
+    var contents: IdentifiedArrayOf<Content>
+    var layout: TabLayout?
+    var customTitle: String?
+}
+
+struct TabStoreState {
+    var tabs: [TabID: Tab]
+    var tabByContent: [ContentID: TabID]
+}
+```
+
+The sketch uses Swift Identified Collections. [Today’s package][package]
+has no such dependency. Its [SidebarState][state] uses UUIDs.
+
+Suppose the user separates the timetable into a new tab T2.
+
+| Lookup | Before | After |
+| --- | --- | --- |
+| T1 contents | C1, C2 | C1 |
+| T2 contents | No such tab | C2 |
+| `tabByContent[C2]` | T1 | T2 |
+| Live page for C2 | P2 | P2 if still live in the same context |
+
+The mutation must update the ordered records and reverse index together.
+A callback that captured T1 when P2 was created would now update the
+wrong tab. The [content controller](../ui-architecture/README.mdx#content-and-page-lifetime)
+would verify the page identity and resolve the owner through C2 at
+delivery time.
+
+## Space ownership and membership
+
+The redesign gives each browser context a tab store. A context combines
+a profile and browsing mode. Its store owns Spaces and their containers.
+An application directory would list references across eligible stores
+so a window could switch Spaces without moving the records. Incognito
+state stays private and in memory.
+
+| Collection | Current standard windows | Redesign |
+| --- | --- | --- |
+| Favorites | Shared by profile | Shared by Space |
+| Pinned tabs | Shared by Space | Shared by Space |
+| Ordinary tabs | Shared by Space | One list per Space and window |
+| Selection | Per window and Space | Per window and Space |
+
+In the redesigned model, two windows showing Work would share its pins.
+Opening an ordinary tab in A would leave B’s ordinary list alone.
+Switching A to Personal and back would return to A’s Work list.
 
 ## What would have to change?
 
-Today a window can look up a primary page by tab ID. With two destinations
-in Trip, that lookup alone cannot tell the window which page should receive
-Back. The window needs the focused pane, its content ID and the current
-holder of that content’s page.
+When someone says “move the tab”, first identify which relationship
+changes.
 
-The model also needs to distinguish the lifetime of a saved destination
-from the lifetime of its page. A layout change should preserve both
-destinations even if a pane temporarily has no live page.
+- **Hand off a live page.** B needs a shared pin’s page. The tab stays
+  in its container. The holder and engine parent change only after
+  [a successful move](../../learn/page-ownership/README.mdx).
+- **Move an ordinary tab to B.** Its membership changes to B’s list.
+  Tab and content identities survive within a context. Each live
+  destination that follows needs a handoff.
+- **Move to another profile.** Recreate the tab and its ordered contents
+  with new IDs in the destination store. Keep source pages and session
+  links out of the other profile. A failed or cancelled move must leave
+  the source available. Today [moving between profiles](../../features/profiles/README.md)
+  can preserve the tab ID.
 
 ## Open questions
 
-- How should an existing split and its saved session links migrate into one tab?
-- What should happen if the map moves successfully and the timetable cannot move?
-- Which destination should receive focus after a window is restored?
+- How should existing split records and saved session links migrate?
+- Which Spaces should receive a profile’s existing Favorites?
+- How should ordinary tabs be recovered after their window closes?
+- What should happen if one live pane moves and the other refuses?
+- How should recovery handle an interruption between two profile stores?
 
-For the current single-page operation, follow
-[Two windows, one live page](../../learn/page-ownership/README.mdx).
+Continue to [UI controllers and native rendering](../ui-architecture/README.mdx)
+for the working design above ODK.
+
+[package]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Package.swift
+[state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L345-L354

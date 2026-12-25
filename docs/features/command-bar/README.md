@@ -1,6 +1,6 @@
 # Command bar and history
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 One bar types every address and search, as in Arc. ⌘T, ⌘L, a click on the

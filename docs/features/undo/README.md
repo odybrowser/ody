@@ -1,6 +1,6 @@
 # Undo and redo
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 Edit ▸ Undo ⌘Z and Redo ⇧⌘Z take back what was done in the sidebar, as in Arc.

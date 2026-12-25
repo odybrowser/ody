@@ -1,6 +1,6 @@
 # Saved cards and addresses
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.md)
+Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
 After a form is sent with a payment card or a postal address in it, Ody asks

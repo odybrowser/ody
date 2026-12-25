@@ -18,7 +18,7 @@ const sidebars = {
       items: [
         page("architecture", "System overview"),
         page("architecture/startup", "Startup and shutdown"),
-        page("architecture/ui", "UI"),
+        page("architecture/ui", "UI and native windows"),
         page("architecture/odk", "ODK"),
         page("architecture/core", "Core"),
         page("architecture/chromium", "Chromium"),
@@ -71,7 +71,8 @@ const sidebars = {
       type: "category",
       label: "Design decisions",
       items: [
-        page("decisions/tab-composition", "Tab composition · Proposal"),
+        page("decisions/tab-composition", "Tab composition · Redesign"),
+        page("decisions/ui-architecture", "UI controllers · Draft"),
         page("decisions/platforms", "Platform support · Proposal"),
       ],
     },

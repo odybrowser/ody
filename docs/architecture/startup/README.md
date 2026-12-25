@@ -85,7 +85,7 @@ Windows UI would need its own startup and page hosts. Even a candidate for
 shared state such as [SpaceCreationState][creation] currently holds a
 [SpaceStyleEditor][style] that imports AppKit.
 
-Continue to [UI ownership](../ui/README.md) or find a type in the
+Continue to [UI ownership](../ui/README.mdx) or find a type in the
 [primitives guide](../../primitives/README.md).
 
 [stub]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyStub/main.swift

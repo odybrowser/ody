@@ -377,6 +377,6 @@ Inside a Little window no route takes a link out of the window, as seen in Arc:
   page.
 - New-tab links and ⌘-clicks there behave as with no route.
 
-Related: [UI architecture](../../architecture/ui/README.md) · [Sidebar state](../sidebar/README.md) · [Little Ody](../little-ody/README.md) · [Split View](../split-view/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
+Related: [UI architecture](../../architecture/ui/README.mdx) · [Sidebar state](../sidebar/README.md) · [Little Ody](../little-ody/README.md) · [Split View](../split-view/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
 Return to the [feature inventory](../README.md).
