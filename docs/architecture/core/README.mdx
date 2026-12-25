@@ -1,0 +1,251 @@
+---
+title: Core
+description: Follow commands, callbacks and ownership across Ody’s Objective-C++ bridge and Chromium’s browser process.
+---
+
+import { EngineFlow, FolderMap } from '@site/src/components/EngineDiagrams';
+
+Press **Back** and the window asks Chromium to navigate. Open a JavaScript
+prompt and Chromium asks the window for an answer. **Core** connects those
+two callers. It runs inside Chromium Framework, where it can use Chromium’s
+browser objects directly.
+
+<a id="1-expose-native-application-context-and-page-interfaces" />
+
+## Where a call crosses into C++
+
+Compare a navigation command, a prompt from the engine and a request to a
+renderer. Follow the numbers from caller to result. Each step opens the code.
+
+<EngineFlow label="Across the native bridge" routes={[
+  {
+    name: "Back command",
+    steps: [
+      ["ODKLive · Swift", "ChromiumPage.goBack", "odk/Sources/ODKLive/ChromiumPage.swift#L104"],
+      ["Objective-C++", "ODYPage → GoBack()", "core/objc/ODYCore.mm#L1152-L1156"],
+      ["Browser process", "PageImpl::GoBack", "core/browser/page_impl.mm#L793-L797"],
+      ["Browser process", "NavigationStateChanged", "core/browser/page_impl.mm#L1548-L1552"],
+      ["Objective-C++", "pageDidChangeState", "core/objc/ODYCore.mm#L1366-L1368"],
+      ["ODKLive · Swift", "stateChanged()", "odk/Sources/ODKLive/ChromiumPage.swift#L191-L205"]
+    ],
+    result: "The command returns immediately. As navigation progresses, the delegate tells Swift to read the current page again. More than one notification can follow a command."
+  },
+  {
+    name: "JavaScript prompt",
+    steps: [
+      ["Browser process", "PageImpl::RunDialog", "core/browser/page_impl.mm#L1266-L1292"],
+      ["Objective-C++", "ODYPageDialog", "core/objc/ODYCore.mm#L1407-L1424"],
+      ["ODKLive → app", "PageEvent.dialog", "odk/Sources/ODKLive/ChromiumPage.swift#L264-L274"],
+      ["App → ODKLive", "PageDialog.accept", "odk/Sources/ODK/PageRequests.swift#L51-L60"],
+      ["Objective-C++", "acceptWithText", "core/objc/ODYCore.mm#L437-L448"],
+      ["Browser process", "TabModalDialogImpl::Reply", "core/browser/ui/javascript_dialog_impl.cc#L90-L104"]
+    ],
+    result: "The prompt carries a reply that survives the original call. Accepting it sends the text back once. Chromium can also withdraw the question before the user answers."
+  },
+  {
+    name: "Stylesheet",
+    steps: [
+      ["ODKLive · Swift", "insertStyleSheet(…)", "odk/Sources/ODKLive/ChromiumPage.swift#L140-L147"],
+      ["Browser process", "Resolve the frame", "core/browser/page_operations.cc#L112-L135"],
+      ["Mojo request", "Document token + CSS", "core/common/page_operations.mojom#L5-L8"],
+      ["Renderer process", "Check token → insert", "core/renderer/content_renderer_client.cc#L224-L235"],
+      ["Browser process", "OnReply → HasDocument", "core/browser/page_operations.cc#L48-L66"],
+      ["Bridge → ODKLive", "StyleSheetResult", "core/objc/ODYCore.mm#L1266-L1289"]
+    ],
+    result: "The renderer acknowledges insertion. The browser checks that the page still contains the same document before reporting success. A navigation can invalidate the result."
+  }
+]} />
+
+### How Swift learns what changed
+
+The [Swift Page](../../reference/page/README.md) and [C++ Page][interface]
+have different jobs. Swift exposes observable properties and events.
+The C++ interface gives the bridge commands, getters and an observer.
+The bridge sits on the browser’s UI thread, which is the app’s main
+thread. The bridge can read the current navigation history without sending a
+message to a renderer.
+
+For Back, the window already checked `canGoBack`. Chromium can change
+history before it handles the request, so [PageImpl][back] checks again.
+
+```cpp
+void PageImpl::GoBack() {
+  if (CanGoBack()) {
+    web_contents()->GetController().GoBack();
+  }
+}
+```
+
+If the check fails, nothing moves. On a navigation update,
+[NotifyStateChanged][notify] calls `OnPageStateChanged()`. The
+[bridge observer][observer] forwards it to `ODYPage`. Its [Swift delegate][delegate]
+reaches [ChromiumPage.stateChanged()][state], which compares each value
+before assigning it. For example, these two checks update the address and
+Back button independently.
+
+```swift
+if let url = page.committedURL, url != committedURL {
+    committedURL = url
+}
+if page.canGoBack != canGoBack {
+    canGoBack = page.canGoBack
+}
+```
+
+There is no “Back completed” event to count. Read `committedURL` to find
+out what committed. [WindowModel.observe][observe] tracks the page, checks
+that the same object still occupies the tab and renews observation after
+the change. The sidebar only adopts a new title once the page has loaded
+successfully.
+
+**No breakpoint hit?** [Trace the Back command](../../guides/go-back/README.md)
+first. Returning to an opener can close a tab entirely in the app.
+
+## Find the implementation
+
+`scripts/build.sh` links `core/` into the Chromium checkout as `src/ody`.
+The same files appear as `//ody` in GN build targets and as `ody/…` in
+C++ includes. Expand a directory to open a representative source file.
+
+<FolderMap root="core" files={[
+  ["BUILD.gn", "Compiled sources, Mojo interfaces and dependencies"]
+]} groups={[
+  ["public", "C++ contracts", [
+    ["engine.h", "Launch, windows and asynchronous page creation"],
+    ["page.h", "Commands, observations, decisions and replies"],
+    ["browser.h", "Window events and extension UI"],
+    ["profiles.h", "Profile identity and access"],
+    ["autocomplete.h", "Suggestion requests and results"],
+    ["downloads.h", "Transfers and their observers"]
+  ]],
+  ["objc", "Mac API and translation", [
+    ["ODYCore.h", "Exported classes, selectors and delegate methods"],
+    ["ODYCore.mm", "C++ ownership, value conversions and callbacks"]
+  ]],
+  ["app", "Browser process entry point", [
+    ["engine.mm", "Chromium startup, profile loading and CreatePage"]
+  ]],
+  ["browser", "Chromium integration", [
+    ["page_impl.h", "Observers, handles and weak references"],
+    ["page_impl.mm", "WebContents, navigation and moves"],
+    ["window_browser.mm", "Tab strip and window associations"],
+    ["profile_services.cc", "Resolve an engine profile"],
+    ["session_restoration.mm", "Session ownership and restoration"],
+    ["autocomplete_impl.cc", "Chromium autocomplete"],
+    ["page_operations.cc", "Reach a document in the renderer"],
+    ["forwarding_web_contents_delegate.cc", "Generated delegate forwarding"]
+  ]],
+  ["browser/ui", "Browser UI hooks", [
+    ["browser_window_impl.mm", "Native window integration"],
+    ["javascript_dialog_impl.cc", "JavaScript prompts and callbacks"],
+    ["permission_prompt_impl.cc", "Permission request lifetime"],
+    ["video_overlay_window_impl.mm", "Picture-in-picture window integration"]
+  ]],
+  ["common", "Process boundaries", [
+    ["page_operations.mojom", "Document operation messages"],
+    ["ad_blocker.mojom", "Filter messages"],
+    ["ad_block_rules.cc", "Rule matching"]
+  ]],
+  ["renderer", "Work inside a document", [
+    ["content_renderer_client.cc", "Install and handle renderer operations"]
+  ]],
+  ["utility/importer", "Import implementations", [
+    ["chrome_importer.cc", "Read a Chromium profile"],
+    ["safari_importer.mm", "Read a Safari profile"],
+    ["database_copy.cc", "Copy source databases"]
+  ]],
+  ["third_party/platform_media", "Platform media integration", [
+    ["README.chromium", "Source and license details"],
+    ["ffmpeg/BUILD.gn", "Media build inputs"]
+  ]]
+]} />
+
+**Two boundaries are easy to confuse.** `objc/ODYCore.mm` translates
+between Objective-C and C++ inside the same process. A document operation
+such as [inserting a stylesheet](../chromium/README.md#insert-a-stylesheet)
+also has to reach a renderer. Follow `browser/page_operations.cc` through
+`common/page_operations.mojom` to `renderer/content_renderer_client.cc`.
+Adding a Swift protocol member alone cannot reach that process.
+
+<a id="2-keep-identity-ownership-and-view-attachment-separate" />
+
+## What holds a live page?
+
+There are two ownership chains. Follow the first when a Swift object goes
+away and the second when Chromium replaces the document under a tab.
+
+| From | Relationship | To |
+| --- | --- | --- |
+| [ChromiumPage][swift] | Retains its optional native handle | `ODYPage` |
+| [ODYPage][bridge] | Owns a `std::unique_ptr<ody::Page>` | `PageImpl` |
+| Chromium tab strip | Owns an inserted tab and its contents | `WebContents` |
+| [PageImpl][page-header] | Observes the current contents and holds a weak reference to the browser connection | `WebContents` and `WindowBrowser` |
+| [PageHostView][host] | Attaches a view to a native container | `NSView` |
+
+### Move, replace or remove?
+
+All three can change what a window displays. Only the last should tell the
+app that the page closed.
+
+- **Move.** [MoveToWindow][move] looks up the destination browser with
+  the original profile, detaches the tab and inserts it there. It rebinds
+  the same contents. The tab keeps history, helpers and session ID.
+  [The UI checks the result](../../learn/page-ownership/README.mdx)
+  before it changes holders.
+- **Replace.** [WindowBrowser][strip] receives `kReplaced` and calls
+  [Rebind][bind]. The page survives while its `WebContents` changes.
+  Pair each new observer in `Bind` with cleanup in `Unbind`.
+- **Remove.** On `kRemoved`, the observer checks whether Chromium intends
+  to delete the contents. A temporary detach during a move fails that
+  check. [NotifyClosed][notify] removes the page from the open set before
+  notifying Swift, preventing a duplicate close.
+
+<a id="3-translate-commands-events-and-decisions-without-losing-their-lifetime" />
+
+## Follow a dialog and its reply
+
+A prompt can stay on screen for minutes. [RunDialog][run] forwards its
+reply as a callable. `ODYPage` keeps the native dialog under its numeric ID.
+[ChromiumPage][dialog] associates that object with a Swift `PageDialog`
+and yields it to the page’s single event loop. The [current window][holder]
+queues the request under the page ID.
+
+| What happens | Where the request ends |
+| --- | --- |
+| User answers | [Accept or cancel][reply] takes the stored reply with `std::exchange` before calling it. A repeat call cannot invoke it again. |
+| Chromium withdraws the prompt | [Dismissal][dismiss] removes the native entry. Swift emits `.dialogDismissed` so the window can remove the UI without answering. |
+| No observer or dialogs suppressed | Core posts a default reply. Alerts and before-unload requests proceed. Confirmations and prompts are declined. |
+
+This fallback is specific to JavaScript dialogs. A permission request has
+its own [response contract](../../programming/events/README.md).
+
+## Where to change the integration
+
+- **A new command on an existing page** belongs in `public/page.h`,
+  its implementation, the bridge and both Swift adapters. Follow the
+  [ODK capability guide](../../guides/engine/README.md).
+- **A new exported class** also changes what the framework must expose.
+  Update the header, framework export and order lists, and the text stub
+  together. [Build and verify the bridge](../../guides/chromium/README.md).
+- **A second platform** needs native hosting and bridge work even if the
+  public C++ signature uses `void*`. See [the proposed split](../../decisions/platforms/README.mdx).
+
+[interface]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/public/page.h#L481-L490
+[back]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L793-L797
+[notify]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L1953-L1968
+[observer]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L269
+[delegate]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L435
+[state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L191-L205
+[observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4309-L4359
+[swift]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L40-L46
+[bridge]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L764-L769
+[page-header]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.h#L338-L347
+[host]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowView.swift#L340-L388
+[move]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L969-L998
+[bind]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L386-L445
+[strip]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/window_browser.mm#L555-L580
+[run]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L1266-L1296
+[dialog]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L264-L280
+[holder]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3944-L3965
+[reply]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L437-L448
+[dismiss]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L1425-L1434

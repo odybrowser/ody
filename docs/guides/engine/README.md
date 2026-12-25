@@ -1,5 +1,9 @@
 # Add an ODK capability
 
+Use the [ODK folder map](../../architecture/odk/README.mdx#odk-folder-map)
+and [Core folder map](../../architecture/core/README.mdx#find-the-implementation)
+to locate the files in this guide.
+
 Start with the smallest operation the app needs from the engine. Identify
 the receiver, what the caller gets back and what happens if the receiver
 disappears. Choose the [ODK protocol](../../reference/README.md) that owns
@@ -51,7 +55,7 @@ present at the copied position.
 ## 3. Connect the live adapter to Core
 
 Work from the native operation back toward Swift. Keep Chromium types
-inside [Core](../../architecture/core/README.md).
+inside [Core](../../architecture/core/README.mdx).
 
 | Change | What the existing operation does |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 A native change starts with one question. **Does Chromium already expose
 the operation or callback you need?** If it does, implement the integration
-in [Core](../../architecture/core/README.md). If Chromium makes the decision
+in [Core](../../architecture/core/README.mdx). If Chromium makes the decision
 internally, keep the patch small enough to expose a hook and implement
 Ody’s side of that hook in Core.
 

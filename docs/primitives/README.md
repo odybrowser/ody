@@ -22,7 +22,7 @@ page. Start with the lifetime your change needs.
 
 A window can use several contexts over its lifetime. Conversely, two
 windows can use the same context and still have separate selections.
-The [ODK object diagram](../architecture/odk/README.md#choose-the-object-by-its-lifetime)
+The [ODK object diagram](../architecture/odk/README.mdx#choose-the-object-by-its-lifetime)
 shows why a browser and a window have different scopes.
 
 ## Which ID should you use?

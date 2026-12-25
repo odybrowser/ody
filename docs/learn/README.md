@@ -32,8 +32,8 @@ build and how to use an isolated data directory.
 | --- | --- |
 | Layout, input or a window’s selection | [UI architecture](../architecture/ui/README.md) |
 | An edit that other windows should see | [State and mutations](../programming/state/README.mdx) |
-| A Swift command, event or request from the engine | [ODK](../architecture/odk/README.md) and its [protocols](../reference/README.md) |
-| Native objects, delegates or ownership in Chromium | [Core](../architecture/core/README.md) |
+| A Swift command, event or request from the engine | [ODK](../architecture/odk/README.mdx) and its [protocols](../reference/README.md) |
+| Native objects, delegates or ownership in Chromium | [Core](../architecture/core/README.mdx) |
 | Behavior inside Chromium itself | [The Chromium boundary](../architecture/chromium/README.md) |
 
 A useful first question is *who owns the value I want to change?* A window

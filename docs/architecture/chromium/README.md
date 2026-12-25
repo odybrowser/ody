@@ -3,7 +3,7 @@
 A live Ody window contains a native sidebar and toolbar around a Chromium
 page. Chromium manages the browser session, network requests, page history
 and rendering. The [UI](../ui/README.md) decides where the page appears.
-[Core](../core/README.md) connects the two inside Chromium’s framework.
+[Core](../core/README.mdx) connects the two inside Chromium’s framework.
 
 <a id="1-keep-chromiums-browser-infrastructure-behind-a-native-interface"></a>
 
@@ -52,6 +52,9 @@ of insertion.
 guard let frame = page.frameIDs.first else { return }
 let result = await page.insertStyleSheet("a { outline: 1px solid blue }", in: frame)
 ```
+
+Select **Stylesheet** in the [Core data flow diagram](../core/README.mdx#where-a-call-crosses-into-c)
+to follow the request and reply.
 
 That frame can navigate while the operation is in flight. The document
 identity has to survive two checks.
