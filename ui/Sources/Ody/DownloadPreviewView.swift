@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import OdyApplication
 import Quartz
 import QuickLookThumbnailing
 import SwiftUI
@@ -96,10 +97,10 @@ struct PreviewContent: View {
 /// and "Open in ‹App›".
 struct DownloadPreviewView: View {
     let model: WindowModel
-    let entry: DownloadsStore.Entry
+    let entry: DownloadItem
 
     var body: some View {
-        FilePreviewCard(file: entry.download.file, close: model.closeFilePreview) { header }
+        FilePreviewCard(file: entry.file, close: model.closeFilePreview) { header }
     }
 
     private var header: some View {
@@ -112,7 +113,7 @@ struct DownloadPreviewView: View {
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(DownloadText.age(entry.download.startedAt))
+                Text(DownloadText.age(entry.startedAt))
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }

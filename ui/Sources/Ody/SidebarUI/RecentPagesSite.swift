@@ -1,6 +1,7 @@
 import Foundation
 import ODK
 import Observation
+import OdyApplication
 
 @MainActor
 @Observable

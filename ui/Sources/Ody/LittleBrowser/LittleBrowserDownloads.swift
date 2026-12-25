@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import ODK
+import OdyApplication
 
 /// Arc's `DownloadsState`, as a Little window's record keeps it.
 struct LittleBrowserDownloads: Codable {
@@ -71,8 +72,8 @@ struct DownloadData: Codable, Equatable, Identifiable {
     }
 
     /// For the words the Library has for it.
-    var download: Download {
-        let status: Download.Status =
+    func item(in profileID: UUID) -> DownloadItem {
+        let status: DownloadItem.Status =
             switch status {
             case .inProgress: .inProgress
             case .paused: .paused
@@ -83,10 +84,11 @@ struct DownloadData: Codable, Equatable, Identifiable {
             }
         var seconds: Int?
         if case .seconds(let left) = timeRemaining { seconds = left }
-        return Download(
-            id: downloadableID, status: status, receivedBytes: Int64(bytesDownloaded),
-            totalBytes: totalBytes.map(Int64.init), bytesPerSecond: Int64(currentSpeed), secondsRemaining: seconds,
-            file: localURL, sourceURL: sourceURL, sourceDomain: sourceDomain, startedAt: createdAt ?? .now)
+        return DownloadItem(
+            id: downloadableID, context: DownloadContext(profileID: profileID), status: status,
+            receivedBytes: Int64(bytesDownloaded), totalBytes: totalBytes.map(Int64.init), secondsRemaining: seconds,
+            file: localURL, sourceDomain: sourceDomain, startedAt: createdAt ?? .now,
+            kind: DownloadKind(file: localURL))
     }
 }
 
