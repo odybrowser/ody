@@ -18,8 +18,11 @@ Nothing is downloaded while the blocker is off, and there is no dependency on
 Arc or Dia servers. Until a list's first download succeeds it has no rules;
 General shows the download and any failure, and the hourly loop retries.
 
-ODK owns the catalogue, saved selections and update loop. Each logical
-list has ordered URL components. `BlockList.json` stores their original text,
+The app owns the catalogue, saved selections, exclusions and update loop, in
+`BlockListClient/`. One `AdBlocker` serves every window and profile. ODK only
+carries the selected lists' text and the excluded hosts to the engine, which
+answers whether the rules were applied. Each logical list has ordered URL
+components. `BlockList.json` stores their original text,
 URL, ETag and last-update date; components are joined with LF. The current
 catalogue has one component per list. `AdBlockSettings.json` stores the global
 master switch, selected list IDs and excluded hosts beside the list cache in
@@ -88,6 +91,6 @@ separate data and Chrome DevTools MCP. They covered network blocking, ordinary
 and dynamically inserted cosmetic targets, cosmetic exceptions, a second
 browser context, live master/exclusion changes, cache restart, ETag/304,
 failed updates retaining working rules, successful rule replacement, and a
-dedicated worker inside a cross-site iframe on an excluded page. The ODK
+dedicated worker inside a cross-site iframe on an excluded page. The
 settings path was also exercised in the stub engine. Native settings
 click-through and layout were not automated through DevTools.
