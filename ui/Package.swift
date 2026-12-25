@@ -33,10 +33,20 @@ let package = Package(
         .package(path: "../odk"),
         .package(url: "https://github.com/Dashlane/SwiftDomainParser", exact: "1.0.0"),
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
+        .package(url: "https://github.com/apple/swift-collections", exact: "1.7.8"),
+        .package(url: "https://github.com/pointfreeco/swift-identified-collections", exact: "1.1.1"),
     ],
     targets: [
         .target(
+            name: "OdyDomain",
+            dependencies: [
+                .product(name: "OrderedCollections", package: "swift-collections"),
+                .product(name: "IdentifiedCollections", package: "swift-identified-collections"),
+            ]
+        ),
+        .target(
             name: "OdyApplication",
+            dependencies: ["OdyDomain"],
             path: "Sources/Ody/Features",
             exclude: nativeFeatureFolders
         ),
@@ -44,6 +54,7 @@ let package = Package(
             name: "Ody",
             dependencies: [
                 "OdyApplication",
+                "OdyDomain",
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
                 .product(name: "Sparkle", package: "Sparkle"),
