@@ -9,6 +9,10 @@ shows which objects handle a command. The [folder map](#current-folder-structure
 locates their implementations. The [target diagram](#target-dependencies)
 shows what each build links.
 
+For the UI redesign, start with the [product vocabulary](../decisions/vocabulary/README.md)
+and [target architecture](../decisions/application/README.md). The [migration plan](../decisions/migration/README.md)
+breaks the work into reviewable changes. The diagrams below describe the current build.
+
 ## Four layers
 
 Each build uses one of the two paths below. Commands and configuration
@@ -200,8 +204,8 @@ without a Chromium checkout. Running `OdyLive` requires the framework.
 
 ## How to read this documentation
 
-The architecture chapters describe the current build. For the migration
-plan, see [tab composition](../decisions/tab-composition/README.mdx)
+The architecture chapters describe the current build. Compare the current
+UI with the planned [tab composition](../decisions/tab-composition/README.mdx)
 and [controller ownership](../decisions/ui-architecture/README.mdx).
 Use the [ODK reference](../reference/README.md) for
 interface contracts and the [feature notes](../features/README.md) for

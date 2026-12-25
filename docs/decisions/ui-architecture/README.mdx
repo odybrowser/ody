@@ -1,13 +1,13 @@
 ---
-title: "UI redesign · Application architecture"
+title: "UI redesign · Controller contracts"
 description: Planned UI modules, controller ownership, feature interfaces, presentation, focus and resource lifetimes.
 ---
 
 import { ControllerMap, EngineFlow } from '@site/src/components/EngineDiagrams';
 
-**Target architecture.** This is the migration plan for the UI layer.
+These contracts describe the [target architecture](../application/README.md).
 The [current implementation](../../architecture/ui/README.mdx) still uses
-`WindowModel` and `SidebarStore`. Downloads is the first planned migration.
+`WindowModel` and `SidebarStore`. [Downloads](../migration/pilot/README.md) is the first planned migration.
 The controller names and Swift signatures below illustrate the contracts.
 
 ## Module boundaries
@@ -124,7 +124,9 @@ that created them. A valid background load can finish without taking focus.
 | A page cancels an ordinary tab’s group close | Keep the tab and its contents. Reload already closed destinations as needed. Archive the group only after all pages approve and close. |
 | A window fails its leave check | Allow it to receive content again. Keep completed handoffs and reconcile both presentations. |
 
-The [current handoff][adopt] already checks the engine result. The
+See the [lifecycle rules](../lifecycle/README.md#handoff)
+for per-page retries and close cancellation. The [current handoff][adopt]
+already checks the engine result. The
 [page close contract](../../reference/page/README.md#closing-and-teardown)
 distinguishes a close request from confirmation.
 
@@ -184,7 +186,7 @@ and the [future Windows example](../../architecture/ui/README.mdx#platform-speci
 
 ## Open questions
 
-The remaining quit issue is a release blocker. The plan flushes product
+The [quit sequence](../lifecycle/README.md#quitting-safely) has a release blocker. The plan flushes product
 edits before [leave checks](../../reference/browser/README.md), then saves
 final session links while pages still exist. If that last write fails,
 retry before calling `saveSessionsForQuit()`. ODK has no explicit way to

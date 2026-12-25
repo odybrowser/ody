@@ -1,0 +1,100 @@
+# Application architecture
+
+This is the target design for the product layer above [ODK](../../architecture/odk/README.mdx).
+Start with the [product vocabulary](../vocabulary/README.md) for tabs,
+content, pages and panes. Compare the [current UI](../../architecture/ui/README.mdx)
+with the [migration plan](../migration/README.md) before changing a feature.
+
+Ody keeps the Arc interactions documented for each feature. Dia informed the
+choice of context stores, embedded tab contents and scoped controllers. The
+contracts below are Ody decisions. Static inspection of Dia cannot establish
+performance gains or guarantee how it handles every failure.
+
+## Where decisions live
+
+Today `ApplicationDelegate` assembles the app. `WindowModel` combines selection,
+page operations and feature commands. `SidebarStore` keeps shared data, clients
+and window references and reconciles every registered window after an edit.
+The target moves each decision to the smallest owner that can enforce it.
+
+```text
+Application
+├─ Profiles
+│  └─ Browser context → Tab store → Spaces and their containers
+├─ Space directory → ordered references into those stores
+├─ Application features → downloads, preferences, import, updates
+├─ Session restoration and persistence
+└─ Window coordinator
+   └─ Window → selection and feature controllers
+      ├─ Presentation host
+      └─ Window × browser context
+         ├─ Browser adapter
+         ├─ Content controllers by ContentID
+         └─ Tab presentations by TabID
+```
+
+A context can serve many windows. A window can visit several contexts.
+The intersection owns live resources for that pair. A regular context can
+retain records when it has no open windows. The last private window ending
+its context releases the private records.
+
+| Question | Start here |
+| --- | --- |
+| How does a split change from several tabs to one? | [Tab composition](../tab-composition/README.mdx#split-representation) |
+| Which identities and relationships survive an edit? | [Domain](../domain/README.md) |
+| Which objects retain each other? | [Controller ownership diagram](../ui-architecture/README.mdx#controller-ownership) |
+| Who receives commands and owns ongoing work? | [Controllers](../controllers/README.md) |
+| Who attaches a page and gives it focus? | [Presentation](../presentation/README.md) |
+| What if an operation completes late or a close is refused? | [Lifecycle](../lifecycle/README.md) |
+| What survives a restart or interrupted move? | [Persistence](../persistence/README.md) |
+| Where should a Swift file live? | [Platforms and targets](../feature-folders/README.md) |
+
+## Dependency direction
+
+These are proposed SwiftPM targets. Each arrow points to a dependency.
+The application defines the interfaces it needs from storage and the engine.
+The native assembly supplies their implementations.
+
+```text
+OdyLive → Ody + ODKLive          OdyStub → Ody + ODKStub
+
+Ody → OdyApplication → OdyDomain
+Ody → OdyPersistence → OdyApplication
+Ody → ODK
+```
+
+- **OdyDomain** contains identities, values, membership and validation.
+- **OdyApplication** owns context stores, feature behavior, presentation state
+  and the commands and queries callers can use.
+- **OdyPersistence** maps validated values and changes to durable records.
+  Only this target needs GRDB.
+- **Ody** assembles the app, keeps its resources and hosts macOS renderers and
+  adapters. The entry points supply the existing live or stub engine. Core and
+  Chromium continue to implement browser infrastructure.
+
+## A command and its consequences
+
+When a user pins a split, the initiating feature sends one command with the
+tab and destination. The owning store validates membership and moves one
+item. The initiating controller can read the result immediately. The change
+identifies which outlines and selections need reconciliation. Other windows
+on the Space gain the pinned row without selecting it. The writer saves the
+committed revision independently of any view.
+
+An engine event follows the opposite route. A title update reaches the content
+controller, which checks the reporting page and resolves the current owning
+tab. The store applies the saved-address rules. Interested views get fresh
+display values. A title change alone does not require a structural list edit.
+
+## Technology choices
+
+Use typed Swift values, Swift Collections for ordered membership and
+Identified Collections for embedded contents. Use main-actor commands,
+Observation for display state and asynchronous sequences for ongoing events.
+Pass feature dependencies explicitly. Keep native SwiftUI and AppKit work
+where it already fits. Introduce GRDB during the storage migration. Retain
+existing Sparkle and domain-parsing integrations behind their current roles.
+
+These choices leave room to change an individual renderer or storage adapter
+without changing the product vocabulary. The migration introduces each
+dependency with its first consumer.
