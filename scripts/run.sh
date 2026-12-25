@@ -4,6 +4,7 @@
 # Environment:
 #   ODY_DATA_DIRECTORY  Override the development build's separate data directory.
 #   ODY_ASSEMBLE_ONLY=1 Assemble the bundle without launching it.
+#   ODY_ENGINE=stub     The same as --stub.
 #   ODY_GOOGLE_CALENDAR_CLIENT  A Google Desktop app OAuth client's JSON, put in the bundle for the Calendar previews.
 #                               Default: .local/GoogleCalendarClient.json, when it is there.
 set -euo pipefail
@@ -19,7 +20,7 @@ case "${1:-}" in
 Usage: scripts/run.sh [--stub|--chromium] [Chromium arguments]
 
 Default: build the Swift app, assemble .build/native/Ody.app around the Chromium build and open it.
---stub      Build and open the app on the stub engine; needs no Chromium build.
+--stub      Build and open the stub app, on placeholder pages; needs no Chromium checkout. ODY_ENGINE=stub does the same.
 --chromium  Open the bare Chromium build, for comparison.
 HELP
     exit 0
@@ -27,6 +28,7 @@ HELP
   --stub) mode=stub; shift ;;
   --chromium) mode=chromium; shift ;;
 esac
+[[ "$mode" != live || "${ODY_ENGINE-${OA_ENGINE:-}}" != stub ]] || mode=stub
 
 [[ "$(uname -s)" == Darwin && "$(uname -m)" == arm64 ]] || die "this setup currently supports Apple silicon Macs"
 
@@ -42,7 +44,8 @@ if pgrep -f "^$bundle/Contents/MacOS/Ody" >/dev/null; then
   die "Ody is already running from $bundle; quit it first"
 fi
 log "building the app"
-executable="$(build_app debug)"
+if [[ "$mode" == live ]]; then product=OdyLive; else product=OdyStub; fi
+executable="$(build_app debug "$product")"
 
 rm -rf "$bundle"
 if [[ "$mode" == live ]]; then
@@ -79,11 +82,8 @@ sign "$bundle"
 
 [[ "${ODY_ASSEMBLE_ONLY-${OA_ASSEMBLE_ONLY:-0}}" == "1" ]] && exit 0
 data_directory="${ODY_DATA_DIRECTORY-${OA_DATA_DIRECTORY:-}}"
-engine="${ODY_ENGINE-${OA_ENGINE:-}}"
-launch=(open)
-[[ -z "$engine" ]] || launch+=(--env "ODY_ENGINE=$engine")
 if [[ -n "$data_directory" ]]; then
-  "${launch[@]}" -n --env "ODY_DATA_DIRECTORY=$data_directory" "$bundle" --args -ApplePersistenceIgnoreState YES "$@"
+  open -n --env "ODY_DATA_DIRECTORY=$data_directory" "$bundle" --args -ApplePersistenceIgnoreState YES "$@"
 else
-  "${launch[@]}" "$bundle" --args "$@"
+  open "$bundle" --args "$@"
 fi

@@ -13,17 +13,17 @@ sign() {
 }
 signing_identity=
 
-# build_app <debug|release> prints the executable's path.
+# build_app <debug|release> <OdyLive|OdyStub> prints the executable's path.
 build_app() {
   # Without an explicit Darwin sysroot the linker records the deployment target as the SDK, selecting legacy AppKit controls.
   local sdk_path bin
   sdk_path="$(xcrun --sdk macosx --show-sdk-path)"
   local build=(swift build --package-path "$repo_root/ui" --scratch-path "$repo_root/.build/swift" -c "$1"
-    -Xswiftc -Xclang-linker -Xswiftc "-isysroot$sdk_path")
+    --product "$2" -Xswiftc -Xclang-linker -Xswiftc "-isysroot$sdk_path")
   "${build[@]}" >&2
   bin="$("${build[@]}" --show-bin-path)"
-  [[ -x "$bin/Ody" ]] || die "swift build produced no Ody executable"
-  printf '%s\n' "$bin/Ody"
+  [[ -x "$bin/$2" ]] || die "swift build produced no $2 executable"
+  printf '%s\n' "$bin/$2"
 }
 
 # assemble_live_bundle <executable> <bundle>
