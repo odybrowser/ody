@@ -2,7 +2,6 @@ import Foundation
 import ODK
 
 package enum AppEngine {
-    /// What each product's `main.swift` runs, making its own engine for the data directory.
     @MainActor
     package static func run(_ make: (URL) -> any BrowserApplication) -> Never {
         migrateDefaults()
