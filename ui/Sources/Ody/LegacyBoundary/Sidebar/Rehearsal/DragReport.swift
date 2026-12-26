@@ -17,6 +17,7 @@
         var storedAccepted: Bool?
         var storedDropped: Bool?
         var joins: Int?
+        var passedOn: Bool?
 
         static func describe(_ placement: DropPlacement) -> String {
             let short = { (id: UUID) in String(id.uuidString.prefix(8)) }

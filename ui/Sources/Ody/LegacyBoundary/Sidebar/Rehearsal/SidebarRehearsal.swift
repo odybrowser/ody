@@ -9,6 +9,7 @@
         let legacy: SidebarStore
         private var orders: [String: [ItemID]] = [:]
         var commands: [UUID: StoreSidebarCommands] = [:]
+        var passedOn = 0
 
         var stores: ContextStores { model.stores }
 
@@ -55,13 +56,16 @@
                     drag: try drop(
                         label, in: try self.window(window), items: items, favorite: favorite ?? false, at: spot,
                         stored: stored ?? false))
-            case .storedCommand(let window, let name, let label):
+            case .storedCommand(let window, let name, let id, let text, let label):
                 let open = try self.window(window)
-                guard let command = Self.command(name, id: nil, text: nil, in: open.state) else {
+                guard let command = Self.command(name, id: id, text: text, in: open.state) else {
                     throw RuntimeRehearsal.Failure("no stored command \(name)")
                 }
+                let before = passedOn
                 storedCommands(for: open).perform(command)
-                return Outcome(drag: DragReport(label: label, isPrivate: RuntimePrivacy(legacy).hides(window: open.id)))
+                var report = DragReport(label: label, isPrivate: RuntimePrivacy(legacy).hides(window: open.id))
+                report.passedOn = passedOn != before
+                return Outcome(drag: report)
             }
             return Outcome()
         }
