@@ -33,7 +33,8 @@ package final class StorageCoordinator: TabJournal {
             attach(store, to: storage)
         }
         application.journal = { [weak self] in self?.applicationQueue.enqueue($0) }
-        application.admission = { [weak self] in self.map { !$0.isSuperseded && !$0.applicationQueue.isBlocked } ?? true
+        application.admission = { [weak self] replacing in
+            self.map { !$0.isSuperseded && (replacing || !$0.applicationQueue.isBlocked) } ?? true
         }
         stores.directoryJournal = { [weak self] in self?.record($0) }
         record(stores.directory)
