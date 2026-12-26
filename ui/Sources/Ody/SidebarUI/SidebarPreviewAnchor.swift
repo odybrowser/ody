@@ -21,7 +21,6 @@ struct SidebarPreviewAnchor: ViewModifier {
             }
             .task(id: hovering && available) {
                 guard hovering && available else { return }
-                // Ody uses the same deliberate hover for a folder, pinned row and Favorite.
                 try? await Task.sleep(for: .milliseconds(400))
                 guard !Task.isCancelled, !frame.isEmpty else { return }
                 layout.showSidebarPreview(id, at: frame)
@@ -32,35 +31,7 @@ struct SidebarPreviewAnchor: ViewModifier {
     }
 }
 
-extension View {
-    @ViewBuilder
-    func tabPreviewAnchor(
-        model: WindowModel, layout: WindowLayoutController, tab: SidebarTab, hovering: Bool, eligible: Bool
-    ) -> some View {
-        let preferences = model.previewPreferences
-        let enabled =
-            if CalendarPreviewSite(url: tab.url) != nil {
-                eligible && model.calendarPreview(for: tab.id) != nil
-            } else if OutlookMailbox(url: tab.url, service: .calendar) != nil {
-                preferences.outlookCalendar
-            } else if OutlookMailbox(url: tab.url) != nil {
-                preferences.outlookMail
-            } else if GmailAccount(url: tab.url) != nil { preferences.gmailEnabled } else {
-                RecentPagesSite(url: tab.url).map(preferences.isEnabled) ?? false
-            }
-        if model.sidebarContext == .global, enabled {
-            modifier(
-                SidebarPreviewAnchor(
-                    layout: layout, id: tab.id, hovering: hovering,
-                    enabled: eligible && layout.allowsTabPreview))
-        } else {
-            self
-        }
-    }
-}
-
 extension WindowLayoutController {
-    // Arc's StandardPreviewConfiguration.contentHeight: the list grows to it, then scrolls.
     static let tabPreviewMaxHeight: CGFloat = 272
 
     func tabPreviewFrame(anchor: CGRect, width: CGFloat, height: CGFloat, favorite: Bool, centered: Bool) -> CGRect {

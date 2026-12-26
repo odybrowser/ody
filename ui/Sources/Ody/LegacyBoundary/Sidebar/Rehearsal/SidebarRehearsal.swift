@@ -6,7 +6,7 @@
     @MainActor
     final class SidebarRehearsal {
         private let model: CandidateModel
-        private let legacy: SidebarStore
+        let legacy: SidebarStore
         private var orders: [String: [ItemID]] = [:]
 
         init(model: CandidateModel, legacy: SidebarStore) {
@@ -16,12 +16,15 @@
 
         struct Outcome {
             var report: SidebarReport?
+            var favorites: FavoritesReport?
             var bound: [String: String] = [:]
         }
 
         func perform(_ step: SidebarStep) throws -> Outcome {
             switch step {
             case .sidebar(let label): return Outcome(report: report(label))
+            case .favorites(let label, let probes):
+                return Outcome(favorites: favorites(label, probes: probes ?? []))
             case .rowCommand(let window, let name, let id, let text):
                 let open = try self.window(window)
                 guard let command = Self.command(name, id: id, text: text, in: open.state) else {
@@ -93,7 +96,7 @@
             return SidebarReport(label: label, windows: windows, checks: checks)
         }
 
-        private func stored(for window: WindowModel) -> StoreSidebarQueries {
+        func stored(for window: WindowModel) -> StoreSidebarQueries {
             let queries = StoreSidebarQueries(window: window.windowID, stores: model.stores)
             queries.membership = { [weak window] in
                 window?.membership() ?? WindowMembership(shownSpace: nil, selection: [:])

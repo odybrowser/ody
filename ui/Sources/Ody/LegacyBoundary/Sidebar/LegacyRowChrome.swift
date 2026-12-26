@@ -17,8 +17,21 @@ final class LegacyRowChrome: SidebarRowChrome {
         return AnyView(TabFavicon(model: model, tab: tab))
     }
 
-    func peekBadge(of content: ContentID) -> AnyView {
-        AnyView(PeekBadge(favicon: model?.peeks[content.rawValue]?.favicon))
+    func tileImage(of content: ContentID) -> NSImage? {
+        guard let model, let tab = model.state.tree.tab(content.rawValue) else { return nil }
+        return tab.icon.map(TabIconImage.image(for:)) ?? model.favicon(for: tab)
+    }
+
+    func siteImage(of content: ContentID) -> NSImage? {
+        guard let model else { return nil }
+        return model.state.tree.tab(content.rawValue).flatMap(model.favicon)
+    }
+
+    func peekFavicon(of content: ContentID) -> NSImage? { model?.peeks[content.rawValue]?.favicon }
+
+    func unreadBadge(of content: ContentID, shown: Bool) -> AnyView {
+        guard let model else { return AnyView(EmptyView()) }
+        return AnyView(LegacyUnreadBadge(model: model, tab: content.rawValue, isShown: shown))
     }
 
     func splitBadge(count: Int) -> AnyView {
@@ -54,7 +67,8 @@ final class LegacyRowChrome: SidebarRowChrome {
 
     func grab(_ grab: SidebarRowGrab, with drag: SidebarDrag?, layout: WindowLayoutController) {
         guard let model, let entry = entry(of: grab.item) else { return }
-        let section: SidebarDrag.Section = grab.item.folder != nil || grab.isPinned ? .pinned : .today
+        let section: SidebarDrag.Section =
+            grab.isFavorite ? .favorites : grab.item.folder != nil || grab.isPinned ? .pinned : .today
         drag?.update(
             entry, from: section, glyph: grab.glyph, at: grab.location, start: grab.start,
             previous: grab.previous?.rawValue, members: grab.members.map(LegacySidebarCommands.id), model: model,

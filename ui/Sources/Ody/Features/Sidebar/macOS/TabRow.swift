@@ -133,7 +133,7 @@ struct TabRow: View {
         .overlay(alignment: .trailing) {
             HStack(spacing: 0) {
                 if row.hasPeek {
-                    chrome.peekBadge(of: content)
+                    PeekBadge(favicon: chrome.peekFavicon(of: content))
                 } else if showsButton {
                     if showsShareButton { ShareThisTabButton { sidebar.perform(.share(content)) } }
                     SidebarCellButton(glyph: glyph) { close(row, keepingPinned: glyph == .minus) }

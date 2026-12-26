@@ -4,6 +4,7 @@ package enum SidebarCommand: Equatable, Sendable {
     case select(ContentID)
     case selectSplit(TabID)
     case show(ContentID)
+    case separatePage(ContentID)
     case close(ContentID)
     case archivePinned(ContentID)
     case closeSplit(TabID)
@@ -31,6 +32,7 @@ package enum SidebarCommand: Equatable, Sendable {
     case extendSelection(to: ItemID)
     case clearSelection
     case tookRename(ItemID)
+    case dismissFavoritesInvitation(ProfileID)
 }
 
 @MainActor

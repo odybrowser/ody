@@ -17,41 +17,24 @@ struct SidebarPagingContainerView: View {
         let fade = layout.spaceCreationFade
         let hidesScrollIndicators = layout.isPaging || layout.libraryProgress > 0
         let below: CGFloat = layout.addressFieldShift != nil && !showsToolbar ? SidebarAddressField.height : 0
-        let pages = layout.sidebarPages.map { page -> SidebarSpace? in
+        let sidebar = model.sidebar
+        let spaces = layout.sidebarPages.map { page -> SidebarSpace? in
             if case .space(let id) = page { model.state.space(id) } else { nil }
         }
-        let global = model.sidebarContext == .global
-        let runs = pages.indices.compactMap { first -> (space: SidebarSpace, pages: ClosedRange<Int>)? in
-            guard global, let space = pages[first], first == 0 || pages[first - 1]?.profileID != space.profileID else {
-                return nil
-            }
-            let last = (first..<pages.count).prefix { pages[$0]?.profileID == space.profileID }.last ?? first
-            return (space, first...last)
-        }
+        let tray = SidebarTray(model: model, layout: layout, showsToolbar: showsToolbar)
+        let pager = sidebar.pager(spaces.map { $0.map { SpaceID($0.id) } }) { !tray.extensions(beside: $0).isEmpty }
+        let shown = model.spaceCreation == nil ? sidebar.shownSpace : nil
+        let position = width > 0 ? Double(offset / width) : 0
         ZStack(alignment: .topLeading) {
             HStack(alignment: .top, spacing: 0) {
-                ForEach(Array(zip(layout.sidebarPages, pages)), id: \.0) { _, space in
+                ForEach(Array(zip(layout.sidebarPages, spaces)), id: \.0) { _, space in
                     if let space {
-                        let current = space.id == model.selectedSpaceID && model.spaceCreation == nil
-                        let favorites = model.state.favoriteEntries(for: space.id)
-                        let grid = FavoritesGrid(
-                            model: model, layout: layout, profileID: space.profileID, favorites: favorites,
-                            drag: current ? drag : nil)
-                        let trayExtensions =
-                            global && !showsToolbar
-                            ? PinnedExtensionLayout.trayActions(
-                                model.pinnedExtensionActions(for: space.profileID), sidebarWidth: width,
-                                hasFavorites: !favorites.isEmpty)
-                            : []
-                        let extensionsHeight = PinnedExtensionsGrid.height(for: trayExtensions.count, in: width)
-                        let trayHeight =
-                            grid.height
-                            + (extensionsHeight > 0 ? extensionsHeight + 8 : 0)
+                        let current = shown == SpaceID(space.id)
                         SidebarSpacePage(
                             model: model, layout: layout, space: space,
                             hidesScrollIndicators: hidesScrollIndicators, showsDownloads: showsDownloads
                         )
-                        .padding(.top, global ? max(trayHeight, showsToolbar ? 0 : 8) : 0)
+                        .padding(.top, tray.height(above: SpaceID(space.id), drag: current ? drag : nil))
                         .frame(width: width)
                         .allowsHitTesting(current)
                         .accessibilityHidden(!current)
@@ -61,34 +44,34 @@ struct SidebarPagingContainerView: View {
                 }
             }
             .offset(x: -offset)
-            ForEach(runs, id: \.space.id) { run in
-                let (first, last) = (run.pages.lowerBound, run.pages.upperBound)
-                let shown =
-                    model.spaceCreation == nil && pages[run.pages].contains { $0?.id == model.selectedSpaceID }
-                let favorites = model.state.favoriteEntries(for: run.space.id)
-                let trayExtensions =
-                    !showsToolbar
-                    ? PinnedExtensionLayout.trayActions(
-                        model.pinnedExtensionActions(for: run.space.profileID), sidebarWidth: width,
-                        hasFavorites: !favorites.isEmpty)
-                    : []
-                VStack(alignment: .leading, spacing: 0) {
-                    if !trayExtensions.isEmpty {
-                        PinnedExtensionsGrid(model: model, layout: layout, actions: trayExtensions)
-                            .padding(.top, 8)
-                            .padding(.horizontal, 8)
-                    }
+            ForEach(pager.extensionRuns) { run in
+                let isShown = shown.map(run.spaces.contains) ?? false
+                PinnedExtensionsGrid(
+                    model: model, layout: layout,
+                    actions: sidebar.favorites(of: run.space(showing: shown)).map(tray.extensions) ?? []
+                )
+                .padding(.top, 8)
+                .padding(.horizontal, 8)
+                .frame(width: width)
+                .offset(x: CGFloat(run.shift(at: position)) * width)
+                .allowsHitTesting(isShown)
+                .accessibilityHidden(!isShown)
+            }
+            ForEach(pager.favoriteRuns) { run in
+                let isShown = shown.map(run.spaces.contains) ?? false
+                let space = run.space(showing: shown)
+                if let list = sidebar.favorites(of: space) {
                     FavoritesGrid(
-                        model: model, layout: layout, profileID: run.space.profileID, favorites: favorites,
-                        drag: shown ? drag : nil
+                        sidebar: sidebar, chrome: model.rowChrome, layout: layout, space: space, list: list,
+                        drag: isShown ? drag : nil
                     )
                     .frame(width: width)
-                    .sidebarDragFrame { if shown { drag?.grid = $0 } }
+                    .sidebarDragFrame { if isShown { drag?.grid = $0 } }
+                    .padding(.top, tray.extensionsHeight(beside: list))
+                    .offset(x: CGFloat(run.shift(at: position)) * width)
+                    .allowsHitTesting(isShown)
+                    .accessibilityHidden(!isShown)
                 }
-                .frame(width: width)
-                .offset(x: min(max(offset, CGFloat(first) * width), CGFloat(last) * width) - offset)
-                .allowsHitTesting(shown)
-                .accessibilityHidden(!shown)
             }
         }
         .offset(y: below)
@@ -110,465 +93,5 @@ struct SidebarPagingContainerView: View {
         }
         .frame(width: width, alignment: .topLeading)
         .clipped()
-    }
-}
-
-private struct SidebarSpacePage: View {
-    private enum Item: Identifiable {
-        static let dividerID = UUID()
-        static let newTabID = UUID()
-
-        case row(SidebarOutline.Row)
-        case divider
-        case newTab
-
-        var id: UUID {
-            switch self {
-            case .row(let row): LegacySidebarCommands.id(of: row.item)
-            case .divider: Self.dividerID
-            case .newTab: Self.newTabID
-            }
-        }
-    }
-
-    let model: WindowModel
-    let layout: WindowLayoutController
-    let space: SidebarSpace
-    let hidesScrollIndicators: Bool
-    let showsDownloads: Bool
-    @State private var canScrollDown = false
-    @Environment(\.sidebarDrag) private var drag
-    @Environment(\.sidebarRevealsControls) private var revealed
-
-    var body: some View {
-        let sidebar = model.sidebar
-        let chrome = model.rowChrome
-        let shown = SpaceID(space.id)
-        let outline = sidebar.outline(of: shown)
-        let unpinned = (outline?.ordinary ?? []).map(Item.row)
-        let collapsed = outline?.isPinnedCollapsed == true
-        let pinned = (outline?.pinned ?? []).map(Item.row)
-        let pinnedIDs = Set(pinned.map(\.id))
-        let global = model.sidebarContext == .global
-        let items = pinned + (unpinned.isEmpty || !global ? [] : [.divider]) + [.newTab] + unpinned
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(spacing: 1) {
-                    if global {
-                        SpaceNameRow(model: model, layout: layout, space: space)
-                            .sidebarDragFrame { drag?.lists[space.id, default: .init()].header = $0 }
-                    } else {
-                        ProfileIndicatorView(model: model, space: space)
-                    }
-                    ForEach(items) { item in
-                        switch item {
-                        case .row(let row):
-                            switch (row.kind, row.item) {
-                            case (.tab(let content), _):
-                                TabRow(
-                                    sidebar: sidebar, chrome: chrome, layout: layout, content: content, space: shown,
-                                    depth: row.depth
-                                )
-                                .transition(
-                                    pinnedIDs.contains(content.rawValue)
-                                        ? .asymmetric(
-                                            insertion: .opacity.animation(.easeOut(duration: 0.08)),
-                                            removal: .identity)
-                                        : .opacity)
-                            case (.folder(let isExpanded, let isPeeked), .folder(let folder)):
-                                FolderRowView(
-                                    sidebar: sidebar, chrome: chrome, layout: layout, folder: folder, space: shown,
-                                    depth: row.depth, isExpanded: isExpanded, isPeeked: isPeeked
-                                )
-                                .transition(
-                                    .asymmetric(
-                                        insertion: .opacity.animation(.easeOut(duration: 0.08)), removal: .identity))
-                            case (.split, .tab(let tab)):
-                                SplitRowView(
-                                    sidebar: sidebar, chrome: chrome, layout: layout, tab: tab, space: shown,
-                                    depth: row.depth
-                                )
-                                .transition(.opacity)
-                            default:
-                                EmptyView()
-                            }
-                        case .divider:
-                            ClearDivider(model: model, spaceID: space.id, showsClear: revealed)
-                                .sidebarDragFrame { drag?.lists[space.id, default: .init()].divider = $0 }
-                                .onDisappear { drag?.lists[space.id]?.divider = nil }
-                        case .newTab:
-                            NewTabRow(model: model, isCurrent: space.id == model.selectedSpaceID)
-                                .sidebarDragFrame { drag?.lists[space.id, default: .init()].newTab = $0 }
-                        }
-                    }
-                }
-                .padding([.horizontal, .bottom], 8)
-                .id(space.id)
-                .onGeometryChange(for: Bool.self) { geometry in
-                    guard let viewport = geometry.bounds(of: .scrollView(axis: .vertical)) else { return false }
-                    return geometry.size.height > viewport.maxY + 1
-                } action: {
-                    canScrollDown = $0
-                }
-                .animation(
-                    collapsed
-                        ? .spring(response: 0.125, dampingFraction: 0.94)
-                        : .spring(response: 0.135, dampingFraction: 0.9),
-                    value: collapsed
-                )
-                .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.12), value: items.map(\.id))
-                .background { SpaceScroller(hidesWhilePaging: hidesScrollIndicators) }
-            }
-            .onChange(of: model.editingFolderID) { _, id in
-                guard let id, space.id == model.selectedSpaceID else { return }
-                withAnimation(.easeOut(duration: 0.16)) { proxy.scrollTo(id, anchor: .center) }
-            }
-            .onChange(of: model.sidebarReveals) {
-                guard let id = model.selectedRowID, space.id == model.selectedSpaceID else { return }
-                withAnimation(.easeOut(duration: 0.16)) { proxy.scrollTo(id) }
-            }
-            .overlay(alignment: .bottom) {
-                if canScrollDown, !showsDownloads, !hidesScrollIndicators {
-                    ScrollToBottomButton {
-                        proxy.scrollTo(space.id, anchor: .bottom)
-                    }
-                    .padding(.bottom, 8)
-                }
-            }
-        }
-        .spaceContextMenu(
-            isEnabled: global && space.id == model.selectedSpaceID && model.library == nil && !model.coversWindow
-        ) {
-            SpaceMenu(model: model, layout: layout, space: space)
-        }
-        .sidebarDragFrame { drag?.lists[space.id, default: .init()].area = $0 }
-    }
-}
-
-private struct ScrollToBottomButton: View {
-    let action: () -> Void
-    @State private var hovering = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        Button {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2), action)
-        } label: {
-            Image(systemName: "arrow.down")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(.black)
-                .frame(width: 28, height: 28)
-                .background(.white.opacity(0.94), in: Circle())
-                .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
-                .scaleEffect(hovering ? 30.0 / 28 : 1)
-                .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.36), value: hovering)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .accessibilityLabel("Scroll to Bottom")
-        .odyToolTip("Scroll to Bottom")
-    }
-}
-
-private struct SpaceNameRow: View {
-    let model: WindowModel
-    let layout: WindowLayoutController
-    let space: SidebarSpace
-    @State private var over = false
-    @State private var hovering = false
-    @State private var renaming = false
-    @Environment(\.sidebarDrag) private var drag
-    @Environment(\.theme) private var theme
-    @Environment(\.holdsHover) private var holdsHover
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let hasPinned = model.state.hasPinnedItems(in: space.id)
-        let collapsed = hasPinned && model.collapsedPinnedSpaces.contains(space.id)
-        let showsChevron = hasPinned && (hovering || collapsed)
-        HStack(spacing: 0) {
-            if showsChevron || space.icon != nil {
-                Group {
-                    if showsChevron {
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(theme.sectionHeaderText)
-                            .rotationEffect(.degrees(collapsed ? -90 : 0))
-                            .animation(.easeOut(duration: 0.1), value: collapsed)
-                    } else if let icon = space.icon {
-                        SpaceIconGlyph(icon: icon)
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(theme.maxContrast)
-                    }
-                }
-                .frame(width: 26, height: 26)
-                .padding(.trailing, 5)
-            }
-            if renaming {
-                InlineRenameField(
-                    layout: layout, text: space.name, placeholder: "", weight: .semibold, showsDoneButton: true,
-                    onCommit: commitRename, onCancel: { _ in renaming = false }
-                )
-            } else {
-                Text(space.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(theme.sectionHeaderText)
-                    .lineLimit(1)
-                    .onContinuousHover { phase in
-                        guard !hasPinned else { return }
-                        switch phase {
-                        case .active: NSCursor.iBeam.set()
-                        case .ended: NSCursor.arrow.set()
-                        }
-                    }
-            }
-            if !renaming { Spacer(minLength: 0) }
-            if hovering, !renaming {
-                PointerMenuButton {
-                    SpaceMenu(model: model, layout: layout, space: space).make()
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(theme.tertiaryText)
-                }
-                .buttonStyle(CellButtonStyle())
-                .odyToolTip("More")
-            }
-        }
-        .padding(.leading, showsChevron || space.icon != nil ? 5 : 8)
-        .animation(reduceMotion || space.icon != nil ? nil : .easeInOut(duration: 0.15), value: showsChevron)
-        .padding(.trailing, 6)
-        .frame(height: 36)
-        .background(
-            hasPinned && hovering && !renaming ? theme.itemFill : .clear,
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-        )
-        .background {
-            if drag?.target?.spaceHeaderID == space.id, drag?.settling == false {
-                Rectangle().fill(theme.maxContrast.opacity(0.5)).padding(.horizontal, -8)
-            }
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            guard !renaming else { return }
-            if hasPinned {
-                model.togglePinnedSection(of: space.id)
-            } else {
-                renaming = true
-            }
-        }
-        .popover(
-            isPresented: pickingIcon, attachmentAnchor: .rect(.rect(CGRect(x: 5, y: 5, width: 26, height: 26))),
-            arrowEdge: .bottom
-        ) {
-            SpaceIconPicker(selection: space.icon) { icon in
-                model.setSpaceIcon(icon, for: space.id)
-                layout.iconPickerSpaceID = nil
-            }
-        }
-        .onChange(of: pickingIcon.wrappedValue) { layout.setHold(.popover, $1) }
-        .onPagedHover { over = $0 }
-        .task(id: [over, holdsHover]) {
-            guard over else { return hovering = false }
-            guard hovering || !holdsHover else { return }
-            try? await Task.sleep(for: .milliseconds(135))
-            if !Task.isCancelled { hovering = true }
-        }
-        .frame(height: 38, alignment: .top)
-    }
-
-    private func commitRename(_ draft: String) {
-        let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { model.renameSpace(space.id, to: name) }
-        renaming = false
-    }
-
-    private var pickingIcon: Binding<Bool> {
-        Binding {
-            layout.iconPickerSpaceID == space.id
-        } set: {
-            if !$0, layout.iconPickerSpaceID == space.id { layout.iconPickerSpaceID = nil }
-        }
-    }
-}
-
-struct ProfileIndicatorView: View {
-    let model: WindowModel
-    let space: SidebarSpace
-    @State private var hovering = false
-    @State private var hoveringClear = false
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        let incognito = model.sidebarContext == .incognito
-        let name = incognito ? "Incognito" : model.profileName(space.profileID)
-        HStack(spacing: 0) {
-            HStack(spacing: 4) {
-                Image(systemName: incognito ? "eye.slash" : "person.crop.circle")
-                    .frame(width: 14, height: 14)
-                Text(name)
-                    .lineLimit(1)
-            }
-            .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(theme.secondaryText)
-            .padding(.vertical, 4)
-            .padding(.horizontal, 6)
-            .background(theme.itemFill, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(incognito ? name : "Profile: \(name)")
-            Spacer(minLength: 0)
-            if incognito, !model.state.tabs(in: space.id).isEmpty {
-                Button {
-                    model.clearTabs(in: space.id)
-                } label: {
-                    Text("Clear")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(hoveringClear ? theme.foreground : theme.tertiaryText)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onPagedHover { hoveringClear = $0 }
-            } else if model.sidebarContext == .standalone, hovering, !model.state.tabs(in: space.id).isEmpty {
-                MoveToMainWindowButton(model: model)
-            }
-        }
-        .padding(.leading, 6)
-        .padding(.trailing, 11)
-        .frame(maxWidth: .infinity, minHeight: 36)
-        .frame(height: 38, alignment: .top)
-        .contentShape(Rectangle())
-        .onPagedHover { hovering = $0 }
-    }
-}
-
-private struct MoveToMainWindowButton: View {
-    let model: WindowModel
-    @State private var hovering = false
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        Button {
-            guard let window = model.window, let view = window.contentView else { return }
-            let menu = NSMenu()
-            menu.autoenablesItems = false
-            for space in model.state.spaces {
-                menu.addItem(
-                    MenuActionItem(space.name) { [model] in model.moveAllItemsToGlobalWindow(toSpace: space.id) })
-            }
-            menu.appearance = window.effectiveAppearance
-            menu.popUp(
-                positioning: nil, at: view.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil),
-                in: view)
-        } label: {
-            Text("Move to…")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(hovering ? theme.foreground : theme.tertiaryText)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .odyToolTip("Move to main window")
-    }
-}
-
-struct ClearDivider: View {
-    let model: WindowModel
-    let spaceID: UUID
-    let showsClear: Bool
-    var inCard = false
-    @State private var hovering = false
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        let clearsAll = inCard || model.clearsAllTabs(in: spaceID)
-        HStack(spacing: 8) {
-            Rectangle()
-                .fill(theme.separator)
-                .frame(height: 0.5)
-            if showsClear {
-                Button {
-                    model.clearTabs(in: spaceID)
-                } label: {
-                    HStack(spacing: 4) {
-                        if clearsAll { Image(systemName: "arrow.down") }
-                        Text("Clear")
-                    }
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(hovering ? theme.foreground : theme.tertiaryText)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onPagedHover { hovering = $0 }
-                .odyToolTip(
-                    clearsAll ? "Clear Today tabs" : "Clear unselected Today tabs",
-                    shortcut: model.keyBindings.state.shortcut(for: "clearExplore"))
-            }
-        }
-        .padding(.leading, 10)
-        .padding(.trailing, 11)
-        .frame(height: 24)
-    }
-}
-
-private struct NewTabRow: View {
-    let model: WindowModel
-    let isCurrent: Bool
-    @State private var hovering = false
-    @Environment(\.theme) private var theme
-
-    var body: some View {
-        let active = isCurrent && model.commandBar?.destination == .newTab
-        let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        Button {
-            model.openCommandBar(.newTab)
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(active ? theme.foreground : theme.secondaryGlyph)
-                    .frame(width: 24, height: 24)
-                Text("New Tab")
-                    .font(.system(size: 14))
-                    .foregroundStyle(active ? theme.foreground : theme.secondaryText)
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, 6)
-            .frame(height: 36)
-            .background {
-                card.fill(active ? theme.selectedCard : hovering ? theme.itemFill : .clear)
-                    .shadow(color: active ? theme.selectedShadow : .clear, radius: 1, y: 1)
-            }
-            .contentShape(card)
-        }
-        .buttonStyle(.plain)
-        .onPagedHover { hovering = $0 }
-        .frame(height: 40)
-    }
-}
-
-extension EnvironmentValues {
-    @Entry var holdsHover = false
-}
-
-extension View {
-    func onPagedHover(perform action: @escaping (Bool) -> Void) -> some View {
-        modifier(PagedHover(action: action))
-    }
-}
-
-private struct PagedHover: ViewModifier {
-    let action: (Bool) -> Void
-    @Environment(\.holdsHover) private var holdsHover
-    @State private var inside = false
-    @State private var lit = false
-
-    func body(content: Self.Content) -> some View {
-        content
-            .onHover { inside = $0 }
-            .onChange(of: holdsHover ? lit : inside) {
-                lit = $1
-                action($1)
-            }
     }
 }

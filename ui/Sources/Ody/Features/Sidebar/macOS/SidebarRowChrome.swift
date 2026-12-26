@@ -6,7 +6,10 @@ import SwiftUI
 protocol SidebarRowChrome: AnyObject {
     var archiveShortcut: ARCKeyboardShortcut? { get }
     func favicon(of content: ContentID) -> AnyView
-    func peekBadge(of content: ContentID) -> AnyView
+    func tileImage(of content: ContentID) -> NSImage?
+    func siteImage(of content: ContentID) -> NSImage?
+    func peekFavicon(of content: ContentID) -> NSImage?
+    func unreadBadge(of content: ContentID, shown: Bool) -> AnyView
     func splitBadge(count: Int) -> AnyView
     func tabMenu(for content: ContentID, changeIcon: @escaping () -> Void, rename: @escaping () -> Void) -> NSMenu
     func folderMenu(for folder: FolderID, changeIcon: @escaping () -> Void, rename: @escaping () -> Void) -> NSMenu
@@ -19,6 +22,7 @@ protocol SidebarRowChrome: AnyObject {
 struct SidebarRowGrab {
     let item: ItemID
     var isPinned = false
+    var isFavorite = false
     var glyph = SidebarCellButton.Glyph.close
     let location: CGPoint
     let start: CGPoint

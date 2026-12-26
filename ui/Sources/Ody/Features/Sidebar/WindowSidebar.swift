@@ -28,5 +28,17 @@ package final class WindowSidebar {
 
     package func split(_ tab: TabID, in space: SpaceID) -> SplitRowState? { queries.split(tab, in: space) }
 
+    package func favorites(of space: SpaceID) -> FavoritesList? { queries.favorites(of: space) }
+
+    package func pager(_ spaces: [SpaceID?], holdsExtensions: (FavoritesList) -> Bool) -> SidebarPager {
+        SidebarPager(
+            pages: spaces.map { space in
+                guard let space, let list = queries.favorites(of: space) else { return nil }
+                return SidebarPager.Page(
+                    space: space, profile: list.profile, favorites: list.membership,
+                    holdsExtensions: holdsExtensions(list))
+            })
+    }
+
     package func perform(_ command: SidebarCommand) { commands.perform(command) }
 }
