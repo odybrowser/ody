@@ -1,0 +1,51 @@
+import OdyDomain
+
+@MainActor
+package protocol LivePage: AnyObject {
+    var id: PageID { get }
+    func move(to window: WindowID) -> Bool
+    func requestClose()
+    func release()
+}
+
+package struct MadePage<Page> {
+    package let page: Page
+    package let restored: Bool
+
+    package init(page: Page, restored: Bool) {
+        self.page = page
+        self.restored = restored
+    }
+}
+
+package enum PageSignal: Equatable, Sendable {
+    case closed(ClosedPageSessionID?)
+    case closeCancelled
+    case other
+}
+
+@MainActor
+package protocol LiveEngine: AnyObject {
+    associatedtype Page: LivePage
+    associatedtype Browser
+    associatedtype BrowserClaim
+    associatedtype BrowserEvent
+    associatedtype PageEvent
+
+    func openBrowser(
+        for window: WindowID, kind: WindowKind, in context: ContextID, claiming claim: BrowserClaim?
+    ) -> Browser
+    func events(of browser: Browser) -> AsyncStream<BrowserEvent>
+    func makePage(
+        for window: WindowID, in context: ContextID, restoring handle: ClosedPageSessionID?
+    ) async -> MadePage<Page>?
+    func events(of page: Page) -> AsyncStream<PageEvent>
+    func signal(of event: PageEvent) -> PageSignal
+    func began(_ page: Page)
+    func ended(_ page: PageID)
+    func intercepts(_ event: PageEvent, from page: Page) -> Bool
+    func unclaimed(_ event: PageEvent, from page: Page)
+    func askToLeave(_ windows: [WindowID]) async -> Bool
+    func cancelLeave(_ windows: [WindowID])
+    func closeWindow(_ window: WindowID)
+}
