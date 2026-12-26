@@ -1,3 +1,5 @@
+import Foundation
+
 package enum ItemID: Hashable, Sendable, Codable {
     case tab(TabID)
     case folder(FolderID)
@@ -46,10 +48,12 @@ package struct ItemPlace: Hashable, Sendable, Codable {
     package let item: ItemID
     package let parent: ParentID
     package let index: Int
+    package let link: URL?
 
-    package init(item: ItemID, parent: ParentID, index: Int) {
+    package init(item: ItemID, parent: ParentID, index: Int, link: URL? = nil) {
         self.item = item
         self.parent = parent
         self.index = index
+        self.link = link
     }
 }
