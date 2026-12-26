@@ -29,6 +29,8 @@ that every online integration still works.
 - [Sidebar motion](sidebar-motion/README.md)
 - [Window model decisions](window-model/README.md)
 - [Window and page runtime](window-runtime/README.md)
+- [Window presentation and page hosts](presentation/README.md)
+- [Sidebar outline, rows and drops](sidebar-outline/README.md)
 - [App shell decisions](app-shell/README.md)
 - [Engine stub decisions](engine-stub/README.md)
 - [Tab model candidate](tab-model/README.md)
