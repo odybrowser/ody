@@ -1,7 +1,7 @@
 import Foundation
 import OdyDomain
 
-struct LegacyConversionAudit: Codable, Equatable {
+struct LegacyImportAudit: Codable, Equatable {
     var sourceTabs = 0
     var sourceSplits = 0
     var sourceFolders = 0
@@ -13,11 +13,15 @@ struct LegacyConversionAudit: Codable, Equatable {
     var copiedTabs = 0
     var unresolved: [UUID] = []
     var mismatches: [String] = []
+    var imbalances: [String] = []
+    var storage: [String] = []
+
+    var failures: [String] { mismatches + imbalances + storage }
 }
 
-extension LegacyConversionAudit {
+extension LegacyImportAudit {
     init(state: SidebarState, records: [ContextRecords]) {
-        let converted = LegacyConvertedRecords(state: state, records: records)
+        let converted = LegacyRecordComparison(state: state, records: records)
         let legacyTabs = Set(state.tree.items.values.compactMap { $0.tab == nil ? nil : TabID($0.id) })
         for item in state.tree.items.values.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             switch item.kind {

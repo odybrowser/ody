@@ -7,7 +7,7 @@ struct LegacyWindowChoice {
     let isRecoverable: Bool
 }
 
-extension LegacyContextConverter {
+extension LegacyImportPlanner {
     var sharedWindows: [WindowRecord] {
         windows.filter { $0.style.sidebarContext == .global }.sorted { $0.id.uuidString < $1.id.uuidString }
     }
@@ -31,16 +31,5 @@ extension LegacyContextConverter {
         }
         return LegacyWindowChoice(
             primary: primary.id, copies: selecting.map(\.id).filter { $0 != primary.id }, isRecoverable: false)
-    }
-
-    func session(of content: UUID, profile: UUID, window: UUID?) -> TabSessionID? {
-        let held = sessions.filter { $0.key.itemId == content && $0.key.browser.contextID == profile }
-        let match =
-            if let window {
-                held.first { $0.key.browser.windowID == window }
-            } else {
-                held.min { $0.key.browser.windowID.uuidString < $1.key.browser.windowID.uuidString }
-            }
-        return match.map { TabSessionID(rawValue: $0.value) }
     }
 }

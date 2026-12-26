@@ -1,7 +1,7 @@
 import Foundation
 import OdyDomain
 
-struct LegacyConvertedRecords {
+struct LegacyRecordComparison {
     let state: SidebarState
     let records: [ContextRecords]
     let tabs: [TabID: Tab]

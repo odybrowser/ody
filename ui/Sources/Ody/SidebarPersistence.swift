@@ -1,10 +1,5 @@
 import Foundation
 
-/// `sidebar.json` and `windows.json` in the data directory. A file that can't be read or comes from a newer
-/// version is kept as it is and not written for the rest of the launch.
-///
-/// Before the first overwrite of `sidebar.json` each launch, the bytes the launch started from go to a dated copy
-/// beside it, named by their save time, and the copies are pruned to Arc's documented tiers.
 @MainActor
 final class SidebarPersistence {
     private let directory: URL
@@ -13,7 +8,7 @@ final class SidebarPersistence {
     private var written: [URL: Data] = [:]
     private var disabled: Set<URL> = []
     private var copied = false
-    private let decoder: JSONDecoder = {
+    private static let decoder: JSONDecoder = {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return decoder
@@ -54,7 +49,6 @@ final class SidebarPersistence {
         let previous = try encoder.encode(SidebarSnapshot(state: current))
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        // The in-memory sidebar can be ahead of the last scheduled save.
         let backup = directory.appendingPathComponent(SidebarBackup.name(for: .now))
         try previous.write(to: backup, options: .withoutOverwriting)
         try data.write(to: sidebarURL, options: .atomic)
@@ -63,21 +57,18 @@ final class SidebarPersistence {
         prune()
     }
 
-    /// The dated copies, newest first.
     func backups() -> [SidebarBackup] {
         let urls = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         return urls.compactMap(SidebarBackup.init).sorted { $0.date > $1.date }
     }
 
     func read(_ backup: SidebarBackup) throws -> SidebarState {
-        try decode(SidebarSnapshot.self, from: Data(contentsOf: backup.url), version: SidebarSnapshot.version).state()
+        try Self.sidebar(from: Data(contentsOf: backup.url))
     }
 
-    /// The current file goes to a dated copy first, so a restore is undoable from the same list. A file kept unread
-    /// this launch is readable again from here.
     func restore(_ backup: SidebarBackup) throws {
         let data = try Data(contentsOf: backup.url)
-        _ = try decode(SidebarSnapshot.self, from: data, version: SidebarSnapshot.version).state()
+        _ = try Self.sidebar(from: data)
         keepCopy()
         try data.write(to: sidebarURL, options: .atomic)
         written[sidebarURL] = data
@@ -90,7 +81,7 @@ final class SidebarPersistence {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         do {
             let data = try Data(contentsOf: url)
-            let value = try convert(try decode(type, from: data, version: supported))
+            let value = try convert(try Self.decode(type, from: data, version: supported))
             written[url] = data
             return value
         } catch {
@@ -100,9 +91,17 @@ final class SidebarPersistence {
         }
     }
 
-    private func decode<Snapshot: Decodable>(_ type: Snapshot.Type, from data: Data, version supported: Int) throws
-        -> Snapshot
-    {
+    static func sidebar(from data: Data) throws -> SidebarState {
+        try decode(SidebarSnapshot.self, from: data, version: SidebarSnapshot.version).state()
+    }
+
+    static func windows(from data: Data) throws -> WindowsSnapshot {
+        try decode(WindowsSnapshot.self, from: data, version: WindowsSnapshot.version)
+    }
+
+    private static func decode<Snapshot: Decodable>(
+        _ type: Snapshot.Type, from data: Data, version supported: Int
+    ) throws -> Snapshot {
         let version = try decoder.decode(Versioned.self, from: data).version
         guard version <= supported else { throw SnapshotError.newerVersion(version) }
         return try decoder.decode(Snapshot.self, from: data)
@@ -125,8 +124,6 @@ final class SidebarPersistence {
         }
     }
 
-    /// A copy named by the file's save time; the same bytes found again at a later launch add nothing. A copy that
-    /// fails is logged and the write goes ahead, as Arc's `saveImpl` does, so a failing copy never stops saving.
     private func keepCopy() {
         copied = true
         guard let saved = try? sidebarURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
@@ -142,8 +139,6 @@ final class SidebarPersistence {
         prune()
     }
 
-    /// Arc's documented tiers: the newest 10 of today, one a day for the 10 days before, one a week for the month
-    /// before that, one a month for the year before that.
     private func prune() {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
@@ -168,8 +163,6 @@ final class SidebarPersistence {
     }
 }
 
-/// A dated copy of `sidebar.json`, `sidebar.YYYY-MM-DD-HH-MM-SS-mmm.json`, stamped in local time with the save
-/// time of the bytes it holds.
 struct SidebarBackup: Hashable {
     let url: URL
     let date: Date

@@ -19,9 +19,12 @@ final class SessionRestorationClient {
 
     init(directory: URL) {
         url = directory.appendingPathComponent("StorableSessionRestorationData.json")
-        let stored = (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Stored.self, from: $0) }
-        lastSession = stored?.mapping.values ?? [:]
+        lastSession = (try? Data(contentsOf: url)).flatMap { Self.mapping(from: $0) } ?? [:]
         written = lastSession
+    }
+
+    nonisolated static func mapping(from data: Data) -> [Key: Int32]? {
+        (try? JSONDecoder().decode(Stored.self, from: data))?.mapping.values
     }
 
     func owner(ofTab sessionID: Int32, contextID: UUID, windowID: UUID) -> Key? {
