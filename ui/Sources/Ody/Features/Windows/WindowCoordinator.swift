@@ -8,6 +8,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     package internal(set) var windows: [WindowID] = []
     package internal(set) var closedWindows: [ClosedWindowRecord] = []
     package internal(set) var isShuttingDown = false
+    package internal(set) var isLeavingForQuit = false
     package let leaveChecks = SerialGate()
     var runtimes: [WindowID: WindowRuntime<Engine>] = [:]
     var creations: [ContentKey: PendingCreation] = [:]

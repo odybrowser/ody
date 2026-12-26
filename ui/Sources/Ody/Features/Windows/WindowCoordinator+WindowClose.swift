@@ -66,17 +66,21 @@ extension WindowCoordinator {
 
     package func askToLeaveForQuit() async -> Bool {
         await leaveChecks.run {
-            let asked = windows
-            for window in asked { runtimes[window]?.isAskingToLeave = true }
-            let leaves = await ask(asked)
-            for window in asked { runtimes[window]?.isAskingToLeave = false }
-            if !leaves { for window in asked { resumeHandoffs(from: window) } }
+            isLeavingForQuit = true
+            let leaves = await ask(windows)
+            if !leaves { stayAfterQuit() }
             return leaves
         }
     }
 
     package func cancelLeaveForQuit() {
         engine.cancelLeave(windows)
+        stayAfterQuit()
+    }
+
+    private func stayAfterQuit() {
+        isLeavingForQuit = false
+        for window in windows { resumeHandoffs(from: window) }
     }
 
     package func beginShutdown() {
