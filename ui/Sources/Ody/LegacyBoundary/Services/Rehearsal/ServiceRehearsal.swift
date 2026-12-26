@@ -43,6 +43,7 @@
                 return try media(action, window: window, page: page, value: value)
             case .capture(let window, let action, let value):
                 return try capture(action, window: window, value: value)
+            case .updates(let action, let value): return try await updates(action, value: value)
             }
         }
 

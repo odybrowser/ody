@@ -1,8 +1,8 @@
 import AppKit
+import OdyApplication
 import Sparkle
 
 extension SoftwareUpdaterClient {
-    /// `scripts/package.sh` writes the feed into the bundle; a `scripts/run.sh` build has none and never updates.
     @MainActor
     static func live() -> SoftwareUpdaterClient {
         guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil else { return .disabled }
@@ -18,16 +18,12 @@ extension SoftwareUpdaterClient {
     }
 }
 
-/// Arc's `SoftwareUpdateManager`: the Sparkle updater and its delegate. As Arc's Info.plist, the bundle's tells
-/// Sparkle to check on its own schedule and to download what it finds without asking.
 @MainActor
 private final class SoftwareUpdateManager: NSObject, SPUUpdaterDelegate {
     private let continuation: AsyncStream<SoftwareUpdaterClient.DelegateAction>.Continuation
     private let customUserDriver = CustomUserDriver()
     private lazy var updater = SPUUpdater(
         hostBundle: .main, applicationBundle: .main, userDriver: customUserDriver, delegate: self)
-    /// Installs the update behind the banner at once and relaunches. Without it a staged update installs when the
-    /// app quits.
     private var installAndQuitHandler: (() -> Void)?
     private var quitFallback: Timer?
     private var canCheckForUpdates: NSKeyValueObservation?
@@ -48,8 +44,6 @@ private final class SoftwareUpdateManager: NSObject, SPUUpdaterDelegate {
 
     func checkForUpdates() { updater.checkForUpdates() }
 
-    /// Ody's own, for the banner of an update the user put off: a new check takes the update without asking again.
-    /// Sparkle brings a check that is already running to the front instead.
     func downloadUpdate() {
         customUserDriver.acceptsNextUpdateFound = updater.canCheckForUpdates
         updater.checkForUpdates()
@@ -65,17 +59,11 @@ private final class SoftwareUpdateManager: NSObject, SPUUpdaterDelegate {
         return true
     }
 
-    /// Ody's own timing for Arc's `didDownloadUpdate`: sent once the update can be installed, so the banner's
-    /// button always has something to install.
     func didDownloadUpdate(_ item: SUAppcastItem, installAndQuit: @escaping () -> Void) {
         installAndQuitHandler = installAndQuit
         continuation.yield(.didDownloadUpdate(AppUpdate(item)))
     }
 
-    /// Sparkle's helper now asks the app to quit, and in about one press in ten on Chromium it never did. Ody's
-    /// own: an app that nothing has asked a second later asks itself, the way the helper would have.
-    /// The timer keeps the ask out of the main queue, where a quit that waits on a page could not go on, and runs
-    /// in every mode so that a quit already waiting turns it away.
     func willInstallAndRelaunch() {
         quitFallback?.invalidate()
         let timer = Timer(timeInterval: 1, repeats: false) { _ in NSRunningApplication.current.terminate() }
@@ -103,8 +91,6 @@ private final class SoftwareUpdateManager: NSObject, SPUUpdaterDelegate {
         continuation.yield(.didNotFindUpdate)
     }
 
-    /// The update behind the banner is gone, its installer with it, and Sparkle's block would install nothing.
-    /// The next check brings it back.
     func updater(_ updater: SPUUpdater, didAbortWithError error: any Error) {
         installAndQuitHandler = nil
         continuation.yield(.didAbort)
@@ -119,8 +105,6 @@ extension AppUpdate {
     }
 }
 
-/// Arc's `CustomUserDriver`, with Arc's windows and words for a check the user asked for. An update Sparkle stages in
-/// the background never asks it.
 @MainActor
 private final class CustomUserDriver: NSObject, SPUUserDriver {
     weak var manager: SoftwareUpdateManager?
@@ -151,9 +135,6 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
     ) {
         closeCheckingStatus()
         guard state.userInitiated else {
-            // A downloaded update comes here when the bundle is not the user's to replace, in `/Applications` on an
-            // account that is no administrator's: Sparkle stages nothing until an answer lets it ask for a
-            // password. Ody's own: the banner offers this update too, and its button is that answer, good once.
             guard state.stage == .downloaded, let manager else { return reply(.dismiss) }
             var reply = Optional(reply)
             return manager.didDownloadUpdate(appcastItem) {
@@ -166,11 +147,9 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
         let answer = { [weak self] (accepted: Bool) in
             guard let self else { return }
             newVersionController = nil
-            // The update's later steps show in a window of their own, which the banner's update has none of.
             if accepted { downloadingStatusController = statusController("", onClose: nil, shown: false) }
             reply(accepted ? .install : .dismiss)
             if accepted, state.stage == .installing { manager?.willInstallAndRelaunch() }
-            // Ody's own: an update put off stays on offer in the banner.
             if !accepted { manager?.didFindUpdate(appcastItem) }
         }
         if acceptsNextUpdateFound {
@@ -236,7 +215,6 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
     }
 
     func showDownloadDidStartExtractingUpdate() {
-        // As Arc: the download's cancellation ends with the download, as Sparkle asks.
         downloadingStatusController?.onClose = nil
         downloadingStatusController?.buttonEnabled = false
         downloadingStatusController?.statusTextFieldText = "Preparing…"
@@ -257,8 +235,6 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
         controller.statusTextFieldText = "Ready to Install"
         controller.progress = (1, 1)
         controller.buttonEnabled = true
-        // Sparkle keeps the update it was ready to install, and its next check installs it without asking again.
-        // Ody's own: the banner then offers the restart.
         controller.onClose = { [weak self] in
             let item = self?.foundItem
             reply(.dismiss)
@@ -298,14 +274,12 @@ private final class CustomUserDriver: NSObject, SPUUserDriver {
         newVersionController = nil
     }
 
-    /// The check's window gives way to what the check found, without cancelling it.
     private func closeCheckingStatus() {
         checkingStatusController?.onClose = nil
         checkingStatusController?.close()
         checkingStatusController = nil
     }
 
-    /// As in Arc's status window, the button closes it until a step gives it another job.
     private func statusController(_ text: String, onClose: (() -> Void)?, shown: Bool = true)
         -> UpdaterStatusController
     {

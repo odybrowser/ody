@@ -23,6 +23,7 @@ final class WindowFeatures {
     let previews: SidebarPreviewsController
     let capture: CaptureController
     let media: PictureInPicture
+    let updates: SoftwareUpdate
 
     init(
         undo: DeferredUndo, layout: WindowLayoutActions, commands: WindowCommands, profiles: any ProfileQueries,
@@ -30,7 +31,7 @@ final class WindowFeatures {
         find: FindController, switcherCards: any SwitcherCards, peek: PeekController, little: LittleController,
         permissionPrompt: PermissionPrompt<PagePermissionRequest>, extensions: WindowExtensions,
         developer: DeveloperController, previews: SidebarPreviewsController, capture: CaptureController,
-        media: PictureInPicture
+        media: PictureInPicture, updates: SoftwareUpdate
     ) {
         self.undo = undo
         self.layout = layout
@@ -49,5 +50,6 @@ final class WindowFeatures {
         self.previews = previews
         self.capture = capture
         self.media = media
+        self.updates = updates
     }
 }

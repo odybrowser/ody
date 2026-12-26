@@ -1,7 +1,5 @@
 import AppKit
 
-/// Arc's `UpdaterWindowController`: the answer to a check, an update to take or none. Closing the window answers as
-/// its second button would.
 @MainActor
 final class UpdaterWindowController: NSWindowController, NSWindowDelegate {
     private var completion: ((_ accepted: Bool) -> Void)?
@@ -23,7 +21,6 @@ final class UpdaterWindowController: NSWindowController, NSWindowDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Closes without an answer, for an update Sparkle has let go of.
     func dismiss() {
         completion = nil
         close()

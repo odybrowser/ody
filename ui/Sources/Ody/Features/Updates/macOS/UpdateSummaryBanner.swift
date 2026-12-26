@@ -1,9 +1,8 @@
+import OdyApplication
 import SwiftUI
 
-/// Arc's `updateSummary` banner after an update, without its Gift row. Sizes are read off a screenshot of Arc's
-/// card; the row's hover fill and the icon's colour are Ody's own.
 struct UpdateSummaryBanner: View {
-    let state: SidebarBanner.UpdateSummaryState
+    let state: UpdateBanner.UpdateSummaryState
     let primaryAction: () -> Void
     let dismissAction: () -> Void
     @State private var isRowHovered = false

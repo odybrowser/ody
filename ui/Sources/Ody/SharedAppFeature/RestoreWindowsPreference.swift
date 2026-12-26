@@ -1,14 +1,9 @@
 import Foundation
 
-/// Arc's "When opening Arc, restore windows from previous session". AppKit brings the windows back whatever it says;
-/// the switch decides whether the last session's pages come with them.
 enum RestoreWindowsPreference {
-    /// Arc's key, on when absent, as Arc registers it.
     static let key = "arc_quitAlwaysKeepsWindows"
     private static let systemKey = "NSQuitAlwaysKeepsWindows"
 
-    /// As Arc's launch: the first time, the key takes the system's "Close windows when quitting an application".
-    /// AppKit is then told to keep the windows always, and the key carries the choice.
     static func registerAtLaunch() {
         let defaults = UserDefaults.standard
         let existed = defaults.object(forKey: key) != nil
@@ -17,8 +12,6 @@ enum RestoreWindowsPreference {
         defaults.set(true, forKey: systemKey)
     }
 
-    /// As Arc's engine flag, set at launch: never with `ApplePersistenceIgnoreState`, and always on the relaunch
-    /// after an automatic update.
     static var restoresLastSession: Bool {
         let defaults = UserDefaults.standard
         return !defaults.bool(forKey: "ApplePersistenceIgnoreState")

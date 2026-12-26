@@ -49,7 +49,7 @@ struct SidebarView: View {
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: flyoutVisible)
-            let showsBanner = model.softwareUpdate.sidebarBanner != nil
+            let showsBanner = model.features.updates.sidebarBanner != nil
             if showsBanner { Color.clear.frame(height: bannerHeight) }
             VStack(spacing: 0) {
                 MediaControlsView(
@@ -61,7 +61,7 @@ struct SidebarView: View {
                 if showsBanner {
                     Color.clear.frame(height: 0)
                         .overlay(alignment: .bottom) {
-                            SidebarBannerView(softwareUpdate: model.softwareUpdate) {
+                            SidebarBannerView(softwareUpdate: model.features.updates) {
                                 model.newTab(SoftwareUpdate.releasesURL)
                             }
                             .padding(.horizontal, 6)

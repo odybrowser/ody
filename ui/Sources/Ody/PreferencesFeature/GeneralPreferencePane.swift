@@ -25,7 +25,6 @@ struct GeneralPreferencePane: View {
                             .buttonStyle(.plain)
                             .foregroundStyle(.secondary)
                             .accessibilityLabel("About automatic updates")
-                            // Ody's own words, where Arc's button opens its help article.
                             .popover(isPresented: $showsUpdateInfo) {
                                 Text(
                                     softwareUpdate.hasUpdater
@@ -36,7 +35,6 @@ struct GeneralPreferencePane: View {
                             }
                         }
                     } control: {
-                        // Ody's own: off and dimmed in a build that has no updater.
                         Toggle(
                             "Automatically update my Ody",
                             isOn: softwareUpdate.hasUpdater
@@ -139,8 +137,6 @@ struct GeneralPreferencePane: View {
     }
 }
 
-/// Arc's key. On by default is LIKELY Arc's: it stores only changed settings, and an install was seen holding this
-/// one off beside the auto-update setting, which ships on.
 enum QuitWarning {
     static let key = "shouldWarnBeforeQuitting"
     static let isOnByDefault = true

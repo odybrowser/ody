@@ -10,6 +10,7 @@ final class ApplicationFeatures {
     let accounts: AccountPreviews
     let media = PictureInPicture()
     let captures: CaptureLibrary
+    let updates = SoftwareUpdate(client: .live())
 
     init(
         imports: ImportController, liveFolders: LiveFolderRefreshes, accounts: AccountPreviews,

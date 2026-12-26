@@ -61,7 +61,7 @@ final class LegacyWindowAssembly {
             permissionPrompt: PermissionPrompt(requests: store.features.requests.permissions),
             extensions: extensions, developer: developer,
             previews: SidebarPreviewsController(accounts: store.features.accounts),
-            capture: capture, media: store.features.media)
+            capture: capture, media: store.features.media, updates: store.features.updates)
     }
 
     private let situation: LegacyWindowSituation

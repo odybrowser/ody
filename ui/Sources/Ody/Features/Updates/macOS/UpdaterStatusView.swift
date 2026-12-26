@@ -1,14 +1,11 @@
 import AppKit
 
-/// Arc's `UpdaterStatusView`: a status line and a progress bar between the icon and the button.
 @MainActor
 final class UpdaterStatusView: UpdaterContentView {
     private let busyBar = NSProgressIndicator()
     private let amountBar = NSProgressIndicator()
     private(set) lazy var statusTextField = label(font: .systemFont(ofSize: 13), color: Self.secondaryTextColor)
 
-    /// Nil for a bar that shows no amount. Arc switches one bar between the two, and macOS 26 goes on sweeping a bar
-    /// that was ever animated after it is given an amount. Ody's own: a bar for each, in one place.
     var progress: (value: Double, max: Double)? {
         didSet {
             busyBar.isHidden = progress != nil
