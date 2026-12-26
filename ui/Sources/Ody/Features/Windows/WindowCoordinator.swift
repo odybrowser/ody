@@ -6,7 +6,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     package let engine: Engine
     package internal(set) var index = ContentIndex()
     package internal(set) var windows: [WindowID] = []
-    package internal(set) var closedWindows: [ClosedWindowRecord] = []
+    package var windowClosed: (ClosedWindowRecord) -> Void = { _ in }
     package internal(set) var isShuttingDown = false
     package internal(set) var isLeavingForQuit = false
     package let leaveChecks = SerialGate()
@@ -102,9 +102,6 @@ package final class WindowCoordinator<Engine: LiveEngine> {
             }
         }
         attach(page, as: role, in: context, to: window)
-        if runtime.isClosing, let content = role.content {
-            runtime.heldAtClose.append(ContentKey(context: context, content: content))
-        }
         notify(window)
         return true
     }

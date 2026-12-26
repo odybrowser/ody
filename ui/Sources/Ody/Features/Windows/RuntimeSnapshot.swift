@@ -42,7 +42,6 @@ package struct RuntimeSnapshot: Encodable, Sendable {
     package let isLeavingForQuit: Bool
     package let leaveCoversEveryPage: Bool
     package let isShuttingDown: Bool
-    package let closedWindows: [ClosedWindowRecord]
     package let violations: [String]
 }
 
@@ -66,8 +65,7 @@ extension WindowCoordinator {
             pendingCreations: creations.count, failedCreations: failures.count, closingPages: closingPages.count,
             closingGroups: closingGroups.count, deferredHandoffs: deferredHandoffs.count,
             leaveChecksQueued: leaveChecks.queued, isLeavingForQuit: isLeavingForQuit,
-            leaveCoversEveryPage: leaveCoversEveryPage, isShuttingDown: isShuttingDown,
-            closedWindows: closedWindows, violations: violations)
+            leaveCoversEveryPage: leaveCoversEveryPage, isShuttingDown: isShuttingDown, violations: violations)
     }
 
     private func context(_ owner: WindowContextController<Engine>) -> RuntimeSnapshot.Context {

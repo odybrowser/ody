@@ -6,9 +6,6 @@ extension WindowCoordinator {
     package func beginClose(_ window: WindowID) -> Bool {
         guard let runtime = runtimes[window], !runtime.isClosing else { return false }
         runtime.isClosing = true
-        runtime.heldAtClose = runtime.owners.values.flatMap { owner in
-            owner.contents.keys.map { ContentKey(context: owner.context, content: $0) }
-        }
         eject(from: runtime)
         return true
     }
@@ -44,10 +41,8 @@ extension WindowCoordinator {
         if !runtime.isClosing { beginClose(window) }
         let record =
             runtime.kind == .regular
-            ? runtime.host.map {
-                ClosedWindowRecord(
-                    window: window, closedAt: .now, membership: $0.membership(), contents: runtime.heldAtClose)
-            } : nil
+            ? runtime.host.map { ClosedWindowRecord(window: window, closedAt: .now, membership: $0.membership()) }
+            : nil
         let wanted = deferredHandoffs.filter { index.contents[$0.key]?.holder == window }
         for key in creations.keys where index.contents[key]?.holder == window { cancelCreation(key) }
         for owner in runtime.owners.values {
@@ -60,13 +55,10 @@ extension WindowCoordinator {
         deferredHandoffs = deferredHandoffs.filter { $0.value != window }
         if runtime.kind.isPrivate { failures = failures.filter { !$0.key.context.isPrivate } }
         engine.closeWindow(window)
-        if let record {
-            closedWindows.append(record)
-            if closedWindows.count > ClosedWindowRecord.limit { closedWindows.removeFirst() }
-        }
         for (key, receiver) in wanted where runtimes[receiver]?.host?.presents(key.content) == true {
             ensure(key, for: receiver)
         }
+        if let record { windowClosed(record) }
         return record
     }
 
