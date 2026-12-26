@@ -6,7 +6,7 @@ struct LegacyTabConverter {
     let state: SidebarState
     var createdDates: [UUID: Date] = [:]
 
-    func tab(_ item: SidebarItem, issues: inout [LegacyConversionIssue]) -> Tab? {
+    func tab(_ item: SidebarItem, issues: inout [LegacyImportIssue]) -> Tab? {
         switch item.kind {
         case .tab(let tab):
             return Tab(
@@ -27,7 +27,7 @@ struct LegacyTabConverter {
     }
 
     private func split(
-        _ item: SidebarItem, _ data: SidebarSplitViewData, issues: inout [LegacyConversionIssue]
+        _ item: SidebarItem, _ data: SidebarSplitViewData, issues: inout [LegacyImportIssue]
     ) -> Tab? {
         let panes = item.childIDs.compactMap { state.tree.tab($0) }
         guard panes.count <= Tab.contentLimit else {
@@ -50,7 +50,7 @@ struct LegacyTabConverter {
     }
 
     private func layout(
-        _ data: SidebarSplitViewData, panes: [UUID], of id: UUID, issues: inout [LegacyConversionIssue]
+        _ data: SidebarSplitViewData, panes: [UUID], of id: UUID, issues: inout [LegacyImportIssue]
     ) -> TabLayout {
         var factors = panes.compactMap { pane in data.itemWidthFactors[pane].map { (pane, Double($0)) } }
         if factors.contains(where: { $0.1 <= 0 }) || factors.map(\.1).reduce(0, +) > 1.0001 {

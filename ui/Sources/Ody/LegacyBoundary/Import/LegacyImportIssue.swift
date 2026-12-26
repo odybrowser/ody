@@ -1,6 +1,6 @@
 import Foundation
 
-enum LegacyConversionIssue: Hashable, Codable {
+enum LegacyImportIssue: Hashable, Codable {
     case emptySplit(UUID)
     case oversizedSplit(UUID, panes: Int)
     case paneNameDropped(UUID)
@@ -13,4 +13,5 @@ enum LegacyConversionIssue: Hashable, Codable {
     case archiveWithoutSpace(UUID)
     case archivedWhileOpen(UUID)
     case recoverableWindow(space: UUID)
+    case selectionDropped(window: UUID, tab: UUID)
 }
