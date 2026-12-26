@@ -35,7 +35,7 @@ final class LibraryWindowHost: LibraryHost, ArchiveReader {
         case .openSource(let url): model.newTab(url)
         case .setFlyoutSource(let source, let shown):
             if shown { model.home.flyoutSources.insert(source) } else { model.home.flyoutSources.remove(source) }
-        case .peekArchived(let id): model.peekArchived(id)
+        case .peekArchived(let id): if archive == nil { model.peekArchived(id) }
         case .restoreArchived(let id):
             if let archive { archive.restore(id) } else { model.restoreArchived(id) }
         case .deleteArchived(let id):
