@@ -39,6 +39,11 @@
             let shownTheme: String?
         }
 
+        struct Peek: Encodable {
+            let source: String
+            let awaitsConfirmation: Bool
+        }
+
         struct Undo: Encodable {
             let canUndo: Bool
             let canRedo: Bool
@@ -55,6 +60,9 @@
             var switcher: Switcher?
             var spaces: Spaces?
             var undo: Undo?
+            var peek: Peek?
+            var archiveRecords = 0
+            var selectedProfile: UUID?
             var toast: String?
         }
 
@@ -104,6 +112,16 @@
                     window.undo = Undo(
                         canUndo: undo.canUndo, canRedo: undo.canRedo, undoTitle: undo.undoMenuItemTitle)
                 }
+                window.peek = model.features.peek.host?.front.map { front in
+                    let source =
+                        switch front.source {
+                        case .content: "content"
+                        case .archived: "archived"
+                        }
+                    return Peek(source: source, awaitsConfirmation: model.features.peek.isAwaitingConfirmation)
+                }
+                window.archiveRecords = model.state.archive.count
+                window.selectedProfile = model.profileID
                 window.toast = model.toast.map { "\($0.type)" }
                 return window
             }

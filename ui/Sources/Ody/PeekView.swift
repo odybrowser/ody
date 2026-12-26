@@ -27,7 +27,7 @@ struct PeekView: View {
             ZStack(alignment: .topLeading) {
                 HStack(spacing: 0) {
                     Backdrop(onClick: nil, color: .clear).frame(width: sidebarWidth)
-                    Backdrop(onClick: model.closePeek, color: .clear)
+                    Backdrop(onClick: { model.features.peek.close() }, color: .clear)
                 }
                 AnimatedProgress(progress: open ? 1 : 0) { progress in
                     let from = reduceMotion ? nil : sourceFrame
@@ -108,9 +108,10 @@ struct PeekView: View {
 
     private var controls: some View {
         VStack(spacing: 10) {
-            ModalButton(symbol: "xmark", size: 12, help: "Close Peek", action: model.closePeek)
-            ModalButton(
-                symbol: "arrow.up.left.and.arrow.down.right", size: 14.5, help: "Expand Peek", action: model.expandPeek)
+            ModalButton(symbol: "xmark", size: 12, help: "Close Peek") { model.features.peek.close() }
+            ModalButton(symbol: "arrow.up.left.and.arrow.down.right", size: 14.5, help: "Expand Peek") {
+                model.features.peek.expand()
+            }
             if model.canAddPeekToSplitView {
                 let inSplit = model.presentedTabIDs.count > 1
                 ModalButton(

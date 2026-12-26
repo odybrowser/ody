@@ -54,6 +54,7 @@
                 try editTheme(action, hue: hue, of: SpaceID(space), in: try model(window))
             case .themeCoding(let file): outcome.notes = try themeCoding(file)
             case .queryTracker(let events): outcome.notes = queryTracker(events)
+            case .peek(let window, let action): try peek(action, in: try model(window))
             case .windowUndo(let window, let redo):
                 guard let undo = try model(window).window?.undoManager else { throw Failure("no undo manager") }
                 outcome.notes["title"] = redo == true ? undo.redoMenuItemTitle : undo.undoMenuItemTitle
@@ -69,6 +70,20 @@
             case "update": find.update(text ?? "", on: target)
             case "dismiss": find.dismiss(on: target)
             default: throw Failure("unknown find action \(action)")
+            }
+        }
+
+        private func peek(_ action: String, in model: WindowModel) throws {
+            let peek = model.features.peek
+            if action == "siteSettings" { return model.openAllSiteSettings() }
+            guard let page = model.peek else { throw Failure("no Peek in front") }
+            switch action {
+            case "expand": peek.expand()
+            case "close": peek.close(animated: false)
+            case "escape", "escapeConsumed":
+                peek.escapePressed(
+                    consumedKeyDown: action == "escapeConsumed", isEditingText: false, by: PageID(page.id))
+            default: throw Failure("unknown Peek action \(action)")
             }
         }
 

@@ -36,7 +36,6 @@ final class PeekDismissSwipe {
         let dx = event.scrollingDeltaX
         let dy = event.scrollingDeltaY
         if !consumesTail {
-            // A trackpad can begin with zero deltas. Give the page its original begin if it owns the first movement.
             if dx == 0, dy == 0, phase.contains(.began) {
                 deferredBegin = event
                 return true
@@ -59,7 +58,6 @@ final class PeekDismissSwipe {
         guard phase.contains(.ended) || phase.contains(.cancelled) else { return true }
 
         self.tracking = nil
-        // Arc's modal uses 75 pt with rightward velocity, 152 pt without, and displays 6% of the translation.
         let movingRight = lastRightwardMotion.map { event.timestamp - $0 < 0.1 } ?? false
         if phase.contains(.ended), translation >= (movingRight ? 75 : 152) {
             let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
