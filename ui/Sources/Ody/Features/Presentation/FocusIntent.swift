@@ -64,6 +64,7 @@ package struct FocusIntent: Equatable, Sendable, Codable {
 
 package enum FocusOutcome: Equatable, Sendable, Codable {
     case applied(PageID)
+    case awaitsHost(PageID)
     case waiting
     case blocked(FocusBlocker)
     case notTheTarget

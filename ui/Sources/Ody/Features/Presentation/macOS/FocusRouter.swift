@@ -11,6 +11,7 @@ final class FocusRouter {
 
     init() {
         arbiter.apply = { [weak self] id in self?.page(id)?.activate() }
+        arbiter.isHosted = { [weak self] id in self?.page(id).map { $0.view.window != nil } ?? true }
     }
 
     @discardableResult

@@ -31,7 +31,9 @@ final class PageHostContainer: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        let held = hosted?.superview === self
         settle()
+        if held, window != nil, isAuthorized { attached() }
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) { fit() }

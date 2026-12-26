@@ -7,6 +7,7 @@ package final class FocusArbiter {
     package var surface: () -> FocusSurface = {
         FocusSurface(isOpen: false, blockers: [], target: nil, generation: 0)
     }
+    package var isHosted: (PageID) -> Bool = { _ in true }
     package var apply: (PageID) -> Void = { _ in }
     package private(set) var journal: [FocusDecision] = []
     package private(set) var pending: FocusIntent?
@@ -46,7 +47,8 @@ package final class FocusArbiter {
     }
 
     private func settle(_ intent: FocusIntent) -> FocusOutcome {
-        let outcome = outcome(of: intent, on: surface())
+        var outcome = outcome(of: intent, on: surface())
+        if case .applied(let page) = outcome, !isHosted(page) { outcome = .awaitsHost(page) }
         record(intent, outcome)
         if case .applied(let page) = outcome { apply(page) }
         return outcome
