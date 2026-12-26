@@ -161,6 +161,12 @@ pinned items, or in its own ordinary list, and for a window with a Space of
 its own only that Space. Anything else is rejected as `scope`, so one window
 can't file another window's tab under its own closes.
 
+When pages have to close first, `record(_:in:named:focused:)` files the result
+of a settled [closing group](../window-runtime/README.md#closing-pages): the
+tabs that closed whole as one close, with the reopen handles the engine gave; a
+pane lost from a split that stayed as a close of its own; and nothing when
+every page stayed.
+
 ⌘Z and ⇧⌘T use that one record, as described under
 [Undo](../undo/README.md). Undo takes all the group still holds; reopen takes
 the newest item, and the press that takes a group's last item removes the undo
@@ -332,7 +338,9 @@ commit and `"of"` picks the commit to revert), `close`, `closeContent`,
 `reopenLast`, `undo` and `redo` (through the window's own `ClosedTabs` and
 undo manager), `restoreArchived` and `deleteArchived` (through the Library's
 reader), `addSpace`, `removeSpace`, `moveSpace`, `openWindow`, `closeWindow`
-and `snapshot`. Edits are written as `TabEdit` encodes. After `openWindow` the
+and `snapshot`. The [runtime's steps](../window-runtime/README.md#exercising-it)
+run from the same file, and `closeThroughRuntime` closes candidate tabs through
+the window coordinator before it files them. Edits are written as `TabEdit` encodes. After `openWindow` the
 strings `$window0`, `$space0` and `$profile0` stand for the new window,
 counting from zero. The driver posts an application-defined event after each
 step, so AppKit ends the step's undo group as it does after a key press.
@@ -362,5 +370,6 @@ an Ody in use.
 | `LegacyTabConverter`, `LegacyContextConverter`, `LegacyContextBuilder`, `LegacyWindowChoice`, `DerivedIdentifier`, `LegacyConversionAudit` | Seed the candidate without a store on disk. | Brief 15, which replaces them with the versioned import and keeps the audit's checks. |
 | `CandidateConfiguration`, `CandidateModel`, `CandidateWindow` | Assemble the candidate beside the legacy model. | Brief 39, when the application assembly selects one model; gone by 41. |
 | `Rehearsal/` | Drive edits while no UI does. | The presentation briefs, 22–24, as rows and commands reach the store; gone by 39. |
+| `ClosedTabs.record(_:in:named:focused:)` reached only from the rehearsal | Legacy closes still file their own Archive rows and undo steps. | Briefs 22–24 and 27, as closes reach the store. |
 | `LibraryWindowHost.reader` and the `archive` parameter of `WindowModel` and `BrowserWindowController` | Hand the Library the new reader only when the candidate is active. | Brief 41, with `LibraryWindowHost`. |
 | `ArcUndoManager` beside `WindowUndoRegistrar` on one undo manager | The legacy steps still register there. | The brief that moves each remaining step; `ArcUndoManager` goes in 41. |

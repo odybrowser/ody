@@ -68,14 +68,18 @@ for the item and the browser’s restore batch for its history.
 
 ## When quit can still be cancelled
 
-`applicationShouldTerminate` returns `.terminateLater`. The delegate first
-checks for running downloads, then asks the engine to run the windows’
-unload checks. A refusal cancels the quit while pages are still present.
+`applicationShouldTerminate` returns `.terminateLater` and hands the attempt
+to the [quit coordinator](../../features/window-runtime/README.md#quitting),
+one attempt at a time. It first checks for running downloads, saves the
+sidebar and the restoration records, then asks the engine to run the windows’
+unload checks. A refusal, or a save that fails and is not retried, cancels
+the quit while pages are still present.
 
-After approval, the engine saves its sessions. The app saves and freezes
-the restoration records, archives Peeks and saves the sidebar before
-calling `engine.terminate()`. The live adapter replies to AppKit after
-the engine’s quit callback fires. The stub replies directly.
+After approval, the app archives Peeks and saves again. If that save fails
+and the user keeps browsing, `cancelLeave(windowIDs:)` takes the approval
+back. Otherwise the app freezes its records, the engine saves its sessions
+and the app calls `engine.terminate()`. The live adapter replies to AppKit
+after the engine’s quit callback fires. The stub replies directly.
 
 ## Platform boundary
 

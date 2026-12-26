@@ -28,6 +28,7 @@ that every online integration still works.
 - [Sidebar state](sidebar/README.md)
 - [Sidebar motion](sidebar-motion/README.md)
 - [Window model decisions](window-model/README.md)
+- [Window and page runtime](window-runtime/README.md)
 - [Tab model candidate](tab-model/README.md)
 - [Peek](peek/README.md)
 - [Little Ody](little-ody/README.md)

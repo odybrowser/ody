@@ -39,6 +39,9 @@ the app delegate there. The return value is the exit code when the run ends.
   handlers in window order and stops on the first refusal. Both outcomes
   leave the pages in place. On approval, call `closeWindow(id:)` as each
   window closes to end its remaining pages.
+- **Take an approval back.** `cancelLeave(windowIDs:)` ends what an approved
+  `askToLeave` began for windows that will stay open after all, as when a quit
+  cannot save. Their pages are asked again by the next `askToLeave`.
 
 A profile missing from `allProfiles()` is evidence of deletion only when
 `listsEveryProfile` is true. The stub only knows profiles created through it.
