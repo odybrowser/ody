@@ -16,7 +16,10 @@ page shows them, as in Arc.
   prompts, and the views: `DialogView`, `PermissionRequestView`,
   `PermissionPromptPopover`, `DialogSheet` and `TextInputDialog`.
 - A request is answered through its table, once. A page that moves to another
-  window keeps its requests. A page that closes drops them unanswered.
+  window keeps its requests. A page that closes drops them unanswered. The
+  live engine dismisses a JavaScript dialog itself when its page leaves a
+  window, so there a moved page arrives with its permission request and no
+  dialog.
 
 ## Decisions that moved with their members
 

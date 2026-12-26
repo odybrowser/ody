@@ -2,8 +2,11 @@
 
 Briefs 25–38 of the [migration plan](../../decisions/migration/features/README.md)
 gave every feature that runs on a normal launch an owner under
-`ui/Sources/Ody/Features/`. The look and the interactions are Arc's, as
-before. What changed is who holds each feature's state and who may change it.
+`ui/Sources/Ody/Features/`. The goal was to keep Arc's look and interactions
+while changing who holds each feature's state and who may change it. Some
+behavior did change, listed under [Behavior that changed](#behavior-that-changed).
+No check sent a real key or pointer event, so the interactions are covered
+only as far as [Limits](#limits) says.
 
 The legacy `WindowModel`, `SidebarStore` and `SidebarState` still hold the
 tabs, Spaces and windows, and the JSON writers still save them. A feature
@@ -73,7 +76,9 @@ as Ody's own.
   again in the destination's profile when it expands.
 - **Requests.** A dialog or permission request belongs to its page. A window
   that closes no longer drops the requests of a page another window takes,
-  and a request is answered once.
+  and a request is answered once. The live engine still ends a JavaScript
+  dialog itself when its page leaves a window, so there only a permission
+  request is carried over.
 - **Extension popup.** When a window starts showing another profile, the
   popup of the profile it left closes and the extension picker ends. Ody's
   own: before, a popup stayed over the other profile's page.
@@ -135,9 +140,15 @@ What the runs showed, on the stub and on the live engine unless marked:
   opened one (live). The page moved to a regular window once. A window
   closed while its page was being made dropped the page (stub). The focus
   journal shows the host's attachment giving the page the keyboard.
-- **Requests.** A dialog and a permission request followed their page to
-  another window and got one reply each. A page closed with a dialog up got
-  none.
+- **Requests.** On the stub a JavaScript confirm and a permission request
+  each followed their page to another window and got one reply there, and a
+  confirm on a page a closing window handed over was answered in the window
+  that took it. On the live engine the permission request followed its page
+  and was answered once. The confirm did not: the engine dismissed it itself
+  when its page left the window, so no dialog was up to answer after the
+  move. A page closed with a dialog up left none behind on either engine, and
+  the stub counted no reply for it. The closing-window case and the reply
+  counts are the stub's only.
 - **Extensions and developer tools.** A popup closed on a profile change and
   did not return (stub). Docked tools, inspect, a page closed with tools
   open, and an undocked tools window in a Little window.
