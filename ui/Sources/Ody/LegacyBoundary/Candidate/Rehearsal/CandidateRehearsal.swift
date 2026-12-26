@@ -120,7 +120,8 @@
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             encoder.dateEncodingStrategy = .iso8601
-            let destination = script.deletingPathExtension().appendingPathExtension("report.json")
+            let beside = script.deletingPathExtension().appendingPathExtension("report.json")
+            guard let destination = CandidateConfiguration.inside(beside) else { return }
             try? encoder.encode(report).write(to: destination, options: .atomic)
         }
     }
