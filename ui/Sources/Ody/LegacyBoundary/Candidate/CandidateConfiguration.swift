@@ -14,6 +14,27 @@
             return inside(URL(fileURLWithPath: path, relativeTo: directory))
         }
 
+        static var availableProfiles: Set<UUID>? {
+            AppEngine.environment("STORAGE_PROFILES").map { listed in
+                Set(listed.split(separator: ",").compactMap { UUID(uuidString: String($0)) })
+            }
+        }
+
+        static var launchFault: (database: String, kind: String, times: Int)? {
+            let parts = AppEngine.environment("STORAGE_FAULT")?.split(separator: ":").map(String.init) ?? []
+            guard parts.count == 3, let times = Int(parts[2]) else { return nil }
+            return (parts[0], parts[1], times)
+        }
+
+        static func write<Report: Encodable>(_ report: Report, named name: String) {
+            guard let directory = dataDirectory, let destination = inside(directory.appendingPathComponent(name))
+            else { return }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            encoder.dateEncodingStrategy = .iso8601
+            try? encoder.encode(report).write(to: destination, options: .atomic)
+        }
+
         static func inside(_ url: URL) -> URL? {
             guard let directory = dataDirectory, let resolved = canonical(url), contains(directory, resolved)
             else { return nil }

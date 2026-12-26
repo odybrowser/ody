@@ -25,7 +25,7 @@ let sharedFeatureSources: [String: [String]] = [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
     ],
     "Storage": [
-        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift", "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift", "SavedWindow.swift", "StorageCoordinator.swift", "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
+        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift", "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift", "RestoreData.swift", "RestoreOutline.swift", "SavedWindow.swift", "StorageCoordinator.swift", "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
     ],
     "Tabs": [
         "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
@@ -37,7 +37,7 @@ let sharedFeatureSources: [String: [String]] = [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift", "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
     ],
 ]
-let nativeFeatureFolders = ["Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Windows/macOS"]
+let nativeFeatureFolders = ["Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Storage/macOS", "Windows/macOS"]
 
 let package = Package(
     name: "Ody",
