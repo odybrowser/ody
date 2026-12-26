@@ -1,7 +1,6 @@
 import Foundation
 import Observation
 
-/// Arc's `KeyBindingsClient`: the bindable actions, their shortcuts and priorities, and the user's overrides.
 @MainActor
 @Observable
 final class KeyBindingsClient {
@@ -20,7 +19,6 @@ final class KeyBindingsClient {
 
     init(directory: URL) { url = directory.appendingPathComponent("StorableKeyBindings.json") }
 
-    /// As Arc's, for a menu item at launch: its key and priority are the action's defaults.
     func registerAction(_ action: KeyBindableAction, shortcut: ARCKeyboardShortcut?, priority: KeyBinding.Priority) {
         actions[action.identifier] = action
         defaults[action.identifier] = shortcut.map { KeyBinding.DefaultAttributes(shortcut: $0, priority: priority) }
@@ -29,7 +27,6 @@ final class KeyBindingsClient {
         set(shortcut, for: action.identifier, source: .default)
     }
 
-    /// For an action that goes while Ody runs, as a Space's place in the Spaces menu does.
     func unregisterAction(_ identifier: String) {
         guard states.removeValue(forKey: identifier) != nil else { return }
         actions[identifier] = nil
@@ -68,8 +65,6 @@ final class KeyBindingsClient {
         publish()
     }
 
-    /// As Arc's load: an entry counts for a registered action and a shortcut a user may set, and conflicts are
-    /// worked out again, not taken from the file.
     func registerUserOverrides() {
         let stored = (try? Data(contentsOf: url)).flatMap {
             try? JSONDecoder().decode(StorableKeyBindings.self, from: $0)
@@ -88,8 +83,6 @@ final class KeyBindingsClient {
         publish()
     }
 
-    /// As Arc's `set(shortcut:for:source:publishState:)`. A forbidden shortcut is refused to a user, a binding back
-    /// at its default is no override whoever set it, and every action sharing a shortcut is in conflict.
     private func set(
         _ shortcut: ARCKeyboardShortcut?, for identifier: String, source: KeyBinding.Source, publishing: Bool = true
     ) {
@@ -143,7 +136,6 @@ final class KeyBindingsClient {
         guard next != state else { return }
         let overrides = state.userOverrides
         state = next
-        // Not before the file was read, so an empty state is never written over it.
         guard didRegisterUserOverrides, next.userOverrides != overrides else { return }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

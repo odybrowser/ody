@@ -1,15 +1,26 @@
-import AppKit
+import Foundation
 
-enum LinkOutcome {
+package enum LinkOutcome: Hashable, Sendable {
     case opensNewBackgroundTab, opensNewForegroundTab, opensNewWindow, opensInPeek, opensSplitView, opensLittle
 }
 
-/// Arc's `LinkRouting.LinkExplainedOutcome`: what a click on a link does with the held modifiers, in words.
-struct LinkExplainedOutcome: Equatable {
-    let outcome: LinkOutcome
-    let url: URL
+package struct LinkModifiers: OptionSet, Hashable, Sendable {
+    package let rawValue: Int
 
-    var displayValue: String {
+    package init(rawValue: Int) {
+        self.rawValue = rawValue
+    }
+
+    package static let command = LinkModifiers(rawValue: 1)
+    package static let shift = LinkModifiers(rawValue: 2)
+    package static let option = LinkModifiers(rawValue: 4)
+}
+
+package struct LinkExplainedOutcome: Equatable, Sendable {
+    package let outcome: LinkOutcome
+    package let url: URL
+
+    package var displayValue: String {
         let address = url.absoluteString
         return switch outcome {
         case .opensNewBackgroundTab: "Open \(address) in a new tab"
@@ -21,9 +32,8 @@ struct LinkExplainedOutcome: Equatable {
         }
     }
 
-    // As Arc's tables: each row asks that its modifiers are held, not that no others are, top to bottom.
-    static func makeOnClick(
-        _ url: URL, _ flags: NSEvent.ModifierFlags, isLittleEnabled: Bool, isPeekEnabled: Bool
+    package static func makeOnClick(
+        _ url: URL, _ flags: LinkModifiers, isLittleEnabled: Bool, isPeekEnabled: Bool
     ) -> Self? {
         let outcome: LinkOutcome? =
             if flags.isSuperset(of: [.command, .shift]) {
@@ -42,13 +52,13 @@ struct LinkExplainedOutcome: Equatable {
         return outcome.map { Self(outcome: $0, url: url) }
     }
 
-    static func makeOnClickInLittle(_ url: URL, _ flags: NSEvent.ModifierFlags) -> Self? {
+    package static func makeOnClickInLittle(_ url: URL, _ flags: LinkModifiers) -> Self? {
         if flags.isSuperset(of: [.command, .shift]) { return nil }
         if flags.isSuperset(of: [.command, .option]) { return Self(outcome: .opensLittle, url: url) }
         return flags.contains(.shift) ? Self(outcome: .opensNewWindow, url: url) : nil
     }
 
-    static func makeOnClickInPeek(_ url: URL, _ flags: NSEvent.ModifierFlags, isLittleEnabled: Bool) -> Self? {
+    package static func makeOnClickInPeek(_ url: URL, _ flags: LinkModifiers, isLittleEnabled: Bool) -> Self? {
         makeOnClick(url, flags, isLittleEnabled: isLittleEnabled, isPeekEnabled: false)
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
+import OdyApplication
 
-/// Arc's `LinkRoutingClient`: one for the app, kept in its own file as Arc's.
 @MainActor
 @Observable
 final class LinkRoutingClient {

@@ -1,4 +1,5 @@
 import AppKit
+import OdyApplication
 import SwiftUI
 
 enum StatusTextTreatment { case regular, little, peek }
@@ -126,7 +127,7 @@ final class StatusTextController {
     // As Arc: the engine's text read back as an address, elided or not.
     private func outcome(of text: String) -> LinkExplainedOutcome? {
         guard let url = URL(string: text) else { return nil }
-        let flags = modifierFlags
+        let flags = LinkModifiers(modifierFlags)
         let isLittleEnabled = LittleBrowserPreferences.opensOnOptionCommandClick
         return switch treatment {
         case .regular:

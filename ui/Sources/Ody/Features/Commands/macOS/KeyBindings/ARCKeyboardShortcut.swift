@@ -1,11 +1,9 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Arc's `ARCKeyboardShortcut`, stored under its names: the key as a character and the four modifiers.
 struct ARCKeyboardShortcut: Hashable, Codable {
     static let modifierMask: NSEvent.ModifierFlags = [.shift, .control, .option, .command]
 
-    /// Arc's `shortcutsForbiddenForUsers`: never recorded, never loaded and never kept from a page.
     static let shortcutsForbiddenForUsers: Set<ARCKeyboardShortcut> = [
         ARCKeyboardShortcut(key: "z", modifiers: .command), ARCKeyboardShortcut(key: "x", modifiers: .command),
         ARCKeyboardShortcut(key: "v", modifiers: .command),
@@ -20,7 +18,6 @@ struct ARCKeyboardShortcut: Hashable, Codable {
 
     var modifiers: NSEvent.ModifierFlags { NSEvent.ModifierFlags(rawValue: deviceIndependentModifierFlags) }
 
-    /// As Arc reads a menu item's: lower case, Shift for an upper-case key, and one spelling for a special key.
     init(key: String, modifiers: NSEvent.ModifierFlags) {
         let lowercased = key.lowercased()
         var modifiers = modifiers.intersection(Self.modifierMask)
@@ -29,9 +26,6 @@ struct ARCKeyboardShortcut: Hashable, Codable {
         deviceIndependentModifierFlags = modifiers.rawValue
     }
 
-    /// As Arc's `NSEvent.keyboardShortcut`. The key is `characters` under Command without Control or Option,
-    /// whatever Shift does, which a layout that turns Latin under Command gives in Latin; otherwise the key
-    /// without its modifiers; and the key code's character when the event has none.
     init?(event: NSEvent) {
         guard event.type == .keyDown || event.type == .keyUp else { return nil }
         let latin = event.modifierFlags.intersection([.command, .control, .option]) == .command
@@ -41,19 +35,16 @@ struct ARCKeyboardShortcut: Hashable, Codable {
         self.init(key: key.lowercased(), modifiers: event.modifierFlags)
     }
 
-    /// As Arc reads a key a page consumed: by the key itself, not by what the layout types with it.
     init?(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) {
         guard let key = KeyCode.character(for: keyCode) else { return nil }
         self.init(key: key, modifiers: modifiers)
     }
 
-    /// What `NSMenuItem.keyEquivalent` takes for the key.
     var menuKeyEquivalent: String {
         if keyEquivalent == "⇥", modifiers.contains(.shift) { return "\u{19}" }
         return KeyCode.menuCharacters[keyEquivalent] ?? keyEquivalent
     }
 
-    /// One string per key cap: the modifiers in the system's order, then the key.
     var symbols: [String] {
         let modifiers = modifiers
         let names: [(NSEvent.ModifierFlags, String)] = [
@@ -72,8 +63,6 @@ struct ARCKeyboardShortcut: Hashable, Codable {
     }
 }
 
-/// Arc's `KeyCode` with its `keyToCharacterMapping`: the US character of each key, a glyph for a special key and
-/// AppKit's code point for a function key.
 enum KeyCode {
     private static let characters: [UInt16: String] = [
         0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v", 11: "b", 12: "q", 13: "w",
@@ -89,7 +78,6 @@ enum KeyCode {
         123: "←", 124: "→", 125: "↓", 126: "↑",
     ]
 
-    /// AppKit's spellings of the special keys, by their glyph.
     static let menuCharacters: [String: String] = [
         "↩": "\r", "↩\u{FE0E}": "\u{3}", "⌫": "\u{8}", "⌦": "\u{F728}", "⎋": "\u{1B}", "⇥": "\t",
         "↖": "\u{F729}", "↘": "\u{F72B}", "⇞": "\u{F72C}", "⇟": "\u{F72D}", "?\u{20DD}": "\u{F746}",
@@ -107,7 +95,6 @@ enum KeyCode {
 
     static func code(for string: String) -> UInt16? { codes[string] }
 
-    /// As Arc's `keyCodeToCharacter`: the table, and for a key outside it the current Latin layout's character.
     static func character(for code: UInt16) -> String? {
         if let character = characters[code] { return character }
         guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
@@ -128,7 +115,6 @@ enum KeyCode {
 }
 
 extension NSMenuItem {
-    /// As Arc's `NSMenuItem.keyboardShortcut`.
     var keyboardShortcut: ARCKeyboardShortcut? {
         keyEquivalent.isEmpty ? nil : ARCKeyboardShortcut(key: keyEquivalent, modifiers: keyEquivalentModifierMask)
     }
