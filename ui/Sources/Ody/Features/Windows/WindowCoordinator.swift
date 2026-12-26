@@ -58,11 +58,12 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     }
 
     package func endOwner(of window: WindowID, in context: ContextID) {
-        guard let owner = runtimes[window]?.owners.removeValue(forKey: context) else { return }
+        guard let owner = runtimes[window]?.owners[context] else { return }
         for (_, page) in owner.held { unbind(page.id)?.release() }
         for key in creations.keys where key.context == context && index.contents[key]?.holder == window {
             cancelCreation(key)
         }
+        runtimes[window]?.owners[context] = nil
         owner.end()
         notify(window)
     }
