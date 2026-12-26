@@ -55,3 +55,7 @@ brief and how to verify the change.
    rerun affected checks, push to the same PR and check again for feedback.
    Report what changed, verification gaps, unresolved concerns and reasons
    for declining any suggestion. Flag scope changes for the author.
+4. Before resolving a review conversation, reply in that thread with what
+   changed, why it addresses the finding and how it was verified. Link the
+   fix commit when useful and name any verification gap. Leave open issues
+   unresolved.
