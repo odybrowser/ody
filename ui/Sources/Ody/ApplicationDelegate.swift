@@ -136,9 +136,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         pendingLinks.removeAll()
         store.startAutoArchive()
         store.startLittleAutoArchive()
-        candidate?.rehearse(
-            legacy: store, opening: { [weak self] in self?.openWindow(style: $0, empty: true) },
-            closing: { [weak self] id in self?.windows.first { $0.model.id == id }?.window?.close() })
+        #if DEBUG
+            candidate?.rehearse(
+                legacy: store, opening: { [weak self] in self?.openWindow(style: $0, empty: true) },
+                closing: { [weak self] id in self?.windows.first { $0.model.id == id }?.window?.close() })
+        #endif
         globalHotkey = GlobalHotkeyManager(keyBindings: store.keyBindings) { [weak self] in
             self?.createOrFocusLittleWindow(.globalHotkey, profileID: nil)
         }
