@@ -9,6 +9,7 @@ package struct ContextRecords: Equatable, Sendable {
     package internal(set) var folders: [FolderID: Folder] = [:]
     package internal(set) var tabs: [TabID: Tab] = [:]
     package internal(set) var archive: IdentifiedArrayOf<ArchiveRecord> = []
+    package internal(set) var transfers: [MoveID: TransferRecord] = [:]
     package internal(set) var parentByItem: [ItemID: ParentID] = [:]
     package internal(set) var tabByContent: [ContentID: TabID] = [:]
 
@@ -18,13 +19,14 @@ package struct ContextRecords: Equatable, Sendable {
 
     package init(
         context: ContextID, spaces: [Space], windows: Set<WindowID>, membership: [ParentID: [ItemID]],
-        folders: [Folder], tabs: [Tab], archive: [ArchiveRecord]
+        folders: [Folder], tabs: [Tab], archive: [ArchiveRecord], transfers: [TransferRecord] = []
     ) throws(InvariantViolation) {
         self.context = context
         self.windows = windows
         self.spaces = try Self.unique(spaces, .uniqueRecords)
         self.folders = try Self.unique(folders, .uniqueRecords)
         self.tabs = try Self.unique(tabs, .uniqueRecords)
+        self.transfers = try Self.unique(transfers, .uniqueRecords)
         for (parent, items) in membership {
             let ordered = OrderedSet(items)
             guard ordered.count == items.count else { throw InvariantViolation(.uniqueSiblings, "\(parent)") }

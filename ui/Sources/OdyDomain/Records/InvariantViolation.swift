@@ -18,6 +18,7 @@ package struct InvariantViolation: Error, Hashable, Sendable, Codable {
         case parentIndex
         case ownerIndex
         case archivedActive
+        case transfer
     }
 
     package let rule: Rule

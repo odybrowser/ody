@@ -14,7 +14,9 @@ extension ContextRecords {
     }
 
     mutating func removeSpace(_ id: SpaceID) throws(EditRejection) {
-        guard spaces.removeValue(forKey: id) != nil else { throw EditRejection(.unknownRecord, "\(id)") }
+        guard spaces[id] != nil else { throw EditRejection(.unknownRecord, "\(id)") }
+        if let move = pendingTransfers(naming: id).first { throw EditRejection(.transferPending, "\(move)") }
+        spaces[id] = nil
         removeRoots { $0.space == id }
     }
 

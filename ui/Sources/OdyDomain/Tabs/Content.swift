@@ -10,13 +10,13 @@ package struct Content: Identifiable, Hashable, Sendable, Codable {
     package var address: URL?
     package var title: String
     package var mute: MuteSetting?
-    package var session: TabSessionID?
+    package var session: SessionLink?
     package var opener: ContentID?
     package var shownBeforeCreation: ContentID?
 
     package init(
         id: ContentID, address: URL? = nil, title: String = "", mute: MuteSetting? = nil,
-        session: TabSessionID? = nil, opener: ContentID? = nil, shownBeforeCreation: ContentID? = nil
+        session: SessionLink? = nil, opener: ContentID? = nil, shownBeforeCreation: ContentID? = nil
     ) {
         self.id = id
         self.address = address
