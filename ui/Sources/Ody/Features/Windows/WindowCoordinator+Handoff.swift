@@ -8,7 +8,7 @@ extension WindowCoordinator {
             let page = source.owners[key.context]?.contents[key.content],
             let destination = runtimes[receiver], destination.accepts(key.context)
         else { return Handoff(content: .ineligible) }
-        guard entry.phase == .live, !source.isAskingToLeave else {
+        guard entry.phase == .live, !source.isAskingToLeave, !isLeavingForQuit else {
             guard entry.phase == .live || entry.phase == .closing else { return Handoff(content: .ineligible) }
             deferredHandoffs[key] = receiver
             return Handoff(content: .deferred)

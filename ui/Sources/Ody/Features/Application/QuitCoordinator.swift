@@ -25,6 +25,7 @@ package struct QuitDependencies {
     package var askToLeave: () async -> Bool
     package var stayed: () -> Void
     package var captureFinalState: () -> Void
+    package var discardFinalState: () -> Void
     package var resolve: (QuitFailure) async -> QuitRecovery
     package var cancelLeave: () -> Void
     package var commit: () -> Void
@@ -32,8 +33,9 @@ package struct QuitDependencies {
     package init(
         quitRequested: @escaping () -> Void, confirmsCancellingDownloads: @escaping () async -> Bool,
         flush: @escaping () -> Bool, askToLeave: @escaping () async -> Bool, stayed: @escaping () -> Void,
-        captureFinalState: @escaping () -> Void, resolve: @escaping (QuitFailure) async -> QuitRecovery,
-        cancelLeave: @escaping () -> Void, commit: @escaping () -> Void
+        captureFinalState: @escaping () -> Void, discardFinalState: @escaping () -> Void,
+        resolve: @escaping (QuitFailure) async -> QuitRecovery, cancelLeave: @escaping () -> Void,
+        commit: @escaping () -> Void
     ) {
         self.quitRequested = quitRequested
         self.confirmsCancellingDownloads = confirmsCancellingDownloads
@@ -41,6 +43,7 @@ package struct QuitDependencies {
         self.askToLeave = askToLeave
         self.stayed = stayed
         self.captureFinalState = captureFinalState
+        self.discardFinalState = discardFinalState
         self.resolve = resolve
         self.cancelLeave = cancelLeave
         self.commit = commit
@@ -75,6 +78,7 @@ package final class QuitCoordinator {
         phase = .finalizing
         dependencies.captureFinalState()
         guard await writes(dependencies.flush, or: .afterLeaveApproval) else {
+            dependencies.discardFinalState()
             dependencies.cancelLeave()
             return stay()
         }

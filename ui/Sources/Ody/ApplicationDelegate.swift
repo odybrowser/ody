@@ -30,6 +30,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private var askingToQuit = false
     private lazy var quit = makeQuit()
     private var quitScheduled = false
+    private var peeksArchivedForQuit = PeekArchiveCapture()
     private let quitFailure = QuitFailurePrompt()
     private let quitDownloads = QuitDownloadsPrompt()
     private var isLaunching = true
@@ -228,10 +229,24 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                 flush: { [store] in store.flush() },
                 askToLeave: { [runtime] in await runtime.askToLeaveForQuit() },
                 stayed: { [softwareUpdate] in softwareUpdate.updateRelaunchCancelled() },
-                captureFinalState: { [weak self] in self?.windows.forEach { $0.model.archivePeeks() } },
+                captureFinalState: { [weak self] in self?.archivePeeksForQuit() },
+                discardFinalState: { [weak self] in self?.takeBackPeeksArchivedForQuit() },
                 resolve: { [quitFailure] in await quitFailure.resolve($0) },
                 cancelLeave: { [runtime] in runtime.cancelLeaveForQuit() },
                 commit: { [weak self] in self?.commitQuit() }))
+    }
+
+    private func archivePeeksForQuit() {
+        let before = store.state.archive
+        windows.forEach { $0.model.archivePeeks() }
+        peeksArchivedForQuit = PeekArchiveCapture(before: before, after: store.state.archive)
+    }
+
+    private func takeBackPeeksArchivedForQuit() {
+        let open = Set(windows.flatMap { $0.model.peeks.values.map(\.id) })
+        let archive = peeksArchivedForQuit.takenBack(from: store.state.archive, stillOpen: open)
+        peeksArchivedForQuit = PeekArchiveCapture()
+        if archive != store.state.archive { store.edit { $0.archive = archive } }
     }
 
     private func commitQuit() {
