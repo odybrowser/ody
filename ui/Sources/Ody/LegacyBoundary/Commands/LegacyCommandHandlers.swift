@@ -3,8 +3,6 @@ import OdyApplication
 
 @MainActor
 final class LegacyCommandHandlers {
-    private let navigation = LegacyNavigationCommands()
-    private let find = LegacyFindCommands()
     private let tabs = LegacyTabCommands()
     private let panes = LegacyPaneCommands()
     private let outline = LegacyOutlineCommands()
@@ -23,7 +21,10 @@ final class LegacyCommandHandlers {
         outline.toggleSidebar = { [layout] in layout.toggleSidebar() }
     }
 
-    func all(spaces: SpaceCommands, commandBar: CommandBarController) -> WindowCommandHandlers {
+    func all(
+        navigation: NavigationController, find: FindController, spaces: SpaceCommands,
+        commandBar: CommandBarController
+    ) -> WindowCommandHandlers {
         WindowCommandHandlers(
             navigation: navigation, find: find, commandBar: commandBar, tabs: tabs, panes: panes, outline: outline,
             spaces: spaces, library: library, peek: peek, capture: capture, developer: developer,
@@ -31,8 +32,6 @@ final class LegacyCommandHandlers {
     }
 
     func attach(_ model: WindowModel) {
-        navigation.model = model
-        find.model = model
         tabs.model = model
         panes.model = model
         outline.model = model

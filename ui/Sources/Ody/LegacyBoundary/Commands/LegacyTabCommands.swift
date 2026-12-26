@@ -49,7 +49,7 @@ final class LegacyTabCommands: CommandHandling {
         case .selectPrevious: model.selectAdjacentTab(-1)
         case .selectLast: model.selectTab(at: model.selectableTabs.count - 1)
         case .select(let index): model.selectTab(at: index)
-        case .cycleRecent(let forward): model.highlightAdjacentRecentTab(forward ? .next : .previous)
+        case .cycleRecent(let forward): model.features.switcher.cycle(forward ? .next : .previous)
         case .togglePin: model.togglePin()
         case .toggleFavorite: model.toggleFavorite()
         case .duplicate: model.duplicateSelection()

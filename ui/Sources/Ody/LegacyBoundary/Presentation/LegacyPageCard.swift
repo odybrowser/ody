@@ -43,7 +43,9 @@ struct LegacyPageCard: View {
                 barHeight: showsToolbar ? 32 : 0
             )
         }
-        .findInPage(of: model, on: model.placeholder == nil ? model.page : nil, hasTopBar: developer || showsToolbar)
+        .findInPage(
+            model.features.find, on: model.placeholder == nil ? model.page : nil, hasTopBar: developer || showsToolbar
+        )
         .toast(of: model, on: model.page, isContentCard: true)
         .onChange(of: regularToolbar ? model.page?.id : nil, initial: true) { _, _ in
             model.trackToolbarPage(regularToolbar)

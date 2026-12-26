@@ -1,19 +1,17 @@
 import AppKit
 import Carbon.HIToolbox
+import OdyApplication
+import OdyDomain
 import SwiftUI
 
-/// Arc's `ModalItemSwitcherWindowController`. While the switcher is up a local monitor takes every key, so the
-/// panel never needs the keyboard: a borderless child window centred on the browser window, shown 0.1 s after the
-/// shortcut so that a quick tap switches with nothing on screen.
 @MainActor
-final class ModalItemSwitcherWindowController {
+final class SwitcherWindowController {
     private static let presentationDelay = 0.1
-    /// Arc's second key for backward, which is no binding.
     private static let alternatePreviousShortcut = ARCKeyboardShortcut(key: "`", modifiers: .control)
 
-    private let model: WindowModel
-    private let switcher: ModalItemSwitcher
-    /// As Arc's state holds them: the two bindings as they were when the switcher came up.
+    private let controller: SwitcherController
+    private let cards: any SwitcherCards
+    private let requestedAt: Date
     private let nextShortcut: ARCKeyboardShortcut?
     private let previousShortcut: ARCKeyboardShortcut?
     private weak var parent: NSWindow?
@@ -23,20 +21,19 @@ final class ModalItemSwitcherWindowController {
     private var resignObservers: [NSObjectProtocol] = []
     private var pointerWhenShown = NSPoint.zero
 
-    init(model: WindowModel, switcher: ModalItemSwitcher, parent: NSWindow) {
-        self.model = model
-        self.switcher = switcher
+    init(controller: SwitcherController, cards: any SwitcherCards, requestedAt: Date, parent: NSWindow) {
+        self.controller = controller
+        self.cards = cards
+        self.requestedAt = requestedAt
         self.parent = parent
-        nextShortcut = model.keyBindings.state.shortcut(for: ModalItemSwitcher.cycleNextTabID)
-        previousShortcut = model.keyBindings.state.shortcut(for: ModalItemSwitcher.cyclePreviousTabID)
+        nextShortcut = cards.nextShortcut
+        previousShortcut = cards.previousShortcut
     }
 
     private var shortcuts: [ARCKeyboardShortcut] {
         [nextShortcut, previousShortcut, Self.alternatePreviousShortcut].compactMap { $0 }
     }
 
-    /// As Arc's, which tests the modifiers of its shortcuts together: with all of them up already, the tap commits
-    /// at once, and with the default keys Shift alone still down keeps the switcher until it goes.
     func beginObservingEvents() {
         let held = shortcuts.reduce(into: NSEvent.ModifierFlags()) { $0.formUnion($1.modifiers) }
         guard !NSEvent.modifierFlags.isDisjoint(with: held) else { return complete(selecting: true) }
@@ -44,8 +41,6 @@ final class ModalItemSwitcherWindowController {
             self?.handle(event)
             return nil
         }
-        // Arc's ends on the app resigning active. Ody's own, where Arc's is unknown: also on its window giving up the
-        // keyboard, so that the monitor doesn't take another window's keys.
         var endings: [(NSNotification.Name, AnyObject?)] = [(NSApplication.didResignActiveNotification, nil)]
         if let parent { endings.append((NSWindow.didResignKeyNotification, parent)) }
         resignObservers = endings.map { name, object in
@@ -53,7 +48,7 @@ final class ModalItemSwitcherWindowController {
                 MainActor.assumeIsolated { self?.complete(selecting: false) }
             }
         }
-        let delay = Self.presentationDelay - Date().timeIntervalSince(switcher.presentationRequestTime)
+        let delay = Self.presentationDelay - Date().timeIntervalSince(requestedAt)
         guard delay > 0 else { return showWindow() }
         presentationTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.showWindow() }
@@ -74,12 +69,9 @@ final class ModalItemSwitcherWindowController {
 
     private func complete(selecting: Bool) {
         presentationTimer?.invalidate()
-        model.dismissModalItemSwitcher(selecting: selecting ? switcher.focusedItemID : nil)
+        controller.complete(selecting: selecting)
     }
 
-    /// As Arc's monitor: the modifiers of any of its shortcuts keep the switcher, any other change of modifiers
-    /// commits, and a key it has no use for is swallowed. A shortcut with no modifiers, a function key's, so keeps the
-    /// switcher with every modifier up, as Arc's monitor reads.
     private func handle(_ event: NSEvent) {
         guard event.type == .keyDown else {
             let modifiers = event.modifierFlags.intersection(ARCKeyboardShortcut.modifierMask)
@@ -87,15 +79,15 @@ final class ModalItemSwitcherWindowController {
             return
         }
         let shortcut = ARCKeyboardShortcut(event: event)
-        if let shortcut, shortcut == nextShortcut { return switcher.focusAdjacentItem(1) }
+        if let shortcut, shortcut == nextShortcut { return controller.focusAdjacent(1) }
         if let shortcut, shortcut == previousShortcut || shortcut == Self.alternatePreviousShortcut {
-            return switcher.focusAdjacentItem(-1)
+            return controller.focusAdjacent(-1)
         }
         switch Int(event.keyCode) {
-        case kVK_RightArrow: switcher.focusAdjacentItem(1)
-        case kVK_LeftArrow: switcher.focusAdjacentItem(-1)
+        case kVK_RightArrow: controller.focusAdjacent(1)
+        case kVK_LeftArrow: controller.focusAdjacent(-1)
         case kVK_Escape: complete(selecting: false)
-        case kVK_ANSI_W: model.closeModalItemSwitcherItem(switcher.focusedItemID)
+        case kVK_ANSI_W: controller.closeFocused()
         default: break
         }
     }
@@ -110,32 +102,28 @@ final class ModalItemSwitcherWindowController {
         window.animationBehavior = .none
         window.appearance = parent.appearance
         window.contentView = NSHostingView(
-            rootView: ModalItemSwitcherView(model: model, switcher: switcher) { [weak self] in self?.hover($0) })
+            rootView: SwitcherView(controller: controller, cards: cards) { [weak self] in self?.hover($0) })
         self.window = window
         pointerWhenShown = NSEvent.mouseLocation
         layOut()
         parent.addChildWindow(window, ordered: .above)
     }
 
-    /// As Arc's cards, which follow the pointer's moves and not its presence (ARCUI's `onMouseMove`): a card that
-    /// comes up under a pointer at rest doesn't take the focus.
-    private func hover(_ id: UUID) {
-        if NSEvent.mouseLocation != pointerWhenShown { switcher.focus(id) }
+    private func hover(_ id: ContentID) {
+        if NSEvent.mouseLocation != pointerWhenShown { controller.focus(id) }
     }
 
-    /// As Arc's `windowDidResize:`, which its own change of size reaches: the panel is centred on the browser
-    /// window's frame and kept on its screen.
     private func layOut() {
         guard let window, let parent else { return }
         let count = withObservationTracking {
-            switcher.visibleItemIDs.count
+            controller.switcher?.shown.count ?? 0
         } onChange: { [weak self] in
             Task { @MainActor in self?.layOut() }
         }
-        let insets = ModalItemSwitcherView.shadowInsets
+        let insets = SwitcherView.shadowInsets
         var panel = NSRect(
             origin: .zero,
-            size: NSSize(width: ModalItemSwitcherView.width(itemCount: count), height: ModalItemSwitcherView.height))
+            size: NSSize(width: SwitcherView.width(itemCount: count), height: SwitcherView.height))
         panel.origin = NSPoint(x: parent.frame.midX - panel.width / 2, y: parent.frame.midY - panel.height / 2)
         if let screen = parent.screen?.frame {
             panel.origin.x = max(screen.minX, min(panel.minX, screen.maxX - panel.width))

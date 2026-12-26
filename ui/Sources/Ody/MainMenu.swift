@@ -503,10 +503,10 @@ final class MainMenu {
         var hidden = [
             item(
                 "Tab Switcher (forward)", .tabs(.cycleRecent(forward: true)), key: "\t",
-                modifiers: .control, id: ModalItemSwitcher.cycleNextTabID, priority: .overrideWebView),
+                modifiers: .control, id: SwitcherShortcut.next, priority: .overrideWebView),
             item(
                 "Tab Switcher (backward)", .tabs(.cycleRecent(forward: false)),
-                key: "\u{19}", modifiers: [.control, .shift], id: ModalItemSwitcher.cyclePreviousTabID,
+                key: "\u{19}", modifiers: [.control, .shift], id: SwitcherShortcut.previous,
                 priority: .overrideWebView),
             item("Next Tab", next, key: "}", id: "nextTab"),
             item("Previous Tab", previous, key: "{", id: "previousTab"),

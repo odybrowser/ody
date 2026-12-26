@@ -26,6 +26,7 @@ final class SidebarStore {
         didSet { if lastFocusedSpaceID != oldValue { scheduleSave() } }
     }
     @ObservationIgnored let runtime: PageRuntime
+    @ObservationIgnored let features = ApplicationFeatures()
     @ObservationIgnored let pageHosts = PageHosts()
     @ObservationIgnored private let persistence: SidebarPersistence
     @ObservationIgnored private let favicons: FaviconCache

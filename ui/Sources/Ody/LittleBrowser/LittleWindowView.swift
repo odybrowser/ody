@@ -1,4 +1,5 @@
 import ODK
+import OdyApplication
 import OdyDomain
 import SwiftUI
 
@@ -77,7 +78,7 @@ struct LittleWindowView: View {
         .overlay(alignment: .bottom) {
             LittleBrowserDownloadsTray(model: model).environment(\.colorScheme, colorScheme)
         }
-        .findInPage(of: model, on: model.page, hasTopBar: false)
+        .findInPage(model.features.find, on: model.page, hasTopBar: false)
         .toast(of: model, on: model.page)
         .overlay(alignment: .topLeading) {
             if let request = model.permissionRequest {

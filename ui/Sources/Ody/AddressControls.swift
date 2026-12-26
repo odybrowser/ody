@@ -1,5 +1,6 @@
 import AppKit
 import ODK
+import OdyApplication
 import SwiftUI
 
 /// Arc's Site Controls button, which its permission prompt hangs from too, on websites and Arc's own pages. Ody's
@@ -305,8 +306,5 @@ extension WindowModel {
         return String(url.absoluteString.dropFirst(scheme.count + 3))
     }
 
-    fileprivate static func addressLabel(_ url: URL) -> String {
-        guard let host = url.host(), !host.isEmpty else { return url.absoluteString }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
-    }
+    fileprivate static func addressLabel(_ url: URL) -> String { AddressLabel.text(url) }
 }

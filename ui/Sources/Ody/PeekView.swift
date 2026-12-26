@@ -1,4 +1,5 @@
 import ODK
+import OdyApplication
 import OdyDomain
 import SwiftUI
 
@@ -99,7 +100,7 @@ struct PeekView: View {
                 page: page, treatment: model.isLittle ? .little : .peek,
                 attached: { model.focus.request(.hostAttached, page: PageID(page.id)) })
         }
-        .findInPage(of: model, on: page, hasTopBar: showsToolbar)
+        .findInPage(model.features.find, on: page, hasTopBar: showsToolbar)
         .pageRootBackground(page)
         .toast(of: model, on: page)
         .background(ARCUIColor.gray1)

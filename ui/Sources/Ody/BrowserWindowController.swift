@@ -17,7 +17,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private var isClosing = false
     private let filePreview = WindowPreviewPanel()
     private let extensionPopup = ExtensionPopupWindow()
-    private var modalItemSwitcher: (state: ModalItemSwitcher, controller: ModalItemSwitcherWindowController)?
+    private var switcher: (requestedAt: Date, controller: SwitcherWindowController)?
     private var fullscreenPage: FullscreenPage?
     private var webDialog: WebDialogWindowController?
     private var viewTimer: Task<Void, Never>?
@@ -132,7 +132,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         observeFilePreview()
         observeLittleMoveMenu()
         observeExtensionPopup()
-        observeModalItemSwitcher()
+        observeSwitcher()
         observeWebDialog()
         observeFullscreenPage()
         viewTimer = Task { [weak self] in
@@ -239,18 +239,20 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         extensionPopup.show(popup, over: window) { [weak self] in self?.model.closeExtensionPopup() }
     }
 
-    private func observeModalItemSwitcher() {
-        let switcher = withObservationTracking {
-            model.modalItemSwitcher
+    private func observeSwitcher() {
+        let requestedAt = withObservationTracking {
+            model.features.switcher.switcher?.requestedAt
         } onChange: { [weak self] in
-            Task { @MainActor in self?.observeModalItemSwitcher() }
+            Task { @MainActor in self?.observeSwitcher() }
         }
-        guard modalItemSwitcher?.state !== switcher else { return }
-        modalItemSwitcher?.controller.close()
-        modalItemSwitcher = nil
-        guard let window, let switcher else { return }
-        let controller = ModalItemSwitcherWindowController(model: model, switcher: switcher, parent: window)
-        modalItemSwitcher = (switcher, controller)
+        guard switcher?.requestedAt != requestedAt else { return }
+        switcher?.controller.close()
+        switcher = nil
+        guard let window, let requestedAt else { return }
+        let controller = SwitcherWindowController(
+            controller: model.features.switcher, cards: model.features.switcherCards, requestedAt: requestedAt,
+            parent: window)
+        switcher = (requestedAt, controller)
         controller.beginObservingEvents()
     }
 
@@ -357,8 +359,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         fullscreenPage?.dismiss(refocus: false)
         fullscreenPage = nil
         viewTimer?.cancel()
-        model.dismissModalItemSwitcher()
-        modalItemSwitcher?.controller.close()
+        model.features.switcher.dismiss()
+        switcher?.controller.close()
         filePreview.close()
         littleMoveMenu.close()
         extensionPopup.close()

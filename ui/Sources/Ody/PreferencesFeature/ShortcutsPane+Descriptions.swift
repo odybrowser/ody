@@ -101,9 +101,9 @@ extension ShortcutsPane {
         case "clearArchive": "Clears all tabs in the Archive."
         case "nextTab", "selectNextTab": "Jumps to the next tab in your Sidebar."
         case "previousTab", "selectPreviousTab": "Jumps to the previous tab in your Sidebar."
-        case ModalItemSwitcher.cycleNextTabID:
+        case SwitcherShortcut.next:
             "Opens the tab switcher, where you can cycle through recent tabs — like Command+Tab on your computer!"
-        case ModalItemSwitcher.cyclePreviousTabID:
+        case SwitcherShortcut.previous:
             """
             Cycles backwards through your most recent tabs for quick access, like how Command+Tab works on your \
             computer!

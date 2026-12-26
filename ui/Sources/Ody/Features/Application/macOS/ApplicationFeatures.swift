@@ -1,0 +1,6 @@
+import OdyApplication
+
+@MainActor
+final class ApplicationFeatures {
+    let waitingNavigations = WaitingNavigations()
+}
