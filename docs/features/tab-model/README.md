@@ -140,6 +140,11 @@ store together and undo the directory change when the commit is rejected. The
 same edits sent straight to a store are rejected, since the directory would
 no longer match.
 
+`ContextStores.directoryChanges()` publishes the directory to whoever follows
+it, once for each change: a Space moved to another place, and a shared Space
+added or removed once its commit is in. A move to the place the Space already
+has, a Space that isn't listed and a rejected commit publish nothing.
+
 An incognito store is made when its first window opens and ended when its last
 window closes. Nothing of it is written anywhere.
 
@@ -157,10 +162,10 @@ its own only that Space. Anything else is rejected as `scope`, so one window
 can't file another window's tab under its own closes.
 
 ⌘Z and ⇧⌘T use that one record, as described under
-[Undo](../undo/README.md). Undo takes the whole group; reopen takes the newest
-item, and the press that takes a group's last item removes the undo step.
-Whichever comes first consumes the record, so the other finds nothing and
-nothing comes back twice.
+[Undo](../undo/README.md). Undo takes all the group still holds; reopen takes
+the newest item, and the press that takes a group's last item removes the undo
+step. Whichever comes first consumes the record, so the other finds nothing
+and nothing comes back twice.
 
 The eleventh close drops the oldest group. Its undo step stays and that press
 does nothing, as the Undo page records for Arc.
@@ -195,16 +200,37 @@ to. They never leave memory.
   that has no Space left. Those items stay in the group, with their undo step,
   and come back on a later press.
 
+Ody's own, as Arc always has a Space to return to: an undo that leaves part of
+its close behind keeps its step. When none or only some of the group can come
+back, the group keeps the rest and the step is an undo step again, under the
+same name. The next ⌘Z retries it, ⇧⌘T reaches the same items, and whichever
+takes the last one removes the step. What already came back is not restored
+again.
+
 A redo closes exactly what its undo restored: the same tabs, or the one pane.
 It expects each of those tabs to hold the contents the undo left, so a tab
 that gained a pane from another window meanwhile is left open and the redo
 does nothing. Ody's own: a redo that does nothing leaves no step, where AppKit
-would keep an empty one under the close's name.
+would keep an empty one under the close's name. A close that came back over
+several presses gets its redo step with the press that brings back the last of
+it, and that redo closes all of it again as one group. Until then it has none,
+and a group that ⇧⌘T finished has none, as after any ⇧⌘T.
 
 `WindowUndoRegistrar` registers each step in its own undo group and removes a
 consumed one with `removeAllActions(withTarget:)`, both as `ArcUndoManager`
 does. AppKit ends a group when the application handles an event, so steps are
 separate presses only when an event lies between them.
+
+AppKit has already taken a step off the undo stack when its action runs, and
+whatever that action registers goes on the redo stack. To keep a step the
+registrar therefore registers one action that registers the step again, and
+redoes it as soon as the undo has returned: at the manager's next checkpoint,
+which an undo, a redo and `canRedo` each post before they read the stacks, or
+on the next main-actor turn, whichever is first. The steps that were waiting to
+be redone stay as they were. The undo manager doesn't retain a target, so the
+registrar holds that action's until it has run. An undoable change registered
+before the step is back clears it with everything else waiting to be redone,
+as AppKit does for any new change, and the items are left to ⇧⌘T.
 
 ### The Archive and the Library
 
@@ -213,11 +239,25 @@ tab and its content share an ID, so a converted entry keeps its favicon and its
 Library row. A closed split is one group to undo and one entry for each pane
 in the Library, as the legacy Archive lists them.
 
+An entry keeps a renamed tab's name apart from its page's title. The row shows
+the name, and Restore gives it to the new tab as its custom title. A tab that
+was never renamed has none in its entry and comes back with the page's title
+alone, which the page is free to change. A split's name belongs to the split,
+so its panes' entries have none. Arc's stored Archive keeps an item's own title
+beside its saved page title too; its Restore of a renamed row was not run, so
+giving the name back is Ody's own until it is. The legacy Restore makes the
+row's text the new tab's page title, which the next load replaces.
+
 `WindowArchive` implements the Library's `ArchiveReader` over every regular
 store. Restore puts the entry in a new tab at the top of an ordinary list: the
 entry's own Space when it is shared, else the shown Space, else the context's
 first Space. In a window with a Space of its own it is that Space's list. A
 window the entry's context doesn't recognize restores nothing.
+
+Its Space filters are the directory's order. Each window's reader follows the
+directory's changes and every regular store's, and reads both again when the
+directory is published or a store reports a changed Space or entry, until the
+window closes.
 
 Ody's own, and open:
 
@@ -298,9 +338,10 @@ counting from zero. The driver posts an application-defined event after each
 step, so AppKit ends the step's undo group as it does after a key press.
 
 The report lists the conversion's issues and audit, each step's revision,
-rejection or result, the changes an observer received, and for a snapshot the
-directory, every regular store's records and outlines, and each window's
-Library rows and undo state. An incognito context is reported by counts only:
+rejection or result, the changes an observer received and how often the
+directory was published, and for a snapshot the directory, every regular
+store's records and outlines, and each window's Library rows, Space filters
+and undo state. An incognito context is reported by counts only:
 how many Spaces, tabs, contents and windows it holds, how many records a
 change touched and how many tabs a reopen brought back. Its names, addresses
 and reopen handles are never written.
