@@ -79,6 +79,9 @@ A page's view can be in one place. `PageHostLedger` decides where.
 - The newest claim holds the page. Within one window a claim made for an
   earlier generation does not displace a later one, so a view that SwiftUI
   updates late cannot take the page back.
+- A covering claim outranks every pane claim of its window, whatever their
+  generations. Page fullscreen makes one, so the pane underneath cannot take
+  the page back while it lasts and is the claim restored when it ends.
 - The container attaches the page's view only while its claim is the holder,
   it is in a window and `WindowPresentation.hosts` still names its pane for
   that page. Otherwise it releases.
@@ -141,8 +144,13 @@ gained presentation steps. Its conditions are unchanged.
 
 A report's `checks` list what must never hold: a tab shown with no focused
 pane, shares that do not add up, a page live in two windows, a page hosted
-outside the window that shows it, two hosts in one pane, and a page holding
-the keyboard while the command bar is open.
+outside the window that shows it, a shown page whose view is not in the
+window, two hosts in one pane, and a page holding the keyboard while the
+command bar is open.
+
+The stub's `fullscreen` control sets or clears a page's fullscreen origin,
+which stands in for a page entering and leaving fullscreen and drives the
+real `FullscreenPage`.
 
 On the live engine a page can report on itself. A local page that writes its
 visibility, size and focus into its title is read back through the sidebar
@@ -158,8 +166,8 @@ between windows.
 - Find in page, DevTools and the developer toolbar still activate their page
   themselves, and Little Ody keeps its own calls. They move with briefs 30,
   32 and 29.
-- The stub has no page fullscreen, and a live page enters it only from a user
-  gesture. `FullscreenPage` and its two focus reasons were not exercised.
+- A live page enters fullscreen only from a user gesture, so fullscreen was
+  exercised on the stub alone, through its control.
 - The sidebar resize and the split handles were not driven by a pointer. The
   rehearsal calls the same preview and commit.
 

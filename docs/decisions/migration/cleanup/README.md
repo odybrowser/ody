@@ -38,7 +38,10 @@ context stores, Archive and undo behavior are permanent.
   close, Undo and Redo as `SidebarCommand`s, and
   `LegacyBoundary/Sidebar/LegacySidebarCommands.swift` forwards them to the
   same legacy registrations. `StoreSidebarCommands` keeps each committed
-  step with its inverse. The menu bar and shortcuts still call `WindowModel`.
+  step with its inverse on a stack of its own. File those steps through
+  `UndoRegistering` when it replaces the legacy commands, so closes and
+  sidebar edits share the window's order, and give a folder that holds tabs
+  to the close group. The menu bar and shortcuts still call `WindowModel`.
 - [ ] **27–28, 41 · Remove the Library reader switch.** Follow
   `ApplicationDelegate` → `BrowserWindowController` → `WindowModel` →
   `LibraryWindowHost.reader`. Replace the optional `archive` argument,
@@ -220,7 +223,8 @@ the stores are the records.
   `StoreSidebarQueries` and `StoreSidebarCommands`, and move the commands
   their fallback still takes. Verify the two outlines agree on an imported
   profile, a drop that the records no longer allow moves nothing, and Undo
-  restores a split pin.
+  restores a split pin, a split's sizes after a join, a replaced pane and a
+  deleted folder.
 - [ ] **27, 30, 32, 35, 36 · Move the row chrome.** `SidebarRowChrome` in
   `Features/Sidebar/macOS/` and `LegacyRowChrome`, `LegacyUnreadBadge` and
   `LegacyLiveFolderMenu` in `LegacyBoundary/Sidebar/` supply what the queries
@@ -244,16 +248,22 @@ the stores are the records.
   and the window's kind. Let window assembly own it. Keep the session
   native and free of records.
 - [ ] **39 · Decide where a join's inverse lives.** `TabStore` derives no
-  inverse for `join` and `separate`, so `SidebarDropPlan.Steps.reversal`
-  composes one and `StoreSidebarCommands` prefers the store's when there is
-  one. Give the domain the inverse or keep the composition as the permanent
-  rule, and record which.
+  inverse for `join`, `separate`, `renameFolder` and `removeItems`, so
+  `Features/Sidebar/SidebarReversals.swift` composes one for
+  `SidebarDropPlan.Steps.reversal` and for the folder and split commands,
+  and `StoreSidebarCommands` prefers the store's when there is one. Give the
+  domain the inverses or keep the composition as the permanent rule, and
+  record which. Either way give the first name of an unnamed folder and a
+  move out of a live folder an inverse, or record that they have none.
+  Verify with the stored undo steps in the
+  [sidebar rehearsal](../../../features/sidebar-outline/README.md#exercising-it).
 - [ ] **39 · Remove the presentation and sidebar rehearsals.**
   `LegacyBoundary/Presentation/Rehearsal/` and
   `LegacyBoundary/Sidebar/Rehearsal/` hold the steps and reports. In
   `odk/Sources/ODKStub/`, the `describe` control and `StubPage.describe`
-  set a page's title, icon and playback. Remove them with the script paths
-  below.
+  set a page's title, icon and playback, and the `fullscreen` control and
+  `StubPage.setFullscreen` its fullscreen origin. Remove them with the
+  script paths below. Keep the stub's `exitFullscreen`.
 
 ## All phases · Rehearsal code
 
