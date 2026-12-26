@@ -101,6 +101,9 @@ package final class WindowCoordinator<Engine: LiveEngine> {
             }
         }
         attach(page, as: role, in: context, to: window)
+        if runtime.isClosing, let content = role.content {
+            runtime.heldAtClose.append(ContentKey(context: context, content: content))
+        }
         notify(window)
         return true
     }
