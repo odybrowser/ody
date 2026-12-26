@@ -160,13 +160,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     private func observeExtensionPopup() {
         let popup = withObservationTracking {
-            _ = model.extensionPopup?.size
-            return model.extensionPopup
+            _ = model.features.extensions.popup?.size
+            return model.features.extensions.popup
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeExtensionPopup() }
         }
         guard let window, let popup else { return extensionPopup.close() }
-        extensionPopup.show(popup, over: window) { [weak self] in self?.model.closeExtensionPopup() }
+        extensionPopup.show(popup, over: window) { [weak self] in self?.model.features.extensions.closePopup() }
     }
 
     private func observeSwitcher() {

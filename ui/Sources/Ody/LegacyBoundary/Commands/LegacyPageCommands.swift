@@ -19,69 +19,6 @@ final class LegacyCaptureCommands: CommandHandling {
 }
 
 @MainActor
-final class LegacyDeveloperCommands: CommandHandling {
-    weak var model: WindowModel?
-    private let engine: any BrowserApplication
-
-    init(engine: any BrowserApplication) {
-        self.engine = engine
-    }
-
-    func state(of command: DeveloperCommand) -> CommandState {
-        guard let model else { return .disabled }
-        switch command {
-        case .toggleTools, .inspect, .console, .network: return .enabled(model.frontPage != nil)
-        case .toggleDeveloperMode:
-            let url = model.developerModeURL
-            let title =
-                model.developerMode.isEnabled(for: url)
-                ? "Turn off Developer Mode for this site" : "Turn on Developer Mode for this site"
-            return CommandState(isEnabled: url != nil, title: title, isHidden: url == nil)
-        case .taskManager: return .enabled(engine.supportsTaskManager)
-        case .revealData, .copyInfo: return .enabled
-        }
-    }
-
-    func perform(_ command: DeveloperCommand) {
-        guard let model else { return }
-        let tools = model.frontPage?.devTools
-        switch command {
-        case .toggleTools: tools.map { $0.setOpen($0.display == nil) }
-        case .inspect: tools?.inspect()
-        case .console: tools?.toggleConsole()
-        case .network: tools?.toggleNetwork()
-        case .toggleDeveloperMode: model.developerMode.toggle(for: model.developerModeURL)
-        case .taskManager: engine.showTaskManager()
-        case .revealData: NSWorkspace.shared.activateFileViewerSelecting([AppEngine.dataDirectory])
-        case .copyInfo: model.copyInfo(profileCount: engine.allProfiles().count)
-        }
-    }
-}
-
-@MainActor
-final class LegacyExtensionCommands: CommandHandling {
-    weak var model: WindowModel?
-
-    func state(of command: ExtensionCommand) -> CommandState {
-        guard let model else { return .disabled }
-        switch command {
-        case .add, .manage: return .enabled
-        case .openPicker: return .enabled(model.canShowSiteControls)
-        case .run(let id): return .enabled(model.extensionActions.contains { $0.id == id })
-        }
-    }
-
-    func perform(_ command: ExtensionCommand) {
-        switch command {
-        case .add: model?.addExtension()
-        case .manage: model?.manageExtensions()
-        case .openPicker: model?.openExtensionsPicker()
-        case .run(let id): model?.runExtension(id)
-        }
-    }
-}
-
-@MainActor
 final class LegacyChromeCommands: CommandHandling {
     weak var model: WindowModel?
 

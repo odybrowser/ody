@@ -17,6 +17,7 @@
         case peek(window: UUID, action: String)
         case little(window: UUID, action: String, space: UUID?)
         case littleRules
+        case extensions(window: UUID, action: String, id: String?)
 
         static func handles(_ name: String) -> Bool { CodingKeys(stringValue: name) != nil }
     }

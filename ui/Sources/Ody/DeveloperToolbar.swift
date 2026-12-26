@@ -1,4 +1,5 @@
 import ODK
+import OdyDomain
 import SwiftUI
 
 struct DeveloperToolbar<Trailing: View>: View {
@@ -140,7 +141,7 @@ struct DeveloperToolbar<Trailing: View>: View {
     }
 
     @ViewBuilder private var pinnedExtensions: some View {
-        let pinned = model.pinnedExtensionActions(for: page.profileID)
+        let pinned = model.features.extensions.pinnedActions(for: ProfileID(page.profileID))
         let slot: CGFloat = 28
         if !pinned.isEmpty {
             GeometryReader { geometry in

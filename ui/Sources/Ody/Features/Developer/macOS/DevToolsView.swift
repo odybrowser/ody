@@ -2,8 +2,6 @@ import AppKit
 import ODK
 import SwiftUI
 
-/// As Arc's `WebContentViewControllerSplitView`: a page and its docked DevTools side by side, with AppKit's 10 pt pane
-/// splitter between them. The page stays the same view whatever the side, so docking never moves it out of its window.
 struct WebContentSplitView<Content: View>: View {
     static var splitterThickness: CGFloat { 10 }
 
@@ -31,9 +29,11 @@ struct WebContentSplitView<Content: View>: View {
             }
             .coordinateSpace(.named(DevToolsSplitter.space))
         }
-        // As Arc: opening DevTools gives it the keyboard and closing gives it back to the page.
         .onChange(of: devTools.display == nil) { _, closed in
-            if closed { return page.activate() }
+            if closed {
+                if page.view.window != nil { page.activate() }
+                return
+            }
             Task { @MainActor in devTools.focus() }
         }
     }
@@ -46,7 +46,6 @@ struct WebContentSplitView<Content: View>: View {
 
     private func splitter(side: DevToolsDisplay, length: CGFloat) -> some View {
         DevToolsSplitter(horizontal: side == .bottom) { location in
-            // As Arc's split view: either side can be dragged down to nothing.
             let devToolsLength =
                 side == .left ? location + Self.splitterThickness / 2 : length - location + Self.splitterThickness / 2
             let clamped = min(max(devToolsLength, Self.splitterThickness), length)
@@ -84,7 +83,6 @@ private struct DevToolsSplitter: View {
     }
 }
 
-/// Draws the divider as Arc's `NSSplitView` does, in its `.paneSplitter` style.
 private struct PaneSplitterDivider: NSViewRepresentable {
     let vertical: Bool
 

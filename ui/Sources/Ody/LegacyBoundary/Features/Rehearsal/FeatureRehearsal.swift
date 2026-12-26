@@ -58,6 +58,10 @@
             case .little(let window, let action, let space):
                 try little(action, space: space.map(SpaceID.init), in: try model(window))
             case .littleRules: outcome.notes = littleRules()
+            case .extensions(let window, let action, let id):
+                let extensions = try model(window).features.extensions
+                try self.extensions(action, id: id, in: extensions)
+                outcome.notes["picker"] = extensions.picker?.focusedExtension ?? "none"
             case .windowUndo(let window, let redo):
                 guard let undo = try model(window).window?.undoManager else { throw Failure("no undo manager") }
                 outcome.notes["title"] = redo == true ? undo.redoMenuItemTitle : undo.undoMenuItemTitle
@@ -102,6 +106,24 @@
             case "dismissTip": little.dismissTip()
             case "updateDestination": little.updateDestination()
             default: throw Failure("unknown Little action \(action)")
+            }
+        }
+
+        private func extensions(_ action: String, id: String?, in extensions: WindowExtensions) throws {
+            let actionID = id ?? extensions.actions.first?.id
+            switch action {
+            case "run":
+                guard let actionID else { throw Failure("no extension action") }
+                extensions.run(actionID)
+            case "togglePin":
+                guard let found = extensions.actions.first(where: { $0.id == actionID }) else {
+                    throw Failure("no extension action")
+                }
+                extensions.togglePin(of: found)
+            case "closePopup": extensions.closePopup()
+            case "openPicker": extensions.openPicker()
+            case "pickerNext": extensions.movePickerFocus(by: 1)
+            default: throw Failure("unknown extensions action \(action)")
             }
         }
 

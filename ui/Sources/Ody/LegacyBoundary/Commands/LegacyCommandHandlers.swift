@@ -8,12 +8,9 @@ final class LegacyCommandHandlers {
     private let outline = LegacyOutlineCommands()
     private let library = LegacyLibraryCommands()
     private let capture = LegacyCaptureCommands()
-    private let developer: LegacyDeveloperCommands
-    private let extensions = LegacyExtensionCommands()
     private let chrome = LegacyChromeCommands()
 
-    init(engine: any BrowserApplication, layout: WindowLayoutActions) {
-        developer = LegacyDeveloperCommands(engine: engine)
+    init(layout: WindowLayoutActions) {
         tabs.revealCurrentTab = { [layout] in layout.revealCurrentTab() }
         outline.revealCurrentTab = { [layout] in layout.revealCurrentTab() }
         outline.toggleSidebar = { [layout] in layout.toggleSidebar() }
@@ -21,7 +18,8 @@ final class LegacyCommandHandlers {
 
     func all(
         navigation: NavigationController, find: FindController, spaces: SpaceCommands,
-        commandBar: CommandBarController, peek: PeekController, little: LittleController
+        commandBar: CommandBarController, peek: PeekController, little: LittleController,
+        developer: DeveloperController, extensions: WindowExtensions
     ) -> WindowCommandHandlers {
         WindowCommandHandlers(
             navigation: navigation, find: find, commandBar: commandBar, tabs: tabs, panes: panes, outline: outline,
@@ -35,8 +33,6 @@ final class LegacyCommandHandlers {
         outline.model = model
         library.model = model
         capture.model = model
-        developer.model = model
-        extensions.model = model
         chrome.model = model
     }
 }

@@ -80,7 +80,7 @@ struct SidebarAddressField: View {
         let pinned =
             hasPage
             ? PinnedExtensionLayout.addressFieldActions(
-                model.pinnedExtensionActions, sidebarWidth: layout.sidebarWidth,
+                model.features.extensions.pinnedActions, sidebarWidth: layout.sidebarWidth,
                 hasFavorites: model.sidebarContext == .global && !model.favorites.isEmpty, staticButtons: 2)
             : []
         Button {

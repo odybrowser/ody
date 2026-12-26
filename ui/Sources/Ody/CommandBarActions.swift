@@ -245,7 +245,7 @@ enum CommandBarActions {
                 CommandAction(
                     id: "manageExtensions", kind: .manageExtensions, title: "Manage Extensions…", icon: "puzzlepiece",
                     triggers: ["Manage Extensions", "Extensions", "Plugins", "Chrome Extensions"]))
-            for ext in model.extensionActions where ext.isEnabled {
+            for ext in model.features.extensions.actions where ext.isEnabled {
                 actions.append(
                     CommandAction(
                         id: "extension:\(ext.id)", kind: .browserExtension(ext.id), title: ext.name,

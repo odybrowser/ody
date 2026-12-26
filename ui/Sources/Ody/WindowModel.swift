@@ -31,6 +31,7 @@ final class WindowModel: WindowHost {
             features.spaces.dismissStyleEditor()
             features.commandBar.selectionChanged()
             loadExtensions()
+            if state.space(oldValue)?.profileID != space?.profileID { features.extensions.shownProfileChanged() }
             presentationChanged(.space)
             features.switcher.dismiss()
             noteFocusedSpace()
@@ -444,40 +445,13 @@ final class WindowModel: WindowHost {
     var browser: (any Browser)? { profileID.flatMap { browsers[$0] } }
     func profileName(_ id: UUID) -> String { engine.userVisibleName(of: id) ?? "" }
     var profiles: [ProfileState] { store.visibleProfiles(in: engine) }
-    var extensions: [BrowserExtension] { profileID.map { engine.browserContext(id: $0).extensions.items } ?? [] }
     func enteredDeveloperMode(for tabID: UUID) {
         guard sidebarContext != .incognito, let profile = profile(containing: tabID) else { return }
         context(for: profile.id).extensions.installJSONFormatterIfNeeded()
     }
 
-    var extensionActions: [ExtensionAction] { browser?.extensionActions ?? [] }
-
-    struct ExtensionPicker {
-        let id = UUID()
-        var focusedExtension: ExtensionAction.ID?
-        var isHosted = false
-    }
-    var extensionPicker: ExtensionPicker?
     var canShowSiteControls: Bool { features.siteSettings.isAvailable }
 
-    func openExtensionsPicker() {
-        guard canShowSiteControls else { return }
-        extensionPicker = ExtensionPicker(focusedExtension: extensionActions.first?.id)
-    }
-
-    func moveExtensionPickerFocus(by step: Int) {
-        let ids = extensionActions.map(\.id)
-        guard let picker = extensionPicker, !ids.isEmpty else { return }
-        let index = picker.focusedExtension.flatMap(ids.firstIndex)
-        extensionPicker?.focusedExtension = ids[index.map { ($0 + step + ids.count) % ids.count } ?? 0]
-    }
-    var pinnedExtensionActions: [ExtensionAction] { pinnedExtensionActions(for: profileID) }
-
-    func pinnedExtensionActions(for profileID: UUID?) -> [ExtensionAction] {
-        guard let profileID, let actions = browsers[profileID]?.extensionActions else { return [] }
-        return actions.filter { $0.pinnedPosition != nil }.sorted { $0.pinnedPosition! < $1.pinnedPosition! }
-    }
-    var extensionPopup: ExtensionPopup? { browsers.values.lazy.compactMap(\.extensionPopup).first }
     var peekOwnerID: UUID? { showingArchive ? archivePeekID : selectedTabID }
     var address: URL? { frontPage?.url ?? selectedTab?.url }
     var favorites: [SidebarTab] { state.favorites(for: selectedSpaceID) }
@@ -697,26 +671,6 @@ final class WindowModel: WindowHost {
         if let profileID = shownProfileID { _ = engine.browserContext(id: profileID).extensions.items }
     }
 
-    func addExtension() {
-        if let url = URL(string: "https://chromewebstore.google.com/category/extensions") { newTab(url) }
-    }
-
-    func manageExtensions() {
-        if let url = URL(string: "chrome://extensions/") { newTab(url) }
-    }
-
-    func runExtension(_ id: ExtensionAction.ID) { browser?.runExtensionAction(id) }
-
-    func togglePin(of action: ExtensionAction) {
-        browser?.setExtensionPinned(action.pinnedPosition == nil, id: action.id)
-    }
-
-    func showExtensionMenu(for id: ExtensionAction.ID) { browser?.showExtensionMenu(for: id) }
-
-    func closeExtensionPopup() {
-        for browser in browsers.values { browser.closeExtensionPopup() }
-    }
-
     func ensureBrowsersCreated() {
         for profileID in little.map({ [$0.profile] }) ?? Array(Set(spaces.map(\.profileID))) {
             ensureBrowser(for: profileID)
@@ -928,12 +882,9 @@ final class WindowModel: WindowHost {
             selectSpace(spaceID)
         case .moveToSpace(let spaceID):
             if let tabID = selectedTabID { moveItems([tabID], toSpace: spaceID) }
-        case .browserExtension(let extID):
-            runExtension(extID)
-        case .addExtension:
-            addExtension()
-        case .manageExtensions:
-            manageExtensions()
+        case .browserExtension(let extID): features.extensions.run(extID)
+        case .addExtension: features.extensions.perform(.add)
+        case .manageExtensions: features.extensions.perform(.manage)
         case .renameCurrentTab:
             guard let tabID = selectedTabID, let tab = state.tree.tab(tabID), let window else { break }
             DialogSheet.present(on: window) { [weak self] dismiss in
@@ -1292,9 +1243,7 @@ final class WindowModel: WindowHost {
                 isLittle && !crossesProfile && pages[$0]?.profileID ?? space.profileID != space.profileID
             }
             if isLittle {
-                for case let devTools? in tabIDs.map({ pages[$0]?.devTools }) where devTools.display == .undocked {
-                    devTools.setOpen(false)
-                }
+                for tabID in tabIDs { pages[tabID]?.devTools.closeIfUndocked() }
             }
             if crossesProfile {
                 for window in store.windows { window.dropPages(of: tabIDs) }
@@ -1898,6 +1847,7 @@ final class WindowModel: WindowHost {
         for window in store.windows { window.dropPages(of: tabIDs) }
         store.edit { $0.setProfile(profileID, forSpaces: spaceIDs) }
         for window in store.windows.filter({ $0 !== self }) + [self] where spaceIDs.contains(window.selectedSpaceID) {
+            window.features.extensions.shownProfileChanged()
             window.refreshLiveFolders()
             window.features.commandBar.close()
             window.selectedTabIDs[window.selectedSpaceID] = nil
@@ -1913,6 +1863,7 @@ final class WindowModel: WindowHost {
         ensureBrowser(for: profileID)
         if let tabID = selectedTabID { dropPages(of: [tabID]) }
         loadExtensions()
+        features.extensions.shownProfileChanged()
         ensurePresentedPages()
         if let url = little.session.entryPoint.url { LittleBrowserPreferences.setPreferredProfile(profileID, for: url) }
     }
@@ -2624,7 +2575,7 @@ final class WindowModel: WindowHost {
         focus.windowClosed()
         if sidebarContext == .global { archivePeeks() }
         features.savePrompts.windowClosed()
-        closeExtensionPopup()
+        features.extensions.closePopup()
         littleDownloads?.end()
         libraryModel.end()
         archivePeekID = nil

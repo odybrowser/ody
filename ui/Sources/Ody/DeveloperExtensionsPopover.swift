@@ -10,7 +10,7 @@ struct DeveloperExtensionsPopover: View {
     @Environment(\.windowColorScheme) private var scheme
 
     var body: some View {
-        let actions = model.extensionActions
+        let actions = model.features.extensions.actions
         let ink: Color = scheme == .dark ? .white : .black
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
@@ -40,8 +40,8 @@ struct DeveloperExtensionsPopover: View {
                     .accessibilityHidden(true)
             }
 
-            command("Add Extension…", perform: model.addExtension)
-            command("Manage Extensions…", perform: model.manageExtensions)
+            command("Add Extension…") { model.features.extensions.perform(.add) }
+            command("Manage Extensions…") { model.features.extensions.perform(.manage) }
         }
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(ink)
@@ -57,7 +57,7 @@ struct DeveloperExtensionsPopover: View {
         return HStack(spacing: 0) {
             Button {
                 dismiss()
-                model.runExtension(action.id)
+                model.features.extensions.run(action.id)
             } label: {
                 HStack(spacing: 10) {
                     ExtensionActionIcon(action: action, size: 24)
@@ -70,12 +70,12 @@ struct DeveloperExtensionsPopover: View {
             .accessibilityLabel(action.name)
             .overlay {
                 SecondaryClick {
-                    model.showExtensionMenu(for: action.id)
+                    model.features.extensions.showMenu(for: action.id)
                     dismiss()
                 }
             }
             Button {
-                model.togglePin(of: action)
+                model.features.extensions.togglePin(of: action)
             } label: {
                 Image(systemName: pinned ? "pin.fill" : "pin")
                     .opacity(pinned ? 0.6 : 0.4)

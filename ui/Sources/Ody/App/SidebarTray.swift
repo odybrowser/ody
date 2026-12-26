@@ -12,7 +12,7 @@ struct SidebarTray {
     func extensions(beside list: FavoritesList) -> [ExtensionAction] {
         guard !showsToolbar else { return [] }
         return PinnedExtensionLayout.trayActions(
-            model.pinnedExtensionActions(for: list.profile.rawValue), sidebarWidth: layout.sidebarWidth,
+            model.features.extensions.pinnedActions(for: list.profile), sidebarWidth: layout.sidebarWidth,
             hasFavorites: !list.tiles.isEmpty)
     }
 
