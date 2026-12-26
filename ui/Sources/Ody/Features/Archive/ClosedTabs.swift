@@ -60,8 +60,8 @@ package final class ClosedTabs {
     private func store(_ context: ContextID, showing tabs: [TabID]) throws(EditRejection) -> TabStore {
         guard let store = stores.store(context) else { throw EditRejection(.targetUnavailable, "\(context)") }
         for tab in tabs {
-            guard let root = store.placement(of: tab) else { throw EditRejection(.unknownRecord, "\(tab)") }
-            guard store.records.isShown(root, in: window) else { throw EditRejection(.scope, "\(tab)") }
+            guard store.tab(tab) != nil else { throw EditRejection(.unknownRecord, "\(tab)") }
+            guard store.records.isShown(.tab(tab), in: window) else { throw EditRejection(.scope, "\(tab)") }
         }
         return store
     }
@@ -100,7 +100,7 @@ package final class ClosedTabs {
         guard let store = stores.store(group.context) else {
             return Restoration(reopened: Reopened(context: group.context), settled: items)
         }
-        return store.restore(items, of: group) { self.destination(for: $0, in: store) }
+        return store.restore(items, of: group, from: window) { self.destination(for: $0, in: store) }
     }
 
     private func settle(_ restoration: Restoration, in id: CloseGroup.ID) -> Restoration {

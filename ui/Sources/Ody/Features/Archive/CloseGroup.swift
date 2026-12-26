@@ -26,10 +26,10 @@ package enum ClosedItem: Hashable, Sendable {
         }
     }
 
-    package func reopening(fallback: ContainerKey) -> TabEdit {
+    package func reopening(fallback: ContainerKey, from window: WindowID) -> TabEdit {
         switch self {
         case .tab(let closed): .reopen(closed, fallback: fallback)
-        case .content(let closed): .reopenContent(closed, fallback: fallback)
+        case .content(let closed): .reopenContent(closed, fallback: fallback, from: window)
         }
     }
 }

@@ -36,7 +36,7 @@ package enum TabEdit: Hashable, Sendable, Codable {
     case archive([TabID], ArchiveRecord.Reason, at: Date)
     case archiveContent(ContentID, ArchiveRecord.Reason, at: Date)
     case reopen(ClosedTab, fallback: ContainerKey)
-    case reopenContent(ClosedContent, fallback: ContainerKey)
+    case reopenContent(ClosedContent, fallback: ContainerKey, from: WindowID? = nil)
     case restoreArchived(ArchiveEntryID, as: TabID, into: ContainerKey, at: Int?)
     case putArchive(ArchiveRecord)
     case deleteArchived(ArchiveEntryID)
