@@ -3,6 +3,10 @@
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
+The page area that draws the panes, their hosts and their focus are described in
+[window presentation and page hosts](../presentation/README.md), the split's row and
+drops in [sidebar outline, rows and drops](../sidebar-outline/README.md).
+
 A split shows two to four tabs side by side or stacked in the page's place, as
 Arc's does. It is one entry of the sidebar whose children are its tabs in pane
 order, and each pane is an ordinary tab with its own page.

@@ -3,6 +3,9 @@
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 describes the broader intended responsibilities.
 
+How the grid pages with the Spaces, and how a tile is dragged, is described in
+[sidebar outline, rows and drops](../sidebar-outline/README.md).
+
 A profile's Favorites are tabs in its favorites root, shown as a grid of tiles
 at the top of the sidebar in every Space of the profile, as Arc does. The grid
 has Arc's measured shape: 47 pt tiles with 8 pt gaps filling the row, the

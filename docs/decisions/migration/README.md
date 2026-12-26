@@ -22,9 +22,10 @@ applies especially to ownership, data loss and asynchronous failure cases.
 | 25–38 | [Feature migrations](features/README.md) | 59–106 | Remaining surfaces use their feature owners. |
 | 39–41 | [Switch and retire](activation/README.md) | 12–20 | One writer is active and obsolete owners are removed. |
 | 42–44 | [Optional engine optimizer](optimizer/README.md) | 20–35 | Discard recovery is verified before proactive policy. |
+| 45 | [Optional domain modules](#45--optional-domain-modules) | To estimate | Keep one domain target or verify a smaller set of dependencies after extraction. |
 
 **Core estimate — 164–282 engineer-days.** The optional optimizer adds
-20–35. These are planning estimates for total effort. Calendar time depends
+20–35. Brief 45 is outside both estimates. Calendar time depends
 on review, parallel work and engine changes. Re-estimate after 04 using
 actual effort, regressions and the cost of verifying both engines.
 
@@ -72,3 +73,24 @@ models to write the same state or consume the same page stream.
   disable whole-Space profile moves. Never reassign a Space in place.
 - Refresh the affected feature notes as behavior lands. Remove legacy writers
   only after a successful switch. Retain supported import and recovery readers.
+
+## 45 · Optional domain modules
+
+**Phase 9 · After 41 · High reasoning** — This final phase can run even if
+the team skips the optional engine optimizer. It never blocks activation.
+
+Review the [domain model](../domain/README.md) once the legacy owners are gone.
+Dia separates tab, content pane and Space models into distinct Swift modules.
+Use those boundaries as candidates for Ody. For example, can a feature that
+needs only Space identities avoid importing tab edits and archive records?
+
+Map the consumers of `OdyDomain` and the types they use. Keep one target if
+the same features need all the models. Otherwise extract one cohesive group
+at a time and compare the dependency graph before and after each change.
+Keep edits that enforce rules across models together. Preserve the existing
+store owners, saved formats and [platform boundaries](../feature-folders/README.md).
+
+**Verify** — Record the decision and the dependencies each extraction removes.
+Check for cycles and new public API. If a split proceeds, build both products
+and rehearse split edits, moving tabs between Spaces, undo and session restoration with
+isolated data.

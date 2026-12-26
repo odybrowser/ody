@@ -26,7 +26,7 @@ context stores, Archive and undo behavior are permanent.
   gone. Two imports of the same fixture gave identical rows and left the
   inputs unchanged in the [storage rehearsal](../../../features/storage/README.md#exercising-it).
   The importer's own removal is tracked under Phase 4.
-- [ ] **22–24, 27, 41 · Consolidate close and undo.** The legacy
+- [ ] **27, 41 · Consolidate close and undo.** The legacy
   `ClosedGroup` and `ArcUndoManager` still serve window commands.
   `LegacyBoundary/Candidate/Rehearsal/CandidateRehearsal+Steps.swift` is the
   only caller of `ClosedTabs.record` for runtime close results. Route real
@@ -34,6 +34,11 @@ context stores, Archive and undo behavior are permanent.
   removing the scripted call and old registrations. Check that Undo and
   Reopen consume a split once, in either order, and a cancelled close
   creates no entry. Retain the result handling in `Features/Archive/`.
+  Briefs 22–24 moved the sidebar's side: rows, menus and drops ask for a
+  close, Undo and Redo as `SidebarCommand`s, and
+  `LegacyBoundary/Sidebar/LegacySidebarCommands.swift` forwards them to the
+  same legacy registrations. `StoreSidebarCommands` keeps each committed
+  step with its inverse. The menu bar and shortcuts still call `WindowModel`.
 - [ ] **27–28, 41 · Remove the Library reader switch.** Follow
   `ApplicationDelegate` → `BrowserWindowController` → `WindowModel` →
   `LibraryWindowHost.reader`. Replace the optional `archive` argument,
@@ -74,14 +79,18 @@ leave checks, quit recovery and the ODK and Core cancellation support.
   [storage rehearsal](../../../features/storage/README.md#closed-windows)
   reopened two closed windows after a relaunch without a duplicate page and
   found no private window in storage.
-- [ ] **19–21, 41 · Replace the legacy host.** Move readers of the
+- [ ] **25–38, 41 · Replace the legacy host.** Move readers of the
   `pages`, `peeks` and `browsers` projections built by
   `WindowModel.runtimeChanged()` to scoped presentation state and native hosts. Move runtime injection,
   registration and close requests off `SidebarStore.runtime`. Remove the
   old `WindowModel` conformance to `WindowHost` once the replacement delivers
   events and handles page movement. Verify independent selection and partial
-  split handoff with one consumer per page.
-- [ ] **19–21, 30 · Move the waiting navigation.** `WindowModel.queuedNavigations`
+  split handoff with one consumer per page. Briefs 19–21 moved the page
+  area: it draws a `WindowPresentation` snapshot, attaches pages through
+  `PageHostLedger` and asks `FocusArbiter` for the keyboard. The projections
+  stay for the toolbar, Peek, Little Ody, the Library and the boundary
+  adapters listed under Phase 5.
+- [ ] **30 · Move the waiting navigation.** `WindowModel.queuedNavigations`
   and `LegacyBoundary/Runtime/QueuedNavigation.swift` keep an address entered
   before a tab's page reaches the window, and `created`, `took` and `missed`
   consume it. Give it to the navigation owner with the request it waits on,
@@ -89,13 +98,20 @@ leave checks, quit recovery and the ODK and Core cancellation support.
   Verify with held creations that the newest of two windows' addresses loads
   whichever window gets the page, and that an address entered during a quit's
   leave check loads once after Keep Browsing and not on a later transfer.
-- [ ] **19–24, 39 · Remove identity shortcuts.** Replace `WindowStyle.kind`,
+  Briefs 19–21 left it in place: no navigation owner exists before brief 30.
+  The presentation reads a waiting page as `creating` or `held` and never
+  reads the queue.
+- [ ] **39 · Remove identity shortcuts.** Replace `WindowStyle.kind`,
   `WindowModel.key(for:)`, `holder(of:)` and `membership()` conversions that
   treat a legacy tab UUID as a content ID. Pass the actual context and
   embedded content ID. Once `WindowModel` and `SidebarStore` stop inferring
   context, retire the content-only `ContentIndex.key(of:)` and its
   `contexts` lookup. Keep the page-ID lookup. Verify a split with distinct
-  tab and pane IDs across a move and restore.
+  tab and pane IDs across a move and restore. Briefs 19–24 pass real tab,
+  content, pane, Space and context IDs through `Features/Presentation/` and
+  `Features/Sidebar/`. The conversion from a legacy UUID now happens only in
+  `LegacyBoundary/Presentation/` and `LegacyBoundary/Sidebar/`. The members
+  named above keep their callers in `WindowModel` and the coordinator.
 - [ ] **30–32, 36 · Transfer page callbacks.** Replace
   `LegacyBoundary/Runtime/LegacyPageRouting.swift` and its delegate install
   call as navigation, dialogs, DevTools and media acquire their owners.
@@ -167,6 +183,78 @@ in `Features/Transfers/`.
   controls. Remove them with the script paths below. Keep the stub's
   ordinary restore delivery.
 
+## Phase 5 · Presentation and sidebar
+
+The [presentation](../../../features/presentation/README.md) and the
+[sidebar outline](../../../features/sidebar-outline/README.md) run on a
+normal launch over the legacy records. Keep `Features/Presentation/` and
+`Features/Sidebar/` with their `macOS/` folders. The adapters below go when
+the stores are the records.
+
+- [ ] **39–41 · Replace the presentation source.**
+  `LegacyBoundary/Presentation/LegacyPresentationSource.swift` and
+  `LegacyPaneValues.swift` answer from `SidebarState` through
+  `WindowModel.presentedTab`, `paneAvailability` and `commitPaneProportions`.
+  Build each window's `WindowPresentation` over `StorePresentationSource`
+  and delete the three members with the source. Verify a pinned split shown
+  in two windows keeps a focus per window, a resize in one stays there until
+  it is committed, and the committed proportions reach both.
+- [ ] **26–32, 38, 41 · Move the pane chrome.** `LegacyPaneView`,
+  `LegacyPageCard` and `LegacyPaneSurfaces` in `LegacyBoundary/Presentation/`
+  draw a pane's top bar, find, toasts and developer mode from `WindowModel`.
+  Move each with its feature, then let the pane views take a `PaneSurfaces`
+  alone. Verify a split's bars, find in one pane and a toast over the
+  focused pane.
+- [ ] **41 · Give page hosts and focus their owner.** `SidebarStore.pageHosts`
+  holds the application's `PageHosts`, `LegacyPageRouting` feeds its
+  readiness and reports closes, and `WindowModel.focus` reads its blockers
+  from the window model's `commandBar`, `dialog`, `extensionRequest` and the
+  sidebar preview. Move the ledger and readiness to application assembly and
+  each blocker to its feature. Verify one host per page across a tab switch,
+  a move between windows and a Peek's collapse, and that the command bar
+  keeps the keyboard while a page loads under it.
+- [ ] **39–41 · Replace the sidebar adapters.** `LegacySidebarQueries`,
+  `LegacyTabRow`, `LegacySidebarCommands` and `LegacyDrop` in
+  `LegacyBoundary/Sidebar/` answer `SidebarQueries` and `SidebarCommands`
+  from `WindowModel`. Give each window a `WindowSidebar` over
+  `StoreSidebarQueries` and `StoreSidebarCommands`, and move the commands
+  their fallback still takes. Verify the two outlines agree on an imported
+  profile, a drop that the records no longer allow moves nothing, and Undo
+  restores a split pin.
+- [ ] **27, 30, 32, 35, 36 · Move the row chrome.** `SidebarRowChrome` in
+  `Features/Sidebar/macOS/` and `LegacyRowChrome`, `LegacyUnreadBadge` and
+  `LegacyLiveFolderMenu` in `LegacyBoundary/Sidebar/` supply what the queries
+  do not: favicon images, the tab menu, preview anchors, the unread badge
+  and a live folder's options. Remove a member when its feature owns the
+  view, and the protocol with its last member.
+- [ ] **25, 30, 32, 41 · Migrate the remaining sidebar views.**
+  `SidebarView.swift`, `SidebarHeader.swift`,
+  `App/{SidebarPagingContainerView,SidebarSpacePage,SpaceNameRow,SidebarPageRows,SidebarTray,PagedHover}.swift`
+  and `SidebarUI/{SidebarDock,PinnedExtensionsGrid,TabFavicon,SplitViewCountBadge,FolderDeletion,SpaceDeletion}.swift`
+  were split into smaller files and still read `WindowModel`. Move each to
+  its feature's queries. Verify the swipe between Spaces, the dock and a
+  Space's deletion prompt.
+- [ ] **40 · Switch Favorites to the Space's list.** The legacy adapter
+  reports a profile's shared grid as `FavoritesList.Membership.profile`. The
+  store queries report `.space`. The grid pages by whichever it is given, so
+  the switch needs no view change. Verify two Spaces on one profile each
+  show their own Favorites and the grid travels between them.
+- [ ] **41 · Move the drag session's owner.** `WindowModel.sidebarDrag` makes
+  the window's `SidebarDrag` and supplies its conditions from the Library
+  and the window's kind. Let window assembly own it. Keep the session
+  native and free of records.
+- [ ] **39 · Decide where a join's inverse lives.** `TabStore` derives no
+  inverse for `join` and `separate`, so `SidebarDropPlan.Steps.reversal`
+  composes one and `StoreSidebarCommands` prefers the store's when there is
+  one. Give the domain the inverse or keep the composition as the permanent
+  rule, and record which.
+- [ ] **39 · Remove the presentation and sidebar rehearsals.**
+  `LegacyBoundary/Presentation/Rehearsal/` and
+  `LegacyBoundary/Sidebar/Rehearsal/` hold the steps and reports. In
+  `odk/Sources/ODKStub/`, the `describe` control and `StubPage.describe`
+  set a page's title, icon and playback. Remove them with the script paths
+  below.
+
 ## All phases · Rehearsal code
 
 Use these paths until the [full rehearsal](../activation/README.md) has
@@ -201,6 +289,7 @@ Search from the repository root for leftover entry points and dependencies.
 rg -n 'LegacyBoundary|Candidate(Model|Window|Configuration|Storage)|Rehearsal|MODEL_REHEARSAL|StubControls|engineControl' ui odk
 rg -n 'LegacyPageRouting|PeekArchiveCapture|LibraryWindowHost|ArcUndoManager|WindowModel|Sidebar(Store|State|Persistence)' ui/Sources
 rg -n 'FaultProbe|STORAGE_(FAULT|PROFILES)|STUB_RESTORE|StubRestores|restoreMatcher|storageCapture|blocksProfileDeletion|LegacyRestoreData' ui odk
+rg -n 'pageHosts|sidebarDrag|rowChrome|paneSurfaces|presentedTab\b|paneAvailability|commitPaneProportions' ui/Sources
 ```
 
 Review each hit, including package entries and retained readers. Build
