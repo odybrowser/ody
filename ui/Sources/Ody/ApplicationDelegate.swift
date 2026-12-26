@@ -563,7 +563,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                     dismiss()
                 }
             ) { [weak model] id in
-                model?.closeCommandBar()
+                model?.features.commandBar.close()
                 model?.exitLibrary()
                 model?.selectSpace(id)
             }
@@ -690,7 +690,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             if let tabID {
                 controller.model.select(tabID)
             } else if !empty {
-                controller.model.openCommandBar(.newTab)
+                controller.model.features.commandBar.open(.newTab)
             }
         }
         return controller.model

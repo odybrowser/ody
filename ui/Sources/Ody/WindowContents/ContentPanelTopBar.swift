@@ -87,7 +87,7 @@ struct ContentPanelTopBar: View {
                 }
                 Button {
                     model.select(tabID)
-                    model.openCommandBar(.currentTab)
+                    model.features.commandBar.open(.currentTab)
                 } label: {
                     Text(model.addressLabel(of: tabID, whole: vertical) ?? "Search or Enter URL…")
                         .font(.system(size: 13, weight: .medium))
@@ -190,7 +190,7 @@ struct SplitViewContentPlaceholderView: View {
                         showsReload: false)
                     Spacer()
                     Button {
-                        model.closeCommandBar()
+                        model.features.commandBar.close()
                     } label: {
                         Image(systemName: "xmark")
                             .font(.system(size: 13))

@@ -88,8 +88,10 @@
             case .navigate(let window, let tab, let url): try page(tab, in: window).load(url)
             case .enterAddress(let window, let url):
                 let model = try model(window)
-                model.openCommandBar(.currentTab)
-                guard let bar = model.commandBar else { throw Failure("window \(window) opened no command bar") }
+                model.features.commandBar.open(.currentTab)
+                guard let bar = model.features.commandBar.bar else {
+                    throw Failure("window \(window) opened no command bar")
+                }
                 bar.perform(.open(url, background: false))
             case .goBack(let window, let tab): try model(window).goBack(try page(tab, in: window))
             case .bindPage(let window, let tab, let peek, let label):

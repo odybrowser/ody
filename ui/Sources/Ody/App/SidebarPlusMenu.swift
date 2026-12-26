@@ -80,7 +80,9 @@ private struct SidebarPlusMenu: View {
                     ? Row(title: "New Split", symbol: "rectangle.split.2x1", shortcut: "⌃⇧=") {
                         model.addSplitViewPane()
                     } : Row(title: "New Split", symbol: "rectangle.split.2x1", shortcut: "⌃⇧="),
-                Row(title: "New Tab", symbol: "plus.square", shortcut: "⌘T") { model.openCommandBar(.newTab) },
+                Row(title: "New Tab", symbol: "plus.square", shortcut: "⌘T") {
+                    model.features.commandBar.open(.newTab)
+                },
             ],
         ]
         VStack(spacing: 0) {

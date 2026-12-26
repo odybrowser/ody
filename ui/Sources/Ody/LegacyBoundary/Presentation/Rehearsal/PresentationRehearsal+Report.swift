@@ -64,7 +64,7 @@
             var live: [PageID: UUID] = [:]
             for window in legacy.windows {
                 let keyboard = keyboard(of: window, hidden: true)
-                if window.commandBar != nil, keyboard.isKey, keyboard.holder == "page" {
+                if window.features.commandBar.bar != nil, keyboard.isKey, keyboard.holder == "page" {
                     found.append("window \(window.id) has the command bar open and a page holds the keyboard")
                 }
                 if keyboard.isKey, keyboard.focusedElsewhere > 0 {

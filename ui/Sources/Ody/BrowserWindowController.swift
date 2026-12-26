@@ -259,7 +259,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             let page = model.frontPage
             return (
                 page, page?.fullscreenOrigin,
-                model.commandBar != nil || model.dialog != nil
+                model.features.commandBar.bar != nil || model.dialog != nil
                     || model.permissionRequest != nil || model.extensionRequest != nil
             )
         } onChange: { [weak self] in

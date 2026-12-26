@@ -14,7 +14,7 @@ struct LegacyTabRow {
         let developer = model.developerMode.isEnabled(for: url)
         let shown = space == model.selectedSpaceID
         let current = model.selectedTabIDs[space] == tab.id
-        let selected = current && (!shown || model.commandBar?.destination != .newTab)
+        let selected = current && (!shown || model.features.commandBar.bar?.destination != .newTab)
         let audio = model.audio(of: tab.id)
         var state = TabRowState(
             content: ContentID(tab.id), title: model.title(for: tab), savedTitle: tab.displayTitle)

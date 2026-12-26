@@ -29,7 +29,7 @@ final class WindowModel: WindowHost {
         didSet {
             refreshLiveFolders()
             features.spaces.dismissStyleEditor()
-            updateCommandBarForSelection()
+            features.commandBar.selectionChanged()
             loadExtensions()
             presentationChanged(.space)
             dropLeftNavigations()
@@ -42,7 +42,7 @@ final class WindowModel: WindowHost {
             selectionCount += 1
             if little?.isPresented == false, selectedTabID != nil { little?.modalState = .presented }
             for tabID in selectedTabIDs.values { presentation.remember(ContentID(tabID)) }
-            updateCommandBarForSelection()
+            features.commandBar.selectionChanged()
             presentationChanged()
             dropLeftNavigations()
         }
@@ -93,7 +93,6 @@ final class WindowModel: WindowHost {
     private(set) var browsers: [UUID: any Browser] = [:]
     var littleMoveButtonFrame = CGRect.zero
     @ObservationIgnored var afterClose: (() -> Void)?
-    private(set) var commandBar: CommandBar?
     private(set) var lastActiveDates: [UUID: Date] = [:]
     private(set) var createdDates: [UUID: Date] = [:]
     private(set) var modalItemSwitcher: ModalItemSwitcher?
@@ -105,7 +104,6 @@ final class WindowModel: WindowHost {
     @ObservationIgnored private weak var queuedHotkey: NSMenuItem?
     @ObservationIgnored private var toastRemoval: Task<Void, Never>?
     @ObservationIgnored var hoversToast = false
-    @ObservationIgnored private var commandBarSelection: (spaceID: UUID, tabID: UUID?)?
     @ObservationIgnored var bringToFront: () -> Void = {}
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored private var awaitedRestoration: (profileID: UUID, tabID: UUID?)?
@@ -169,7 +167,6 @@ final class WindowModel: WindowHost {
     var emptySplitViewPaneIndex: Int? { presentation.pending?.index }
     @ObservationIgnored private(set) lazy var paneSurfaces = LegacyPaneSurfaces(model: self)
     @ObservationIgnored private(set) var queuedNavigations: [UUID: QueuedNavigation] = [:]
-    @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
     @ObservationIgnored var undoManager: ArcUndoManager?
@@ -396,14 +393,14 @@ final class WindowModel: WindowHost {
         [peek, page].lazy.compactMap { $0.flatMap { self.extensionRequests[$0.id]?.first } }.first
     }
     var coversWindow: Bool {
-        dialog != nil || extensionRequest != nil || commandBar != nil || (peek != nil && showingArchive)
+        dialog != nil || extensionRequest != nil || features.commandBar.bar != nil || (peek != nil && showingArchive)
     }
     var profileID: UUID? {
         selectedTabID.flatMap { profile(containing: $0)?.id } ?? shownProfileID
     }
     var shownProfileID: UUID? { little?.profile ?? space?.profileID }
 
-    private func profile(containing tabID: UUID) -> SidebarProfile? {
+    func profile(containing tabID: UUID) -> SidebarProfile? {
         little.flatMap { state.profile($0.profile) } ?? state.profile(containing: tabID)
     }
     var windowID: WindowID { WindowID(id) }
@@ -576,7 +573,7 @@ final class WindowModel: WindowHost {
         createdDates = record.createdDates
         collapsedPinnedSpaces = record.collapsedPinnedSpaces
         expandedFolderIDs = record.expandedItems.filter { state.tree.folder($0) != nil }
-        guard let profileID = space?.profileID else { return openCommandBar(.newTab) }
+        guard let profileID = space?.profileID else { return features.commandBar.open(.newTab) }
         awaitedRestoration = (profileID, record.selectedTabID)
         if let tabID = record.selectedTabID, RestoreWindowsPreference.restoresLastSession,
             state.isSelectable(tabID, in: selectedSpaceID),
@@ -661,7 +658,11 @@ final class WindowModel: WindowHost {
     }
 
     func showFirst() {
-        if let first = state.firstTabID(in: selectedSpaceID) { select(first) } else { openCommandBar(.newTab) }
+        if let first = state.firstTabID(in: selectedSpaceID) {
+            select(first)
+        } else {
+            features.commandBar.open(.newTab)
+        }
     }
 
     func siteSettings() -> [SiteSetting] {
@@ -714,7 +715,7 @@ final class WindowModel: WindowHost {
         selectedTabID.flatMap { profile(containing: $0) }.map { context(for: $0.id) }
     }
 
-    private func context(for profileID: UUID) -> any BrowserContext {
+    func context(for profileID: UUID) -> any BrowserContext {
         engine.browserContext(id: profileID, type: sidebarContext == .incognito ? .incognito : .normal)
     }
 
@@ -809,8 +810,8 @@ final class WindowModel: WindowHost {
             }
             if !isCreating(tabID) { selectedTabIDs[shownIn] = nil }
         }
-        guard selectedTabID == nil, commandBar == nil else { return }
-        if let tabID = awaited.tabID, pages[tabID] != nil { select(tabID) } else { openCommandBar(.newTab) }
+        guard selectedTabID == nil, features.commandBar.bar == nil else { return }
+        if let tabID = awaited.tabID, pages[tabID] != nil { select(tabID) } else { features.commandBar.open(.newTab) }
     }
 
     private func place(_ page: any Page, isActive: Bool, in profileID: UUID) {
@@ -867,40 +868,6 @@ final class WindowModel: WindowHost {
         if let url = URL(string: "chrome://history/") { newTab(url) }
     }
 
-    func openCommandBar(_ destination: CommandBar.Destination, over anchor: CGRect? = nil) {
-        if destination == .currentTab, dialog != nil { return }
-        let editing = destination == .currentTab && selectedTabID != nil
-        let profileID = editing ? selectedTabID.flatMap { profile(containing: $0)?.id } : shownProfileID
-        guard let profileID else { return }
-        commandBar?.autocomplete.stop()
-        let context = context(for: profileID)
-        let bar = CommandBar(
-            destination: editing ? .currentTab : .newTab, anchor: anchor, autocomplete: autocomplete(for: context),
-            currentURL: editing ? frontPage?.url ?? address : nil, context: context, picks: store.commandBarPicks,
-            usesPicks: sidebarContext != .incognito, commands: CommandBarActions.snapshot(for: self),
-            profile: store.commandBarProfileStates.state(for: context),
-            currentPage: { [weak self] in self?.commandBarCurrentPage }
-        ) { [weak self] in self?.commandBarTabs ?? [] }
-        bar.perform = { [weak self, destination = bar.destination] in self?.perform($0, in: destination) }
-        commandBar = bar
-        commandBarSelection = (selectedSpaceID, selectedTabID)
-        refreshProfileState(of: bar, in: context)
-    }
-
-    private func refreshProfileState(of bar: CommandBar, in context: any BrowserContext) {
-        store.commandBarProfileStates.refresh(for: context) { [weak self, weak bar] state in
-            guard let bar, self?.commandBar === bar, bar.contextID == context.id else { return }
-            bar.update(state)
-        }
-    }
-
-    private func autocomplete(for context: any BrowserContext) -> any Autocomplete {
-        if let cached = autocompletes[context.id] { return cached }
-        let autocomplete = context.makeAutocomplete()
-        autocompletes[context.id] = autocomplete
-        return autocomplete
-    }
-
     var topBarColors: TopBarColorClient { store.topBarColors }
     var keyBindings: KeyBindingsClient { store.keyBindings }
 
@@ -922,79 +889,20 @@ final class WindowModel: WindowHost {
         case pane(UUID, UUID)
     }
 
-    func closeCommandBar() {
-        endCommandBar()
-        if little?.isPresented == false { window?.close() }
-    }
-
-    private func endCommandBar() {
-        guard let bar = commandBar else { return }
-        bar.autocomplete.stop()
-        commandBar = nil
+    func commandBarEnded() {
         presentation.endPendingPane()
         focus.request(.commandBarDismissed)
     }
 
-    private func updateCommandBarForSelection() {
-        guard let bar = commandBar, let opened = commandBarSelection,
-            opened.spaceID != selectedSpaceID || opened.tabID != selectedTabID
-        else { return }
-        guard opened.tabID == nil, selectedTabID == nil, let profileID = shownProfileID else {
-            return closeCommandBar()
-        }
-        commandBarSelection = (selectedSpaceID, nil)
-        let context = context(for: profileID)
-        bar.changeSpace(
-            to: context, autocomplete: autocomplete(for: context), commands: CommandBarActions.snapshot(for: self),
-            profile: store.commandBarProfileStates.state(for: context))
-        refreshProfileState(of: bar, in: context)
-    }
-
-    var commandBarCurrentPage: CommandBarRanking.Page? {
-        guard let url = address else { return nil }
-        let tab = peek == nil ? selectedTab : nil
-        let title = tab?.customTitle ?? frontPage?.title ?? tab?.title ?? ""
-        return CommandBarRanking.Page(
-            url: url, title: title.isEmpty ? url.host() ?? CommandBarRanking.readable(url) : title, tab: tab,
-            isCurrent: true)
-    }
-
-    var commandBarTabs: [CommandBarRanking.Tab] {
-        guard let space, !isLittle else { return [] }
-        let others = spaces.filter { $0.profileID == space.profileID && $0.id != space.id }
-        let tabs: [(SidebarTab, String?)] =
-            state.selectableTabs(in: space.id).map { ($0, nil) }
-            + others.flatMap { other in state.tabs(in: other.id).map { ($0, other.name) } }
-        return tabs.compactMap { tab, spaceName in
-            if let splitID = state.splitViewID(containing: tab.id), focusedTabID(of: splitID) != tab.id { return nil }
-            guard !presentedTabIDs.contains(tab.id), let url = livePage(for: tab.id)?.url ?? tab.url else {
-                return nil
-            }
-            var row = CommandBarRanking.Tab(
-                tab: tab, url: url, spaceName: spaceName, activeAt: lastActiveDates[tab.id] ?? createdDates[tab.id],
-                isVisible: store.windows.contains { $0.presentedTabIDs.contains(tab.id) },
-                saveLevel: state.keepsAddress(tab.id) ? folderDepth(of: tab.id) : nil)
-            row.isSplitView = state.splitViewID(containing: tab.id) != nil
-            return row
-        }
-    }
-
-    private func folderDepth(of id: UUID) -> Int {
-        var depth = 0
-        var parentID = state.tree[id]?.parentID
-        while let id = parentID, let parent = state.tree[id], parent.parentID != nil {
-            depth += 1
-            parentID = parent.parentID
-        }
-        return depth
-    }
-
-    private func perform(_ action: CommandBar.Action, in destination: CommandBar.Destination) {
-        let paneIndex = commandBar?.anchor == nil ? emptySplitViewPaneIndex : nil
+    func perform(
+        _ action: CommandBar.Action, in destination: CommandBar.Destination, anchored: Bool, ending end: () -> Void
+    ) {
+        let paneIndex = anchored ? nil : emptySplitViewPaneIndex
         let orientation = SidebarSplitViewData.LayoutOrientation(presentation.pending?.orientation ?? .horizontal)
-        endCommandBar()
+        end()
         switch action {
-        case .switchTo(let tabID):
+        case .switchTo(let content):
+            let tabID = content.rawValue
             guard let anchorID = selectedTabID, paneIndex != nil,
                 state.canOpenInSplitView(tabID, beside: anchorID, in: selectedSpaceID)
             else { return show(tabID) }
@@ -1289,7 +1197,7 @@ final class WindowModel: WindowHost {
 
     private var focusSurface: FocusSurface {
         var blockers: Set<FocusBlocker> = []
-        if commandBar != nil { blockers.insert(.commandBar) }
+        if features.commandBar.bar != nil { blockers.insert(.commandBar) }
         if dialog != nil { blockers.insert(.dialog) }
         if extensionRequest != nil { blockers.insert(.extensionRequest) }
         if showsSidebarPreview() { blockers.insert(.sidebarPreview) }
@@ -1584,7 +1492,7 @@ final class WindowModel: WindowHost {
     ) {
         guard canAddSplitViewPane else { return }
         presentation.awaitPane(at: index ?? presentedTabIDs.count, orientation: orientation.tabOrientation)
-        openCommandBar(.newTab)
+        features.commandBar.open(.newTab)
     }
 
     func switchToSplitViewPane(at index: Int) {
@@ -1658,7 +1566,7 @@ final class WindowModel: WindowHost {
     }
 
     func highlightAdjacentRecentTab(_ target: ModalItemSwitcher.Target) {
-        closeCommandBar()
+        features.commandBar.close()
         guard modalItemSwitcher == nil,
             let switcher = ModalItemSwitcher(itemIDs: recentTabIDs, currentID: selectedTabID, target: target)
         else { return }
@@ -1806,12 +1714,12 @@ final class WindowModel: WindowHost {
     }
 
     func leaveForSpaceCreation() {
-        closeCommandBar()
+        features.commandBar.close()
         library = nil
     }
 
     func spaceCreationChanged() {
-        updateCommandBarForSelection()
+        features.commandBar.selectionChanged()
         presentationChanged()
     }
 
@@ -2083,7 +1991,7 @@ final class WindowModel: WindowHost {
         store.edit { $0.setProfile(profileID, forSpaces: spaceIDs) }
         for window in store.windows.filter({ $0 !== self }) + [self] where spaceIDs.contains(window.selectedSpaceID) {
             window.refreshLiveFolders()
-            window.closeCommandBar()
+            window.features.commandBar.close()
             window.selectedTabIDs[window.selectedSpaceID] = nil
             if let bottom = state.tabs(in: window.selectedSpaceID, pinned: false).last { window.select(bottom.id) }
         }
@@ -2091,7 +1999,7 @@ final class WindowModel: WindowHost {
 
     func setLittleProfile(_ profileID: UUID) {
         guard let little, let space, little.profile != profileID, state.profile(profileID) != nil else { return }
-        endCommandBar()
+        features.commandBar.end()
         self.little?.profile = profileID
         store.edit { $0.setProfile(profileID, forSpaces: [space.id]) }
         ensureBrowser(for: profileID)
@@ -2120,7 +2028,7 @@ final class WindowModel: WindowHost {
     func forgetProfile(_ id: UUID) {
         if let profile = state.profile(id) { dropPages(of: state.tree.tabs(under: profile.favoritesRootID).map(\.id)) }
         runtime.endOwner(of: windowID, in: contextID(id))
-        autocompletes[id] = nil
+        features.commandBar.forget(id)
     }
 
     private func dropPages(of tabIDs: [UUID]) {

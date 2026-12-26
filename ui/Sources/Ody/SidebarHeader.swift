@@ -84,7 +84,7 @@ struct SidebarAddressField: View {
                 hasFavorites: model.sidebarContext == .global && !model.favorites.isEmpty, staticButtons: 2)
             : []
         Button {
-            model.openCommandBar(model.emptySplitViewPaneIndex == nil ? .currentTab : .newTab, over: frame)
+            model.features.commandBar.open(model.emptySplitViewPaneIndex == nil ? .currentTab : .newTab, over: frame)
         } label: {
             AddressFieldLabel(
                 label: model.emptySplitViewPaneIndex == nil ? model.addressLabel(in: model.selectedSpaceID) : nil

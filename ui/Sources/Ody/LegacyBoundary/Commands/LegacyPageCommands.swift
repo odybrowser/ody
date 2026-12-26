@@ -3,17 +3,6 @@ import ODK
 import OdyApplication
 
 @MainActor
-final class LegacyCommandBarCommands: CommandHandling {
-    weak var model: WindowModel?
-
-    func state(of command: CommandBarCommand) -> CommandState { .enabled }
-
-    func perform(_ command: CommandBarCommand) {
-        model?.openCommandBar(command == .newTab ? .newTab : .currentTab)
-    }
-}
-
-@MainActor
 final class LegacyPeekCommands: CommandHandling {
     weak var model: WindowModel?
 
@@ -23,7 +12,8 @@ final class LegacyPeekCommands: CommandHandling {
         switch command {
         case .exit:
             return .enabled(
-                peek != nil && model.commandBar == nil && model.dialog == nil && model.extensionRequest == nil
+                peek != nil && model.features.commandBar.bar == nil && model.dialog == nil
+                    && model.extensionRequest == nil
                     && model.frontPage?.fullscreenOrigin == nil && peek?.isTextFieldActive != true)
         case .expand:
             return CommandState(

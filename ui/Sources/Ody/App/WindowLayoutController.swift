@@ -69,7 +69,7 @@ final class WindowLayoutController: NSViewController {
             let transitioningLibrary = libraryProgress > 0 && libraryProgress < 1
             return !isPaging && !transitioningLibrary && spaceCreationFade == nil && resizingWidth == nil
                 && (!inSidebar || ((sidebarPresentation != .hidden || libraryProgress >= 1) && holds.isEmpty))
-                && model.commandBar == nil && model.dialog == nil && model.extensionRequest == nil
+                && model.features.commandBar.bar == nil && model.dialog == nil && model.extensionRequest == nil
         }
         pager.windowProvider = { [weak self] in self?.viewIfLoaded?.window }
         pager.positionUpdateHandler = { [weak self] position in
@@ -77,10 +77,10 @@ final class WindowLayoutController: NSViewController {
             toolTipController.dismiss()
             let previousProgress = libraryProgress
             pagerPosition = position
-            if pager.isTracking, model.commandBar != nil, libraryProgress > previousProgress,
+            if pager.isTracking, model.features.commandBar.bar != nil, libraryProgress > previousProgress,
                 model.library == nil, model.lastLibrarySection == .spaces
             {
-                model.closeCommandBar()
+                model.features.commandBar.close()
             }
             updatePull()
             updateDock()
@@ -91,7 +91,7 @@ final class WindowLayoutController: NSViewController {
             case .home:
                 guard model.library == nil else { return }
                 model.viewLibrary()
-                if model.library == .spaces { model.closeCommandBar() }
+                if model.library == .spaces { model.features.commandBar.close() }
             case .space(let id):
                 guard model.features.spaces.creation == nil else { return pendingSpaceSelection = id }
                 model.exitLibrary()
@@ -172,7 +172,8 @@ final class WindowLayoutController: NSViewController {
     }
 
     private var swipeablePeekID: UUID? {
-        guard let peek = model.peek, model.commandBar == nil, model.dialog == nil, model.extensionRequest == nil,
+        guard let peek = model.peek, model.features.commandBar.bar == nil, model.dialog == nil,
+            model.extensionRequest == nil,
             viewIfLoaded?.window?.attachedSheet == nil
         else { return nil }
         return peek.id
@@ -727,7 +728,7 @@ final class WindowLayoutController: NSViewController {
             _ = model.permissionRequest
             _ = model.spaces
             _ = model.features.spaces.creation
-            _ = (model.commandBar, model.dialog, model.extensionRequest, model.peek)
+            _ = (model.features.commandBar.bar, model.dialog, model.extensionRequest, model.peek)
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.toolTipController.dismiss()
@@ -770,7 +771,7 @@ final class WindowLayoutController: NSViewController {
         {
             return .floating
         }
-        return floating && (!holds.isEmpty || model.commandBar?.anchor != nil) ? .floating : .hidden
+        return floating && (!holds.isEmpty || model.features.commandBar.bar?.anchor != nil) ? .floating : .hidden
     }
 
     private func rereadPointer() {
