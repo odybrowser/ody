@@ -53,7 +53,6 @@ final class WindowLayoutController: NSViewController {
     @ObservationIgnored var sidebarPreviewFrame = CGRect.zero
     @ObservationIgnored private var trackingSidebarPreviewMenu = false
     @ObservationIgnored private var sidebarPreviewExit: Task<Void, Never>?
-    @ObservationIgnored private weak var responderBeforeSidebarPreview: NSResponder?
     @ObservationIgnored private var monitor: Any?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var appAppearance: NSKeyValueObservation?
@@ -63,6 +62,7 @@ final class WindowLayoutController: NSViewController {
         sidebarPresentation = model.sidebarMode == .anchored ? .locked : .hidden
         super.init(nibName: nil, bundle: nil)
         hover.needsUpdate = { [weak self] in self?.updatePresentation() }
+        model.showsSidebarPreview = { [weak self] in self?.sidebarPreview != nil }
         toolTipController.canPresent = { [weak self] inSidebar in
             guard let self else { return false }
             let transitioningLibrary = libraryProgress > 0 && libraryProgress < 1
@@ -588,7 +588,7 @@ final class WindowLayoutController: NSViewController {
             holds.subtracting([.sidebarPreview]).isEmpty, !isPaging, sidebarPresentation != .hidden,
             !model.coversWindow, model.library == nil
         else { return }
-        if sidebarPreview == nil { responderBeforeSidebarPreview = window.firstResponder }
+        if sidebarPreview == nil { model.focus.keepResponder(of: window) }
         sidebarPreviewExit?.cancel()
         sidebarPreviewFrame = .zero
         sidebarPreview = (id, anchor)
@@ -620,10 +620,7 @@ final class WindowLayoutController: NSViewController {
         sidebarPreview = nil
         sidebarPreviewFrame = .zero
         setHold(.sidebarPreview, false)
-        if let responderBeforeSidebarPreview, !model.coversWindow {
-            view.window?.makeFirstResponder(responderBeforeSidebarPreview)
-        }
-        responderBeforeSidebarPreview = nil
+        model.focus.restoreResponder(in: view.window, eligible: !model.coversWindow)
     }
 
     func setHold(_ hold: Hold, _ held: Bool) {

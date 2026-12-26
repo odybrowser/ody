@@ -272,7 +272,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             fullscreenPage.showHint(for: origin)
         } else {
             fullscreenPage = FullscreenPage(
-                page: page, in: content, origin: origin, window: model.windowID, ledger: model.pageHosts.ledger)
+                page: page, in: content, origin: origin, window: model.windowID, ledger: model.pageHosts.ledger,
+                focus: model.focus)
             if fullscreenPage == nil { page.exitFullscreen() }
         }
     }
@@ -324,7 +325,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let devTools, (window?.firstResponder as? NSView)?.isDescendant(of: devTools) == true { return }
         let field = ((window?.firstResponder as? NSText)?.delegate as AnyObject?) as? NSTextField
         if field is FindInPageTextField || field is InlineRenameTextField { return }
-        if model.dialog == nil { model.page?.activate() }
+        model.focus.request(.windowBecameKey)
     }
 
     func windowDidResignKey(_ notification: Notification) {

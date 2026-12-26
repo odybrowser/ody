@@ -45,7 +45,7 @@ final class LibraryWindowHost: LibraryHost, ArchiveReader {
 
     func report(_ error: any Error) { model?.window?.presentError(error) }
 
-    func previewClosed() { model?.frontPage?.activate() }
+    func previewClosed() { model?.focus.request(.previewClosed) }
 }
 
 extension ArchiveEntry {

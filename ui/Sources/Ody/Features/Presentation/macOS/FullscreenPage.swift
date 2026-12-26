@@ -8,16 +8,21 @@ import SwiftUI
 final class FullscreenPage {
     let page: any Page
     private let ledger: PageHostLedger
+    private let focus: FocusRouter
     private var claim: HostClaim?
     private let surface = NSView()
     private var hint: NSHostingView<FullscreenExitHint>?
     private var hintTimer: Task<Void, Never>?
     private var origin: String?
 
-    init?(page: any Page, in content: NSView, origin: String, window: WindowID, ledger: PageHostLedger) {
+    init?(
+        page: any Page, in content: NSView, origin: String, window: WindowID, ledger: PageHostLedger,
+        focus: FocusRouter
+    ) {
         guard page.view.superview is PageHostContainer else { return nil }
         self.page = page
         self.ledger = ledger
+        self.focus = focus
         claim = ledger.claim(PageHostRequest(page: PageID(page.id), window: window))
         surface.frame = content.bounds
         surface.autoresizingMask = [.width, .height]
@@ -25,7 +30,7 @@ final class FullscreenPage {
         surface.addSubview(page.view)
         page.view.autoresizingMask = [.width, .height]
         page.view.frame = surface.bounds
-        page.activate()
+        focus.request(.fullscreenEntered, page: PageID(page.id))
         showHint(for: origin)
     }
 
@@ -53,7 +58,9 @@ final class FullscreenPage {
         hintTimer?.cancel()
         let release = claim.map(ledger.relinquish)
         claim = nil
-        if release == .restored, refocus, page.view.superview !== surface { page.activate() }
+        if release == .restored, refocus, page.view.superview !== surface {
+            focus.request(.fullscreenReturn, page: PageID(page.id))
+        }
         surface.removeFromSuperview()
     }
 }

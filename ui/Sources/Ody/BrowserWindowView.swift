@@ -157,16 +157,9 @@ struct BrowserWindowView: View {
         .onChange(of: model.selectedTabID) { layout.dismissSidebarPreview() }
         .onChange(of: model.selectedSpaceID) { layout.dismissSidebarPreview() }
         .onChange(of: model.shownProfileID) { layout.dismissSidebarPreview() }
-        .onChange(of: model.page?.id) { _, _ in
-            DispatchQueue.main.async {
-                guard let page = model.page, model.dialog == nil, model.extensionRequest == nil,
-                    model.commandBar == nil, layout.sidebarPreview == nil
-                else { return }
-                (model.peek ?? page).activate()
-            }
-        }
+        .onChange(of: model.page?.id) { model.focus.request(.selection) }
         .onChange(of: model.dialog == nil && model.extensionRequest == nil) { _, none in
-            if none, model.commandBar == nil { model.frontPage?.activate() }
+            if none { model.focus.request(.overlayDismissed) }
         }
         .environment(
             \.theme, Theme(palette: theme.semanticColorPalette[appearance.colorScheme], appearance: appearance)
