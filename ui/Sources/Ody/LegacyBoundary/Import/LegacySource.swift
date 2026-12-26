@@ -22,7 +22,9 @@ struct LegacySource {
     static func read(directory: URL, fallback: SidebarState) throws(LegacyImportFailure) -> LegacySource {
         let files = digests(in: directory)
         func data(_ name: String) -> Data? { try? Data(contentsOf: directory.appendingPathComponent(name)) }
-        func present(_ name: String) -> Bool { files.contains { $0.name == name && $0.digest != nil } }
+        func present(_ name: String) -> Bool {
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path)
+        }
         var state = fallback
         if present("sidebar.json") {
             guard let decoded = data("sidebar.json").flatMap({ try? SidebarPersistence.sidebar(from: $0) }) else {
