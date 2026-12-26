@@ -568,7 +568,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         DialogSheet.present(on: window, onDismiss: ended) { dismiss in
             BrowserImportView(
-                store: store, engine: engine, currentSpace: { [weak model] in model?.selectedSpaceID },
+                imports: store.features.imports, engine: engine,
+                currentSpace: { [weak model] in model?.selectedSpaceID },
                 dismiss: dismiss,
                 succeed: {
                     succeeded = true

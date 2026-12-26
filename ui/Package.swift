@@ -40,6 +40,10 @@ let sharedFeatureSources: [String: [String]] = [
     "Extensions": [
         "ExtensionCommand.swift", "ExtensionPicker.swift",
     ],
+    "Import": [
+        "ImportPlacement.swift", "ImportRecovery.swift", "ImportSelection.swift", "ImportTranslation.swift",
+        "ImportedNode.swift",
+    ],
     "Library": [
         "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
         "LibraryCommand.swift", "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift",
@@ -70,7 +74,7 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowPresentation+Layout.swift", "WindowPresentation.swift",
     ],
     "Profiles": [
-        "ProfileDeletion.swift", "ProfileEntry.swift", "ProfilesController.swift",
+        "ProfileDeletion.swift", "ProfileEntry.swift", "ProfileNames.swift", "ProfilesController.swift",
     ],
     "Sessions": [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
@@ -123,9 +127,9 @@ let sharedFeatureSources: [String: [String]] = [
 ]
 let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Developer/macOS",
-    "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS",
-    "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS",
-    "Switcher/macOS", "Themes/macOS", "Windows/macOS",
+    "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS", "LinkRouting/macOS",
+    "LittleOdy/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS",
+    "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

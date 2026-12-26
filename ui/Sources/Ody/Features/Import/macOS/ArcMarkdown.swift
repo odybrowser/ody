@@ -1,15 +1,15 @@
 import Foundation
+import OdyApplication
 
-// A Markdown export doesn't identify shared Profiles. Keep each Space separate until the user chooses a destination.
 enum ArcMarkdown {
     static func read(_ data: Data) throws -> BrowserImport {
         guard let text = String(data: data, encoding: .utf8) else { throw ImportError.noLinks }
         var result = BrowserImport()
         var name = "Imported from Arc"
-        var section = SidebarItem.Container.pinned
-        var favorites: [BrowserImport.Item] = []
-        var pinned: [BrowserImport.Item] = []
-        var unpinned: [BrowserImport.Item] = []
+        var section = ImportedSection.pinned
+        var favorites: [ImportedNode] = []
+        var pinned: [ImportedNode] = []
+        var unpinned: [ImportedNode] = []
 
         func finishSpace() {
             guard !favorites.isEmpty || !pinned.isEmpty || !unpinned.isEmpty else { return }
@@ -48,7 +48,7 @@ enum ArcMarkdown {
             for (url, range) in markdown.runs[\.link] {
                 guard let url else { continue }
                 let title = String(markdown[range].characters)
-                guard let item = BrowserImport.Item.tab(url.absoluteString, title: title, customTitle: title) else {
+                guard let item = ImportedNode.tab(url.absoluteString, title: title, customTitle: title) else {
                     result.skipped += 1
                     continue
                 }

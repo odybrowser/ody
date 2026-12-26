@@ -23,7 +23,7 @@ final class LegacyProfilesHost: ProfilesHost {
             isKnown: store?.visibleProfiles(in: engine).contains { $0.id == id } ?? false,
             isDefault: id == SidebarProfile.defaultID,
             spaces: store?.state.allSpaces.count { $0.profileID == id } ?? 0,
-            isImporting: store?.importHistory.running.contains(id) ?? false,
+            isImporting: store?.features.imports.history.running.contains(id) ?? false,
             hasPendingMove: store?.blocksProfileDeletion(id) ?? true)
     }
 

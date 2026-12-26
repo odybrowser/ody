@@ -13,6 +13,7 @@
         private let presentation: PresentationRehearsal
         private let sidebar: SidebarRehearsal
         private let features: FeatureRehearsal
+        private let services: ServiceRehearsal
         let observer = RehearsalObserver()
         private var report = RehearsalReport()
         var bindings = RehearsalBindings()
@@ -27,6 +28,7 @@
             presentation = PresentationRehearsal(model: model, legacy: legacy)
             sidebar = SidebarRehearsal(model: model, legacy: legacy)
             features = FeatureRehearsal(legacy: legacy)
+            services = ServiceRehearsal(model: model, legacy: legacy)
         }
 
         func run() async {
@@ -64,6 +66,12 @@
                     } else if FeatureStep.handles(entry.step) {
                         let outcome = try features.perform(try JSONDecoder().decode(FeatureStep.self, from: bound))
                         entry.features = outcome.report
+                        entry.notes = outcome.notes.isEmpty ? nil : outcome.notes
+                    } else if ServiceStep.handles(entry.step) {
+                        let outcome = try await services.perform(
+                            try JSONDecoder().decode(ServiceStep.self, from: bound))
+                        bindings.set(outcome.bound)
+                        entry.bound = outcome.bound.isEmpty ? nil : outcome.bound
                         entry.notes = outcome.notes.isEmpty ? nil : outcome.notes
                     } else if StorageStep.handles(entry.step) {
                         let storage = StorageRehearsal(model: model, legacy: legacy, shell: shell)
