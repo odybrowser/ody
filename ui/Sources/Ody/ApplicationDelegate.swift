@@ -29,6 +29,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private var autoUpdateCheck: Task<Void, Never>?
     private let spaceNamesWithMissingProfiles: [String]
     private var askingToQuit = false
+    private lazy var quit = makeQuit()
+    private var quitScheduled = false
+    private let quitFailure = QuitFailurePrompt()
+    private let quitDownloads = QuitDownloadsPrompt()
     private var isLaunching = true
     private var pendingLinks: [URL] = []
     /// The windows AppKit asked back before the app was ready for them.
@@ -225,43 +229,44 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
-    /// As Arc: running downloads are asked about first, then the pages; a page whose `beforeunload` handler stays
-    /// cancels the quit.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        softwareUpdate.applicationWasAskedToQuit()
+        quitScheduled = false
+        guard !quit.isActive else { return .terminateCancel }
         Task {
-            guard await confirmsCancellingDownloads(), await engine.askToLeave(windowIDs: windows.map(\.model.id))
-            else {
-                softwareUpdate.updateRelaunchCancelled()
-                return sender.reply(toApplicationShouldTerminate: false)
+            if await quit.request() == true {
+                engine.terminate()
+            } else {
+                sender.reply(toApplicationShouldTerminate: false)
             }
-            store.quitting = true
-            runtime.beginShutdown()
-            engine.saveSessionsForQuit()
-            store.saveSessionRestorationAndFreeze()
-            for window in windows { window.model.archivePeeks() }
-            store.saveAndFreeze()
-            downloads.stop()
-            engine.terminate()
         }
         return .terminateLater
     }
 
-    /// Arc's words and keys: Return closes, Esc keeps browsing. Arc draws its own panel over the key window; a
-    /// sheet there is Ody's, as for its quit warning. Closing lets the engine cancel them and delete their partial
-    /// files, Ody's own: Arc's stay behind.
+    private func makeQuit() -> QuitCoordinator {
+        QuitCoordinator(
+            dependencies: QuitDependencies(
+                quitRequested: { [softwareUpdate] in softwareUpdate.applicationWasAskedToQuit() },
+                confirmsCancellingDownloads: { [weak self] in await self?.confirmsCancellingDownloads() ?? true },
+                flush: { [store] in store.flush() },
+                askToLeave: { [runtime] in await runtime.askToLeaveForQuit() },
+                stayed: { [softwareUpdate] in softwareUpdate.updateRelaunchCancelled() },
+                captureFinalState: { [weak self] in self?.windows.forEach { $0.model.archivePeeks() } },
+                resolve: { [quitFailure] in await quitFailure.resolve($0) },
+                cancelLeave: { [runtime] in runtime.cancelLeaveForQuit() },
+                commit: { [weak self] in self?.commitQuit() }))
+    }
+
+    private func commitQuit() {
+        store.quitting = true
+        runtime.beginShutdown()
+        store.freeze()
+        downloads.stop()
+        engine.saveSessionsForQuit()
+    }
+
     private func confirmsCancellingDownloads() async -> Bool {
         guard !downloads.running.isEmpty else { return true }
-        let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
-        let alert = NSAlert()
-        alert.messageText = "Downloads in progress"
-        alert.informativeText = "There are downloads in progress. Closing the application will cancel them."
-        alert.addButton(withTitle: "Close \(name)")
-        alert.addButton(withTitle: "Keep browsing").keyEquivalent = "\u{1b}"
-        guard let window = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow else {
-            return alert.runModal() == .alertFirstButtonReturn
-        }
-        return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
+        return await quitDownloads.confirms()
     }
 
     /// Arc's `auto-update-required-idle-duration-in-seconds`, a remote value, as an install held it in December 2026.
@@ -546,6 +551,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     /// Quitting waits on pages' prompts, which run on the main queue, so it starts from the run loop: never inside
     /// the engine's task that delivered ⌘Q from a focused page, nor under a sheet that is still closing.
     private func terminateFromRunLoop() {
+        guard !quitScheduled, !quit.isActive else { return }
+        quitScheduled = true
         NSApplication.shared.perform(#selector(NSApplication.terminate(_:)), with: nil, afterDelay: 0)
     }
 

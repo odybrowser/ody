@@ -35,17 +35,22 @@ final class SessionRestorationClient {
         return owners.first { $0.browser.windowID == windowID } ?? owners.first
     }
 
-    func save(_ mapping: [Key: Int32]) {
-        guard !frozen, mapping != written else { return }
-        written = mapping
+    @discardableResult
+    func save(_ mapping: [Key: Int32]) -> Bool {
+        guard !frozen, mapping != written else { return true }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try? encoder.encode(Stored(mapping: Mapping(values: mapping))).write(to: url, options: .atomic)
+        do {
+            try encoder.encode(Stored(mapping: Mapping(values: mapping))).write(to: url, options: .atomic)
+            written = mapping
+            return true
+        } catch {
+            NSLog("Ody: couldn't save %@: %@", url.lastPathComponent, "\(error)")
+            return false
+        }
     }
 
-    /// The mapping at quit, before the windows let go of their pages; nothing is written after it.
-    func saveAndFreeze(_ mapping: [Key: Int32]) {
-        save(mapping)
+    func freeze() {
         frozen = true
     }
 

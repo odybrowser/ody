@@ -39,9 +39,10 @@ final class SidebarPersistence {
         load(WindowsSnapshot.self, from: windowsURL, version: WindowsSnapshot.version) { $0 }
     }
 
-    func save(_ state: SidebarState, windows: WindowsSnapshot) {
-        write(SidebarSnapshot(state: state), to: sidebarURL)
-        write(windows, to: windowsURL)
+    @discardableResult
+    func save(_ state: SidebarState, windows: WindowsSnapshot) -> Bool {
+        let sidebar = write(SidebarSnapshot(state: state), to: sidebarURL)
+        return write(windows, to: windowsURL) && sidebar
     }
 
     var hasSidebar: Bool { FileManager.default.fileExists(atPath: sidebarURL.path) }
@@ -107,18 +108,20 @@ final class SidebarPersistence {
         return try decoder.decode(Snapshot.self, from: data)
     }
 
-    private func write<Snapshot: Encodable>(_ snapshot: Snapshot, to url: URL) {
-        guard !disabled.contains(url) else { return }
+    private func write<Snapshot: Encodable>(_ snapshot: Snapshot, to url: URL) -> Bool {
+        guard !disabled.contains(url) else { return true }
         do {
             let data = try encoder.encode(snapshot)
-            guard written[url] != data else { return }
+            guard written[url] != data else { return true }
             if url == sidebarURL, !copied { keepCopy() }
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try data.write(to: url, options: .atomic)
             written[url] = data
+            return true
         } catch {
             NSLog("Ody: couldn't save %@: %@", url.lastPathComponent, "\(error)")
+            return false
         }
     }
 
