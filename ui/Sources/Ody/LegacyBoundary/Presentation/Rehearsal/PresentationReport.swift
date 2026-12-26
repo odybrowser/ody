@@ -85,6 +85,15 @@
             let window: WindowID?
             let pane: PaneID?
             let generation: UInt64
+            let covers: Bool
+
+            init(_ claim: HostClaim) {
+                page = claim.page
+                window = claim.window
+                pane = claim.pane
+                generation = claim.generation
+                covers = claim.covers
+            }
         }
 
         let label: String
