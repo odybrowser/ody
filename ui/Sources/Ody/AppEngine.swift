@@ -46,6 +46,10 @@ package enum AppEngine {
         return current
     }()
 
+    #if DEBUG
+        @MainActor package static var engineControl: ((String, [String: String]) -> [String: String]?)?
+    #endif
+
     package static func environment(_ name: String) -> String? {
         let values = ProcessInfo.processInfo.environment
         return values["ODY_" + name] ?? values["OA_" + name]

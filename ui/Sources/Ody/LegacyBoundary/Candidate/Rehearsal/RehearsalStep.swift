@@ -10,6 +10,8 @@
             handles: [ContentID: ClosedPageSessionID]?)
         case closeContent(
             window: WindowID, context: ContextID, content: ContentID, name: String, handle: ClosedPageSessionID?)
+        case closeThroughRuntime(
+            window: WindowID, context: ContextID, tabs: [TabID], name: String, focused: ContentID?)
         case reopenLast(window: WindowID)
         case undo(window: WindowID)
         case redo(window: WindowID)

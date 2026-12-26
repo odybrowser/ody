@@ -26,6 +26,14 @@
             let revision: Revision?
         }
 
+        struct Closing: Encodable {
+            let closed: Int
+            let kept: Int
+            let released: Int
+            let handles: [Int32]
+            let failure: String?
+        }
+
         struct Entry: Encodable {
             let index: Int
             var step = ""
@@ -38,11 +46,15 @@
             var reopened: [Reopened] = []
             var privateReopened: [PrivateReopened] = []
             var opened: [String: String]?
+            var bound: [String: String]?
+            var runtime: RuntimeReport?
+            var engine: [String: String]?
             var rejection: EditRejection?
             var failure: String?
             var snapshot: RehearsalSnapshot?
             var observed: [Observed] = []
             var directoryChanges = 0
+            var closings: [Closing] = []
         }
 
         var dataDirectory = AppEngine.dataDirectory.path
@@ -50,5 +62,7 @@
         var audit: LegacyConversionAudit?
         var steps: [Entry] = []
         var failure: String?
+        var ending: String?
+        var final: RuntimeReport?
     }
 #endif
