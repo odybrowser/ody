@@ -10,6 +10,7 @@
             let depth: Int
             let title: String?
             let panes: [UUID]?
+            var paneTitles: [String]?
             let flags: [String]
         }
 
@@ -60,6 +61,7 @@
                 self.init(
                     item: tab.rawValue, kind: "split", depth: row.depth, title: state.name,
                     panes: contents.map(\.rawValue), flags: flags.filter(\.1).map(\.0))
+                paneTitles = state.panes.map(\.title)
             case (.folder(let isExpanded, let isPeeked), .folder(let folder)):
                 guard let state = queries.folder(folder, in: space) else { return nil }
                 let flags: [(String, Bool)] = [
