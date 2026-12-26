@@ -65,9 +65,8 @@ struct LegacyContextBuilder {
             }
         archive.append(
             ArchiveRecord(
-                content: Content(id: ContentID(entry.id), address: entry.url, title: entry.title),
-                title: entry.title, origin: origin, archivedAt: entry.archivedAt,
-                reason: entry.reason == .auto ? .auto : .manual))
+                content: Content(id: ContentID(entry.id), address: entry.url, title: entry.title), origin: origin,
+                archivedAt: entry.archivedAt, reason: entry.reason == .auto ? .auto : .manual))
     }
 
     private mutating func placeOrdinary(_ item: SidebarItem, in space: SidebarSpace) {
