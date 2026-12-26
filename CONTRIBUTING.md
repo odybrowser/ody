@@ -41,7 +41,8 @@ at `/Applications/Xcode.app`. Open Xcode once to finish its setup.
    Run the build command again after changing `core/` or the patches: the app
    binds Core's classes when it starts, so `scripts/run.sh` and
    `scripts/package.sh` stop with a rebuild message when the Chromium build
-   exports other classes than `core/objc/ODYCore.h` declares. Use
+   exports other classes than `core/objc/ODYCore.h` declares, or lacks a method
+   it declares for them. Use
    `ODY_DATA_DIRECTORY=/tmp/ody-dev scripts/run.sh` for a separate data directory.
 
    Without a Chromium build, `scripts/run.sh --stub` runs the app on placeholder

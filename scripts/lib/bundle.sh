@@ -45,6 +45,48 @@ $(diff <(stub_symbols) <(echo "$exported") | sed -n 's/^</  it lacks/p; s/^>/  i
 Rebuild it with scripts/build.sh, or scripts/build.sh --official for out/Official"
 }
 
+header_selectors() {
+  awk '
+    function selector(text,    found) {
+      if (text ~ /^@property/) {
+        if (match(text, /getter=[A-Za-z_0-9]+/)) return substr(text, RSTART + 7, RLENGTH - 7)
+        sub(/;.*/, "", text)
+        match(text, /[A-Za-z_0-9]+$/)
+        return substr(text, RSTART, RLENGTH)
+      }
+      while (gsub(/\([^()]*\)/, "", text)) {}
+      if (text !~ /:/) {
+        match(text, /[A-Za-z_0-9]+/)
+        return substr(text, RSTART, RLENGTH)
+      }
+      while (match(text, /[A-Za-z_0-9]+:/)) {
+        found = found substr(text, RSTART, RLENGTH)
+        text = substr(text, RSTART + RLENGTH)
+      }
+      return found
+    }
+    /^ODY_EXPORT .*@interface/ { exported = 1; next }
+    /^@end/ { exported = 0 }
+    { sub(/[[:space:]]*\/\/.*/, "") }
+    !exported || (declaration == "" && !/^([-+]|@property)/) { next }
+    { declaration = declaration $0 " " }
+    /;[[:space:]]*$/ {
+      if (declaration !~ /NS_UNAVAILABLE/) print selector(declaration)
+      declaration = ""
+    }
+  ' "$core_header" | LC_ALL=C sort -u
+}
+
+check_engine_selectors() {
+  local missing
+  missing="$(LC_ALL=C comm -23 <(header_selectors) \
+    <(otool -v -s __TEXT __objc_methname "$1" | awk '$1 ~ /^[0-9a-f]+$/ { print $2 }' | LC_ALL=C sort -u))"
+  [[ -z "$missing" ]] ||
+    die "the Chromium framework in $chromium_app was built from an older core/. It lacks these methods of ${core_header#"$repo_root"/}:
+$(sed 's/^/  /' <<< "$missing")
+Rebuild it with scripts/build.sh, or scripts/build.sh --official for out/Official"
+}
+
 # build_app <debug|release> <OdyLive|OdyStub> prints the executable's path.
 build_app() {
   [[ "$2" != OdyLive ]] || check_link_stub
@@ -65,6 +107,7 @@ assemble_live_bundle() {
   [[ -d "$chromium_app" ]] || die "no $chromium_app; run scripts/build.sh"
   local framework="$chromium_app/Contents/Frameworks/Chromium Framework.framework/Chromium Framework"
   check_engine_exports "$framework"
+  check_engine_selectors "$framework"
   log "assembling $bundle around $chromium_app"
   ditto "$chromium_app" "$bundle"
   rm -f "$bundle/Contents/MacOS/Chromium"
