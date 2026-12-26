@@ -10,6 +10,7 @@
         private let script: URL
         let shell: RehearsalShell
         private let runtime: RuntimeRehearsal
+        private let presentation: PresentationRehearsal
         let observer = RehearsalObserver()
         private var report = RehearsalReport()
         var bindings = RehearsalBindings()
@@ -21,6 +22,7 @@
             self.script = script
             self.shell = shell
             runtime = RuntimeRehearsal(legacy: legacy, shell: shell)
+            presentation = PresentationRehearsal(model: model, legacy: legacy)
         }
 
         func run() async {
@@ -36,6 +38,7 @@
             ) { [weak self] _ in MainActor.assumeIsolated { self?.finish(as: "terminated") } }
             for (index, raw) in steps.enumerated() {
                 observer.follow(model)
+                presentation.follow()
                 var entry = RehearsalReport.Entry(index: index, step: raw.keys.first ?? "")
                 do {
                     let bound = try JSONSerialization.data(withJSONObject: bindings.bind(raw))
@@ -43,6 +46,9 @@
                         take(
                             try await runtime.perform(try JSONDecoder().decode(RuntimeStep.self, from: bound)),
                             into: &entry)
+                    } else if PresentationStep.handles(entry.step) {
+                        entry.presentation = try presentation.perform(
+                            try JSONDecoder().decode(PresentationStep.self, from: bound))
                     } else if StorageStep.handles(entry.step) {
                         let storage = StorageRehearsal(model: model, legacy: legacy, shell: shell)
                         take(
