@@ -20,8 +20,8 @@ final class StubPage: Page, MediaSession {
     let tabSessionID = StubPage.nextTabSessionID()
     var profileID: UUID { context.id }
     private(set) var favicon: NSImage?
-    let fullscreenOrigin: String? = nil
-    func exitFullscreen() {}
+    private(set) var fullscreenOrigin: String?
+    func exitFullscreen() { fullscreenOrigin = nil }
     private(set) var rootBackgroundColor: NSColor?
     let isReadyToDisplay = true
     private(set) var navigationResult: NavigationResult?
@@ -614,6 +614,8 @@ final class StubPage: Page, MediaSession {
         if let playing { isPlayingVideo = playing }
         if let symbol { favicon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
     }
+
+    func setFullscreen(_ origin: String?) { fullscreenOrigin = origin }
 
     func alert() { ask(.alert, message: "Hello from the stub page") { _ in } }
 
