@@ -51,6 +51,8 @@
             var bound: [String: String]?
             var privateBound: Int?
             var runtime: RuntimeReport?
+            var storage: StorageReport?
+            var notes: [String: String]?
             var engine: [String: String]?
             var rejection: EditRejection?
             var failure: String?
@@ -61,8 +63,7 @@
         }
 
         var dataDirectory = AppEngine.dataDirectory.path
-        var issues: [String] = []
-        var audit: LegacyConversionAudit?
+        var launch: CandidateStorageLaunch?
         var steps: [Entry] = []
         var failure: String?
         var ending: String?
