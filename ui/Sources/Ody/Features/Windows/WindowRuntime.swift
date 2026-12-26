@@ -8,7 +8,6 @@ final class WindowRuntime<Engine: LiveEngine> {
     var owners: [ContextID: WindowContextController<Engine>] = [:]
     var isClosing = false
     var isAskingToLeave = false
-    var heldAtClose: [ContentKey] = []
 
     init(id: WindowID, kind: WindowKind, host: any WindowHost<Engine>) {
         self.id = id

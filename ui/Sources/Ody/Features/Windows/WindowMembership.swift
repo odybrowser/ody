@@ -12,10 +12,7 @@ package struct WindowMembership: Equatable, Sendable, Codable {
 }
 
 package struct ClosedWindowRecord: Equatable, Sendable, Codable {
-    package static let limit = 10
-
     package let window: WindowID
     package let closedAt: Date
     package let membership: WindowMembership
-    package let contents: [ContentKey]
 }

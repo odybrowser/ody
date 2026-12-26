@@ -25,7 +25,7 @@ let sharedFeatureSources: [String: [String]] = [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
     ],
     "Storage": [
-        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift", "BackupRetention.swift", "DurableBatch.swift", "HeldReferences.swift", "SavedWindow.swift", "StorageCoordinator.swift", "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
+        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift", "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift", "SavedWindow.swift", "StorageCoordinator.swift", "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
     ],
     "Tabs": [
         "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",

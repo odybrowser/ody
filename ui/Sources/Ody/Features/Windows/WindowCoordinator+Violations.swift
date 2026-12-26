@@ -32,9 +32,6 @@ extension WindowCoordinator {
         for key in creations.keys where index.contents[key]?.phase != .creating {
             found.append("creation of \(name(key)) has no reservation")
         }
-        for record in closedWindows where runtimes[record.window] != nil {
-            found.append("window \(record.window) is open and recorded as closed")
-        }
         return found.sorted()
     }
 
