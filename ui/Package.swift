@@ -18,6 +18,9 @@ let sharedFeatureSources: [String: [String]] = [
     "Library": [
         "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift", "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift", "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
     ],
+    "Sessions": [
+        "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
+    ],
     "Spaces": [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
     ],

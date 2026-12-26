@@ -725,22 +725,28 @@ final class WindowModel: WindowHost {
     }
 
     private func ensureBrowser(for profileID: UUID) {
-        runtime.openBrowser(for: windowID, in: contextID(profileID))
+        let context = contextID(profileID)
+        if runtime.openBrowser(for: windowID, in: context) { store.restoreMatcher?.register(windowID, in: context) }
     }
 
     private func receive(_ restored: [RestoredPage], in profileID: UUID) {
-        for entry in restored {
-            guard
-                let owner = store.sessionRestoration.owner(
-                    ofTab: entry.lastSessionID, contextID: profileID, windowID: id),
-                state.tree.tab(owner.itemId) != nil,
-                !hasPage(for: owner.itemId)
-            else {
+        let matched = store.restoreMatcher?.resolve(
+            RestoreBatch(
+                window: windowID, context: contextID(profileID),
+                sessions: restored.map { TabSessionID(rawValue: $0.lastSessionID) })
+        ) { [self] content in state.tree.tab(content.rawValue) != nil && !hasPage(for: content.rawValue) }
+        for (index, entry) in restored.enumerated() {
+            let owner =
+                matched.map { $0[index]?.rawValue }
+                ?? store.sessionRestoration.owner(ofTab: entry.lastSessionID, contextID: profileID, windowID: id)?
+                .itemId
+            guard let owner, state.tree.tab(owner) != nil, !hasPage(for: owner) else {
                 entry.page.drop()
                 continue
             }
-            install(entry.page, for: owner.itemId)
+            install(entry.page, for: owner)
         }
+        if matched != nil { store.storageCapture() }
         guard let awaited = awaitedRestoration, awaited.profileID == profileID else { return }
         awaitedRestoration = nil
         if let tabID = awaited.tabID, let shownIn = selectedTabIDs.first(where: { $0.value == tabID })?.key {
@@ -3298,6 +3304,7 @@ final class WindowModel: WindowHost {
     func created(_ page: EnginePage, for content: ContentID, restored: Bool, requesters: [WindowID]) {
         let tabID = content.rawValue
         guard let tab = state.tree.tab(tabID) else { return }
+        if let context = key(for: tabID)?.context { store.restoreMatcher?.fallback(content, in: context) }
         if tab.muteStatus == .mute { page.page.isMuted = true }
         installed(page.page, for: tabID)
         let waiting = requesters.compactMap { id in store.windows.first { $0.windowID == id } }
