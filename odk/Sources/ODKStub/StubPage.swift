@@ -144,6 +144,7 @@ final class StubPage: Page, MediaSession {
     private(set) static var open: [UUID: StubPage] = [:]
     private(set) static var leaveChecks: [UUID: Int] = [:]
     private(set) static var moves = (accepted: 0, refused: 0)
+    private(set) static var replies = (dialogs: 0, permissions: 0)
     static var refusesEveryMove = false
     static var refusedMoves: Set<UUID> = []
     private(set) var windowID: UUID
@@ -654,6 +655,7 @@ final class StubPage: Page, MediaSession {
                 && dialogsShown >= 7
         ) { [weak self] accepted, _, suppress in
             if suppress { self?.suppressesDialogs = true }
+            Self.replies.dialogs += 1
             let wasShown = self?.leaveDialog?.isShown ?? true
             self?.leaveDialog = nil
             reply(accepted)
@@ -743,6 +745,7 @@ final class StubPage: Page, MediaSession {
     }
 
     private func permissionAnswered(_ response: PermissionResponse, host: String, kinds: [PermissionKind]) {
+        Self.replies.permissions += 1
         if response == .allow || response == .deny {
             for type in kinds.compactMap(\.siteSettingType) {
                 Self.siteSettings["\(host) \(type)"] = response == .allow ? .allow : .block

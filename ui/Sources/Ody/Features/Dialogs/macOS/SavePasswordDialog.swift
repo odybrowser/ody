@@ -1,7 +1,6 @@
 import ODK
 import SwiftUI
 
-/// Arc's save password sheet: its three buttons are the engine request's three answers.
 struct SavePasswordDialog: View {
     let host: String?
     let offersNever: Bool

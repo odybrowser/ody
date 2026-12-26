@@ -26,6 +26,9 @@ let sharedFeatureSources: [String: [String]] = [
         "CommandGate.swift", "CommandHandling.swift", "CommandState.swift", "WindowCommand.swift",
         "WindowCommandHandlers.swift", "WindowCommands.swift", "WindowSituation.swift",
     ],
+    "Dialogs": [
+        "PageRequests.swift", "PermissionPrompt.swift",
+    ],
     "Downloads": [
         "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",
         "DownloadText.swift", "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift",
@@ -113,9 +116,10 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Downloads/macOS",
-    "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS",
-    "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Dialogs/macOS",
+    "Downloads/macOS", "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "Navigation/macOS", "Peek/macOS",
+    "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS",
+    "Windows/macOS",
 ]
 
 let package = Package(

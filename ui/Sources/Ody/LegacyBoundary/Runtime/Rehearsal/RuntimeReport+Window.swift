@@ -42,8 +42,8 @@
             let counts = Counts(
                 presented: model.presentedTabIDs.count, pages: model.pages.count, peeks: model.peeks.count,
                 placeholders: model.placeholders.count, browsers: model.browsers.count,
-                dialogs: model.dialogs.values.reduce(0) { $0 + $1.count },
-                permissionRequests: model.permissionRequests.values.reduce(0) { $0 + $1.count },
+                dialogs: model.heldDialogCounts.values.reduce(0, +),
+                permissionRequests: model.heldPermissionCounts.values.reduce(0, +),
                 queuedNavigations: model.features.navigation.waiting.count)
             guard !isPrivate else {
                 self.init(
@@ -62,9 +62,10 @@
                 peeks: Dictionary(uniqueKeysWithValues: model.peeks.map { ($0.key.uuidString, $0.value.id) }),
                 placeholders: model.placeholders.keys.sorted { $0.uuidString < $1.uuidString },
                 browsers: model.browsers.keys.sorted { $0.uuidString < $1.uuidString },
-                dialogs: Dictionary(uniqueKeysWithValues: model.dialogs.map { ($0.key.uuidString, $0.value.count) }),
+                dialogs: Dictionary(
+                    uniqueKeysWithValues: model.heldDialogCounts.map { ($0.key.uuidString, $0.value) }),
                 permissionRequests: Dictionary(
-                    uniqueKeysWithValues: model.permissionRequests.map { ($0.key.uuidString, $0.value.count) }),
+                    uniqueKeysWithValues: model.heldPermissionCounts.map { ($0.key.uuidString, $0.value) }),
                 undoName: undo?.undoActionName ?? "")
         }
     }

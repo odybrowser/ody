@@ -109,11 +109,10 @@
                 }
             case .answerDialog(let window, let accept):
                 let model = try model(window)
-                guard let dialog = model.dialog ?? model.dialogs.values.compactMap(\.last).first else {
+                guard let dialog = model.dialog ?? model.heldDialogs.first else {
                     throw Failure("window \(window) shows no dialog")
                 }
-                model.forget(dialog)
-                if accept { dialog.accept() } else { dialog.cancel() }
+                model.requests.answer(dialog, accepting: accept)
             case .answerPermission(let window, let allow):
                 let model = try model(window)
                 guard let request = model.permissionRequest else {

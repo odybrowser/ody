@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// The layout Arc's save sheets share: an icon tile, a title, a line under it, and Save beside a cancel. The colours
-/// are Arc's in dark; in light the icon tile is Ody's own, Arc's light sheets weren't captured.
 struct SaveDialog: View {
     let symbol: String
     let symbolLabel: String
