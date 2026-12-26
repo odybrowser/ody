@@ -93,8 +93,11 @@ holding approval. To return to browsing instead, call
 gained with brief 13, and let the next quit run fresh checks. Do not continue
 past a failed save or assume cancellation is safe. The [runtime
 notes](../../features/window-runtime/README.md#quitting) record what was built.
-The blocker stays open until Core is rebuilt in full with that change and the
-live checks are repeated on that build.
+Core was rebuilt in full with that change through `scripts/build.sh` and the
+live checks were repeated on that build: a final write that fails after
+approval, Keep Browsing, browsing on, a fresh leave check and a quit that
+commits. The official engine needs the same rebuild before a release, and the
+bundle scripts stop on an engine that lacks the method.
 
 ## Resource policy
 
