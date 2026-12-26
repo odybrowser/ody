@@ -3,7 +3,7 @@ import SwiftUI
 
 extension WindowModel {
     func splitViewFocusColor(dark: Bool) -> Color {
-        let palette = (space.map(theme(of:)) ?? .default).primaryColorPalette
+        let palette = (space.map(features.spaces.theme(of:)) ?? .default).primaryColorPalette
         return (dark ? palette.shaded : palette.shadedDark).color
     }
 }

@@ -1,5 +1,6 @@
 import Foundation
 import ODK
+import OdyDomain
 
 /// Arc's `SidebarContainerType` for a window's own sidebar, by window ID.
 enum SidebarContainerType: Hashable, Codable {

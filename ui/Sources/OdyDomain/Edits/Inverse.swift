@@ -13,6 +13,9 @@ extension ContextRecords {
             guarded(after.spaces[id].map { .spaceName(id, $0.name) }, spaces[id].map { .renameSpace(id, to: $0.name) })
         case .setSpaceIcon(let id, _):
             guarded(after.spaces[id].map { .spaceIcon(id, $0.icon) }, spaces[id].map { .setSpaceIcon(id, to: $0.icon) })
+        case .setSpaceTheme(let id, _):
+            guarded(
+                after.spaces[id].map { .spaceTheme(id, $0.theme) }, spaces[id].map { .setSpaceTheme(id, to: $0.theme) })
         case .renameTab(let id, _):
             guarded(
                 after.tabs[id].map { .tabTitle(id, $0.customTitle) },

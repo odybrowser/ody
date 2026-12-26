@@ -59,9 +59,9 @@
             case .createSpace(let window, let name, let label):
                 let model = try model(window)
                 let known = Set(model.state.spaces.map(\.id))
-                model.beginSpaceCreation()
-                model.updateSpaceCreation { $0.title = name }
-                model.completeSpaceCreation(selecting: false)
+                model.features.spaces.beginCreation()
+                model.features.spaces.updateCreation { $0.title = name }
+                model.features.spaces.completeCreation(selecting: false)
                 guard let created = model.state.spaces.first(where: { !known.contains($0.id) }) else {
                     throw Failure("no Space was created")
                 }

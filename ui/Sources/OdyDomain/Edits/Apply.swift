@@ -10,6 +10,7 @@ extension ContextRecords {
         case .removeSpace(let id): try removeSpace(id)
         case .renameSpace(let id, let name): try update(space: id) { $0.name = name }
         case .setSpaceIcon(let id, let icon): try update(space: id) { $0.icon = icon }
+        case .setSpaceTheme(let id, let theme): try update(space: id) { $0.theme = theme }
         case .insertTab(let tab, let parent, let index): try insert(tab, into: parent, at: index)
         case .insertFolder(let folder, let parent, let index): try insert(folder, into: parent, at: index)
         case .moveItems(let items, let parent, let index): try move(items, to: parent, at: index)

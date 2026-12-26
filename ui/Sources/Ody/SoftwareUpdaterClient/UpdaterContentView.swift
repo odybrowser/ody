@@ -1,4 +1,5 @@
 import AppKit
+import OdyDomain
 import SwiftUI
 
 /// What Arc's `UpdaterStatusView` and `UpdaterWindowView` each build for themselves: its window background without

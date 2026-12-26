@@ -1,3 +1,4 @@
+import OdyDomain
 import SwiftUI
 
 /// Configuration for an `OdyToolTip`, following Arc's `ArcTooltipConfiguration` seam.

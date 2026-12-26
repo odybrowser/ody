@@ -13,12 +13,16 @@ package struct Space: Identifiable, Hashable, Sendable, Codable {
     package let id: SpaceID
     package var name: String
     package var icon: String?
+    package var theme: WindowTheme?
     package let scope: Scope
 
-    package init(id: SpaceID, name: String, icon: String? = nil, scope: Scope = .shared) {
+    package init(
+        id: SpaceID, name: String, icon: String? = nil, theme: WindowTheme? = nil, scope: Scope = .shared
+    ) {
         self.id = id
         self.name = name
         self.icon = icon
+        self.theme = theme
         self.scope = scope
     }
 

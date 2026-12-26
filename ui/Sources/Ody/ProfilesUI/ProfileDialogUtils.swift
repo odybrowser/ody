@@ -1,4 +1,6 @@
 import AppKit
+import OdyApplication
+import OdyDomain
 import SwiftUI
 
 @MainActor
@@ -36,7 +38,7 @@ enum ProfileDialogUtils {
                 dismiss()
                 Task {
                     guard let model, let profileID = await model.createProfile(named: name) else { return }
-                    model.updateSpaceCreation { $0.profileID = profileID }
+                    model.features.spaces.updateCreation { $0.profile = ProfileID(profileID) }
                 }
             } cancel: {
                 dismiss()

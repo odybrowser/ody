@@ -82,7 +82,7 @@ struct SpaceManagementSpacesPage: View {
     private func drop() {
         guard let drag else { return }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-            model.moveSpace(drag.spaceID, to: drag.target)
+            model.features.spaces.move(SpaceID(drag.spaceID), to: drag.target)
             self.drag = nil
         }
     }
@@ -177,7 +177,7 @@ private struct SpaceManagementCollectionViewItem: View {
     @Environment(\.windowColorScheme) private var windowColorScheme
 
     var body: some View {
-        let spaceTheme = model.theme(of: space)
+        let spaceTheme = model.features.spaces.theme(of: space)
         let background = spaceTheme.background[windowColorScheme]
         let appearance = background.contentOverBackgroundAppearance
         let theme = Theme(palette: spaceTheme.semanticColorPalette[appearance.colorScheme], appearance: appearance)
@@ -234,11 +234,12 @@ private struct SpaceManagementCollectionViewItem: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .background {
-            let presentation = model.spaceStyleEditor
+            let presentation = model.features.spaces.styling
             SpaceStyleEditorAnchor(
-                isPresented: presentation?.spaceID == space.id && presentation?.origin == .library, atPointer: true,
-                onClose: { [model] in model.dismissSpaceStyleEditor() }
-            ) { WindowSpaceStyleEditorView(model: model) }
+                isPresented: presentation?.space.rawValue == space.id && presentation?.origin == .library,
+                atPointer: true,
+                onClose: { [model] in model.features.spaces.dismissStyleEditor() }
+            ) { WindowSpaceStyleEditorView(spaces: model.features.spaces) }
         }
         .background {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -264,7 +265,7 @@ private struct SpaceManagementCollectionViewItem: View {
                 } rename: {
                     isEditingName = true
                 } editTheme: {
-                    model.presentSpaceStyleEditor(for: space.id, from: .library)
+                    model.features.spaces.presentStyleEditor(for: SpaceID(space.id), from: .library)
                 }
                 .make()
             } label: {
@@ -333,7 +334,7 @@ private struct SpaceManagementAddSpaceView: View {
 
     var body: some View {
         Button {
-            model.beginSpaceCreation()
+            model.features.spaces.beginCreation()
         } label: {
             CircularProgressView(symbol: "plus", isActivated: isActivated)
                 .frame(width: 48, height: 48)

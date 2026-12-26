@@ -73,7 +73,7 @@ private struct MiniPlayerView: View {
     @Environment(\.windowColorScheme) private var scheme
 
     var body: some View {
-        let palette = (model.space.map(model.theme(of:)) ?? .default).semanticColorPalette[scheme]
+        let palette = (model.space.map(model.features.spaces.theme(of:)) ?? .default).semanticColorPalette[scheme]
         let pictureInPicture = model.pictureInPicture
         let state = page.mediaSession.state
         let isPlaying = state?.status == .active

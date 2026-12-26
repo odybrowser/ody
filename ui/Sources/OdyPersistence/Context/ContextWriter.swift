@@ -40,12 +40,13 @@ enum ContextWriter {
         case .window(let window, .little): scope = ("little", window.stored)
         case .window(_, .incognito): throw StorageFault.unsupported("incognito space")
         }
+        let theme = try space.theme.map { String(decoding: try StoredTheme.encoder.encode($0), as: UTF8.self) }
         try db.execute(
             sql: """
-                INSERT INTO space (id, name, icon, scope, scope_window) VALUES (?, ?, ?, ?, ?)
+                INSERT INTO space (id, name, icon, scope, scope_window, theme) VALUES (?, ?, ?, ?, ?, ?)
                 ON CONFLICT(id) DO UPDATE SET name = excluded.name, icon = excluded.icon, scope = excluded.scope,
-                    scope_window = excluded.scope_window
-                """, arguments: [space.id.stored, space.name, space.icon, scope.0, scope.1])
+                    scope_window = excluded.scope_window, theme = excluded.theme
+                """, arguments: [space.id.stored, space.name, space.icon, scope.0, scope.1, theme])
     }
 
     private static func put(_ tab: Tab, in db: Database) throws {

@@ -294,7 +294,7 @@ extension WindowModel {
 
     /// What the field shows on a Space's page: its selected tab's, the window's Space's with its Peek.
     func addressLabel(in spaceID: UUID) -> String? {
-        if spaceID == selectedSpaceID, spaceCreation == nil { return addressLabel }
+        if spaceID == selectedSpaceID, features.spaces.creation == nil { return addressLabel }
         return selectedTabIDs[spaceID].flatMap { addressLabel(of: $0) }
     }
 

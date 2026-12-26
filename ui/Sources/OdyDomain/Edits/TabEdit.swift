@@ -9,6 +9,7 @@ package enum TabEdit: Hashable, Sendable, Codable {
     case removeSpace(SpaceID)
     case renameSpace(SpaceID, to: String)
     case setSpaceIcon(SpaceID, to: String?)
+    case setSpaceTheme(SpaceID, to: WindowTheme?)
 
     case insertTab(Tab, into: ParentID, at: Int?)
     case insertFolder(Folder, into: ParentID, at: Int?)

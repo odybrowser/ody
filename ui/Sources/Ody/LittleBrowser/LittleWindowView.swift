@@ -1,4 +1,5 @@
 import ODK
+import OdyDomain
 import SwiftUI
 
 struct LittleWindowView: View {
@@ -224,7 +225,7 @@ struct LittleBrowserToolbar: View {
 
     private var destinationInk: Color {
         guard !theme.isDark, let space = model.littleDestinationSpace else { return theme.modalButtonGlyph }
-        return model.theme(of: space).primaryColorPalette.shadedDark.color
+        return model.features.spaces.theme(of: space).primaryColorPalette.shadedDark.color
     }
 
     private var moveButton: some View {

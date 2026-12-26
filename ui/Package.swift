@@ -11,17 +11,39 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "Archive": [
         "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift",
-        "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
+        "DeferredUndo.swift", "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
+    ],
+    "Capture": [
+        "CaptureCommand.swift"
+    ],
+    "CommandBar": [
+        "CommandBarCommand.swift"
+    ],
+    "Commands": [
+        "CommandGate.swift", "CommandHandling.swift", "CommandState.swift", "WindowCommand.swift",
+        "WindowCommandHandlers.swift", "WindowCommands.swift", "WindowSituation.swift",
     ],
     "Downloads": [
         "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",
         "DownloadText.swift", "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift",
         "DownloadsDependencies.swift", "DownloadsQueries.swift",
     ],
+    "Extensions": [
+        "ExtensionCommand.swift"
+    ],
     "Library": [
         "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
-        "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift",
-        "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
+        "LibraryCommand.swift", "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift",
+        "LibraryProjections.swift", "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
+    ],
+    "LittleOdy": [
+        "LittleCommand.swift"
+    ],
+    "Navigation": [
+        "NavigationCommand.swift"
+    ],
+    "Peek": [
+        "PeekCommand.swift"
     ],
     "Presentation": [
         "FocusArbiter.swift", "FocusIntent.swift", "HostClaim.swift", "LayoutPreview.swift", "PageHostLedger.swift",
@@ -30,18 +52,23 @@ let sharedFeatureSources: [String: [String]] = [
         "PresentedPane.swift", "PresentedTab.swift", "StorePresentationSource.swift", "TabPresentation.swift",
         "WindowPresentation+Layout.swift", "WindowPresentation.swift",
     ],
+    "Profiles": [
+        "ProfileEntry.swift"
+    ],
     "Sessions": [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
     ],
     "Sidebar": [
-        "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift", "OutlineFolding.swift",
-        "SidebarCommand.swift", "SidebarDropPlan.swift", "SidebarGrab.swift", "SidebarOutline.swift",
-        "SidebarPager.swift", "SidebarQueries.swift", "SidebarReversals.swift", "SpaceDestination.swift",
-        "SplitRowState.swift", "StoreSidebarCommands.swift", "StoreSidebarQueries.swift", "TabRowState.swift",
-        "WindowSidebar.swift",
+        "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift", "OutlineCommand.swift",
+        "OutlineFolding.swift", "SidebarCommand.swift", "SidebarDropPlan.swift", "SidebarGrab.swift",
+        "SidebarOutline.swift", "SidebarPager.swift", "SidebarQueries.swift", "SidebarReversals.swift",
+        "SpaceDestination.swift", "SplitRowState.swift", "StoreSidebarCommands.swift", "StoreSidebarQueries.swift",
+        "TabRowState.swift", "WindowSidebar.swift",
     ],
     "Spaces": [
-        "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
+        "ContextStores.swift", "DirectoryInvariants.swift", "SpaceCommand.swift", "SpaceCommandHost.swift",
+        "SpaceCommands.swift", "SpaceCreation.swift", "SpaceDirectory.swift", "SpaceEditorController.swift",
+        "SpaceEditorHost.swift", "SpaceEntry.swift", "SpaceRecords.swift", "StoreSpaceRecords.swift",
     ],
     "Storage": [
         "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift",
@@ -50,7 +77,12 @@ let sharedFeatureSources: [String: [String]] = [
         "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
     ],
     "Tabs": [
-        "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
+        "TabCommand.swift", "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift",
+        "WindowOutline.swift",
+    ],
+    "Themes": [
+        "EditorColor.swift", "SpaceStyleEditor+Gestures.swift", "SpaceStyleEditor+Theme.swift",
+        "SpaceStyleEditor.swift", "ThemeColorConversion.swift",
     ],
     "Transfers": [
         "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift",
@@ -59,15 +91,16 @@ let sharedFeatureSources: [String: [String]] = [
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
         "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift",
-        "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift",
-        "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift",
-        "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift",
-        "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
+        "WindowChromeCommand.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift",
+        "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift",
+        "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift",
+        "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowLayoutActions.swift",
+        "WindowMembership.swift", "WindowRuntime.swift",
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Presentation/macOS", "Sidebar/macOS",
-    "Storage/macOS", "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "Commands/macOS", "Controls/macOS", "Downloads/macOS", "Library/macOS",
+    "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

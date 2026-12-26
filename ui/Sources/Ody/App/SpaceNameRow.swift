@@ -94,7 +94,7 @@ struct SpaceNameRow: View {
             arrowEdge: .bottom
         ) {
             SpaceIconPicker(selection: space.icon) { icon in
-                model.setSpaceIcon(icon, for: space.id)
+                model.features.spaces.setIcon(icon, for: SpaceID(space.id))
                 layout.iconPickerSpaceID = nil
             }
         }
@@ -111,7 +111,7 @@ struct SpaceNameRow: View {
 
     private func commitRename(_ draft: String) {
         let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { model.renameSpace(space.id, to: name) }
+        if !name.isEmpty { model.features.spaces.rename(SpaceID(space.id), to: name) }
         renaming = false
     }
 

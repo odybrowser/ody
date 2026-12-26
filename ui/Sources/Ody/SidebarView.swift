@@ -94,7 +94,7 @@ struct SidebarView: View {
 
     private var spaces: some View {
         let creation = layout.dockSpaceCreationProgress
-        let fade = (1 - creation) * (model.spaceCreation == nil ? 1 : 0.86)
+        let fade = (1 - creation) * (model.features.spaces.creation == nil ? 1 : 0.86)
         return HStack(spacing: 2) {
             LibraryButton(
                 library: model.libraryModel, shortcut: model.keyBindings.state.shortcut(for: "viewLibrary")

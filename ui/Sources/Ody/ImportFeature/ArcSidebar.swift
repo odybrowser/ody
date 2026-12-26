@@ -1,5 +1,6 @@
 import Foundation
 import ODK
+import OdyDomain
 
 enum ArcImport {
     static let bundleID = "company.thebrowser.Browser"

@@ -68,14 +68,14 @@ struct SidebarDock: View {
             }
         }
         .frame(height: 32)
-        .onChange(of: model.spaceCreationIndex) { _, index in
+        .onChange(of: model.features.spaces.creationIndex) { _, index in
             if let index { creationIndex = index }
         }
     }
 
     private var items: [WindowLayoutPage] {
         var items = model.spaces.map { WindowLayoutPage.space($0.id) }
-        items.insert(.spaceCreation, at: min(model.spaceCreationIndex ?? creationIndex, items.count))
+        items.insert(.spaceCreation, at: min(model.features.spaces.creationIndex ?? creationIndex, items.count))
         return items
     }
 
@@ -158,7 +158,7 @@ private struct SidebarDockItem: View {
     }
 
     private func tint(_ space: SidebarSpace) -> Color {
-        guard let windowTheme = model.customTheme(of: space) else { return theme.dockInk }
+        guard let windowTheme = model.features.spaces.customTheme(of: space) else { return theme.dockInk }
         return windowTheme.semanticColorPalette[theme.isDark ? .dark : .light].maxContrastColor.color
     }
 

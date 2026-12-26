@@ -1,5 +1,6 @@
 import Foundation
 import ODK
+import OdyDomain
 
 struct BrowserImport {
     struct Item: Identifiable {

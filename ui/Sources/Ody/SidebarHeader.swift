@@ -35,7 +35,7 @@ struct SidebarHeader: View {
             .frame(height: showsToolbar ? 36 : 46, alignment: .top)
             .background(WindowDragRegion(onDragStart: layout.holdFloatingSidebarForWindowDrag))
             let shift = layout.addressFieldShift
-            if !showsToolbar, model.spaceCreation == nil || shift != nil {
+            if !showsToolbar, model.features.spaces.creation == nil || shift != nil {
                 let fade = layout.spaceCreationFade
                 SidebarAddressField(model: model, layout: layout)
                     .padding(.horizontal, 8)

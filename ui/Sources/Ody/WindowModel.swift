@@ -28,7 +28,7 @@ final class WindowModel: WindowHost {
     private(set) var selectedSpaceID: UUID {
         didSet {
             refreshLiveFolders()
-            dismissSpaceStyleEditor()
+            features.spaces.dismissStyleEditor()
             updateCommandBarForSelection()
             loadExtensions()
             presentationChanged(.space)
@@ -58,14 +58,6 @@ final class WindowModel: WindowHost {
     let peekTransition = PeekTransition()
     @ObservationIgnored private var peekAwaitingDismissal: (pageID: UUID, wait: Task<Void, Never>)?
     @ObservationIgnored private var pagesConsumingEscape: Set<UUID> = []
-    private(set) var spaceCreation: SpaceCreationState? {
-        didSet {
-            updateCommandBarForSelection()
-            presentationChanged()
-        }
-    }
-    private(set) var spaceStyleEditor: WindowSpaceStyleEditorPresentation?
-    var spaceStyleEditorPresetPage = 0
     private(set) var collapsedPinnedSpaces: Set<UUID> = []
     private(set) var expandedFolderIDs: Set<UUID> = []
     var editingFolderID: UUID?
@@ -132,6 +124,8 @@ final class WindowModel: WindowHost {
     @ObservationIgnored let presentation: WindowPresentation
     @ObservationIgnored let focus = FocusRouter()
     @ObservationIgnored let sidebar: WindowSidebar
+    @ObservationIgnored private let assembly: LegacyWindowAssembly
+    var features: WindowFeatures { assembly.features }
     @ObservationIgnored private(set) lazy var rowChrome = LegacyRowChrome(model: self)
     @ObservationIgnored private(set) lazy var sidebarDrag = SidebarDrag(
         sidebar: sidebar, presentation: presentation
@@ -140,7 +134,7 @@ final class WindowModel: WindowHost {
         let open = library == nil
         return SidebarDrag.Conditions(
             allowsPageDrop: open && !coversWindow,
-            allowsPaging: open && sidebarContext == .global && spaceCreation == nil)
+            allowsPaging: open && sidebarContext == .global && features.spaces.creation == nil)
     }
     @ObservationIgnored private let sidebarQueries = LegacySidebarQueries()
     @ObservationIgnored private let sidebarCommands = LegacySidebarCommands()
@@ -356,7 +350,7 @@ final class WindowModel: WindowHost {
 
     var adBlocker: AdBlocker { store.adBlocker }
     var space: SidebarSpace? { state.space(selectedSpaceID) }
-    var selectedTabID: UUID? { spaceCreation == nil ? selectedTabIDs[selectedSpaceID] : nil }
+    var selectedTabID: UUID? { features.spaces.creation == nil ? selectedTabIDs[selectedSpaceID] : nil }
     var selectedTab: SidebarTab? { selectedTabID.flatMap { state.tree.tab($0) } }
     var presentedTabIDs: [UUID] { selectedTabID.map(state.presentedTabIDs(with:)) ?? [] }
     var page: (any Page)? { selectedTabID.flatMap { pages[$0] } }
@@ -552,6 +546,7 @@ final class WindowModel: WindowHost {
         let presentationSource = LegacyPresentationSource()
         presentation = WindowPresentation(window: WindowID(id), source: presentationSource)
         sidebar = WindowSidebar(window: WindowID(id), queries: sidebarQueries, commands: sidebarCommands)
+        assembly = LegacyWindowAssembly(store: store, engine: engine)
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
                 downloads: downloads, captures: store.captureLibrary, archive: libraryHost.reader, host: libraryHost
@@ -562,6 +557,7 @@ final class WindowModel: WindowHost {
         sidebarMode = store.sidebarViewPreferences.sidebarMode
         sidebarWidth = store.sidebarViewPreferences.sidebarWidth
         libraryHost.model = self
+        assembly.attach(self)
         presentationSource.model = self
         sidebarQueries.model = self
         sidebarCommands.model = self
@@ -1149,7 +1145,7 @@ final class WindowModel: WindowHost {
     func select(_ tabID: UUID, restoring sessionID: PageSessionID? = nil, keepingMultiSelection: Bool = false) {
         guard state.isSelectable(tabID, in: selectedSpaceID) else { return }
         if !keepingMultiSelection { multiSelection = SidebarMultiSelection() }
-        cancelSpaceCreation()
+        features.spaces.cancelCreation()
         guard selectedTabID != tabID else { return }
         library = nil
         let presented = state.presentedTabIDs(with: tabID)
@@ -1791,7 +1787,7 @@ final class WindowModel: WindowHost {
 
     func selectSpace(_ spaceID: UUID) {
         guard spaces.contains(where: { $0.id == spaceID }) else { return }
-        cancelSpaceCreation()
+        features.spaces.cancelCreation()
         guard spaceID != selectedSpaceID else { return }
         multiSelection = SidebarMultiSelection()
         let current = selectedTabID
@@ -1809,50 +1805,14 @@ final class WindowModel: WindowHost {
         }
     }
 
-    func beginSpaceCreation(after spaceID: UUID? = nil, moving itemIDs: [UUID] = []) {
-        guard spaceCreation == nil, sidebarContext == .global, let space else { return }
+    func leaveForSpaceCreation() {
         closeCommandBar()
         library = nil
-        spaceCreation = SpaceCreationState(insertAfter: spaceID, profileID: space.profileID, moving: itemIDs)
     }
 
-    var spaceCreationIndex: Int? {
-        guard let creation = spaceCreation else { return nil }
-        let spaces = state.spaces
-        return creation.insertAfter.flatMap { id in spaces.firstIndex { $0.id == id } }.map { $0 + 1 } ?? spaces.count
-    }
-
-    func updateSpaceCreation(_ change: (inout SpaceCreationState) -> Void) {
-        guard var creation = spaceCreation else { return }
-        change(&creation)
-        spaceCreation = creation
-    }
-
-    func cancelSpaceCreation() {
-        guard let creation = spaceCreation else { return }
-        if creation.phase == .animating { return completeSpaceCreation(selecting: false) }
-        spaceCreation = nil
-    }
-
-    func triggerSpaceCreation() {
-        guard spaceCreation?.canCreate == true, spaceCreation?.phase == .editing else { return }
-        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { return completeSpaceCreation() }
-        updateSpaceCreation { $0.phase = .animating }
-    }
-
-    func completeSpaceCreation(selecting: Bool = true) {
-        guard let creation = spaceCreation, creation.canCreate else { return }
-        spaceCreation = nil
-        let name = creation.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let profileID = state.profile(creation.profileID)?.id ?? space?.profileID else { return }
-        var created: SidebarSpace?
-        store.edit {
-            created = $0.addSpace(
-                name: name, profileID: profileID, icon: creation.icon, theme: creation.spaceStyleEditor.theme,
-                after: creation.insertAfter)
-        }
-        if let created { moveItems(creation.moving, toSpace: created.id) }
-        if selecting, let created { selectSpace(created.id) }
+    func spaceCreationChanged() {
+        updateCommandBarForSelection()
+        presentationChanged()
     }
 
     func inheritCollapsedPinnedSpaces(from source: WindowModel) {
@@ -2106,60 +2066,6 @@ final class WindowModel: WindowHost {
             return
         }
         closeTogether(tabIDs.reversed(), undoPrompt: UndoStrings.deleteFolder, completionToast: nil, folder: closed)
-    }
-
-    func moveSpace(_ spaceID: UUID, to index: Int) {
-        guard let current = state.spaces.firstIndex(where: { $0.id == spaceID }), current != index else { return }
-        store.edit { $0.moveSpace(spaceID, to: index) }
-    }
-
-    func renameSpace(_ spaceID: UUID, to name: String) {
-        store.edit { $0.renameSpace(spaceID, to: name) }
-    }
-
-    func setSpaceIcon(_ icon: String?, for spaceID: UUID) {
-        guard let space = state.space(spaceID), space.icon != icon else { return }
-        store.edit { $0.setSpaceIcon(icon, for: spaceID) }
-    }
-
-    func theme(of space: SidebarSpace) -> WindowTheme { customTheme(of: space) ?? .default }
-
-    func customTheme(of space: SidebarSpace) -> WindowTheme? {
-        guard let presentation = spaceStyleEditor, presentation.spaceID == space.id else {
-            return space.customInfo?.windowTheme
-        }
-        return presentation.editor.theme
-    }
-
-    func presentSpaceStyleEditor(for spaceID: UUID, from origin: WindowSpaceStyleEditorPresentation.Origin) {
-        guard let space = state.space(spaceID) else { return }
-        dismissSpaceStyleEditor()
-        if origin == .sidebar { selectSpace(spaceID) }
-        spaceStyleEditor = WindowSpaceStyleEditorPresentation(
-            spaceID: spaceID, origin: origin, editor: SpaceStyleEditor(theme: space.customInfo?.windowTheme))
-    }
-
-    func updateSpaceStyleEditor(_ change: (inout SpaceStyleEditor) -> SpaceStyleEditor.State?) {
-        guard var presentation = spaceStyleEditor else { return }
-        let old = change(&presentation.editor)
-        spaceStyleEditor = presentation
-        if let old { registerThemeUndo(presentation.editor.theme(for: old), for: presentation.spaceID) }
-    }
-
-    func dismissSpaceStyleEditor() {
-        guard let presentation = spaceStyleEditor else { return }
-        spaceStyleEditor = nil
-        let theme = presentation.editor.theme
-        if theme != presentation.editor.originalTheme { setSpaceTheme(theme, for: presentation.spaceID) }
-    }
-
-    private func setSpaceTheme(_ theme: WindowTheme?, for spaceID: UUID) {
-        guard state.space(spaceID) != nil else { return }
-        store.edit { $0.setSpaceTheme(theme, for: spaceID) }
-    }
-
-    private func registerThemeUndo(_ theme: WindowTheme?, for spaceID: UUID) {
-        undoManager?.registerUndos([.updateSpaceTheme(spaceID: spaceID, theme: theme)], UndoStrings.updateTheme)
     }
 
     func createProfile(named name: String) async -> UUID? {
@@ -2550,13 +2456,6 @@ final class WindowModel: WindowHost {
 
     func perform(_ action: UndoAction) {
         switch action {
-        case .updateSpaceTheme(let spaceID, let theme):
-            guard let space = state.space(spaceID) else { return }
-            let editing = spaceStyleEditor?.spaceID == spaceID
-            registerThemeUndo(
-                editing ? spaceStyleEditor?.editor.theme : space.customInfo?.windowTheme, for: spaceID)
-            setSpaceTheme(theme, for: spaceID)
-            if editing { spaceStyleEditor?.editor = SpaceStyleEditor(theme: theme) }
         case .restoreFolder(let closed):
             store.edit { $0.restoreFolder(closed, tabs: [], fallbackSpaceID: selectedSpaceID) }
             undoManager?.registerUndos([.deleteFolder(closed.id)], UndoStrings.deleteFolder)

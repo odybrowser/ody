@@ -33,7 +33,7 @@ final class LegacySidebarCommands: SidebarCommands {
         case .duplicateSplit(let tab): model.duplicateSplitView(tab.rawValue)
         case .moveSplit(let tab, let space): model.moveItem(tab.rawValue, toSpace: space.rawValue)
         case .moveSplitToNewSpace(let tab):
-            model.beginSpaceCreation(after: model.selectedSpaceID, moving: [tab.rawValue])
+            model.features.spaces.beginCreation(after: SpaceID(model.selectedSpaceID), moving: [.tab(tab)])
         case .toggleFolder(let folder): model.toggleFolderExpanded(folder.rawValue)
         case .renameFolder(let folder, let title): model.renameFolder(folder.rawValue, to: title)
         case .setFolderIcon(let folder, let icon): model.setFolderIcon(folder.rawValue, to: icon)
@@ -59,7 +59,7 @@ final class LegacySidebarCommands: SidebarCommands {
             FolderDeletion.confirm(model.state.topLevelItemIDs(in: folders.map(\.rawValue))[...], in: model)
         case .moveItems(let items, let space): model.moveItems(items.map(Self.id), toSpace: space.rawValue)
         case .moveItemsToNewSpace(let items):
-            model.beginSpaceCreation(after: model.selectedSpaceID, moving: items.map(Self.id))
+            model.features.spaces.beginCreation(after: SpaceID(model.selectedSpaceID), moving: items)
         case .undo: model.window?.undoManager?.undo()
         case .redo: model.window?.undoManager?.redo()
         }

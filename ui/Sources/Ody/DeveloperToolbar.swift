@@ -13,7 +13,7 @@ struct DeveloperToolbar<Trailing: View>: View {
     @AppStorage(PageToolbar.key) private var ordinaryToolbarShown = false
 
     var body: some View {
-        let palette = (model.space.map(model.theme(of:)) ?? .default).semanticColorPalette[scheme]
+        let palette = (model.space.map(model.features.spaces.theme(of:)) ?? .default).semanticColorPalette[scheme]
         // Calibrated against Arc's orange dark toolbar and its default light toolbar.
         let fill = scheme == .dark ? palette.focus.over(.black) : palette.maxContrastColor.opacity(0.02).over(.white)
         let chrome = Theme(toolbarOver: fill.nsColor)

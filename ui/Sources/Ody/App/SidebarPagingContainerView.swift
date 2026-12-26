@@ -23,7 +23,7 @@ struct SidebarPagingContainerView: View {
         }
         let tray = SidebarTray(model: model, layout: layout, showsToolbar: showsToolbar)
         let pager = sidebar.pager(spaces.map { $0.map { SpaceID($0.id) } }) { !tray.extensions(beside: $0).isEmpty }
-        let shown = model.spaceCreation == nil ? sidebar.shownSpace : nil
+        let shown = model.features.spaces.creation == nil ? sidebar.shownSpace : nil
         let position = width > 0 ? Double(offset / width) : 0
         ZStack(alignment: .topLeading) {
             HStack(alignment: .top, spacing: 0) {
@@ -77,14 +77,14 @@ struct SidebarPagingContainerView: View {
         .offset(y: below)
         .opacity(fade.map { $0.panel == nil ? 1 - $0.pages : $0.pages } ?? 1)
         .overlay(alignment: .topLeading) {
-            if let creation = model.spaceCreation, let index = model.spaceCreationIndex {
-                SpaceCreationView(model: model, creation: creation)
+            if let creation = model.features.spaces.creation, let index = model.features.spaces.creationIndex {
+                creationView(creation)
                     .frame(width: width)
                     .offset(x: fade == nil ? CGFloat(index) * width - offset : 0)
                     .opacity(fade.map { Double($0.pages) } ?? 1)
             }
             if let fade, let panel = fade.panel {
-                SpaceCreationView(model: model, creation: panel, focusesName: false)
+                creationView(panel, focusesName: false)
                     .frame(width: width)
                     .opacity(1 - fade.pages)
                     .allowsHitTesting(false)
@@ -93,5 +93,14 @@ struct SidebarPagingContainerView: View {
         }
         .frame(width: width, alignment: .topLeading)
         .clipped()
+    }
+}
+
+extension SidebarPagingContainerView {
+    fileprivate func creationView(_ creation: SpaceCreation, focusesName: Bool = true) -> SpaceCreationView {
+        SpaceCreationView(
+            spaces: model.features.spaces, profiles: model.features.profiles, creation: creation,
+            newProfile: { [model] in ProfileDialogUtils.createProfileForSpaceCreation(in: model) },
+            focusesName: focusesName)
     }
 }

@@ -1,3 +1,4 @@
+import OdyDomain
 import SwiftUI
 
 /// Arc's dock "+": its menu above it, and the plus turns into ✕ while it is open. Its rows are Arc's in Arc's order;
@@ -63,7 +64,7 @@ private struct SidebarPlusMenu: View {
         let groups: [[Row]] = [
             [
                 Row(title: "New Space", symbol: "plus.rectangle.on.rectangle") {
-                    model.beginSpaceCreation(after: model.selectedSpaceID)
+                    model.features.spaces.beginCreation(after: SpaceID(model.selectedSpaceID))
                 },
                 model.sidebarContext == .global
                     ? Row(title: "New Folder", symbol: "folder") {

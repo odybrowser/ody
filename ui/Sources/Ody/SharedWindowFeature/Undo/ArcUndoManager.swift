@@ -7,7 +7,6 @@ enum UndoAction {
     case closeItems([UUID], undoPrompt: String)
     case closePeek(ownerID: UUID)
     /// Arc's `undoUpdateSpaceTheme`: the theme the Space had before, none for the default.
-    case updateSpaceTheme(spaceID: UUID, theme: WindowTheme?)
     case restoreFolder(ClosedFolder)
     case deleteFolder(UUID)
     case undoDeleteSpace(ClosedSpace)
