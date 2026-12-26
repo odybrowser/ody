@@ -69,10 +69,11 @@
         }
 
         private func take(_ outcome: RuntimeRehearsal.Outcome, into entry: inout RehearsalReport.Entry) {
-            var bound = outcome.bound
+            var bound = outcome.bound.filter { !outcome.hidden.contains($0.key) }
             for window in outcome.windows { bound.merge(bindings.record(window)) { _, new in new } }
             bindings.set(outcome.bound)
             entry.bound = bound.isEmpty ? nil : bound
+            entry.privateBound = outcome.hidden.isEmpty ? nil : outcome.hidden.count
             entry.runtime = outcome.report
             entry.engine = outcome.engine
         }

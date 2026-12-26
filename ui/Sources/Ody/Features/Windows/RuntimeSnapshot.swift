@@ -5,8 +5,10 @@ package struct RuntimeSnapshot: Encodable, Sendable {
     package struct Context: Encodable, Sendable {
         package let context: ContextID
         package let hasBrowser: Bool
-        package let contents: [ContentID: PageID]
-        package let peeks: [UUID: PageID]
+        package let contentCount: Int
+        package let peekCount: Int
+        package let contents: [ContentID: PageID]?
+        package let peeks: [UUID: PageID]?
     }
 
     package struct Window: Encodable, Sendable {
@@ -27,6 +29,7 @@ package struct RuntimeSnapshot: Encodable, Sendable {
 
     package let windows: [Window]
     package let entries: [Entry]
+    package let privateEntries: Int
     package let pages: Int
     package let consumers: Int
     package let detachedConsumers: Int
@@ -36,6 +39,7 @@ package struct RuntimeSnapshot: Encodable, Sendable {
     package let closingGroups: Int
     package let deferredHandoffs: Int
     package let leaveChecksQueued: Int
+    package let isLeavingForQuit: Bool
     package let isShuttingDown: Bool
     package let closedWindows: [ClosedWindowRecord]
     package let violations: [String]
@@ -46,58 +50,30 @@ extension WindowCoordinator {
         let shown = windows.compactMap { runtimes[$0] }.map { runtime in
             RuntimeSnapshot.Window(
                 window: runtime.id, kind: runtime.kind, isClosing: runtime.isClosing,
-                contexts: runtime.owners.values.sorted { "\($0.context)" < "\($1.context)" }.map { owner in
-                    RuntimeSnapshot.Context(
-                        context: owner.context, hasBrowser: owner.browser != nil,
-                        contents: owner.contents.mapValues(\.id),
-                        peeks: Dictionary(uniqueKeysWithValues: owner.peeks.map { ($0.key.rawValue, $0.value.id) }))
-                })
+                contexts: runtime.owners.values.sorted { "\($0.context)" < "\($1.context)" }.map(context))
         }
-        let entries = index.contents.sorted { "\($0.key.content)" < "\($1.key.content)" }.map {
+        let open = index.contents.filter { !$0.key.context.isPrivate }
+        let entries = open.sorted { "\($0.key.content)" < "\($1.key.content)" }.map {
             RuntimeSnapshot.Entry(
                 context: $0.key.context, content: $0.key.content, holder: $0.value.holder,
                 generation: $0.value.generation, phase: $0.value.phase, page: $0.value.page)
         }
         return RuntimeSnapshot(
-            windows: shown, entries: entries, pages: index.pages.count, consumers: subscriptions.count,
+            windows: shown, entries: entries, privateEntries: index.contents.count - open.count,
+            pages: index.pages.count, consumers: subscriptions.count,
             detachedConsumers: subscriptions.keys.count { index.pages[$0] == nil },
             pendingCreations: creations.count, failedCreations: failures.count, closingPages: closingPages.count,
             closingGroups: closingGroups.count, deferredHandoffs: deferredHandoffs.count,
-            leaveChecksQueued: leaveChecks.queued, isShuttingDown: isShuttingDown, closedWindows: closedWindows,
-            violations: violations)
+            leaveChecksQueued: leaveChecks.queued, isLeavingForQuit: isLeavingForQuit, isShuttingDown: isShuttingDown,
+            closedWindows: closedWindows, violations: violations)
     }
 
-    package var violations: [String] {
-        var found: [String] = []
-        var held: Set<PageID> = []
-        for runtime in runtimes.values {
-            for owner in runtime.owners.values {
-                for (role, page) in owner.held {
-                    if !held.insert(page.id).inserted { found.append("page \(page.id) is held twice") }
-                    let binding = index.pages[page.id]
-                    if binding?.window != runtime.id || binding?.context != owner.context || binding?.role != role {
-                        found.append("page \(page.id) is held outside its index entry")
-                    }
-                    if subscriptions[page.id] == nil { found.append("page \(page.id) has no consumer") }
-                }
-            }
-        }
-        for page in index.pages.keys where !held.contains(page) { found.append("page \(page) has no holder") }
-        for (key, entry) in index.contents {
-            if runtimes[entry.holder] == nil { found.append("content \(key.content) names a closed window") }
-            if entry.phase == .creating, creations[key]?.generation != entry.generation {
-                found.append("content \(key.content) awaits no creation")
-            }
-            if entry.phase != .creating, entry.page.flatMap({ index.pages[$0] }) == nil {
-                found.append("content \(key.content) has no page")
-            }
-        }
-        for key in creations.keys where index.contents[key]?.phase != .creating {
-            found.append("creation of \(key.content) has no reservation")
-        }
-        for record in closedWindows where runtimes[record.window] != nil {
-            found.append("window \(record.window) is open and recorded as closed")
-        }
-        return found.sorted()
+    private func context(_ owner: WindowContextController<Engine>) -> RuntimeSnapshot.Context {
+        let isPrivate = owner.context.isPrivate
+        return RuntimeSnapshot.Context(
+            context: owner.context, hasBrowser: owner.browser != nil, contentCount: owner.contents.count,
+            peekCount: owner.peeks.count, contents: isPrivate ? nil : owner.contents.mapValues(\.id),
+            peeks: isPrivate
+                ? nil : Dictionary(uniqueKeysWithValues: owner.peeks.map { ($0.key.rawValue, $0.value.id) }))
     }
 }

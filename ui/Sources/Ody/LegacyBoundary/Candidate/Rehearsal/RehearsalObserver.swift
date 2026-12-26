@@ -12,11 +12,14 @@
         private var directoryChanges = 0
         private var closings: [RehearsalReport.Closing] = []
 
-        func note(_ result: ClosingResult, failure: String?) {
+        func note(_ result: ClosingResult, in context: ContextID, rejection: EditRejection?) {
+            let isPrivate = context.isPrivate
             closings.append(
                 RehearsalReport.Closing(
                     closed: result.closed.count, kept: result.kept.count, released: result.released.count,
-                    handles: result.handles.values.map(\.rawValue).sorted(), failure: failure))
+                    busy: result.busy.count, handleCount: result.handles.count,
+                    handles: isPrivate ? nil : result.handles.values.map(\.rawValue).sorted(),
+                    failure: rejection.map { isPrivate ? $0.reason.rawValue : "\($0)" }))
         }
 
         func follow(_ model: CandidateModel) {
