@@ -1,0 +1,282 @@
+# Durable storage candidate
+
+Ody implementation notes. [Persistence and recovery](../../decisions/persistence/README.md)
+describes the intended design and the [storage briefs](../../decisions/migration/storage/README.md)
+the work. This page records what briefs 14–18 built, the choices made while
+building it, and how to run it.
+
+Nothing here runs on a standard launch. `SidebarStore` is still the only writer
+of `sidebar.json`, `windows.json` and the session mapping, and those files are
+what Ody restores from. The storage is opened only by the
+[disposable configuration](../tab-model/README.md#the-disposable-configuration),
+beside the legacy files and never over them, and holds the
+[candidate](../tab-model/README.md)'s records.
+
+## Where it lives
+
+| Folder | Target | Holds |
+| --- | --- | --- |
+| `ui/Sources/OdyPersistence` | `OdyPersistence` | The SQLite schemas, the context and application databases, generations, their selection, backups and Restore. The only target that imports GRDB. |
+| `ui/Sources/Ody/Features/Storage` | `OdyApplication` | `StorageCoordinator`, `WriteQueue` and its policy, the application records and store, `ClosedWindows`, backup retention and the Restore Data source. |
+| `ui/Sources/Ody/Features/Storage/macOS` | `Ody` | The Restore Data window. |
+| `ui/Sources/Ody/Features/Sessions` | `OdyApplication` | `SessionReconciler` and its claims. |
+| `ui/Sources/Ody/Features/Transfers` | `OdyApplication` | `TabTransfers`, the cross-profile move. |
+| `ui/Sources/Ody/LegacyBoundary/Import` | `Ody` | The versioned import of the legacy files. |
+| `ui/Sources/Ody/LegacyBoundary/Candidate/Storage` | `Ody` | `CandidateStorage`: opens the storage at launch and connects it to the legacy windows. |
+| `ui/Sources/Ody/LegacyBoundary/Storage` | `Ody` | The legacy backups as a Restore Data source. |
+
+GRDB is pinned to an exact version in `ui/Package.swift`.
+
+## Files
+
+Everything is under `Storage/` in the data directory.
+
+| Path | Holds |
+| --- | --- |
+| `selection.json` | The generation in use. Written last, by an atomic replace. |
+| `generations/<id>/manifest.json` | The generation's origin (`legacyImport` or `restore`), its parent and the backup it came from. |
+| `generations/<id>/application.sqlite` | The ordered Space references, each window with its kind, shown Space and selection by Space, the closed windows, the last Space, the session generation and the import's records. |
+| `generations/<id>/contexts/<profile>.sqlite` | One regular context: Spaces, windows, folders, tabs with their contents in order, membership, Archive and transfer records. |
+| `staging/` | A generation being written. Moved into `generations/` whole, or discarded. |
+| `backups/<UTC time>-<id>/` | A manifest with each file's size, digest, revision and row counts, and a copy of every database. |
+
+Each database carries an `application_id` of its kind, `user_version` 1 and
+GRDB's migration list, runs with a rollback journal and `synchronous = FULL`,
+and stores its revision in its `meta` table inside the same transaction as the
+rows. Database directories are `0700` and database files `0600`. A private
+context has no file:
+`StorageCoordinator` journals no change of an incognito store, `ClosedWindows`
+records no private window, and transfers refuse a private endpoint.
+
+An earlier generation is never deleted or rewritten. Removing old ones is left
+to activation.
+
+## Writing
+
+`TabStore` and `ApplicationStore` hand each committed change to the
+coordinator, which queues it for that database's `WriteQueue`. A batch is one
+revision's mutations and is written in one transaction.
+
+| Rule | How |
+| --- | --- |
+| Order | One queue per database, drained from the head. A failed batch stays at the head. |
+| Coalescing | Only a batch that replaces whole values merges with the one before it: a tab's own fields in a context, a window's saved selection and the last Space in the application database. It waits 500 ms, at most 2 s. A structural batch is written at once. |
+| Failure | The transaction rolls back, the durable revision does not move, and the batch is retried after 1 s, doubling to 30 s. `flush()` retries at once and answers whether everything is on disk. |
+| Backpressure | At 256 waiting batches a commit that would change records is rejected with `storageBacklog`. Nothing is dropped. |
+| Acknowledgement | `durableRevision` advances after the commit returns, to the last revision of the batch. |
+
+`StorageCoordinator.freeze()` stops writes for a quit that has saved. After a
+Restore the coordinator is superseded: this launch's records belong to the
+generation that was replaced, so every further commit is rejected with
+`storageSuperseded` until the relaunch.
+
+## Launch
+
+1. With no `selection.json` the [import](#importing-the-legacy-files) runs. Once
+   a selection exists the legacy files are never imported again.
+2. The selected generation is opened. A selection or application database that
+   is newer, damaged or missing disables storage for the launch (`disabled`):
+   nothing is written, no import replaces it, and the legacy app runs as usual.
+3. Each context database is opened only when its profile exists. A profile the
+   engine does not list, a newer schema, a failed `quick_check`, a file of
+   another kind or of another profile puts that one context in quarantine:
+   the file is not opened for writing, its Space references are kept in the
+   directory's stored order, and `openContext` refuses to create a database in
+   its place. The other contexts load.
+4. Transfers are [recovered](#moving-a-tab-to-another-profile) before any
+   window opens, and the session generation is advanced.
+
+`StorageLaunch.report.json` in the data directory records the outcome, the
+quarantined contexts and, after an import, its accounting and audit.
+
+## Importing the legacy files
+
+`LegacyImporter` reads `sidebar.json`, `windows.json` and the session mapping,
+records each file's size and SHA-256, plans the records with the
+[conversion policy](../tab-model/README.md#converting-the-legacy-state), writes
+them into a staged generation, reads that generation back and compares it with
+the plan, and only then moves it into place and selects it. It never writes to
+the data directory outside `Storage/`.
+
+| Recorded | Where |
+| --- | --- |
+| Every source record's mapping: kind, source ID, scope, target kind and ID, profile and disposition (`retained`, `copied`, `carried`, `dropped`) | `legacy_mapping` |
+| Values the candidate has no field for: a Space's theme and import origin, a live folder's address, a split pane's name and icon, each window record | `legacy_attribute` |
+| Records that could not be placed, with their JSON | `legacy_unplaced` |
+| Source digests, importer version, per-kind accounting and the issues | `legacy_import` |
+
+IDs are kept where the legacy record has one and derived from the source ID
+and its scope where a copy is made, so a second import of the same files gives
+the same rows. The accounting balances source counts against retained, copied,
+carried, dropped and unplaced ones for profiles, Spaces, window Spaces,
+Favorites, pinned and ordinary tabs, window tabs, splits, folders, Archive
+entries, windows, selections and session links. An imbalance, a field that
+differs after writing or a source file that changed during the import discards
+the staged generation and reports `importRefused`; so does a sidebar file the
+legacy reader cannot decode.
+
+Choices made here, Ody's own:
+
+- A window's saved selection is carried when its tab landed in that window's
+  list or in a list every window shows, and dropped with an issue otherwise.
+  Two windows that had one ordinary tab selected each keep a selection: the
+  second gets the copy.
+- A session link follows its tab. A copy made for a window takes that window's
+  own link, and a link whose tab or window is gone is dropped and counted.
+- A Space whose profile the engine does not list is written to that profile's
+  own database, which then waits in quarantine. It is not moved to the default
+  profile.
+- With no saved window, ordinary tabs go to a fixed recoverable window that is
+  recorded as a closed window, so Reopen Closed Window brings them back.
+- The legacy undo stack is in memory only, so there is nothing to import from
+  it and the accounting says zero.
+
+## Matching restored pages
+
+A content's `SessionLink` is the engine's tab session ID, the window that held
+the page and the launch generation that wrote it. At launch every link of an
+earlier generation is a claim.
+
+| Moment | What happens |
+| --- | --- |
+| A window opens a browser for a context | `register` notes that a batch is expected for that window and context. Registration ends with `finishedRestoringWindows()`; batches may arrive later. |
+| A `restoredPages` batch arrives | Each page is matched by session ID within the batch's context, preferring the claim of the batch's window. The verdict is `bound`, `unmatched`, `wrongContext` (the ID is claimed in another context), `duplicatePage` (twice in one batch), `duplicateContent` (its content is already bound), `retired` or `refused` (the content is gone or the window cannot take it). Claims of that window and context that no page matched are retired, so an empty batch resolves them. |
+| The user selects a tab whose claim is pending | `fallback` retires the claim before the page is made from the saved address. A page that arrives for it later is `retired` and dropped. |
+| A capture | Live pages get a link of the current generation. A pending claim keeps its old link, so an early write cannot lose it. |
+| No batch arrives | The claims stay pending through the quit and are claims again at the next launch. |
+
+One page binds one content and one content binds one page. The legacy window
+still installs the page: `WindowModel.receive` asks the reconciler when the
+candidate is active and its own session mapping otherwise. A claim on a tab
+that exists only in the candidate, such as a window's copy, is `refused` by the
+legacy window until activation.
+
+## Moving a tab to another profile
+
+`TabTransfers` recreates a tab in another regular context with a new tab ID
+and new content IDs. It carries the addresses, titles, mute setting, custom
+title, icon, dates and split layout, and nothing else: no session link, opener,
+live link or page.
+
+| Step | Writes | Interrupted here |
+| --- | --- | --- |
+| `prepare` | Nothing. Checks both contexts, the destination list and reserves the tab in memory. | Nothing to undo. |
+| `approve` | Nothing. Closes the tab's pages through the runtime; a refusal cancels. | Nothing to undo. |
+| `stage` | A hidden `staged` record in the destination, flushed. | Recovery discards the stage: the source never decided. |
+| `decide` | In one source transaction, the tab is removed if it is unchanged since `prepare` and a `decided` record is kept with the original. Flushed. This is the commit point. | Recovery finishes the move. |
+| `publish` | In one destination transaction, the record becomes `published` and the tab is inserted: at the requested place, else in a window's ordinary list, else pinned. | Recovery publishes once, by the move ID. |
+| `acknowledge`, `retire`, `release` | The source record becomes `finished`, the destination record goes, then the source record. | Each is repeatable. |
+
+A cancel before `decide` clears the stage; after it the move is `committed` and
+only finishes. A source tab that changed after `prepare` is rejected with
+`changedSince`. While a record is unresolved its Space cannot be removed
+(`transferPending`), its profiles cannot be deleted, and no backup is taken.
+A context that is unavailable at recovery leaves the records in place
+(`deferred`). Moving a whole Space is left to activation.
+
+## Backups and Restore Data
+
+`CandidateStorage.backup` recovers transfers, captures the windows, flushes
+every queue and refuses if anything is unsaved. `BackupStore` then copies each
+database with `VACUUM INTO` into a staging folder, writes the manifest,
+verifies the set and only then renames it into place and rotates older ones.
+A quarantined context is copied byte for byte with its journal. Retention is
+Arc's documented tiers, as for the legacy copies: the newest 10 of today, one
+a day for the 10 days before, one a week for the month before that, one a
+month for the year before that.
+
+Verification checks every file's size and digest, opens each database
+read-only with the launch checks, compares its revision with the manifest and
+resolves every Space reference to a shared Space in the same set.
+
+Restore verifies the backup, copies it into a staged generation, clears the
+session links of the restored contexts (they name pages of a session that no
+longer matches), opens the staged generation as a launch would, takes a
+`preRestore` backup of the current generation, moves the stage into place and
+selects it. Any failure discards the stage and leaves the selection alone. The
+running app is then superseded and has to relaunch.
+
+Help ▸ Restore Data reads a `RestoreDataSource`: the points with their date,
+tab and Space counts and outline, the current summary, and the restore. On a
+standard launch the source is the legacy store's dated `sidebar.json` copies,
+as before. With the candidate active it is the storage's backups, and a backup
+that fails verification is listed as unreadable and cannot be chosen. The
+storage outline also lists each Space's Favorites, which the candidate keeps
+by Space.
+
+Backups hold no favicons or other assets yet; the manifest has an empty
+`assets` list for them.
+
+## Closed windows
+
+The coordinator reports a closed regular window through `windowClosed`.
+`ClosedWindows` saves the window's shown Space and its selection by Space,
+checked against current membership, and marks it closed with the time. Its
+ordinary lists stay in the context databases under the window's ID. Standalone,
+incognito and Little windows leave no record; a window that owns its Space is
+retired and forgotten when it closes.
+
+Reopening consumes the record once, the newest first or one by ID, drops a
+selection whose tab is gone and returns the window under its original ID. The
+pages are made on demand from the saved addresses; an engine browser session
+for a reopened window is left to activation. The eleventh closed window evicts
+the oldest: its ordinary tabs are archived as automatic entries and the window
+is retired. The eviction is Ody's own, as Arc's limit was not traced.
+
+## Quitting
+
+The [quit](../window-runtime/README.md#quitting) flushes the legacy store and
+then the storage: a capture of live session links, window selections and the
+last Space, then every queue. Either failing shows the same prompt. Try Again
+flushes again; Keep Browsing ends the attempt with nothing frozen, the pages
+alive and the failed batches still queued for the next retry. The storage is
+frozen only when the quit commits, after the final write succeeded.
+
+## Exercising it
+
+Debug builds only, with `ODY_MODEL=candidate` and an `ODY_DATA_DIRECTORY`
+outside Application Support. Three more variables exist for rehearsals:
+
+| Variable | Effect |
+| --- | --- |
+| `ODY_STORAGE_PROFILES=<id>,<id>` | The profiles treated as existing, for the stub, which cannot enumerate them. |
+| `ODY_STORAGE_FAULT=<database>:<fail\|kill>:<times>` | Arms `FaultProbe` before the storage opens. `fail` throws inside the write transaction; `kill` forces the page cache to spill and ends the process inside it, leaving a hot journal. |
+| `ODY_STUB_RESTORE=hold` | The stub holds each browser's restore batch until the `deliverRestore` control sends one. |
+
+The rehearsal file gained storage steps: `storage` (a report), `captureStorage`,
+`flushStorage`, `setWritePolicy`, `armFault`, `lockStorage`, `reimport`,
+`openContext`, `transfer` (one step of a move, or `run`), `recoverTransfers`,
+`crash`, `backup`, `damageBackup`, `restoreBackup` (through the Restore Data
+source, or `direct`) and `reopenClosedWindow`. The stub's controls gained
+`holdRestores` and `deliverRestore`.
+
+On the live engine, give each extra profile in the synthetic `sidebar.json` a
+`name`, so the legacy launch creates it in the engine. Without one the
+missing-profile alert opens a second after launch, and a scripted quit waits
+behind that modal panel. A step after `quit` needs a fixed `wait`: `settle`
+returns as soon as no page is pending, before the quit has begun.
+
+A storage report gives the generation, each queue's durable revision, pending
+count and last failure, each database's revision in memory and on disk and
+whether the stored records equal the ones in memory, the directory, windows,
+closed windows, session claims and outcomes, transfer records, each backup with
+its verification, and `privateLeaks`: how many identifiers of private windows,
+Spaces, tabs and contents occur in any file under `Storage/`.
+
+## Limits
+
+- The legacy UI does not edit the candidate, so the storage holds the import
+  plus what a rehearsal commits. A tab opened in the sidebar is not in it.
+- A Little or standalone window saved by the legacy app and not reopened at
+  launch stays recorded with its Space and tab. The legacy model prunes such
+  a Space when the next window closes; the candidate does it at activation.
+- A quarantined context keeps the session links it was stored with.
+- A reopened closed window gets fresh pages, not the engine's closed session.
+- The Restore Data window was built and its source exercised by the rehearsal;
+  the window itself was not driven.
+
+## Temporary adapters
+
+`CandidateStorage`, the hooks on `SidebarStore` and `WindowModel`, the import,
+the rehearsal variables, steps and stub controls each have a removal condition.
+See the [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-4--storage-and-migration).

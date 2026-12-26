@@ -57,7 +57,10 @@ app runs on the default state in memory.
 Before the first overwrite of `sidebar.json` each launch, the bytes the launch
 started from go to a dated copy beside it, `sidebar.YYYY-MM-DD-HH-MM-SS-mmm.json`,
 stamped in local time with the save time they hold, as Arc names its copies; the
-same bytes found again at a later launch add nothing. Arc copies at quit instead,
+same bytes found again at a later launch add nothing. A copy that fails is
+logged and the save goes ahead, as Arc's `saveImpl` does. An import copies the
+sidebar in memory before replacing the file, since that can be ahead of the
+last scheduled save. Arc copies at quit instead,
 which holds the same state after a clean quit and nothing after a crash. The
 copies are pruned to Arc's documented tiers: the newest 10 of today, one a day
 for the 10 days before, one a week for the month before that, one a month for
@@ -66,9 +69,13 @@ only the sidebar.
 
 Help ▸ Restore Data lists the copies newest first, each with its date and time to
 the second and its tab and Space counts, and once one is chosen whether it can
-be read and a preview of its Spaces and tabs; Arc's rows carry only a short date
-and time, and its preview is one flat list of URLs. Restore asks for a
-confirmation that names the copy and the current sidebar; Arc asks nothing.
+be read and a preview of its Spaces and tabs. The window reads them through a
+`RestoreDataSource`, anew each time it is shown, so the list is the folder as
+it is; the legacy store's copies are that source until the
+[storage](../storage/README.md#backups-and-restore-data) is activated. Arc's
+rows carry only a short date and time, and its preview is one flat list of
+URLs. Restore asks for a confirmation that names the copy and the current
+sidebar; Arc asks nothing.
 Ody keeps a copy of the last `sidebar.json` on disk. **Edits still waiting for
 a save are lost.** The chosen backup replaces `sidebar.json` and the app
 [stops further saves](../../programming/persistence/README.md) before it relaunches.

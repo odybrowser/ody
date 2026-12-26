@@ -16,7 +16,7 @@ saved state.
 
 | Folder | Target | Holds |
 | --- | --- | --- |
-| `ui/Sources/Ody/Features/Windows` | `OdyApplication` | The coordinator, its content index, a runtime for each window, an owner for each window and context, pending creations, handoffs, closing groups, leave checks, closed-window records and the snapshot. |
+| `ui/Sources/Ody/Features/Windows` | `OdyApplication` | The coordinator, its content index, a runtime for each window, an owner for each window and context, pending creations, handoffs, closing groups, leave checks, the closed-window record and the snapshot. |
 | `ui/Sources/Ody/Features/Windows/macOS` | `Ody` | `ODKEngine` and `EnginePage`, the only conformers of `LiveEngine` and `LivePage`. |
 | `ui/Sources/Ody/Features/Application` | `OdyApplication` | `QuitCoordinator`. |
 | `ui/Sources/Ody/Features/Application/macOS` | `Ody` | `QuitDownloadsPrompt` and `QuitFailurePrompt`. |
@@ -42,7 +42,7 @@ registers its window with the coordinator as it is made and is its
 | `WindowModel.pages`, `peeks` and `browsers` | Projections, assigned only in `runtimeChanged()` |
 | What a window shows: selection, Space, panes, placeholders, the dialogs and requests it presents | `WindowModel` |
 | The saved sidebar, windows and session mapping | `SidebarStore` |
-| Closed-window records | `WindowCoordinator`, in memory, the last ten |
+| Closed-window records | Reported once through `windowClosed`; the [storage](../storage/README.md#closed-windows) keeps them when it is open |
 | The quit attempt | `QuitCoordinator` |
 
 A `WindowKind` is regular, standalone, incognito or little, from
@@ -194,10 +194,8 @@ before.
    where they went and waiting handoffs run.
 4. On approval `finishClose` cancels the window's pending creations, releases
    what it still holds, closes the engine window once and unregisters the
-   window. A regular window leaves a `ClosedWindowRecord`: its shown Space, its
-   selection by Space, the contents it held when the close began and the ones
-   that were bound to it while it was closing. Standalone, incognito and Little
-   windows leave none, and an incognito close forgets the failed creations of
+   window. A regular window leaves a `ClosedWindowRecord`: its shown Space and
+   its selection by Space. Standalone, incognito and Little windows leave none, and an incognito close forgets the failed creations of
    private contexts.
 
 A closing window accepts no page through `ensure`, so a tab the user makes
@@ -215,9 +213,13 @@ If it was being asked, for the first time or again, the `LeaveCheck` settles
 when the last asked window has closed, so the gate is free for the next close
 whatever the engine does with the abandoned question.
 
-The records are kept in memory for the brief that reopens closed windows.
-Nothing reads them yet. A content can appear in two records when its window's
-pages moved to a window that then closed too.
+The coordinator keeps no list of them. It passes each record to `windowClosed`
+as the window ends, and [`ClosedWindows`](../storage/README.md#closed-windows)
+saves the window's shown Space and selection when the storage is open. On a
+standard launch nothing listens. The record names no pages: a closed window's
+tabs are the ones in its ordinary lists, a tab is in one window's list, and so
+two windows that closed after handing pages to each other reopen without a
+tab appearing twice.
 
 ## Quitting
 
@@ -225,9 +227,10 @@ pages moved to a window that then closed too.
 
 1. `applicationWasAskedToQuit` is passed to the updater, then running downloads
    are asked about. Keeping them ends the attempt.
-2. The store is flushed. A failed write shows `QuitFailurePrompt`: Try Again
-   repeats the write and Keep Browsing ends the attempt before any page was
-   asked.
+2. The store is flushed, and with the candidate active the
+   [storage](../storage/README.md#quitting) after it. A failed write of either
+   shows `QuitFailurePrompt`: Try Again repeats the write and Keep Browsing
+   ends the attempt before any page was asked.
 3. `askToLeaveForQuit` has the engine run the leave checks window by window
    and records, for each window, the pages it held when its check began. From
    here no page is handed to another window. A refusal cancels the approvals
@@ -250,8 +253,8 @@ pages moved to a window that then closed too.
    page has its approval cancelled and is asked whole, a new window is asked,
    and a window that holds what it was asked about keeps its approval and
    shows no second prompt.
-6. Only then the store is frozen, downloads stop, `saveSessionsForQuit()` runs
-   once and the engine terminates. Nothing suspends between the last write, the
+6. Only then the store and the storage are frozen, downloads stop,
+   `saveSessionsForQuit()` runs once and the engine terminates. Nothing suspends between the last write, the
    comparison and this step, so no page arrives in between.
 
 Step 5 is Ody's own, as Arc's quit was not seen with a page opened during its
@@ -328,6 +331,7 @@ delegate, the paths a click takes, and not around them.
 | `closeThroughRuntime` | Closes candidate tabs as one coordinator group and files the result with `ClosedTabs.record`. |
 | `requestWindowClose` | `performClose`, which asks. The candidate's `closeWindow` step closes without asking. |
 | `quit`, `scriptQuit` | A quit through `terminateFromRunLoop()`, and the answers the two quit prompts give in place of their alerts. `holding` keeps the failure prompt up for that many milliseconds before it answers, so a later step acts while it is up. |
+| `reopenClosedWindow` | A [storage step](../storage/README.md#exercising-it): opens the window a closed-window record names, through the delegate's restoring path. |
 | `answerDialog`, `answerPermission` | Answer what a window presents. |
 | `lockDirectory` | Makes the data directory read-only or writable, so a write fails. |
 | `engine` | A control of the stub, below. Refused on the live engine. |
@@ -336,8 +340,7 @@ delegate, the paths a click takes, and not around them.
 
 The report gains, per `runtime` step and once more as `final`, the coordinator's
 snapshot (windows, owners, entries, counts of pages, consumers, pending
-creations and closing groups, closed-window records and its own invariant
-violations), each window's projection with its count of waiting navigations,
+creations and closing groups, and its own invariant violations), each window's projection with its count of waiting navigations,
 pages with their address and history, the quit attempt, `leaveCoversEveryPage`
 (whether a quit's approval covers the pages that exist, false while no quit has
 asked), the stub's state, and the
@@ -369,7 +372,8 @@ leaves out a page whose window is not an open regular one.
 | `holdCreations`, `releaseCreations`, `failCreations` | Keep page creations waiting, let some through, or fail them. |
 | `askBeforeClosing` | Give a page a "Leave site?". |
 | `download`, `openLink`, `askPermission`, `alert` | Start a download, open a link, raise a permission request or an alert from a page. `openLink` with `asks` gives the opened page a "Leave site?". |
-| `state` | Counts of creations, moves, refusals, closes, leave checks, cancelled leaves, saved sessions and terminations, and each open page's window. |
+| `holdRestores`, `deliverRestore` | Hold each new browser's restore batch, and send a held or repeated one with the session IDs given. |
+| `state` | Counts of creations, moves, refusals, closes, leave checks, cancelled leaves, saved sessions, terminations and held and delivered restore batches, and each open page's window. |
 
 Run it on a renamed copy of the bundle with its own data directory, never on an
 Ody in use. On the live engine a page shows a "Leave site?" only after a real
@@ -405,4 +409,4 @@ that no click caused.
 The coordinator stays. The legacy host, ID conversions, event routing and
 shutdown adapters retire as their consumers move. See the
 [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-3--window-and-page-runtime)
-and its [rehearsal code](../../decisions/migration/cleanup/README.md#both-phases--rehearsal-code) section.
+and its [rehearsal code](../../decisions/migration/cleanup/README.md#all-phases--rehearsal-code) section.
