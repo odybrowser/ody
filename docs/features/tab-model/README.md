@@ -98,12 +98,18 @@ Choices worth knowing:
   edit, because single moves in turn misplace items that were taken from one
   list.
 - **An inverse is guarded, not a snapshot.** It starts with an `expect` edit
-  that names what the change left: the members of an inserted folder, the
-  contents of an inserted or reordered tab, the parent of each moved item, the
-  value a rename, icon or layout set. If any of that has changed since, from
-  any window, the inverse is rejected as `changedSince`, with the revision and
-  every newer edit untouched. An edit elsewhere doesn't stand in its way. A
-  rejection names the kind and identity it checked, never a title.
+  that names what the change left: the parent of an inserted tab or folder,
+  the folder still empty and the tab with the same contents, the contents of a
+  reordered tab, the place of each moved item, the value a rename, icon or
+  layout set. If any of that has changed since, from any window, the inverse
+  is rejected as `changedSince`, with the revision and every newer edit
+  untouched. A rejection names the kind and identity it checked, never a
+  title.
+- **A moved item's place** is its list and the side of each sibling it had
+  there. Moving the item to another list, or past one of those siblings,
+  changes it. A tab added to the list since, a sibling removed, siblings
+  reordered on one side of it and anything in another list do not, so the
+  inverse still applies beside them.
 
 Every commit validates all records and compares them with the previous ones,
 so its cost grows with the context. That is accepted for the candidate and has
@@ -166,6 +172,11 @@ ones, so edits made meanwhile from any window stay:
   there, else at the top;
 - to the top of the window's ordinary list for the shown Space when the parent
   is gone or can't take it;
+- a closed pane back into its split only while the reopening window shows
+  that split, by the rule a close follows. When the split is gone, full, or
+  now in another window's list, the pane comes back as a tab of its own at
+  the top of the reopening window's ordinary list and the other window's tab
+  is left as it is. With no such list the close is kept;
 - not at all when its content is open again, for example after a restore from
   the Library. The result names the tab that holds it, for the window to select.
 
@@ -175,8 +186,8 @@ to. They never leave memory.
 
 `Reopened` is read from the commit that restored, not from the group:
 
-- `restored` names the tabs that hold what came back, so a pane whose split is
-  gone or full names the new tab it landed in, not the split;
+- `restored` names the tabs that hold what came back, so a pane that could
+  not rejoin its split names the new tab it landed in, not the split;
 - `contents` lists the contents that came back, and handles and focus are
   given for those only;
 - `alreadyOpen` names the tabs that hold contents which were open again;
