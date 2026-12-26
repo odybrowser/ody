@@ -383,12 +383,17 @@ final class SidebarStore {
         frozen = true
     }
 
-    /// The last save before quitting; nothing is written after it.
-    func saveAndFreeze() {
-        guard !frozen else { return }
+    func flush() -> Bool {
+        let linked = sessionRestoration.save(sessionRestorationMapping)
+        guard !frozen else { return linked }
         pendingSave?.cancel()
-        save()
+        return save() && linked
+    }
+
+    func freeze() {
+        pendingSave?.cancel()
         frozen = true
+        sessionRestoration.freeze()
     }
 
     private func scheduleSave() {
@@ -399,11 +404,6 @@ final class SidebarStore {
             guard !Task.isCancelled else { return }
             self?.save()
         }
-    }
-
-    /// As Arc's, written before quitting unloads pages; nothing is written after it.
-    func saveSessionRestorationAndFreeze() {
-        sessionRestoration.saveAndFreeze(sessionRestorationMapping)
     }
 
     private var sessionRestorationMapping: [SessionRestorationClient.Key: Int32] {
@@ -418,16 +418,18 @@ final class SidebarStore {
         return mapping
     }
 
-    private func save() {
+    @discardableResult
+    private func save() -> Bool {
         importHistory.flush()
-        persistence.save(
+        let saved = persistence.save(
             state,
             windows: WindowsSnapshot(
                 sidebarViewPreferences: sidebarViewPreferences,
                 windows: windows.filter { $0.sidebarContext != .incognito }.map(\.record),
                 lastFocusedSpaceID: lastFocusedSpaceID))
-        sessionRestoration.save(sessionRestorationMapping)
+        let linked = sessionRestoration.save(sessionRestorationMapping)
         favicons.prune(keeping: Set(state.tree.items.values.compactMap { $0.tab?.id } + state.archive.map(\.id)))
+        return saved && linked
     }
 }
 
