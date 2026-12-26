@@ -44,7 +44,7 @@
                 placeholders: model.placeholders.count, browsers: model.browsers.count,
                 dialogs: model.dialogs.values.reduce(0) { $0 + $1.count },
                 permissionRequests: model.permissionRequests.values.reduce(0) { $0 + $1.count },
-                queuedNavigations: model.pendingURLs.count)
+                queuedNavigations: model.queuedNavigations.count)
             guard !isPrivate else {
                 self.init(
                     window: model.id, kind: kind, isVisible: model.window?.isVisible ?? false,

@@ -32,6 +32,7 @@ final class WindowModel: WindowHost {
             updateCommandBarForSelection()
             loadExtensions()
             presentationChanged()
+            dropLeftNavigations()
             dismissModalItemSwitcher()
             noteFocusedSpace()
         }
@@ -45,6 +46,7 @@ final class WindowModel: WindowHost {
             }
             updateCommandBarForSelection()
             presentationChanged()
+            dropLeftNavigations()
         }
     }
     private(set) var pages: [UUID: any Page] = [:] {
@@ -158,7 +160,7 @@ final class WindowModel: WindowHost {
     private var emptySplitViewPaneOrientation: SidebarSplitViewData.LayoutOrientation = .horizontal
     private var splitViewLayout: WindowSplitViewLayout?
     @ObservationIgnored var splitViewLength: CGFloat = 0
-    @ObservationIgnored private(set) var pendingURLs: [UUID: URL] = [:]
+    @ObservationIgnored private(set) var queuedNavigations: [UUID: QueuedNavigation] = [:]
     @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
@@ -306,7 +308,7 @@ final class WindowModel: WindowHost {
         store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
         store.outlookSignIns[tab.id] = (target, request)
         createdDates[tab.id] = .now
-        pendingURLs[tab.id] = request.url
+        queue(request.url, for: tab.id, awaiting: .creation)
         select(tab.id)
     }
 
@@ -982,13 +984,33 @@ final class WindowModel: WindowHost {
     }
 
     private func load(_ url: URL, in tabID: UUID) {
-        ensurePage(tabID)
+        dequeueNavigation(for: tabID)
+        let ensured = key(for: tabID).map { runtime.ensure($0, for: windowID) }
         if let page = pages[tabID] {
             page.load(url)
-            page.activate()
-        } else {
-            pendingURLs[tabID] = url
+            return page.activate()
         }
+        switch ensured {
+        case .creating, .joined: queue(url, for: tabID, awaiting: .creation)
+        case .deferred: queue(url, for: tabID, awaiting: .handoff)
+        default: break
+        }
+    }
+
+    private func queue(_ url: URL, for tabID: UUID, awaiting wait: QueuedNavigation.Wait) {
+        dequeueNavigation(for: tabID)
+        queuedNavigations[tabID] = QueuedNavigation(url: url, wait: wait)
+    }
+
+    @discardableResult
+    private func dequeueNavigation(for tabID: UUID) -> QueuedNavigation? {
+        store.windows.compactMap { $0.queuedNavigations.removeValue(forKey: tabID) }.first
+    }
+
+    private func dropLeftNavigations() {
+        guard !queuedNavigations.isEmpty else { return }
+        let presented = presentedTabIDs
+        queuedNavigations = queuedNavigations.filter { $0.value.wait == .creation || presented.contains($0.key) }
     }
 
     var allLivePages: [any Page] { store.windows.flatMap { $0.pages.values } }
@@ -1320,7 +1342,7 @@ final class WindowModel: WindowHost {
         }
         for (original, copy) in copies {
             createdDates[copy] = .now
-            if let url = livePage(for: original)?.url { pendingURLs[copy] = url }
+            if let url = livePage(for: original)?.url { queue(url, for: copy, awaiting: .creation) }
             ensurePage(copy)
         }
     }
@@ -2891,7 +2913,7 @@ final class WindowModel: WindowHost {
         littleDownloads?.end()
         libraryModel.end()
         archivePeekID = nil
-        pendingURLs = [:]
+        queuedNavigations = [:]
         runtime.finishClose(windowID)
         runtimeChanged()
     }
@@ -2922,7 +2944,7 @@ final class WindowModel: WindowHost {
     }
 
     private func forget(_ tabID: UUID) {
-        pendingURLs.removeValue(forKey: tabID)
+        queuedNavigations.removeValue(forKey: tabID)
         settledLiveTitles.removeValue(forKey: tabID)
     }
 
@@ -3279,8 +3301,8 @@ final class WindowModel: WindowHost {
         if tab.muteStatus == .mute { page.page.isMuted = true }
         installed(page.page, for: tabID)
         let waiting = requesters.compactMap { id in store.windows.first { $0.windowID == id } }
-        let pending = waiting.compactMap { $0.pendingURLs.removeValue(forKey: tabID) }.first
-        if let url = pending ?? (restored ? nil : tab.url) { page.page.load(url) }
+        let queued = waiting.compactMap { $0.queuedNavigations.removeValue(forKey: tabID) }.first
+        if let url = queued?.url ?? (restored ? nil : tab.url) { page.page.load(url) }
     }
 
     func received(_ event: PageEvent, from page: EnginePage, as role: PageRole) {
@@ -3298,9 +3320,11 @@ final class WindowModel: WindowHost {
         holder?.forget(tabID)
         placeholders[tabID] = nil
         installed(page.page, for: tabID)
+        if let queued = dequeueNavigation(for: tabID), queued.wait == .handoff { page.page.load(queued.url) }
     }
 
     func missed(_ page: EnginePage, for content: ContentID) {
+        queuedNavigations[content.rawValue] = nil
         keepFrameLater(of: page.page, for: content.rawValue)
     }
 
