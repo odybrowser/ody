@@ -1,3 +1,4 @@
+import OdyDomain
 import SwiftUI
 
 /// Arc's container for a hidden sidebar that floats over the page, around the one sidebar view the docked mode shows:

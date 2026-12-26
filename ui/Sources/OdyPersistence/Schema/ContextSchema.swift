@@ -1,7 +1,7 @@
 import GRDB
 
 enum ContextSchema {
-    static let version = 1
+    static let version = 2
     static let applicationID: Int32 = 0x4F64_7943
 
     static var migrator: DatabaseMigrator {
@@ -45,6 +45,13 @@ enum ContextSchema {
                         started_at REAL NOT NULL, payload BLOB NOT NULL
                     ) WITHOUT ROWID;
                     PRAGMA user_version = 1;
+                    """)
+        }
+        migrator.registerMigration("v2") { db in
+            try db.execute(
+                sql: """
+                    ALTER TABLE space ADD COLUMN theme TEXT;
+                    PRAGMA user_version = 2;
                     """)
         }
         return migrator

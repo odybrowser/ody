@@ -238,7 +238,7 @@ final class RegionSelectionView: NSView {
     func edit(_ result: CapturedRegion, in model: WindowModel) {
         guard let window, !editing else { return }
         editing = true
-        let palette = (model.space.map(model.theme(of:)) ?? .default).primaryColorPalette
+        let palette = (model.space.map(model.features.spaces.theme(of:)) ?? .default).primaryColorPalette
         let dismiss = { [weak self] in
             self?.editing = false
             self?.editor.close()

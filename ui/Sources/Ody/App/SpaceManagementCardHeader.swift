@@ -1,4 +1,5 @@
 import AppKit
+import OdyDomain
 import SwiftUI
 
 struct SpaceManagementCardHeader: View {
@@ -50,7 +51,7 @@ struct SpaceManagementCardHeader: View {
 
     private var themeButton: some View {
         Button {
-            model.presentSpaceStyleEditor(for: space.id, from: .library)
+            model.features.spaces.presentStyleEditor(for: SpaceID(space.id), from: .library)
         } label: {
             Image(systemName: "paintbrush.pointed.fill")
                 .font(.system(size: 12.5, weight: .regular))
@@ -89,7 +90,7 @@ struct SpaceManagementCardHeader: View {
         .accessibilityLabel("Edit Space icon")
         .popover(isPresented: $isPickingIcon, arrowEdge: .bottom) {
             SpaceIconPicker(selection: space.icon) { icon in
-                model.setSpaceIcon(icon, for: space.id)
+                model.features.spaces.setIcon(icon, for: SpaceID(space.id))
                 isPickingIcon = false
             }
         }
@@ -102,7 +103,7 @@ struct SpaceManagementCardHeader: View {
                 guard let name = value?.trimmingCharacters(in: .whitespacesAndNewlines),
                     !name.isEmpty, model.state.space(space.id)?.name != name
                 else { return }
-                model.renameSpace(space.id, to: name)
+                model.features.spaces.rename(SpaceID(space.id), to: name)
             }
             .frame(height: 22)
             .frame(maxWidth: .infinity)

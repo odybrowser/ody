@@ -42,7 +42,9 @@ enum ContextReader {
         case ("little", let window?): scope = .window(window, .little)
         case (let other, _): throw StorageFault.invalid("space scope \(other)")
         }
-        return Space(id: try SpaceID(stored: row["id"]), name: row["name"], icon: row["icon"], scope: scope)
+        return Space(
+            id: try SpaceID(stored: row["id"]), name: row["name"], icon: row["icon"],
+            theme: try StoredTheme.theme(in: row), scope: scope)
     }
 
     private static func folder(_ row: Row) throws -> Folder {

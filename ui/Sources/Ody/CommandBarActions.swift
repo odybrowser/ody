@@ -214,7 +214,7 @@ enum CommandBarActions {
         ]
 
         // Spaces (focus / move), in global windows only.
-        if model.sidebarContext == .global, model.spaceCreation == nil {
+        if model.sidebarContext == .global, model.features.spaces.creation == nil {
             let hasTab = model.selectedTabID != nil
             for space in model.state.spaces where space.id != model.selectedSpaceID {
                 let capsule = CommandAction.Capsule(title: space.name, icon: space.icon)

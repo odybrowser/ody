@@ -1,6 +1,7 @@
 import AppKit
 import ODK
 import OdyApplication
+import OdyDomain
 import SwiftUI
 
 @MainActor
@@ -83,6 +84,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         model.window = window
         model.undoManager = ArcUndoManager(window.undoManager) { [weak model] in model?.perform($0) }
+        model.features.undo.target = WindowUndoRegistrar(window.undoManager)
+        model.features.layout.revealCurrentTab = { [weak layout] in layout?.revealCurrentTab() }
+        model.features.layout.toggleSidebar = { [weak layout] in layout?.toggleSidebar() }
     }
 
     @available(*, unavailable)
@@ -368,179 +372,23 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         model.afterClose?()
     }
 
-    @objc func goBack(_ sender: Any?) { model.goBack(model.frontPage) }
-    @objc func goForward(_ sender: Any?) { model.frontPage?.goForward() }
-    @objc func reload(_ sender: Any?) { model.frontPage?.reload() }
-    @objc func forceReload(_ sender: Any?) { model.frontPage?.reloadBypassingCache() }
-    @objc func clearCacheAndRefresh(_ sender: Any?) { model.frontPage?.reloadBypassingCache() }
-    @objc func clearCookiesAndRefresh(_ sender: Any?) { model.frontPage?.clearCookiesAndRefreshPage() }
-    @objc func stopLoading(_ sender: Any?) { model.frontPage?.stopLoading() }
-    @objc func resetZoom(_ sender: Any?) { model.zoom(.reset) }
-    @objc func zoomIn(_ sender: Any?) { model.zoom(.in) }
-    @objc func zoomOut(_ sender: Any?) { model.zoom(.out) }
-    @objc func capturePage(_ sender: Any?) {
-        if let page = model.frontPage { model.startRegionCapture(on: page) }
+    @objc func performWindowCommand(_ sender: NSMenuItem) {
+        if let command = sender.windowCommand { model.features.commands.perform(command) }
     }
 
-    @objc func captureFullPage(_ sender: Any?) {
-        if let page = model.frontPage { model.captureFullPage(of: page) }
-    }
-    @objc func capturePrettyScreenshot(_ sender: Any?) {
-        if let page = model.frontPage { model.portraitCapture.capture(page: page, in: model, quick: false) }
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard let command = item.windowCommand else { return item.action != #selector(performWindowCommand(_:)) }
+        return item.apply(model.features.commands.state(of: command)) && allowsNatively(command, from: item)
     }
 
-    @objc func savePageAs(_ sender: Any?) { model.frontPage?.savePage() }
-    @objc func cast(_ sender: Any?) { model.frontPage?.cast() }
-    @objc func printPage(_ sender: Any?) { model.frontPage?.print() }
-    @objc func viewSource(_ sender: Any?) { model.viewSource() }
-    @objc func toggleDevTools(_ sender: Any?) {
-        model.frontPage.map { $0.devTools.setOpen($0.devTools.display == nil) }
-    }
-    @objc func toggleDeveloperMode(_ sender: Any?) { model.developerMode.toggle(for: model.developerModeURL) }
-    @objc func inspectElements(_ sender: Any?) { model.frontPage?.devTools.inspect() }
-    @objc func javaScriptConsole(_ sender: Any?) { model.frontPage?.devTools.toggleConsole() }
-    @objc func networkInspector(_ sender: Any?) { model.frontPage?.devTools.toggleNetwork() }
-    @objc func exit(_ sender: Any?) { model.closePeek() }
-
-    private var canExit: Bool {
-        model.peek != nil && model.commandBar == nil && model.dialog == nil && model.extensionRequest == nil
-            && model.frontPage?.fullscreenOrigin == nil && !(window?.firstResponder is NSText)
-            && window?.attachedSheet == nil && model.peek?.isTextFieldActive != true
-    }
-
-    @objc func expandPeek(_ sender: Any?) {
-        if model.isLittle { model.openInLittleDestination() } else { model.expandPeek() }
-    }
-    @objc func showLittleMoveMenu(_ sender: Any?) { model.little?.showsMoveMenu = true }
-    @objc func openLocation(_ sender: Any?) { model.openCommandBar(.currentTab) }
-    @objc func newTab(_ sender: Any?) { model.openCommandBar(.newTab) }
-    @objc func addSplitView(_ sender: Any?) { model.addSplitViewPane() }
-    @objc func closeFocusedSplitViewPanel(_ sender: Any?) { model.selectedTabID.map { model.close($0) } }
-    @objc func separateTabFromSplitView(_ sender: Any?) { model.selectedTabID.map(model.separateFromSplitView) }
-    @objc func maximizeCurrentSplitViewPane(_ sender: Any?) { model.expandFocusedSplitViewPane() }
-    @objc func switchToSplitViewPane(_ sender: NSMenuItem) { model.switchToSplitViewPane(at: sender.tag - 1) }
-    @objc func switchToNextSplitViewPane(_ sender: Any?) { model.switchToAdjacentSplitViewPane(offset: 1) }
-    @objc func switchToPreviousSplitViewPane(_ sender: Any?) { model.switchToAdjacentSplitViewPane(offset: -1) }
-    @objc func selectNextTab(_ sender: Any?) { model.selectAdjacentTab(1) }
-    @objc func selectPreviousTab(_ sender: Any?) { model.selectAdjacentTab(-1) }
-    @objc func cycleToNextRecentTab(_ sender: Any?) { model.highlightAdjacentRecentTab(.next) }
-    @objc func cycleToPreviousRecentTab(_ sender: Any?) { model.highlightAdjacentRecentTab(.previous) }
-    @objc func togglePin(_ sender: Any?) { model.togglePin() }
-    @objc func focusSidebar(_ sender: Any?) {
-        model.revealSelectedRow()
-        layout?.revealCurrentTab()
-    }
-    @objc func revealCurrentTabInSidebar(_ sender: Any?) { model.revealSelectedRow() }
-    @objc func rename(_ sender: Any?) {
-        model.renameSelectedRow()
-        layout?.revealCurrentTab()
-    }
-    @objc func duplicate(_ sender: Any?) { model.duplicateSelection() }
-    @objc func resetTab(_ sender: Any?) { model.resetSelectedTab() }
-    @objc func openExtensionsPicker(_ sender: Any?) { model.openExtensionsPicker() }
-    @objc func collapseAllFolders(_ sender: Any?) { model.setAllFoldersExpanded(false) }
-    @objc func expandAllFolders(_ sender: Any?) { model.setAllFoldersExpanded(true) }
-    @objc func toggleFavorite(_ sender: Any?) { model.toggleFavorite() }
-
-    @objc func newFolder(_ sender: Any?) {
-        guard let window, model.sidebarContext == .global else { return }
-        let items = model.multiSelectedItemIDs
-        DialogSheet.present(on: window) { [weak model] dismiss in
-            TextInputDialog(
-                title: "New Folder…", text: "", placeholder: "What are you organizing?", confirmTitle: "Create",
-                isValidWhenEmpty: false
-            ) { title in
-                dismiss()
-                guard let model else { return }
-                if items.isEmpty {
-                    model.createFolder(in: model.selectedSpaceID, title: title)
-                } else {
-                    model.createFolder(wrapping: items, title: title, startEditing: false)
-                }
-            } onCancel: {
-                dismiss()
-            }
-        }
-    }
-
-    @objc func newProfile(_ sender: Any?) {
-        ProfileDialogUtils.createProfile(checking: [model.selectedSpaceID], in: model)
-    }
-
-    @objc func togglePinnedSection(_ sender: Any?) {
-        if let space = model.space { model.togglePinnedSection(of: space.id) }
-    }
-
-    @objc func newSpace(_ sender: Any?) {
-        model.beginSpaceCreation(after: model.selectedSpaceID)
-    }
-
-    @objc func renameSpace(_ sender: Any?) {
-        if let space = model.space { TextInputDialog.renameSpace(space, in: model) }
-    }
-
-    @objc func editTheme(_ sender: Any?) {
-        if let space = model.space { model.presentSpaceStyleEditor(for: space.id, from: .sidebar) }
-    }
-
-    @objc func changeProfile(_ sender: Any?) {
-        if let space = model.space { ProfileDialogUtils.changeProfile(of: space, in: model) }
-    }
-
-    @objc func toggleSpaceManager(_ sender: Any?) {
-        if model.library == .spaces { model.exitLibrary() } else { model.viewLibrary(.spaces) }
-    }
-
-    @objc func nextSpace(_ sender: Any?) { model.selectAdjacentSpace(1) }
-    @objc func previousSpace(_ sender: Any?) { model.selectAdjacentSpace(-1) }
-    @objc func focusSpace(_ sender: NSMenuItem) { model.selectSpace(at: sender.tag - 1) }
-
-    @objc func toggleArchive(_ sender: Any?) {
-        if model.showingArchive { model.exitLibrary() } else { model.viewLibrary(.archive) }
-    }
-    @objc func viewHistory(_ sender: Any?) { model.viewHistory() }
-
-    @objc func toggleLibrary(_ sender: Any?) {
-        if model.library != nil { model.exitLibrary() } else { model.viewLibrary() }
-    }
-
-    @objc func toggleDownloads(_ sender: Any?) {
-        if model.showingDownloads { model.exitLibrary() } else { model.viewLibrary(.downloads) }
-    }
-    @objc func viewMedia(_ sender: Any?) { model.viewLibrary(.media) }
-    @objc func toggleSidebarMode(_ sender: Any?) {
-        if model.library == .spaces { model.exitLibrary() }
-        layout?.toggleSidebar()
-    }
-    @objc func restoreLastClosed(_ sender: Any?) { model.restoreLastClosed() }
-    @objc func clearTabs(_ sender: Any?) { model.clearTabs() }
-    @objc func resetVisiblePinnedTabs(_ sender: Any?) { model.resetPinnedTabs() }
-
-    @objc func openTaskManager(_ sender: Any?) { engine.showTaskManager() }
-    @objc func revealData(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting([AppEngine.dataDirectory]) }
-    @objc func copyInfo(_ sender: Any?) { model.copyInfo(profileCount: engine.allProfiles().count) }
-
-    @objc func share(_ sender: Any?) {
-        guard let url = model.frontPage?.url, let view = window?.contentView else { return }
-        let top = view.isFlipped ? view.bounds.minY : view.bounds.maxY - 1
-        NSSharingServicePicker(items: [url]).show(
-            relativeTo: NSRect(x: view.bounds.midX, y: top, width: 1, height: 1), of: view, preferredEdge: .minY)
-    }
-
-    @objc func toggleStayOnTop(_ sender: Any?) {
-        window.map { $0.level = $0.level == .floating ? .normal : .floating }
-    }
-    @objc func copyCurrentURL(_ sender: Any?) { model.copyCurrentURLs() }
-    @objc func copyCurrentURLAsMarkdown(_ sender: Any?) { model.copyCurrentURLs(asMarkdown: true) }
-    @objc func copyCurrentURLAsQuote(_ sender: Any?) { model.copyCurrentURLAsQuote() }
-
-    @objc(arc_performFindPanelAction:) func arcPerformFindPanelAction(_ sender: Any?) {
-        switch (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) {
-        case .showFindInterface?: model.beginFindInPage()
-        case .nextMatch?: model.findNext(forward: true)
-        case .previousMatch?: model.findNext(forward: false)
-        case .setSearchString?: model.useSelectionForFind()
-        default: break
+    private func allowsNatively(_ command: WindowCommand, from item: NSMenuItem) -> Bool {
+        switch command {
+        case .peek(.exit): !(window?.firstResponder is NSText) && window?.attachedSheet == nil
+        case .navigation(.back), .navigation(.forward):
+            !(["goBack_Alternate", "goForward_Alternate"].contains((item as? KeyBindableMenuItem)?.arcKeyBindingID)
+                && window?.firstResponder is NSText)
+        case .find(.next), .find(.previous): !firstResponderEditsText
+        default: true
         }
     }
 
@@ -554,236 +402,4 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         return false
     }
 
-    @objc func addExtension(_ sender: Any?) { model.addExtension() }
-    @objc func manageExtensions(_ sender: Any?) { model.manageExtensions() }
-
-    @objc func runExtension(_ sender: NSMenuItem) {
-        if let id = sender.representedObject as? String { model.runExtension(id) }
-    }
-
-    @objc func clearArchive(_ sender: Any?) {
-        let alert = NSAlert()
-        alert.messageText = "Clear the Archive?"
-        alert.informativeText = "Every archived tab is removed. This can't be undone."
-        alert.addButton(withTitle: "Clear")
-        alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { model.clearArchive() }
-    }
-
-    @objc func closeTab(_ sender: Any?) {
-        let rows = model.multiSelectedTabIDs
-        if model.peek != nil {
-            model.closePeek()
-        } else if !rows.isEmpty {
-            let splitID = model.selectedTabID.flatMap {
-                rows.contains($0) || model.state.isFavorite($0) ? nil : model.state.splitViewID(containing: $0)
-            }
-            let pinned = model.selectedTabID.map(model.state.isPinned) ?? false
-            if let splitID { pinned ? model.closeSplitViewPages(splitID) : model.closeSplitView(splitID) }
-            model.archiveTabs(rows)
-        } else if let tabID = model.selectedTabID {
-            if model.state.splitViewID(containing: tabID) != nil, model.state.isFavorite(tabID) {
-                model.deselectSplitView()
-            } else if model.state.isPinned(tabID), let splitID = model.state.splitViewID(containing: tabID) {
-                model.closeSplitViewPages(splitID)
-            } else {
-                model.close(tabID)
-            }
-        } else {
-            window?.performClose(sender)
-        }
-    }
-
-    @objc func selectTab(_ sender: NSMenuItem) {
-        if let index = tabIndex(for: sender) { model.selectTab(at: index) }
-    }
-
-    private func tabIndex(for item: NSMenuItem) -> Int? {
-        let count = model.selectableTabs.count
-        let index = item.tag == MainMenu.lastTabTag ? count - 1 : item.tag - 1
-        return index >= 0 && index < count ? index : nil
-    }
-
-    func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        if item.action == #selector(showLittleMoveMenu(_:)) { return model.littleDestinationSpace != nil }
-        if item.action == #selector(toggleStayOnTop(_:)) {
-            item.state = window?.level == .floating ? .on : .off
-            return true
-        }
-        if item.action == #selector(expandPeek(_:)), model.isLittle {
-            item.title = "Open in \(model.littleDestinationSpace?.name ?? "")"
-            item.isHidden = false
-            return model.littleDestinationSpace != nil && model.frontPage != nil
-        }
-        if item.action == #selector(openTaskManager(_:)), !engine.supportsTaskManager { return false }
-        if item.action == #selector(exit(_:)) { return canExit }
-        if item.action == #selector(expandPeek(_:)) {
-            item.title = model.peek != nil ? "Open in \(model.space?.name ?? "")" : "Expand Peek"
-            item.isHidden = model.peek == nil
-            return model.peek != nil
-        }
-        if item.action == #selector(closeTab(_:)) {
-            item.isHidden = model.libraryModel.isPreviewing
-            if item.isHidden { return false }
-        }
-        if item.action == #selector(clearCacheAndRefresh(_:)) || item.action == #selector(clearCookiesAndRefresh(_:)) {
-            item.isHidden = model.frontPage == nil
-            if item.isHidden { return false }
-        }
-        if model.dialog != nil || model.extensionRequest != nil { return false }
-        let arrows = ["goBack_Alternate", "goForward_Alternate"]
-        if let id = (item as? KeyBindableMenuItem)?.arcKeyBindingID, arrows.contains(id),
-            window?.firstResponder is NSText
-        {
-            return false
-        }
-        let editsSpace = [
-            #selector(newSpace(_:)), #selector(renameSpace(_:)), #selector(editTheme(_:)), #selector(changeProfile(_:)),
-            #selector(newFolder(_:)),
-        ]
-        if model.spaceCreation != nil, let action = item.action, editsSpace.contains(action) { return false }
-        if model.sidebarContext != .global, let action = item.action {
-            let hidden = [#selector(changeProfile(_:)), #selector(newProfile(_:))]
-            if hidden.contains(action) {
-                item.isHidden = true
-                return false
-            }
-            let spaces = [
-                #selector(newSpace(_:)), #selector(renameSpace(_:)), #selector(editTheme(_:)),
-                #selector(toggleSpaceManager(_:)), #selector(nextSpace(_:)), #selector(previousSpace(_:)),
-                #selector(focusSpace(_:)), #selector(togglePin(_:)), #selector(toggleFavorite(_:)),
-                #selector(togglePinnedSection(_:)), #selector(newFolder(_:)), #selector(resetVisiblePinnedTabs(_:)),
-            ]
-            if spaces.contains(action) { return false }
-            let little = [
-                #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)), #selector(focusSidebar(_:)),
-                #selector(clearTabs(_:)), #selector(toggleSidebarMode(_:)), #selector(toggleArchive(_:)),
-                #selector(restoreLastClosed(_:)), #selector(toggleLibrary(_:)), #selector(toggleDownloads(_:)),
-                #selector(selectTab(_:)), #selector(revealCurrentTabInSidebar(_:)), #selector(viewMedia(_:)),
-                #selector(rename(_:)), #selector(duplicate(_:)), #selector(openExtensionsPicker(_:)),
-            ]
-            if model.isLittle, little.contains(action) { return false }
-            let incognito = [
-                #selector(addExtension(_:)), #selector(manageExtensions(_:)), #selector(toggleLibrary(_:)),
-                #selector(toggleDownloads(_:)), #selector(toggleArchive(_:)), #selector(clearArchive(_:)),
-                #selector(clearTabs(_:)), #selector(viewMedia(_:)),
-            ]
-            if model.sidebarContext == .incognito, incognito.contains(action) {
-                let titles = [
-                    #selector(toggleLibrary(_:)): "Open Library…", #selector(toggleDownloads(_:)): "View Downloads…",
-                    #selector(toggleArchive(_:)): "View Archive…",
-                ]
-                if let title = titles[action] { item.title = title }
-                return false
-            }
-        } else if item.action == #selector(changeProfile(_:)) || item.action == #selector(newProfile(_:)) {
-            item.isHidden = false
-        }
-        if item.action == #selector(runExtension(_:)) {
-            return model.extensionActions.contains { $0.id == item.representedObject as? String }
-        }
-        if item.action == #selector(togglePin(_:)) {
-            guard let tabID = model.selectedTabID, !model.state.isFavorite(tabID) else { return false }
-            item.title = model.state.isPinned(tabID) ? "Unpin Tab" : "Pin Tab"
-            return true
-        }
-        if item.action == #selector(toggleDeveloperMode(_:)) {
-            let url = model.developerModeURL
-            item.isHidden = url == nil
-            item.title =
-                model.developerMode.isEnabled(for: url)
-                ? "Turn off Developer Mode for this site" : "Turn on Developer Mode for this site"
-            return url != nil
-        }
-        if item.action == #selector(toggleFavorite(_:)) {
-            guard let tabID = model.selectedTabID else { return false }
-            item.title = model.state.isFavorite(tabID) ? "Unfavorite Tab" : "Favorite Tab"
-            return true
-        }
-        if item.action == #selector(togglePinnedSection(_:)) {
-            let collapsed = model.space.map { model.collapsedPinnedSpaces.contains($0.id) } ?? false
-            item.title = collapsed ? "Expand Pinned Tabs" : "Collapse Pinned Tabs"
-            return model.space != nil && model.spaceCreation == nil
-        }
-        if item.action == #selector(toggleSidebarMode(_:)) {
-            item.title = model.sidebarMode == .anchored ? "Hide Sidebar" : "Show Sidebar"
-            return true
-        }
-        if item.action == #selector(focusSpace(_:)) {
-            let spaces = model.state.spaces
-            item.state =
-                spaces.indices.contains(item.tag - 1) && spaces[item.tag - 1].id == model.selectedSpaceID ? .on : .off
-            return true
-        }
-        if item.action == #selector(toggleLibrary(_:)) {
-            item.title = model.library != nil ? "Close Library" : "Open Library…"
-            return true
-        }
-        if item.action == #selector(toggleDownloads(_:)) {
-            item.title = model.showingDownloads ? "Hide Downloads" : "View Downloads…"
-            return true
-        }
-        if item.action == #selector(toggleArchive(_:)) {
-            item.title = model.showingArchive ? "Hide Archive" : "View Archive…"
-            return true
-        }
-        if item.action == #selector(closeTab(_:)) {
-            let archives = model.selectedTabID.map { !model.state.keepsAddress($0) } ?? false
-            item.title =
-                model.peek != nil
-                ? "Close Peek"
-                : !model.multiSelectedTabIDs.isEmpty ? "Archive Tabs" : archives ? "Archive Tab" : "Close Tab"
-            return true
-        }
-        if item.action == #selector(arcPerformFindPanelAction(_:)) {
-            guard model.frontPage != nil else { return false }
-            return switch NSTextFinder.Action(rawValue: item.tag) {
-            case .showFindInterface?: true
-            case .nextMatch?, .previousMatch?: model.isFindInPageVisible && !firstResponderEditsText
-            case .setSearchString?: model.canUseSelectionForFind
-            default: false
-            }
-        }
-        return switch item.action {
-        case #selector(goBack(_:)): model.canGoBack(model.frontPage)
-        case #selector(goForward(_:)): model.frontPage?.canGoForward ?? false
-        case #selector(stopLoading(_:)): model.frontPage?.isLoading ?? false
-        case #selector(resetZoom(_:)): model.canZoom(.reset)
-        case #selector(zoomIn(_:)): model.canZoom(.in)
-        case #selector(zoomOut(_:)): model.canZoom(.out)
-        case #selector(capturePage(_:)), #selector(captureFullPage(_:)), #selector(capturePrettyScreenshot(_:)),
-            #selector(savePageAs(_:)), #selector(printPage(_:)):
-            model.frontPage != nil
-        case #selector(share(_:)): WindowModel.canShare(model.frontPage?.url)
-        case #selector(viewSource(_:)): model.frontPage?.url != nil
-        case #selector(cast(_:)): model.frontPage?.canCast ?? false
-        case #selector(toggleDevTools(_:)), #selector(inspectElements(_:)), #selector(javaScriptConsole(_:)),
-            #selector(networkInspector(_:)):
-            model.frontPage != nil
-        case #selector(addSplitView(_:)): model.canAddSplitViewPane
-        case #selector(closeFocusedSplitViewPanel(_:)), #selector(separateTabFromSplitView(_:)),
-            #selector(switchToNextSplitViewPane(_:)), #selector(switchToPreviousSplitViewPane(_:)),
-            #selector(maximizeCurrentSplitViewPane(_:)):
-            model.presentedTabIDs.count > 1
-        case #selector(switchToSplitViewPane(_:)):
-            model.presentedTabIDs.count > 1 && item.tag <= model.presentedTabIDs.count
-        case #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)): !model.selectableTabs.isEmpty
-        case #selector(selectTab(_:)): tabIndex(for: item) != nil
-        case #selector(revealCurrentTabInSidebar(_:)): model.selectedTabID != nil && model.peek == nil
-        case #selector(toggleSpaceManager(_:)): model.spaces.count > 1
-        case #selector(rename(_:)): model.selectedTabID.map { !model.state.isFavorite($0) } ?? false
-        case #selector(duplicate(_:)):
-            model.selectedTabID != nil && model.multiSelectedItemIDs.count == model.multiSelectedTabIDs.count
-        case #selector(resetTab(_:)): model.canResetSelectedTab
-        case #selector(openExtensionsPicker(_:)): model.canShowSiteControls
-        case #selector(restoreLastClosed(_:)): model.canRestoreLastClosed
-        case #selector(clearTabs(_:)): model.canClearTabs
-        case #selector(resetVisiblePinnedTabs(_:)): model.canResetPinnedTabs
-        case #selector(copyCurrentURL(_:)), #selector(copyCurrentURLAsMarkdown(_:)): model.address != nil
-        case #selector(copyCurrentURLAsQuote(_:)):
-            model.address != nil && model.frontPage?.selectedText.isEmpty == false
-        case #selector(clearArchive(_:)): !model.state.archive.isEmpty
-        default: true
-        }
-    }
 }

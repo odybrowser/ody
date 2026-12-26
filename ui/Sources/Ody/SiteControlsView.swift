@@ -83,7 +83,7 @@ struct SiteControlsAppearance: ViewModifier {
     @Environment(\.windowColorScheme) private var scheme
 
     func body(content: Content) -> some View {
-        let theme = model.space.map(model.theme(of:)) ?? .default
+        let theme = model.space.map(model.features.spaces.theme(of:)) ?? .default
         let ink = scheme == .dark ? Color.white : .black
         // The native popover follows the window even when the sidebar uses light ink on dark or vice versa.
         content

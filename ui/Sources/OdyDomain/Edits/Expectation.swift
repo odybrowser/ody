@@ -10,6 +10,7 @@ package enum Expectation: Hashable, Sendable, Codable {
     case folderIcon(FolderID, String?)
     case spaceName(SpaceID, String)
     case spaceIcon(SpaceID, String?)
+    case spaceTheme(SpaceID, WindowTheme?)
 
     package var subject: String {
         switch self {
@@ -24,6 +25,7 @@ package enum Expectation: Hashable, Sendable, Codable {
         case .folderIcon(let folder, _): "icon \(folder)"
         case .spaceName(let space, _): "name \(space)"
         case .spaceIcon(let space, _): "icon \(space)"
+        case .spaceTheme(let space, _): "theme \(space)"
         }
     }
 }
@@ -48,6 +50,7 @@ extension ContextRecords {
         case .folderIcon(let folder, let icon): folders[folder].map { $0.icon == icon } ?? false
         case .spaceName(let space, let name): spaces[space]?.name == name
         case .spaceIcon(let space, let icon): spaces[space].map { $0.icon == icon } ?? false
+        case .spaceTheme(let space, let theme): spaces[space].map { $0.theme == theme } ?? false
         }
     }
 

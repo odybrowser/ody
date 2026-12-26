@@ -1,4 +1,5 @@
 import AppKit
+import OdyDomain
 
 /// Arc's tab menu (`SidebarMenu+TabContextMenu`) for one tab: a row, pinned or not, in a folder or not, or a
 /// Favorite's tile; or, as Arc's `menu(clickedItem:)`, for every selected row when the row clicked is one of them.
@@ -220,7 +221,9 @@ struct TabContextMenu {
         submenu.addItem(.separator())
         submenu.addItem(
             MenuActionItem("New Space…") { [model] in
-                model.beginSpaceCreation(after: model.selectedSpaceID, moving: itemIDs)
+                model.features.spaces.beginCreation(
+                    after: SpaceID(model.selectedSpaceID),
+                    moving: itemIDs.map { LegacySidebarQueries.item($0, in: model.state) })
             })
         return MenuActionItem("Move to", submenu: submenu)
     }

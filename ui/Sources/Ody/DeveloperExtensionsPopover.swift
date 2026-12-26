@@ -1,4 +1,5 @@
 import ODK
+import OdyDomain
 import SwiftUI
 
 struct DeveloperExtensionsPopover: View {
@@ -103,7 +104,7 @@ struct DeveloperExtensionsPopover: View {
         let hoverFill: Color
         @State private var hovering = false
 
-        func body(content: Content) -> some View {
+        func body(content: Self.Content) -> some View {
             content
                 .frame(height: 40)
                 .background(hovering ? hoverFill : .clear, in: RoundedRectangle(cornerRadius: 8))

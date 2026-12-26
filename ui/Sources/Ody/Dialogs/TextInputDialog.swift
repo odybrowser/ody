@@ -1,3 +1,4 @@
+import OdyDomain
 import SwiftUI
 
 /// Arc's `TextInputDialogContext`: an optional icon, a title, an optional line under it, one field with its text all
@@ -87,7 +88,8 @@ extension TextInputDialog {
                 title: "Rename “\(Text(verbatim: space.name).foregroundStyle(.blue))”",
                 text: space.name, placeholder: "Space name", confirmTitle: "Rename", isValidWhenEmpty: false
             ) { name in
-                model.renameSpace(space.id, to: name.trimmingCharacters(in: .whitespacesAndNewlines))
+                model.features.spaces.rename(
+                    SpaceID(space.id), to: name.trimmingCharacters(in: .whitespacesAndNewlines))
                 dismiss()
             } onCancel: {
                 dismiss()

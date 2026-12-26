@@ -1,5 +1,6 @@
 import AppKit
 import ODK
+import OdyDomain
 import SwiftUI
 
 /// Arc's toast as its views draw it with `newToastBackgroundEnabled` off, which is how Arc ships: the Space
@@ -223,8 +224,10 @@ private struct ToastSlot: View {
     var body: some View {
         ZStack {
             if let toast = model.toast, locations.contains(toast.location) {
-                ToastView(toast: toast, background: (model.space.map(model.theme(of:)) ?? .default).background[scheme])
-                {
+                ToastView(
+                    toast: toast,
+                    background: (model.space.map(model.features.spaces.theme(of:)) ?? .default).background[scheme]
+                ) {
                     model.editShortcut(of: toast)
                 } onSave: {
                     model.saveFullPageCapture($0)

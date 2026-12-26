@@ -1,4 +1,5 @@
 import AppKit
+import OdyDomain
 import SwiftUI
 
 /// Arc's `LittleBrowserMoveMenuWindowController`: the Open in list is a clear window of its own, as big as the Little
@@ -144,7 +145,8 @@ private struct LittleBrowserMoveMenu: View {
                         VStack(spacing: 0) {
                             ForEach(spaces) { space in
                                 Row(
-                                    space: space, color: model.theme(of: space).primaryColorPalette.shaded.color,
+                                    space: space,
+                                    color: model.features.spaces.theme(of: space).primaryColorPalette.shaded.color,
                                     isLit: space.id == litID,
                                     hover: { lit = space.id }
                                 ) {

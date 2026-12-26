@@ -1,4 +1,5 @@
 import AppKit
+import OdyApplication
 
 @MainActor
 final class MainMenu {
@@ -18,7 +19,6 @@ final class MainMenu {
         app.addItem(.separator())
         app.addItem(
             item("Settings…", #selector(ApplicationDelegate.showPreferences(_:)), key: ",", id: "viewPreferences"))
-        // As Arc's item, whose key is one no keyboard has.
         app.addItem(
             item("Set as Default Browser", #selector(ApplicationDelegate.setAsDefaultBrowser(_:)), key: "♡")
                 .typeTravel("defaultBrowser", icon: "heart", triggers: ["Default Browser"]))
@@ -51,10 +51,9 @@ final class MainMenu {
             ).typeTravel("quitArc", icon: "hand.wave", triggers: ["Quit App"]))
 
         let file = submenu("File", in: menu)
-        // In File and in Tabs, as Arc's.
         let newTab = {
             self.item(
-                "New Tab…", #selector(BrowserWindowController.newTab(_:)), key: "t", id: "newTab",
+                "New Tab…", .commandBar(.newTab), key: "t", id: "newTab",
                 priority: .overrideWebView)
         }
         file.addItem(newTab())
@@ -85,20 +84,19 @@ final class MainMenu {
                 triggers: ["Quick Lookup", "Mini Window", "Floating Window", "Little Arc"]))
         file.addItem(
             item(
-                "Restore Last Closed Tab", #selector(BrowserWindowController.restoreLastClosed(_:)), key: "t",
+                "Restore Last Closed Tab", .tabs(.restoreLastClosed), key: "t",
                 modifiers: [.command, .shift], id: "reopenLastClosedTab", priority: .overrideWebView
             ).typeTravel("reopenClosedTab", icon: "arrow.uturn.backward", triggers: ["Reopen Closed Tab"]))
         file.addItem(.separator())
         file.addItem(
             item(
-                "Open Command Bar", #selector(BrowserWindowController.openLocation(_:)), key: "l", id: "addressBar",
+                "Open Command Bar", .commandBar(.location), key: "l", id: "addressBar",
                 priority: .overrideWebView))
         file.addItem(.separator())
         file.addItem(
-            item("New Profile", #selector(BrowserWindowController.newProfile(_:)))
+            item("New Profile", .spaces(.newProfile))
                 .typeTravel("newProfile", icon: "person.fill", triggers: ["Profile"]))
         file.addItem(.separator())
-        // Arc's own action: AppKit gives a `performClose:` item an alternate, Close All.
         file.addItem(
             item(
                 "Close Window", #selector(NSWindow.closeWindow(_:)), key: "w", modifiers: [.command, .shift],
@@ -106,21 +104,21 @@ final class MainMenu {
             ).typeTravel("closeWindow", icon: "xmark.circle", triggers: ["Exit Window"]))
         file.addItem(
             item(
-                "Archive Tab", #selector(BrowserWindowController.closeTab(_:)), key: "w", id: "archiveTab",
+                "Archive Tab", .tabs(.close), key: "w", id: "archiveTab",
                 priority: .overrideWebView
             ).typeTravel("archiveTab", icon: "archivebox", triggers: ["Exit Tab", "Unload", "Deselect", "Close"]))
         file.addItem(.separator())
         file.addItem(
-            item("Share…", #selector(BrowserWindowController.share(_:)), id: "share")
+            item("Share…", .navigation(.share), id: "share")
                 .typeTravel("share", icon: "square.and.arrow.up", title: "Share URL", triggers: ["Share"]))
         file.addItem(
             item(
-                "Capture…", #selector(BrowserWindowController.capturePage(_:)), key: "2",
+                "Capture…", .capture(.region), key: "2",
                 modifiers: [.command, .shift], id: "capturePage", priority: .overrideWebView
             )
             .typeTravel("capturePage", icon: "camera", triggers: ["Screenshot", "Snapshot", "Cut Out"]))
         file.addItem(
-            item("Capture Full Page", #selector(BrowserWindowController.captureFullPage(_:)), id: "captureFullPage")
+            item("Capture Full Page", .capture(.fullPage), id: "captureFullPage")
                 .typeTravel(
                     "captureFullPage", icon: "newspaper",
                     triggers: [
@@ -129,17 +127,17 @@ final class MainMenu {
                     ]))
         file.addItem(
             item(
-                "Capture in Portrait Mode", #selector(BrowserWindowController.capturePrettyScreenshot(_:)),
+                "Capture in Portrait Mode", .capture(.portrait),
                 id: "capturePrettyScreenshot"
             ).typeTravel("capturePrettyScreenshot", icon: "camera.macro", triggers: ["Capture Portrait", "Screenshot"]))
         file.addItem(
             item(
-                "Save Page As", #selector(BrowserWindowController.savePageAs(_:)), key: "s",
+                "Save Page As", .navigation(.savePage), key: "s",
                 modifiers: [.command, .shift], id: "savePageAs"
             ).typeTravel("save", icon: "square.and.arrow.down", triggers: ["Save Page", "Save File"]))
         file.addItem(
             item(
-                "Print", #selector(BrowserWindowController.printPage(_:)), key: "p", id: "printPage",
+                "Print", .navigation(.print), key: "p", id: "printPage",
                 priority: .promptAfterConsumedByWebView
             ).typeTravel("printPage", icon: "printer", triggers: ["Print Page"]))
 
@@ -151,19 +149,19 @@ final class MainMenu {
         edit.addItem(item("Copy", #selector(NSText.copy(_:)), key: "c").typeTravel("copy", icon: "doc.on.doc"))
         edit.addItem(
             item(
-                "Copy URL", #selector(BrowserWindowController.copyCurrentURL(_:)), key: "c",
+                "Copy URL", .navigation(.copyURL), key: "c",
                 modifiers: [.command, .shift], id: "copyCurrentURL", priority: .overrideWebView
             ).typeTravel("copyCurrentURL", icon: "doc.on.doc", triggers: ["Copy URL", "Copy Link"]))
         edit.addItem(
             item(
-                "Copy URL as Markdown", #selector(BrowserWindowController.copyCurrentURLAsMarkdown(_:)), key: "c",
+                "Copy URL as Markdown", .navigation(.copyURLAsMarkdown), key: "c",
                 modifiers: [.command, .shift, .option], id: "copyCurrentURLMarkdown", priority: .overrideWebView
             ).typeTravel(
                 "copyCurrentURLAsMarkdown", icon: "doc.on.doc",
                 triggers: ["Copy Link as Markdown", "Copy Markdown"]))
         edit.addItem(
             item(
-                "Copy URL as Quote", #selector(BrowserWindowController.copyCurrentURLAsQuote(_:)), key: "c",
+                "Copy URL as Quote", .navigation(.copyURLAsQuote), key: "c",
                 modifiers: [.command, .shift, .control], id: "copyCurrentURLAsQuote", priority: .overrideWebView
             ).typeTravel(
                 "copyCurrentURLAsQuote", icon: "quote.bubble",
@@ -180,7 +178,10 @@ final class MainMenu {
                 .typeTravel("selectAll", icon: "square.grid.2x2.fill"))
         edit.addItem(.separator())
         let find = submenu("Find", in: edit)
-        let findAction = #selector(BrowserWindowController.arcPerformFindPanelAction(_:))
+        let findAction = #selector(BrowserWindowController.performWindowCommand(_:))
+        let findCommands: [NSTextFinder.Action: FindCommand] = [
+            .showFindInterface: .show, .nextMatch: .next, .previousMatch: .previous, .setSearchString: .useSelection,
+        ]
         let findItems: [(String, String, NSEvent.ModifierFlags, String, NSTextFinder.Action?, String, [String])] = [
             ("Find…", "f", .command, "find", .showFindInterface, "magnifyingglass", ["Find in Page"]),
             (
@@ -194,7 +195,6 @@ final class MainMenu {
                 "Use Selection to Find", "", .command, "useSelectionForFind", .setSearchString, "magnifyingglass",
                 ["Find Selection", "Find Selected"]
             ),
-            // Arc's tag 0, which no handler answers.
             (
                 "Jump to Selection", "j", .command, "jumpToSelection", nil, "arrow.turn.right.down",
                 ["Jump to Selected", "Selection"]
@@ -204,9 +204,9 @@ final class MainMenu {
             let findItem = item(title, findAction, key: key, modifiers: modifiers, id: id)
                 .typeTravel(id, icon: icon, triggers: triggers)
             findItem.tag = action?.rawValue ?? 0
+            findItem.windowCommand = action.flatMap { findCommands[$0] }.map { .find($0) }
             find.addItem(findItem)
         }
-        // AppKit's own text commands, with the keys and tags of Arc's nib.
         let spelling = submenu("Spelling and Grammar", in: edit)
         spelling.addItem(item("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), key: ":"))
         spelling.addItem(item("Check Document Now", #selector(NSText.checkSpelling(_:)), key: ";"))
@@ -263,7 +263,7 @@ final class MainMenu {
         view.addItem(.separator())
         view.addItem(
             item(
-                "Show/Hide Sidebar", #selector(BrowserWindowController.toggleSidebarMode(_:)), key: "s",
+                "Show/Hide Sidebar", .outline(.toggleSidebar), key: "s",
                 id: "showSidebar", priority: .promptAfterConsumedByWebView
             ).typeTravel(
                 "toggleSidebar", icon: "sidebar.left", triggers: ["Toggle Sidebar", "Show Sidebar", "Hide Sidebar"],
@@ -276,14 +276,14 @@ final class MainMenu {
                 "toggleToolbar", icon: "rectangle.topthird.inset.filled",
                 triggers: ["Toggle Hide Show Toolbar", "Show Toolbar", "Hide Toolbar"]))
         view.addItem(
-            item("Collapse Pinned Tabs", #selector(BrowserWindowController.togglePinnedSection(_:))).typeTravel(
+            item("Collapse Pinned Tabs", .outline(.togglePinnedSection)).typeTravel(
                 "collapsePinnedSection", icon: "chevron.right",
                 triggers: [
                     "Collapse Pinned Tabs", "Expand Pinned Tabs", "Hide Pinned Tabs", "Show Pinned Tabs",
                     "Pinned",
                 ]))
         let reveal = item(
-            "Reveal Current Tab", #selector(BrowserWindowController.focusSidebar(_:)), key: " ", modifiers: .control,
+            "Reveal Current Tab", .outline(.focusSidebar), key: " ", modifiers: .control,
             id: "focusSidebar", priority: .promptAfterConsumedByWebView
         ).typeTravel("focusSidebar", icon: "sidebar.left", bump: 0.5, allowWhenHidden: true)
         reveal.isHidden = true
@@ -291,63 +291,61 @@ final class MainMenu {
         view.addItem(reveal)
         view.addItem(.separator())
         view.addItem(
-            item("Stop Loading", #selector(BrowserWindowController.stopLoading(_:)), key: ".", id: "stopLoading"))
+            item("Stop Loading", .navigation(.stop), key: ".", id: "stopLoading"))
         view.addItem(
-            item("Refresh the Page", #selector(BrowserWindowController.reload(_:)), key: "r", id: "reloadPage")
+            item("Refresh the Page", .navigation(.reload), key: "r", id: "reloadPage")
                 .typeTravel("reloadPage", icon: "arrow.clockwise", triggers: ["Reload Page"]))
         view.addItem(
             item(
-                "Force Refresh the Page", #selector(BrowserWindowController.forceReload(_:)), key: "r",
+                "Force Refresh the Page", .navigation(.forceReload), key: "r",
                 modifiers: [.command, .shift], id: "forceReloadPage"
             ).typeTravel("forceReloadPage", icon: "arrow.clockwise", triggers: ["Force Reload", "Force Refresh"]))
         view.addItem(
             item(
-                "Clear Cookies and Refresh", #selector(BrowserWindowController.clearCookiesAndRefresh(_:)),
+                "Clear Cookies and Refresh", .navigation(.clearCookiesAndRefresh),
                 id: "clearCookies"
             ).typeTravel("clearCookies", icon: "trash", triggers: ["Clear Cookies"]))
         view.addItem(
-            item("Clear Cache and Refresh", #selector(BrowserWindowController.clearCacheAndRefresh(_:)))
+            item("Clear Cache and Refresh", .navigation(.clearCacheAndRefresh))
                 .typeTravel("clearCache", icon: "trash", triggers: ["Clear Cache"]))
         view.addItem(.separator())
         view.addItem(
             item(
-                "Add Split View", #selector(BrowserWindowController.addSplitView(_:)), key: "=",
+                "Add Split View", .panes(.add), key: "=",
                 modifiers: [.control, .shift], id: "addSplitView", priority: .promptAfterConsumedByWebView
             ).typeTravel(
                 "addSplitView", icon: "square.split.2x1",
                 triggers: ["Add Split View", "Split View", "Create Split View Pane", "New Split View", "Split"]))
         view.addItem(
             item(
-                "Close this Split Pane", #selector(BrowserWindowController.closeFocusedSplitViewPanel(_:)), key: "-",
+                "Close this Split Pane", .panes(.closeFocused), key: "-",
                 modifiers: [.control, .shift], id: "removeSplitView", priority: .promptAfterConsumedByWebView
             ).typeTravel("removeSplitView", icon: "xmark.square", triggers: ["Close Split View"]))
         view.addItem(
             item(
-                "Separate Page from Split View", #selector(BrowserWindowController.separateTabFromSplitView(_:)),
+                "Separate Page from Split View", .panes(.separateFocused),
                 id: "separateTabFromSplitView"
             ).typeTravel(
                 "separateTabFromSplitView", icon: "scissors",
                 triggers: ["Separate from split view", "separate tab"]))
         view.addItem(
-            item("Expand Current Split", #selector(BrowserWindowController.maximizeCurrentSplitViewPane(_:)))
+            item("Expand Current Split", .panes(.maximizeFocused))
                 .typeTravel(
                     "expandSplitViewPane", icon: "arrow.up.left.and.arrow.down.right",
                     triggers: ["Expand", "Expand Split View", "Maximize"]))
-        // Hidden with their keys kept, as in Arc's menu. The numbered IDs are Ody's own: Arc builds its own.
         var panes = (1...SidebarSplitViewData.maxNumberSplit).map { position in
             let pane = item(
-                "Switch to Split View \(position)", #selector(BrowserWindowController.switchToSplitViewPane(_:)),
+                "Switch to Split View \(position)", .panes(.focus(position - 1)),
                 key: "\(position)", modifiers: [.control, .shift], id: "switchToWindowPane\(position)")
-            pane.tag = position
             return pane
         }
         panes.append(
             item(
-                "Switch to next Split View", #selector(BrowserWindowController.switchToNextSplitViewPane(_:)),
+                "Switch to next Split View", .panes(.focusNext),
                 key: "]", modifiers: [.control, .shift], id: "switchToNextWindowPane"))
         panes.append(
             item(
-                "Switch to previous Split View", #selector(BrowserWindowController.switchToPreviousSplitViewPane(_:)),
+                "Switch to previous Split View", .panes(.focusPrevious),
                 key: "[", modifiers: [.control, .shift], id: "switchToPreviousWindowPane"))
         for pane in panes {
             pane.isHidden = true
@@ -356,9 +354,8 @@ final class MainMenu {
         }
 
         view.addItem(.separator())
-        let zoomIn = #selector(BrowserWindowController.zoomIn(_:))
-        let zoomOut = #selector(BrowserWindowController.zoomOut(_:))
-        // The alternates are hidden with their keys kept, as in Arc's menu, which has the ⌘= one twice.
+        let zoomIn = WindowCommand.navigation(.zoom(.in))
+        let zoomOut = WindowCommand.navigation(.zoom(.out))
         let zoomAlternates = [
             item("Zoom In", zoomIn, key: "="), item("Zoom Out", zoomOut, key: "-", modifiers: [.command, .shift]),
         ]
@@ -367,7 +364,7 @@ final class MainMenu {
             alternate.allowsKeyEquivalentWhenHidden = true
         }
         view.addItem(
-            item("Zoom to Actual Size", #selector(BrowserWindowController.resetZoom(_:)), key: "0", id: "resetZoom")
+            item("Zoom to Actual Size", .navigation(.zoom(.reset)), key: "0", id: "resetZoom")
                 .typeTravel("actualSize", icon: "magnifyingglass", triggers: ["Reset Zoom"]))
         view.addItem(
             item("Zoom In", zoomIn, key: "+", id: "zoomIn").typeTravel("zoomIn", icon: "plus.magnifyingglass"))
@@ -377,22 +374,21 @@ final class MainMenu {
         view.addItem(zoomAlternates[1])
         view.addItem(.separator())
         view.addItem(
-            item("Cast", #selector(BrowserWindowController.cast(_:)), id: "cast")
+            item("Cast", .navigation(.cast), id: "cast")
                 .typeTravel("cast", icon: "rectangle.portrait.and.arrow.right.fill"))
         view.addItem(.separator())
         let developer = submenu("Developer", in: view)
         developer.addItem(
             item(
-                "View Source", #selector(BrowserWindowController.viewSource(_:)), key: "u",
+                "View Source", .navigation(.viewSource), key: "u",
                 modifiers: [.command, .option], id: "viewSource", priority: .promptAfterConsumedByWebView
             ).typeTravel("viewSource", icon: "curlybraces", triggers: ["View Source"]))
-        let toggleDevTools = #selector(BrowserWindowController.toggleDevTools(_:))
+        let toggleDevTools = WindowCommand.developer(.toggleTools)
         developer.addItem(
             item(
                 "Developer Tools", toggleDevTools, key: "i", modifiers: [.command, .option], id: "developerTools",
                 priority: .promptAfterConsumedByWebView
             ).typeTravel("devTools", icon: "hammer.fill", triggers: ["Developer Tools", "Debug Tools", "Devtools"]))
-        // Hidden with its key kept, as in Arc's menu.
         let f12 = item(
             "Developer Tools", toggleDevTools, key: "\u{F70F}", modifiers: [], id: "developerTools_Alternate",
             priority: .promptAfterConsumedByWebView)
@@ -401,29 +397,27 @@ final class MainMenu {
         developer.addItem(f12)
         developer.addItem(
             item(
-                "Inspect Elements", #selector(BrowserWindowController.inspectElements(_:)), key: "c",
+                "Inspect Elements", .developer(.inspect), key: "c",
                 modifiers: [.command, .option], id: "inspectElements", priority: .promptAfterConsumedByWebView
             ).typeTravel("inspectElements", icon: "scope", triggers: ["Inspect Element"]))
         developer.addItem(
             item(
-                "JavaScript Console", #selector(BrowserWindowController.javaScriptConsole(_:)), key: "j",
+                "JavaScript Console", .developer(.console), key: "j",
                 modifiers: [.command, .option], id: "javaScriptConsole"
             ).typeTravel(
                 "javaScriptConsole", icon: "terminal",
                 triggers: ["Toggle console", "Console", "Javascript Console", "JS console"]))
         developer.addItem(
             item(
-                "Network Inspector", #selector(BrowserWindowController.networkInspector(_:)), id: "networkInspector"
+                "Network Inspector", .developer(.network), id: "networkInspector"
             ).typeTravel("networkInspector", icon: "wifi", triggers: ["Network Inspector"]))
         developer.addItem(
             item(
-                "Toggle Developer Mode", #selector(BrowserWindowController.toggleDeveloperMode(_:)), key: "d",
+                "Toggle Developer Mode", .developer(.toggleDeveloperMode), key: "d",
                 modifiers: [.control], id: "toggleDeveloperMode", priority: .promptAfterConsumedByWebView
             ).typeTravel("toggleDeveloperMode", icon: "hammer.fill", triggers: ["Developer Mode"]))
-        // Arc's is in its own developer menu, under Sidebar Banner Simulation.
         developer.addItem(.separator())
         developer.addItem(item("Simulate Software Update", #selector(ApplicationDelegate.simulateSoftwareUpdate(_:))))
-        // Ody's own, as the user back from two minutes away: Arc's menu simulates only the banners.
         developer.addItem(item("Simulate Time Away", #selector(ApplicationDelegate.simulateTimeAway(_:))))
         view.addItem(.separator())
         view.addItem(
@@ -433,9 +427,8 @@ final class MainMenu {
             ).typeTravel(
                 "togglefullscreen", icon: "arrow.up.left.and.arrow.down.right",
                 triggers: ["Enter Full Screen", "Exit Full Screen", "Full Screen", "Toggle Full Screen"]))
-        // Arc's item for an Escape the page leaves, last in its View menu and not shown there.
         let exit = item(
-            "Exit", #selector(BrowserWindowController.exit(_:)), key: "\u{1B}", modifiers: [], id: "exit",
+            "Exit", .peek(.exit), key: "\u{1B}", modifiers: [], id: "exit",
             priority: .promptAfterConsumedByWebView)
         exit.isHidden = true
         exit.allowsKeyEquivalentWhenHidden = true
@@ -443,36 +436,38 @@ final class MainMenu {
 
         let spaces = submenu("Spaces", in: menu)
         spaces.addItem(
-            item("New Space…", #selector(BrowserWindowController.newSpace(_:)), id: "newSpace")
+            item("New Space…", .spaces(.new), id: "newSpace")
                 .typeTravel("newSpace", icon: "plus.rectangle.portrait", triggers: ["Create New Space"]))
         spaces.addItem(
-            item("Edit Theme…", #selector(BrowserWindowController.editTheme(_:))).typeTravel(
+            item("Edit Theme…", .spaces(.editTheme)).typeTravel(
                 "editSpaceTheme", icon: "paintbrush.pointed.fill",
                 triggers: ["Theme", "Edit Theme", "Edit Space Theme"]))
         spaces.addItem(
-            item("Rename Space", #selector(BrowserWindowController.renameSpace(_:)))
+            item("Rename Space", .spaces(.rename))
                 .typeTravel("renameSpace", icon: "character.cursor.ibeam"))
         spaces.addItem(
-            item("Change Profile", #selector(BrowserWindowController.changeProfile(_:)))
+            item("Change Profile", .spaces(.changeProfile))
                 .typeTravel("changeProfile", icon: "person.fill"))
         spaces.addItem(.separator())
         spaces.addItem(
             item(
-                "Next Space", #selector(BrowserWindowController.nextSpace(_:)), key: "\u{F703}",
+                "Next Space", .spaces(.next), key: "\u{F703}",
                 modifiers: [.command, .option], id: "focusNextSpace"
             ).typeTravel("nextSpace", icon: "arrow.right.to.line", triggers: ["Focus Next Space"]))
         spaces.addItem(
             item(
-                "Previous Space", #selector(BrowserWindowController.previousSpace(_:)), key: "\u{F702}",
+                "Previous Space", .spaces(.previous), key: "\u{F702}",
                 modifiers: [.command, .option], id: "focusPreviousSpace"
             ).typeTravel("previousSpace", icon: "arrow.left.to.line", triggers: ["Focus Previous Space"]))
         let spaceItems = NSMenuItem.separator()
         spaces.addItem(spaceItems)
-        spacesMainMenuProvider = SpacesMainMenuProvider(menu: spaces, after: spaceItems, store: store)
+        spacesMainMenuProvider = SpacesMainMenuProvider(
+            menu: spaces, after: spaceItems, keyBindings: store.keyBindings
+        ) { [store] in store.state.spaces.map(\.name) }
         spaces.addItem(.separator())
         spaces.addItem(
             item(
-                "Manage Spaces…", #selector(BrowserWindowController.toggleSpaceManager(_:)), id: "openSpaceManager"
+                "Manage Spaces…", .spaces(.toggleManager), id: "openSpaceManager"
             ).typeTravel(
                 "openSpaceManager", icon: "rectangle.portrait.on.rectangle.portrait",
                 triggers: ["Space Management", "Organize", "Toggle Space Manager", "View Spaces"]))
@@ -481,21 +476,20 @@ final class MainMenu {
         tabs.addItem(newTab())
         tabs.addItem(
             item(
-                "Pin/Unpin Tab", #selector(BrowserWindowController.togglePin(_:)), key: "d", id: "pinTab",
+                "Pin/Unpin Tab", .tabs(.togglePin), key: "d", id: "pinTab",
                 priority: .promptAfterConsumedByWebView
             ).typeTravel("pinTab", icon: "pin", triggers: ["save", "Pin Tab", "Unpin Tab"]))
-        // As Arc's Open Little Arc or Peek in…, which its menu shows only while there is one.
         let expandPeek = item(
-            "Expand Peek", #selector(BrowserWindowController.expandPeek(_:)), key: "o", id: "openTabIn",
+            "Expand Peek", .peek(.expand), key: "o", id: "openTabIn",
             priority: .promptAfterConsumedByWebView)
         expandPeek.allowsKeyEquivalentWhenHidden = true
         tabs.addItem(expandPeek)
         tabs.addItem(
-            item("New Folder…", #selector(BrowserWindowController.newFolder(_:)), id: "newFolder")
+            item("New Folder…", .outline(.newFolder), id: "newFolder")
                 .typeTravel("newFolder", icon: "folder.badge.plus", triggers: ["Create New Folder"]))
         tabs.addItem(.separator())
-        let next = #selector(BrowserWindowController.selectNextTab(_:))
-        let previous = #selector(BrowserWindowController.selectPreviousTab(_:))
+        let next = WindowCommand.tabs(.selectNext)
+        let previous = WindowCommand.tabs(.selectPrevious)
         tabs.addItem(
             item(
                 "Next Tab", next, key: "\u{F701}", modifiers: [.command, .option], id: "selectNextTab",
@@ -506,43 +500,40 @@ final class MainMenu {
                 "Previous Tab", previous, key: "\u{F700}", modifiers: [.command, .option], id: "selectPreviousTab",
                 priority: .overrideWebView
             ).typeTravel("previousTab", icon: "arrow.left"))
-        // Hidden with their keys kept, as in Arc's menu and as the items of its Hidden Shortcuts menu. The same
-        // titles as the two above, as Arc's: Settings names the second of a pair the alternate.
         var hidden = [
             item(
-                "Tab Switcher (forward)", #selector(BrowserWindowController.cycleToNextRecentTab(_:)), key: "\t",
+                "Tab Switcher (forward)", .tabs(.cycleRecent(forward: true)), key: "\t",
                 modifiers: .control, id: ModalItemSwitcher.cycleNextTabID, priority: .overrideWebView),
             item(
-                "Tab Switcher (backward)", #selector(BrowserWindowController.cycleToPreviousRecentTab(_:)),
+                "Tab Switcher (backward)", .tabs(.cycleRecent(forward: false)),
                 key: "\u{19}", modifiers: [.control, .shift], id: ModalItemSwitcher.cyclePreviousTabID,
                 priority: .overrideWebView),
             item("Next Tab", next, key: "}", id: "nextTab"),
             item("Previous Tab", previous, key: "{", id: "previousTab"),
             item(
-                "Show Little Ody “Open In” Menu", #selector(BrowserWindowController.showLittleMoveMenu(_:)), key: "o",
+                "Show Little Ody “Open In” Menu", .little(.showMoveMenu), key: "o",
                 modifiers: [.command, .shift], id: "showLittleArcOpenInMenu"),
             item(
-                "Collapse All Folders", #selector(BrowserWindowController.collapseAllFolders(_:)),
+                "Collapse All Folders", .outline(.setAllFoldersExpanded(false)),
                 id: "collapseAllFolders"),
             item(
-                "Expand All Folders", #selector(BrowserWindowController.expandAllFolders(_:)), id: "expandAllFolders"),
-            item("Duplicate", #selector(BrowserWindowController.duplicate(_:)), id: "duplicate"),
-            item("Rename Current Item", #selector(BrowserWindowController.rename(_:)), id: "rename"),
-            item("Reset Tab to Original URL", #selector(BrowserWindowController.resetTab(_:)), id: "resetTab"),
+                "Expand All Folders", .outline(.setAllFoldersExpanded(true)), id: "expandAllFolders"),
+            item("Duplicate", .tabs(.duplicate), id: "duplicate"),
+            item("Rename Current Item", .tabs(.rename), id: "rename"),
+            item("Reset Tab to Original URL", .tabs(.reset), id: "resetTab"),
             item(
-                "Open Extensions", #selector(BrowserWindowController.openExtensionsPicker(_:)), key: "e",
+                "Open Extensions", .extensions(.openPicker), key: "e",
                 id: "openExtensionsPicker"),
         ]
         for position in 1...MainMenu.lastTabTag {
             let go = item(
                 position == MainMenu.lastTabTag ? "Go to last Sidebar Item" : "Go to Sidebar Item \(position)",
-                #selector(BrowserWindowController.selectTab(_:)), key: "\(position)", id: "item\(position)")
-            go.tag = position
+                position == MainMenu.lastTabTag ? .tabs(.selectLast) : .tabs(.select(position - 1)), key: "\(position)",
+                id: "item\(position)")
             hidden.append(go)
         }
-        // Ody's own: Arc's Favorite Tab is a command of its command bar alone, and this item is what gives it to Ody's.
         hidden.append(
-            item("Favorite Tab", #selector(BrowserWindowController.toggleFavorite(_:))).typeTravel(
+            item("Favorite Tab", .tabs(.toggleFavorite)).typeTravel(
                 "favoriteTab", icon: "star", triggers: ["Favorite", "Unfavorite Tab"], allowWhenHidden: true))
         for item in hidden {
             item.isHidden = true
@@ -551,7 +542,7 @@ final class MainMenu {
         }
         tabs.addItem(
             item(
-                "Reveal Tab in Sidebar", #selector(BrowserWindowController.revealCurrentTabInSidebar(_:)),
+                "Reveal Tab in Sidebar", .outline(.revealCurrentTab),
                 id: "revealTabInSidebar"
             ).typeTravel(
                 "revealTabInSidebar", icon: "arrow.left.circle",
@@ -559,21 +550,20 @@ final class MainMenu {
         tabs.addItem(.separator())
         tabs.addItem(
             item(
-                "Clear Today", #selector(BrowserWindowController.clearTabs(_:)), key: "k",
+                "Clear Today", .tabs(.clearUnpinned), key: "k",
                 modifiers: [.command, .shift], id: "clearExplore"
             ).typeTravel(
                 "clearUnpinnedTabs", icon: "bubbles.and.sparkles",
                 triggers: ["Close Unpinned Tabs", "Clear Tabs", "Clear Today", "Clear Unpinned Tabs"]))
         tabs.addItem(
             item(
-                "Reset all tabs in this Space", #selector(BrowserWindowController.resetVisiblePinnedTabs(_:)),
+                "Reset all tabs in this Space", .tabs(.resetPinned),
                 id: "resetSpace"
             ).typeTravel("expandPinnedTabs", icon: "arrow.backward.to.line"))
 
         let archive = submenu("Archive", in: menu)
-        // The alternates are hidden with their keys kept and the same titles, as in Arc's menu.
-        let back = #selector(BrowserWindowController.goBack(_:))
-        let forward = #selector(BrowserWindowController.goForward(_:))
+        let back = WindowCommand.navigation(.back)
+        let forward = WindowCommand.navigation(.forward)
         let alternates = [
             item("Go Back", back, key: "\u{F702}", id: "goBack_Alternate"),
             item("Go Forward", forward, key: "\u{F703}", id: "goForward_Alternate"),
@@ -592,19 +582,19 @@ final class MainMenu {
         archive.addItem(alternates[1])
         archive.addItem(.separator())
         archive.addItem(
-            item("View History", #selector(BrowserWindowController.viewHistory(_:)), key: "y", id: "viewHistory")
+            item("View History", .navigation(.viewHistory), key: "y", id: "viewHistory")
                 .typeTravel("history", icon: "book", triggers: ["Show History", "History"]))
         archive.addItem(
-            item("View Archive…", #selector(BrowserWindowController.toggleArchive(_:)), id: "viewArchive")
+            item("View Archive…", .library(.toggleArchive), id: "viewArchive")
                 .typeTravel("viewArchive", icon: "archivebox", triggers: ["Archive"]))
         archive.addItem(
-            item("Clear Archive", #selector(BrowserWindowController.clearArchive(_:)), id: "clearArchive")
+            item("Clear Archive", .library(.clearArchive), id: "clearArchive")
                 .typeTravel("clearArchive", icon: "archivebox", triggers: ["Clear Archive", "Delete Archive"]))
 
         submenu("Extensions", in: menu).delegate = extensionsMenu
 
         let window = submenu("Window", in: menu)
-        window.addItem(item("Stay On Top", #selector(BrowserWindowController.toggleStayOnTop(_:))))
+        window.addItem(item("Stay On Top", .chrome(.toggleStayOnTop)))
         window.addItem(
             item(
                 "Minimize Window", #selector(NSWindow.performMiniaturize(_:)), key: "m", id: "minimize",
@@ -614,16 +604,16 @@ final class MainMenu {
         window.addItem(.separator())
         window.addItem(
             item(
-                "View Library", #selector(BrowserWindowController.toggleLibrary(_:)), key: "l",
+                "View Library", .library(.toggle), key: "l",
                 modifiers: [.command, .shift], id: "viewLibrary"
             ).typeTravel("openLibrary", icon: "archivebox", triggers: ["Library"]))
         window.addItem(
             item(
-                "View Downloads", #selector(BrowserWindowController.toggleDownloads(_:)), key: "j",
+                "View Downloads", .library(.toggleDownloads), key: "j",
                 modifiers: [.command, .shift], id: "viewDownloads"
             ).typeTravel("openDownloads", icon: "arrow.down.circle", triggers: ["Downloads"]))
         window.addItem(
-            item("View Media…", #selector(BrowserWindowController.viewMedia(_:))).typeTravel(
+            item("View Media…", .library(.viewMedia)).typeTravel(
                 "viewScreenshotsAndCaptures", icon: "photo.on.rectangle.angled",
                 triggers: ["Screenshots", "Captures", "Videos", "Media"]))
         window.addItem(.separator())
@@ -635,18 +625,17 @@ final class MainMenu {
             item("Restore Data", #selector(ApplicationDelegate.restoreData(_:)))
                 .typeTravel("restoreData", icon: "opticaldiscdrive", triggers: ["Restore", "Backup"]))
         help.addItem(.separator())
-        // As seen in Arc: its rows are the window's, off while no browser window is main.
         let troubleshooting = submenu("Troubleshooting", in: help)
         troubleshooting.addItem(
-            item("Open Task Manager", #selector(BrowserWindowController.openTaskManager(_:))).typeTravel(
+            item("Open Task Manager", .developer(.taskManager)).typeTravel(
                 "openTaskManager", icon: "exclamationmark.triangle",
                 triggers: ["Task", "Manager", "Task Manager", "Cpu", "Memory: RAM"]))
         troubleshooting.addItem(.separator())
         troubleshooting.addItem(
-            item("Reveal \(appName) Data", #selector(BrowserWindowController.revealData(_:)))
+            item("Reveal \(appName) Data", .developer(.revealData))
                 .typeTravel("revealArcData", icon: "list.clipboard", bump: 0.1))
         troubleshooting.addItem(
-            item("Copy \(appName) Info", #selector(BrowserWindowController.copyInfo(_:)))
+            item("Copy \(appName) Info", .developer(.copyInfo))
                 .typeTravel("copyArcInfo", icon: "list.clipboard", bump: 0.1))
         application.helpMenu = help
 
@@ -662,8 +651,17 @@ final class MainMenu {
         return submenu
     }
 
-    /// The ID and the priority are the item's in Arc's menu, and make it a bindable action whose default is the
-    /// key here.
+    private func item(
+        _ title: String, _ command: WindowCommand, key: String = "", modifiers: NSEvent.ModifierFlags = .command,
+        id: String? = nil, priority: KeyBinding.Priority = .low
+    ) -> NSMenuItem {
+        let item = item(
+            title, #selector(BrowserWindowController.performWindowCommand(_:)), key: key, modifiers: modifiers, id: id,
+            priority: priority)
+        item.windowCommand = command
+        return item
+    }
+
     private func item(
         _ title: String, _ action: Selector, key: String = "", modifiers: NSEvent.ModifierFlags = .command,
         id: String? = nil, priority: KeyBinding.Priority = .low

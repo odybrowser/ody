@@ -52,7 +52,8 @@ final class LegacySidebarQueries: SidebarQueries {
         state.warning = record.gitHub?.warning.map { .init(symbol: $0.symbol, message: $0.message) }
         state.isMultiSelected = shown && model.multiSelectedItemIDs.contains(record.id)
         state.allowsHover =
-            shown && model.library == nil && model.spaceCreation == nil && model.peek == nil && !model.coversWindow
+            shown && model.library == nil && model.features.spaces.creation == nil && model.peek == nil
+            && !model.coversWindow
         state.previews = model.previewPreferences.folders
         state.hasTabs = !model.state.tree.tabs(under: record.id).isEmpty
         state.isEditing = model.editingFolderID == record.id

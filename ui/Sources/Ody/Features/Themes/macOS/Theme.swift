@@ -1,0 +1,136 @@
+import OdyDomain
+import SwiftUI
+
+struct Theme {
+    let foreground: Color
+    let maxContrast: Color
+    let cutout: Color
+    let folderBackFill: Color
+    let icon: Color
+    let disabledIcon: Color
+    let addressText: Color
+    let secondaryText: Color
+    let itemFill: Color
+    let itemHoveredFill: Color
+    let separator: Color
+    let tertiaryText: Color
+    let secondaryGlyph: Color
+    let sectionHeaderText: Color
+    let selectedCard: Color
+    let multiSelectedCard: Color
+    let selectedShadow: Color
+    let selectedTile: Color
+    let modalButtonFill: Color
+    let modalButtonGlyph: Color
+    let bannerButtonFill: Color
+    let loadingTrackOpacity: Double
+    let isDark: Bool
+
+    init(palette: WindowTheme.SemanticColorPalette, appearance: WindowTheme.Appearance) {
+        func ink(_ light: Double, _ dark: Double) -> Color {
+            appearance == .dark ? .white.opacity(dark) : .black.opacity(light)
+        }
+        foreground = palette.title.color
+        maxContrast = palette.maxContrastColor.color
+        cutout = palette.cutoutColor.color
+        folderBackFill = palette.foregroundSecondary.color
+        icon = ink(0.57, 0.59)
+        disabledIcon = ink(0.22, 0.25)
+        addressText = ink(0.62, 0.64)
+        secondaryText = ink(0.3, 0.45)
+        itemFill = ink(0.05, 0.1)
+        itemHoveredFill = ink(0.1, 0.15)
+        separator = ink(0.15, 0.15)
+        tertiaryText = ink(0.3, 0.3)
+        secondaryGlyph = ink(0.5, 0.5)
+        sectionHeaderText = ink(0.45, 0.45)
+        selectedCard = .white.opacity(appearance == .dark ? 0.2 : 0.85)
+        multiSelectedCard = ink(0.1, 0.1)
+        selectedShadow = .black.opacity(appearance == .dark ? 0 : 0.2)
+        selectedTile = .white.opacity(appearance == .dark ? 0.45 : 0.8)
+        modalButtonFill = palette.backgroundExtra.color
+        modalButtonGlyph =
+            appearance == .dark
+            ? palette.foregroundPrimary.color
+            : palette.foregroundPrimary.darkened(by: palette.foregroundPrimary.luminance - 0.4).color
+        let button = appearance == .dark ? palette.cutoutColor : palette.maxContrastColor
+        bannerButtonFill = button.red == button.green && button.green == button.blue ? Self.brandBlue : button.color
+        loadingTrackOpacity = appearance == .dark ? 0.46 : 0.276
+        isDark = appearance == .dark
+    }
+
+    private static let brandBlue = Color(.displayP3, red: 0.192, green: 0.224, blue: 0.984)
+
+    var dockInk: Color { (isDark ? Color.white : .black).opacity(0.5) }
+    var dockRestAlpha: Double { isDark ? 0.35 : 0.5 }
+    var promptGlyph: Color { (isDark ? Color.white : .black).opacity(0.4) }
+    var dockHoverFill: Color { (isDark ? Color.white : .black).opacity(isDark ? 0.077 : 0.071) }
+
+    private init() {
+        foreground = .primary
+        maxContrast = .primary
+        cutout = Color(nsColor: .textBackgroundColor)
+        folderBackFill = Color(nsColor: .secondaryLabelColor)
+        icon = Color(nsColor: .secondaryLabelColor)
+        disabledIcon = Color(nsColor: .tertiaryLabelColor)
+        addressText = Color(nsColor: .secondaryLabelColor)
+        secondaryText = Color(nsColor: .tertiaryLabelColor)
+        itemFill = .primary.opacity(0.05)
+        itemHoveredFill = .primary.opacity(0.1)
+        separator = Color(nsColor: .separatorColor)
+        tertiaryText = Color(nsColor: .tertiaryLabelColor)
+        secondaryGlyph = Color(nsColor: .secondaryLabelColor)
+        sectionHeaderText = Color(nsColor: .secondaryLabelColor)
+        selectedCard = Color(nsColor: .controlBackgroundColor)
+        multiSelectedCard = .primary.opacity(0.1)
+        selectedShadow = .black.opacity(0.2)
+        selectedTile = Color(nsColor: .controlBackgroundColor)
+        modalButtonFill = Color(nsColor: .controlBackgroundColor)
+        modalButtonGlyph = .primary
+        bannerButtonFill = Self.brandBlue
+        loadingTrackOpacity = 0
+        isDark = false
+    }
+
+    static let toolbar = Theme()
+
+    init(toolbarOver background: NSColor) {
+        let backdrop = ThemeColor(background)
+        func contrast(_ text: ThemeColor) -> Double {
+            let luminances = [text.over(backdrop).luminance, backdrop.luminance]
+            return (luminances.max()! + 0.05) / (luminances.min()! + 0.05)
+        }
+        let dark = contrast(.white.opacity(0.75)) >= contrast(.black.opacity(0.6))
+        let ink = dark ? Color.white.opacity(0.75) : .black.opacity(0.6)
+        let fill = dark ? Color.white : .black
+        foreground = ink
+        maxContrast = ink
+        cutout = backdrop.color
+        folderBackFill = ink.opacity(0.5)
+        icon = ink
+        disabledIcon = ink.opacity(0.4)
+        addressText = ink
+        secondaryText = ink.opacity(0.6)
+        itemFill = fill.opacity(0.05)
+        itemHoveredFill = fill.opacity(0.09)
+        separator = fill.opacity(0.15)
+        tertiaryText = ink.opacity(0.4)
+        secondaryGlyph = ink.opacity(0.6)
+        sectionHeaderText = ink.opacity(0.6)
+        selectedCard = fill.opacity(0.09)
+        multiSelectedCard = fill.opacity(0.1)
+        selectedShadow = .clear
+        selectedTile = fill.opacity(0.09)
+        modalButtonFill = fill.opacity(0.09)
+        modalButtonGlyph = ink
+        bannerButtonFill = Self.brandBlue
+        loadingTrackOpacity = dark ? 0.46 : 0.276
+        isDark = dark
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var theme = Theme.toolbar
+    @Entry var windowTheme = WindowTheme.default
+    @Entry var windowColorScheme = ColorScheme.light
+}

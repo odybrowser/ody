@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import OdyApplication
+import OdyDomain
 import SwiftUI
 
 @MainActor
@@ -40,7 +41,7 @@ final class WindowLayoutController: NSViewController {
     private var runningFade: SpaceCreationFade?
     @ObservationIgnored private let fadeTicker = DisplayLinkTicker()
     @ObservationIgnored private var fadeStart: CFTimeInterval = 0
-    @ObservationIgnored private var laidOutSpaceCreation: SpaceCreationState?
+    @ObservationIgnored private var laidOutSpaceCreation: SpaceCreation?
     @ObservationIgnored private var pendingSpaceSelection: UUID?
     @ObservationIgnored var spacesPageScroll: CGFloat = 0
     var iconPickerSpaceID: UUID?
@@ -92,7 +93,7 @@ final class WindowLayoutController: NSViewController {
                 model.viewLibrary()
                 if model.library == .spaces { model.closeCommandBar() }
             case .space(let id):
-                guard model.spaceCreation == nil else { return pendingSpaceSelection = id }
+                guard model.features.spaces.creation == nil else { return pendingSpaceSelection = id }
                 model.exitLibrary()
                 model.selectSpace(id)
             case .spaceCreation:
@@ -117,7 +118,7 @@ final class WindowLayoutController: NSViewController {
                     }
                 }
             }
-            if pager.isTracking, model.spaceCreation != nil { spaceCreationSwiped = true }
+            if pager.isTracking, model.features.spaces.creation != nil { spaceCreationSwiped = true }
             if !pager.isTracking, !pager.isAnimating, let id = pendingSpaceSelection {
                 pendingSpaceSelection = nil
                 model.selectSpace(id)
@@ -151,7 +152,7 @@ final class WindowLayoutController: NSViewController {
     }
 
     private func scrollingShouldBegin(_ event: NSEvent) -> Bool {
-        guard model.spaceCreation?.phase != .animating, spaceCreationFade == nil else { return false }
+        guard model.features.spaces.creation?.phase != .animating, spaceCreationFade == nil else { return false }
         if isOverSidebar(event) { return true }
         return libraryProgress != 0 && !(swipeablePeekID != nil && isOverPeekContent(event))
     }
@@ -191,7 +192,7 @@ final class WindowLayoutController: NSViewController {
 
     var sidebarPages: [WindowLayoutPage] {
         var pages = model.spaces.map { WindowLayoutPage.space($0.id) }
-        if let index = model.spaceCreationIndex { pages.insert(.spaceCreation, at: index) }
+        if let index = model.features.spaces.creationIndex { pages.insert(.spaceCreation, at: index) }
         return pages
     }
 
@@ -210,7 +211,7 @@ final class WindowLayoutController: NSViewController {
     }
 
     var spaceCreationProgress: CGFloat {
-        guard let index = model.spaceCreationIndex else { return 0 }
+        guard let index = model.features.spaces.creationIndex else { return 0 }
         return max(0, 1 - abs(sidebarPage - CGFloat(index)))
     }
 
@@ -220,11 +221,11 @@ final class WindowLayoutController: NSViewController {
     @ObservationIgnored private var dockEase: (from: CGFloat, to: CGFloat, start: CFTimeInterval)?
 
     private func updateDock() {
-        if spaceCreationSwiped, model.spaceCreation != nil {
+        if spaceCreationSwiped, model.features.spaces.creation != nil {
             (dockEase, dockSpaceCreationProgress) = (nil, spaceCreationProgress)
             return dockTicker.stop()
         }
-        let target: CGFloat = model.spaceCreation == nil ? 0 : 1
+        let target: CGFloat = model.features.spaces.creation == nil ? 0 : 1
         guard target != (dockEase?.to ?? dockSpaceCreationProgress) else { return }
         guard let window = view.window else { return dockSpaceCreationProgress = target }
         dockEase = (dockSpaceCreationProgress, target, CACurrentMediaTime())
@@ -246,22 +247,23 @@ final class WindowLayoutController: NSViewController {
 
     private var spaceTheme: WindowTheme {
         if model.library == .spaces, homeOrder != nil, let beside = model.spaces.dropFirst(leadingSpace).first {
-            return model.theme(of: beside)
+            return model.features.spaces.theme(of: beside)
         }
-        return model.space.map(model.theme(of:)) ?? .default
+        return model.space.map(model.features.spaces.theme(of:)) ?? .default
     }
 
-    private func spaceCreationTheme(_ creation: SpaceCreationState?) -> WindowTheme {
-        creation?.spaceStyleEditor.theme ?? .default
+    private func spaceCreationTheme(_ creation: SpaceCreation?) -> WindowTheme {
+        creation.flatMap { $0.styleEditor.theme(using: AppKitThemeColors()) } ?? .default
     }
 
     var spaceCreationFade: SpaceCreationFade? {
         if let runningFade { return runningFade }
-        if model.spaceCreation != nil, laidOutSpaceCreation == nil, !spaceCreationSwiped {
+        if model.features.spaces.creation != nil, laidOutSpaceCreation == nil, !spaceCreationSwiped {
             return SpaceCreationFade(
-                panel: nil, themes: (theme(of: .space(model.selectedSpaceID)), spaceCreationTheme(model.spaceCreation)))
+                panel: nil,
+                themes: (theme(of: .space(model.selectedSpaceID)), spaceCreationTheme(model.features.spaces.creation)))
         }
-        if model.spaceCreation == nil, let panel = laidOutSpaceCreation, panel.phase == .editing,
+        if model.features.spaces.creation == nil, let panel = laidOutSpaceCreation, panel.phase == .editing,
             pager.selectedPageID == .spaceCreation
         {
             return SpaceCreationFade(
@@ -272,23 +274,25 @@ final class WindowLayoutController: NSViewController {
 
     var addressFieldShift: CGFloat? {
         if spaceCreationFade != nil { return 0 }
-        guard model.spaceCreation != nil, spaceCreationSwiped, let index = model.spaceCreationIndex else { return nil }
+        guard model.features.spaces.creation != nil, spaceCreationSwiped,
+            let index = model.features.spaces.creationIndex
+        else { return nil }
         let beside = sidebarPage <= CGFloat(index) ? index - 1 : index + 1
         return (CGFloat(beside) - sidebarPage) * sidebarWidth
     }
 
     var chromeTheme: WindowTheme {
         if let fade = spaceCreationFade { return fade.theme < 0.5 ? fade.themes.from : fade.themes.to }
-        guard model.spaceCreation != nil else { return spaceTheme }
+        guard model.features.spaces.creation != nil else { return spaceTheme }
         let pages = sidebarPages
-        guard spaceCreationSwiped, !pages.isEmpty else { return spaceCreationTheme(model.spaceCreation) }
+        guard spaceCreationSwiped, !pages.isEmpty else { return spaceCreationTheme(model.features.spaces.creation) }
         return theme(of: pages[min(max(Int(sidebarPage.rounded()), 0), pages.count - 1)])
     }
 
     private func theme(of page: WindowLayoutPage) -> WindowTheme {
         switch page {
-        case .space(let id): model.state.space(id).map(model.theme(of:)) ?? .default
-        case .spaceCreation: spaceCreationTheme(model.spaceCreation)
+        case .space(let id): model.state.space(id).map(model.features.spaces.theme(of:)) ?? .default
+        case .spaceCreation: spaceCreationTheme(model.features.spaces.creation)
         case .home: .default
         }
     }
@@ -328,11 +332,11 @@ final class WindowLayoutController: NSViewController {
         let spaces = model.spaces
         let sidebarPages = sidebarPages
         let index = sidebarPages.firstIndex(of: .space(model.selectedSpaceID)) ?? 0
-        if model.spaceCreation == nil { pendingSpaceSelection = nil }
+        if model.features.spaces.creation == nil { pendingSpaceSelection = nil }
         let target: WindowLayoutPage =
             model.library != nil
             ? .home
-            : model.spaceCreation == nil
+            : model.features.spaces.creation == nil
                 ? .space(model.selectedSpaceID) : pendingSpaceSelection.map { .space($0) } ?? .spaceCreation
         if let id = iconPickerSpaceID, pager.isTracking || target != .space(id) { iconPickerSpaceID = nil }
         let throughHome = target == .home || pager.selectedPageID == .home
@@ -346,14 +350,14 @@ final class WindowLayoutController: NSViewController {
             leadingSpace = 0
         }
         if target != .home { homeOrder = nil }
-        if model.spaceCreation == nil, spaceCreationSwiped { spaceCreationSwiped = false }
+        if model.features.spaces.creation == nil, spaceCreationSwiped { spaceCreationSwiped = false }
         let home = PageSwipeController<WindowLayoutPage>.Page(id: .home, width: Self.homeWidth)
         let pages =
             [home] + sidebarPages[min(leadingSpace, sidebarPages.count)...].map { .init(id: $0, width: sidebarWidth) }
-        let closing = laidOutSpaceCreation.flatMap { model.spaceCreation == nil ? $0 : nil }
+        let closing = laidOutSpaceCreation.flatMap { model.features.spaces.creation == nil ? $0 : nil }
         let shownPanel =
             pager.selectedPageID == .spaceCreation || (runningFade != nil && runningFade?.panel == nil)
-        laidOutSpaceCreation = model.spaceCreation
+        laidOutSpaceCreation = model.features.spaces.creation
         pager.setPages(pages, selecting: target, settling: Self.spaceCreationCloseSpring)
         if let closing, closing.phase == .editing, shownPanel, pager.selectedPageID == target {
             fadeSpaceCreation(SpaceCreationFade(panel: closing, themes: (.default, theme(of: target))))
@@ -414,7 +418,8 @@ final class WindowLayoutController: NSViewController {
             if pullAllowed == nil {
                 let last = model.spaces.last.map { WindowLayoutPage.space($0.id) }
                 pullAllowed =
-                    model.spaceCreation == nil && model.sidebarContext == .global && pager.selectedPageID == last
+                    model.features.spaces.creation == nil && model.sidebarContext == .global
+                    && pager.selectedPageID == last
             }
             return
         }
@@ -422,7 +427,7 @@ final class WindowLayoutController: NSViewController {
         let armedAt = pullArmedAt
         pullArmedAt = nil
         guard let armedAt, CACurrentMediaTime() - armedAt > 0.1 else { return }
-        model.beginSpaceCreation()
+        model.features.spaces.beginCreation()
     }
 
     private func fadeSpaceCreation(_ fade: SpaceCreationFade) {
@@ -443,7 +448,7 @@ final class WindowLayoutController: NSViewController {
     private func finishSpaceCreationFade() {
         fadeTicker.stop()
         runningFade = nil
-        if model.spaceCreation != nil, pendingSpaceSelection == nil, pager.selectedPageID != .spaceCreation {
+        if model.features.spaces.creation != nil, pendingSpaceSelection == nil, pager.selectedPageID != .spaceCreation {
             pager.select(.spaceCreation, animated: false, notifying: false)
         }
     }
@@ -579,7 +584,7 @@ final class WindowLayoutController: NSViewController {
     }
 
     var allowsTabPreview: Bool {
-        !isPaging && sidebarPresentation != .hidden && model.spaceCreation == nil && model.library == nil
+        !isPaging && sidebarPresentation != .hidden && model.features.spaces.creation == nil && model.library == nil
             && model.peek == nil && !model.coversWindow && holds.subtracting([.sidebarPreview]).isEmpty
     }
 
@@ -683,7 +688,7 @@ final class WindowLayoutController: NSViewController {
 
     private func observeSpaceStyleEditor() {
         let spaceID = withObservationTracking {
-            model.spaceStyleEditor.flatMap { $0.origin == .sidebar ? $0.spaceID : nil }
+            model.features.spaces.styling.flatMap { $0.origin == .sidebar ? $0.space.rawValue : nil }
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeSpaceStyleEditor() }
         }
@@ -703,10 +708,10 @@ final class WindowLayoutController: NSViewController {
             hidesArrow: true, pageView: { [weak model] in model?.frontPage?.view },
             onClose: { [weak self] in
                 self?.spaceStyleEditorPopover = nil
-                self?.model.dismissSpaceStyleEditor()
+                self?.model.features.spaces.dismissStyleEditor()
                 self?.trackPointer()
             }
-        ) { WindowSpaceStyleEditorView(model: model) }
+        ) { WindowSpaceStyleEditorView(spaces: model.features.spaces) }
         spaceStyleEditorPopover = (spaceID, popover)
         let docked = model.sidebarMode == .anchored
         let left = docked ? 0 : Self.floatingInset
@@ -721,7 +726,7 @@ final class WindowLayoutController: NSViewController {
             _ = (model.sidebarMode, model.library, model.selectedTabID, model.selectedSpaceID, model.sidebarWidth)
             _ = model.permissionRequest
             _ = model.spaces
-            _ = model.spaceCreation
+            _ = model.features.spaces.creation
             _ = (model.commandBar, model.dialog, model.extensionRequest, model.peek)
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -759,7 +764,7 @@ final class WindowLayoutController: NSViewController {
         let floating = sidebarPresentation == .floating
         let allowTop = !PageToolbar.isShown || model.selectedTabID != nil
         let prompts = model.permissionRequest != nil && !PageToolbar.isShown
-        let editsTheme = model.spaceStyleEditor?.origin == .sidebar
+        let editsTheme = model.features.spaces.styling?.origin == .sidebar
         if hover.reveals(active: floating, allowTop: allowTop) || model.selectedTabID == nil || prompts || editsTheme
             || revealingCurrentTab != nil
         {
@@ -792,7 +797,7 @@ final class WindowLayoutController: NSViewController {
 }
 
 struct SpaceCreationFade {
-    let panel: SpaceCreationState?
+    let panel: SpaceCreation?
     let themes: (from: WindowTheme, to: WindowTheme)
     var pages: CGFloat = 0
     var theme: CGFloat = 0

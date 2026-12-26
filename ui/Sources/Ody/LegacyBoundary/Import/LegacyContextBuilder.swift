@@ -83,11 +83,11 @@ struct LegacyContextBuilder {
     }
 
     mutating func add(_ space: SidebarSpace, as kind: String, scope: Space.Scope) {
-        spaces.append(Space(id: SpaceID(space.id), name: space.name, icon: space.icon, scope: scope))
+        spaces.append(
+            Space(
+                id: SpaceID(space.id), name: space.name, icon: space.icon, theme: space.customInfo?.windowTheme,
+                scope: scope))
         map(kind, space.id, to: "space", space.id, "retained")
-        if let text = space.customInfo?.windowTheme.flatMap(LegacySource.text) {
-            attributes.append(LegacyAttribute(source: space.id, name: "windowTheme", value: text))
-        }
         if let imported = space.importedFrom {
             attributes.append(LegacyAttribute(source: space.id, name: "importedFrom", value: imported))
         }
