@@ -10,6 +10,14 @@
         private var observed: [RehearsalReport.Observed] = []
         private var reopened: [Reopened] = []
         private var directoryChanges = 0
+        private var closings: [RehearsalReport.Closing] = []
+
+        func note(_ result: ClosingResult, failure: String?) {
+            closings.append(
+                RehearsalReport.Closing(
+                    closed: result.closed.count, kept: result.kept.count, released: result.released.count,
+                    handles: result.handles.values.map(\.rawValue).sorted(), failure: failure))
+        }
 
         func follow(_ model: CandidateModel) {
             if followed.insert(ObjectIdentifier(model.stores)).inserted {
@@ -43,6 +51,8 @@
                     kept: $0.kept.count, handles: $0.handles.count, focused: $0.focused != nil, revision: $0.revision)
             }
             entry.directoryChanges = directoryChanges
+            entry.closings = closings
+            closings = []
             observed = []
             reopened = []
             directoryChanges = 0

@@ -145,9 +145,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         store.startAutoArchive()
         store.startLittleAutoArchive()
         #if DEBUG
-            candidate?.rehearse(
-                legacy: store, opening: { [weak self] in self?.openWindow(style: $0, empty: true) },
-                closing: { [weak self] id in self?.windows.first { $0.model.id == id }?.window?.close() })
+            candidate?.rehearse(legacy: store, shell: rehearsalShell)
         #endif
         globalHotkey = GlobalHotkeyManager(keyBindings: store.keyBindings) { [weak self] in
             self?.createOrFocusLittleWindow(.globalHotkey, profileID: nil)
@@ -268,6 +266,27 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         guard !downloads.running.isEmpty else { return true }
         return await quitDownloads.confirms()
     }
+
+    #if DEBUG
+        private var rehearsalShell: RehearsalShell {
+            RehearsalShell(
+                open: { [weak self] in self?.openWindow(style: $0, empty: true) },
+                openLittle: { [weak self] url in
+                    self?.createOrFocusLittleWindow(url.map { .externalLink($0) } ?? .mainMenu, profileID: nil)
+                },
+                close: { [weak self] id in self?.windows.first { $0.model.id == id }?.window?.close() },
+                requestClose: { [weak self] id in
+                    self?.windows.first { $0.model.id == id }?.window?.performClose(nil)
+                },
+                quit: { [weak self] in self?.terminateFromRunLoop() },
+                scriptQuit: { [quitDownloads, quitFailure] downloads, failures, before in
+                    quitDownloads.scripted = downloads
+                    quitFailure.scripted = failures
+                    quitFailure.beforeScripted = before
+                },
+                quitCoordinator: { [quit] in quit })
+        }
+    #endif
 
     /// Arc's `auto-update-required-idle-duration-in-seconds`, a remote value, as an install held it in December 2026.
     private static let autoUpdateRequiredIdleDuration: TimeInterval = 2

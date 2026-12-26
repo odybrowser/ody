@@ -15,6 +15,10 @@
             return added
         }
 
+        mutating func set(_ added: [String: String]) {
+            values.merge(added) { _, new in new }
+        }
+
         func bind(_ value: Any) -> Any {
             switch value {
             case let text as String: values[text] ?? text
