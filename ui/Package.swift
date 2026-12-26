@@ -10,13 +10,18 @@ let sharedFeatureSources: [String: [String]] = [
         "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
     ],
     "Archive": [
-        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift", "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
+        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift",
+        "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
     ],
     "Downloads": [
-        "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift", "DownloadText.swift", "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift", "DownloadsQueries.swift",
+        "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",
+        "DownloadText.swift", "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift",
+        "DownloadsDependencies.swift", "DownloadsQueries.swift",
     ],
     "Library": [
-        "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift", "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift", "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
+        "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
+        "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift",
+        "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
     ],
     "Sessions": [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
@@ -25,19 +30,30 @@ let sharedFeatureSources: [String: [String]] = [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
     ],
     "Storage": [
-        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift", "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift", "RestoreData.swift", "RestoreOutline.swift", "SavedWindow.swift", "StorageCoordinator.swift", "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
+        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift",
+        "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift",
+        "RestoreData.swift", "RestoreOutline.swift", "SavedWindow.swift", "StorageCoordinator.swift",
+        "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
     ],
     "Tabs": [
         "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
     ],
     "Transfers": [
-        "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift", "TransferStep.swift",
+        "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift",
+        "TransferStep.swift",
     ],
     "Windows": [
-        "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift", "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
+        "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
+        "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift",
+        "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift",
+        "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift",
+        "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift",
+        "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
     ],
 ]
-let nativeFeatureFolders = ["Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Storage/macOS", "Windows/macOS"]
+let nativeFeatureFolders = [
+    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Storage/macOS", "Windows/macOS",
+]
 
 let package = Package(
     name: "Ody",
