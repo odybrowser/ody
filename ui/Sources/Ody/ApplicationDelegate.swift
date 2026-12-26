@@ -231,7 +231,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                 confirmsCancellingDownloads: { [weak self] in await self?.confirmsCancellingDownloads() ?? true },
                 flush: { [store, candidate] in
                     let saved = store.flush()
-                    return (candidate?.storage.flushForQuit() ?? true) && saved
+                    return (candidate?.storage.captureAndFlush() ?? true) && saved
                 },
                 askToLeave: { [runtime] in await runtime.askToLeaveForQuit() },
                 leaveCoversEveryPage: { [runtime] in runtime.leaveCoversEveryPage },
