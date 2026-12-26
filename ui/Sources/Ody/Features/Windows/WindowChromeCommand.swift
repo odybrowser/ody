@@ -1,1 +1,1 @@
-package enum WindowChromeCommand: Hashable, Sendable { case toggleStayOnTop }
+package enum WindowChromeCommand: Hashable, Sendable, Codable { case toggleStayOnTop }

@@ -56,6 +56,7 @@
             var sidebar: SidebarReport?
             var favorites: FavoritesReport?
             var drag: DragReport?
+            var features: FeatureReport?
             var notes: [String: String]?
             var engine: [String: String]?
             var rejection: EditRejection?

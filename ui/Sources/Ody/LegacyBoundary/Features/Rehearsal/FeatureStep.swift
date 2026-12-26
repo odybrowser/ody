@@ -1,0 +1,20 @@
+#if DEBUG
+    import Foundation
+    import OdyApplication
+
+    enum FeatureStep: Decodable {
+        case features(label: String)
+        case command(window: UUID, command: WindowCommand)
+        case commandStates(window: UUID, commands: [WindowCommand])
+        case find(window: UUID, action: String, text: String?)
+        case typeInBar(window: UUID, text: String)
+        case submitBar(window: UUID)
+        case switcher(window: UUID, action: String)
+        case editTheme(window: UUID, space: UUID, action: String, hue: Double?)
+        case themeCoding(file: String)
+        case queryTracker(events: [String])
+        case windowUndo(window: UUID, redo: Bool?)
+
+        static func handles(_ name: String) -> Bool { CodingKeys(stringValue: name) != nil }
+    }
+#endif

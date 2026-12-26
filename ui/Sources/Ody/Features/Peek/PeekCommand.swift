@@ -1,1 +1,1 @@
-package enum PeekCommand: Hashable, Sendable { case exit, expand }
+package enum PeekCommand: Hashable, Sendable, Codable { case exit, expand }
