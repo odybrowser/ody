@@ -57,11 +57,13 @@
             let closed = try attached(window).closed
             let contents = tabs.flatMap { model.stores.store(context)?.tab($0)?.contents.ids.elements ?? [] }
             legacy.runtime.close(contents, in: context) { [observer] result in
-                var failure: String?
-                do { try closed.record(result, in: context, named: name, focused: focused) } catch {
-                    failure = "\(error)"
+                var rejection: EditRejection?
+                do throws(EditRejection) {
+                    try closed.record(result, in: context, named: name, focused: focused)
+                } catch {
+                    rejection = error
                 }
-                observer.note(result, failure: failure)
+                observer.note(result, in: context, rejection: rejection)
             }
         }
 

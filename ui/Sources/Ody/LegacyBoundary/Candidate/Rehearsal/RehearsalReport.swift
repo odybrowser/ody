@@ -30,7 +30,9 @@
             let closed: Int
             let kept: Int
             let released: Int
-            let handles: [Int32]
+            let busy: Int
+            let handleCount: Int
+            let handles: [Int32]?
             let failure: String?
         }
 
@@ -47,6 +49,7 @@
             var privateReopened: [PrivateReopened] = []
             var opened: [String: String]?
             var bound: [String: String]?
+            var privateBound: Int?
             var runtime: RuntimeReport?
             var engine: [String: String]?
             var rejection: EditRejection?

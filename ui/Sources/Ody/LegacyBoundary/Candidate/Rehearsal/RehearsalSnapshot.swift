@@ -40,7 +40,7 @@
             let closeGroups: [Int]
             let canUndo: Bool
             let canRedo: Bool
-            let undoName: String
+            let undoName: String?
         }
 
         let label: String
@@ -96,6 +96,7 @@
     extension RehearsalSnapshot.Window {
         @MainActor
         init(window: WindowID, attached: CandidateWindow) {
+            let isPrivate = attached.model?.style.surface == .incognito
             self.init(
                 window: window,
                 library: attached.archive.entries.map {
@@ -104,7 +105,8 @@
                 },
                 librarySpaces: attached.archive.spaces.map(\.name),
                 closeGroups: attached.closed.openGroups.map(\.items.count), canUndo: attached.undo?.canUndo ?? false,
-                canRedo: attached.undo?.canRedo ?? false, undoName: attached.undo?.undoActionName ?? "")
+                canRedo: attached.undo?.canRedo ?? false,
+                undoName: isPrivate ? nil : attached.undo?.undoActionName ?? "")
         }
     }
 #endif

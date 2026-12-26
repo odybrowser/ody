@@ -13,6 +13,7 @@
 
         struct Outcome {
             var bound: [String: String] = [:]
+            var hidden: Set<String> = []
             var windows: [WindowModel] = []
             var report: RuntimeReport?
             var engine: [String: String]?
@@ -52,7 +53,7 @@
             case .newTab(let window, let url, let label):
                 let model = try model(window)
                 model.newTab(url)
-                if let label, let tab = model.selectedTabID { outcome.bound["$" + label] = tab.uuidString }
+                if let label, let tab = model.selectedTabID { bind(label, to: tab, of: window, into: &outcome) }
             case .select(let window, let tab): try model(window).select(tab)
             case .selectSpace(let window, let space): try model(window).selectSpace(space)
             case .createSpace(let window, let name, let label):
@@ -81,9 +82,9 @@
             case .bindPage(let window, let tab, let peek, let label):
                 let model = try model(window)
                 guard let page = peek == true ? model.peeks[tab] : model.pages[tab] else {
-                    throw Failure("window \(window) holds no page for \(tab)")
+                    throw missing(tab, in: window)
                 }
-                outcome.bound["$" + label] = page.id.uuidString
+                bind(label, to: page.id, of: window, into: &outcome)
             case .requestWindowClose(let window): shell.requestClose(window)
             case .quit: shell.quit()
             case .scriptQuit(let downloads, let failures, let unlocking):
@@ -106,7 +107,7 @@
             case .engine(let name, let arguments):
                 guard let control = AppEngine.engineControl else { throw Failure("this engine has no controls") }
                 guard let state = control(name, arguments ?? [:]) else { throw Failure("the control \(name) failed") }
-                outcome.engine = state
+                outcome.engine = RuntimePrivacy(legacy).redacted(state)
             case .lockDirectory(let locked): try Self.lockDirectory(locked)
             case .runtime(let label):
                 outcome.report = RuntimeReport(label: label, legacy: legacy, quit: shell.quitCoordinator())
@@ -138,8 +139,18 @@
         }
 
         private func page(_ tab: UUID, in window: UUID) throws -> any Page {
-            guard let page = try model(window).pages[tab] else { throw Failure("window \(window) holds no \(tab)") }
+            guard let page = try model(window).pages[tab] else { throw missing(tab, in: window) }
             return page
+        }
+
+        private func bind(_ label: String, to id: UUID, of window: UUID, into outcome: inout Outcome) {
+            outcome.bound["$" + label] = id.uuidString
+            if RuntimePrivacy(legacy).hides(window: window) { outcome.hidden.insert("$" + label) }
+        }
+
+        private func missing(_ tab: UUID, in window: UUID) -> Failure {
+            RuntimePrivacy(legacy).hides(window: window)
+                ? Failure("window \(window) holds no such page") : Failure("window \(window) holds no page for \(tab)")
         }
     }
 #endif
