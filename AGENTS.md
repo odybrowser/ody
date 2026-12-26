@@ -34,9 +34,20 @@ Present the plan and wait for an explicit yes before writing code. Format with
 live engine with a renamed copy of the bundle, never by driving the author's
 own running Ody.
 
-When assigning an approved implementation phase to Fable, include these
-instructions in the handoff. After verification, push the phase branch and
-open one pull request for review without waiting for a separate prompt.
-Push follow-up fixes to the same PR. Report the PR link, checks and any
-verification gaps to the orchestrator. Leave merging to the author.
+## Fable implementation threads
+
+Include these steps when assigning an approved implementation phase to Fable.
 Research and review-only threads do not open PRs.
+
+1. After verification, push the phase branch and open one pull request for
+   review without waiting for a separate prompt. Return the link to the
+   orchestrator. Leave merging to the author.
+2. Read the checks, PR conversation, reviews and inline threads. Keep a PR
+   watch active for late feedback from Greptile, Codex and other reviewers.
+   Passing checks or an initially empty review queue can precede comments.
+   Use one watch per PR. If the implementation agent cannot watch, the
+   orchestrator watches and routes new feedback to the same thread.
+3. Verify findings against the current code. Fix valid issues in scope,
+   rerun affected checks, push to the same PR and check again for feedback.
+   Report what changed, verification gaps, unresolved concerns and reasons
+   for declining any suggestion. Flag scope changes for the author.
