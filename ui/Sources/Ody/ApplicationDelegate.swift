@@ -16,7 +16,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private var windows: [BrowserWindowController] = []
     private var mainMenu: MainMenu?
     private weak var importWindow: NSWindow?
-    private lazy var restoreData = RestoreDataController(store: store) { Self.relaunch() }
+    private lazy var restoreData = RestoreDataController(
+        source: { [store, candidate] in candidate?.storage.restoreData ?? store.restoreData }
+    ) { Self.relaunch() }
     private lazy var settings = SettingsWindowController(
         engine: engine, store: store, softwareUpdate: softwareUpdate,
         openSettings: { [weak self] in self?.openSettings($0, in: $1) },
@@ -59,7 +61,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             directory: AppEngine.dataDirectory, engine: engine, recovery: recovery, runtime: runtime)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
-        candidate = CandidateModel.make(from: store)
+        candidate = CandidateModel.make(from: store, engine: engine)
         downloadEvents = EngineDownloadEvents(engine: engine)
         downloads = DownloadsController(
             dependencies: .engine(engine, events: downloadEvents) { [store] in store.state.profiles.map(\.id) })
@@ -130,6 +132,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         defaults.set(true, forKey: Self.restoresWindowsThroughAppKitKey)
         engine.finishedRestoringWindows()
+        candidate?.storage.sessions.finishRegistration()
         softwareUpdate.setUp()
         macLifecycle = MacLifecycle { [weak self] in self?.inactiveLengthSatisfiedForAutoUpdate() }
         let offerImport = pendingLinks.isEmpty && !store.hasSavedSidebar && ArcImport.isAvailable
@@ -226,7 +229,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             dependencies: QuitDependencies(
                 quitRequested: { [softwareUpdate] in softwareUpdate.applicationWasAskedToQuit() },
                 confirmsCancellingDownloads: { [weak self] in await self?.confirmsCancellingDownloads() ?? true },
-                flush: { [store] in store.flush() },
+                flush: { [store, candidate] in
+                    let saved = store.flush()
+                    return (candidate?.storage.flushForQuit() ?? true) && saved
+                },
                 askToLeave: { [runtime] in await runtime.askToLeaveForQuit() },
                 leaveCoversEveryPage: { [runtime] in runtime.leaveCoversEveryPage },
                 stayed: { [softwareUpdate] in softwareUpdate.updateRelaunchCancelled() },
@@ -254,6 +260,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         store.quitting = true
         runtime.beginShutdown()
         store.freeze()
+        candidate?.storage.coordinator.freeze()
         downloads.stop()
         engine.saveSessionsForQuit()
     }
@@ -267,6 +274,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         private var rehearsalShell: RehearsalShell {
             RehearsalShell(
                 open: { [weak self] in self?.openWindow(style: $0, empty: true) },
+                reopen: { [weak self] in self?.openWindow(restoring: $0) },
                 openLittle: { [weak self] url in
                     self?.createOrFocusLittleWindow(url.map { .externalLink($0) } ?? .mainMenu, profileID: nil)
                 },

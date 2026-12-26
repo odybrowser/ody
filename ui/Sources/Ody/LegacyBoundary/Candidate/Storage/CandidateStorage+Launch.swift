@@ -1,0 +1,46 @@
+import Foundation
+import ODK
+import OdyApplication
+import OdyDomain
+import OdyPersistence
+
+extension CandidateStorage {
+    static func open(
+        directory: URL, legacy: SidebarStore, engine: any BrowserApplication, profiles: Set<UUID>?
+    ) -> (storage: CandidateStorage?, launch: CandidateStorageLaunch) {
+        var launch = CandidateStorageLaunch()
+        let layout = StorageLayout(dataDirectory: directory)
+        do {
+            var selection = try StorageSelection.read(layout)
+            if selection == nil {
+                let staged = try LegacyImporter(directory: directory, layout: layout).run(fallback: legacy.state)
+                launch.imported = true
+                launch.audit = staged.audit
+                selection = try StorageSelection.read(layout)
+            }
+            guard let selection else { throw StorageFault.missing("selection.json") }
+            let listed = profiles ?? (engine.listsEveryProfile ? Set(engine.allProfiles()) : nil)
+            let available = listed.map { Set(($0 + [SidebarProfile.defaultID]).map(ProfileID.init)) }
+            let generation = try OpenedGeneration.open(layout.generation(selection.generation), available: available)
+            launch.generation = generation.id
+            launch.origin = generation.manifest.origin.rawValue
+            launch.quarantined = generation.quarantined
+            if let last = try generation.application.lastImport() {
+                launch.accounting = last.record.accounting
+                launch.issues = last.record.issues
+            }
+            let storage = try CandidateStorage(layout: layout, generation: generation, legacy: legacy, launch: launch)
+            return (storage, storage.launch)
+        } catch let failure as LegacyImportFailure {
+            launch.outcome = "importRefused"
+            launch.failure = "\(failure)"
+        } catch let fault as StorageFault {
+            launch.outcome = "disabled"
+            launch.failure = fault.name
+        } catch {
+            launch.outcome = "disabled"
+            launch.failure = "\(error)"
+        }
+        return (nil, launch)
+    }
+}
