@@ -52,6 +52,7 @@
             var privateBound: Int?
             var runtime: RuntimeReport?
             var storage: StorageReport?
+            var presentation: PresentationReport?
             var notes: [String: String]?
             var engine: [String: String]?
             var rejection: EditRejection?
