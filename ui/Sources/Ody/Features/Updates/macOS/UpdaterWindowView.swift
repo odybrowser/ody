@@ -1,8 +1,6 @@
 import AppKit
+import OdyApplication
 
-/// Arc's `UpdaterWindowView`: the app's name and version over a line about the update and its buttons. Arc's shows
-/// the update's notes beside them, which Ody leaves out, so the window ends under the buttons, as Arc's does when up
-/// to date.
 @MainActor
 final class UpdaterWindowView: UpdaterContentView {
     enum DisplayStyle {

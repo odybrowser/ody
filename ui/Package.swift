@@ -124,6 +124,9 @@ let sharedFeatureSources: [String: [String]] = [
         "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift",
         "TransferStep.swift",
     ],
+    "Updates": [
+        "AppUpdate.swift", "UpdateBanner.swift", "UpdateRelaunchPolicy.swift", "UpdateState.swift",
+    ],
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
         "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift",
@@ -139,7 +142,7 @@ let nativeFeatureFolders = [
     "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS",
     "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS", "Peek/macOS",
     "Presentation/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS",
-    "Themes/macOS", "Windows/macOS",
+    "Themes/macOS", "Updates/macOS", "Windows/macOS",
 ]
 
 let package = Package(

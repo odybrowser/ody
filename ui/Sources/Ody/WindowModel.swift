@@ -124,7 +124,6 @@ final class WindowModel: WindowHost {
     @ObservationIgnored private let sidebarQueries = LegacySidebarQueries()
     @ObservationIgnored private let sidebarCommands = LegacySidebarCommands()
     @ObservationIgnored var showsSidebarPreview: () -> Bool = { false }
-    @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored private var shownPages: [any Page] = []
     @ObservationIgnored let engine: any BrowserApplication
     @ObservationIgnored private let store: SidebarStore
@@ -363,7 +362,7 @@ final class WindowModel: WindowHost {
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, softwareUpdate: SoftwareUpdate,
+        downloads: DownloadsController, downloadEvents: EngineDownloadEvents,
         spaceID: UUID, archive: WindowArchive? = nil
     ) {
         self.id = id
@@ -381,7 +380,6 @@ final class WindowModel: WindowHost {
             dependencies: LibraryDependencies(
                 downloads: downloads, captures: store.features.captures, archive: libraryHost.reader, host: libraryHost
             ))
-        self.softwareUpdate = softwareUpdate
         selectedSpaceID = spaceID
         sidebarMode = store.sidebarViewPreferences.sidebarMode
         sidebarWidth = store.sidebarViewPreferences.sidebarWidth

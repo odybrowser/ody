@@ -21,14 +21,19 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         source: { [store, candidate] in candidate?.storage.restoreData ?? store.restoreData }
     ) { Self.relaunch() }
     private lazy var settings = SettingsWindowController(
-        engine: engine, store: store, softwareUpdate: softwareUpdate,
+        engine: engine, store: store,
         openSettings: { [weak self] in self?.openSettings($0, in: $1) },
         openHelp: { [weak self] in self?.openHelp($0) }, createProfile: { [weak self] in self?.createProfile() },
         frontProfile: { [weak self] in self?.frontWindows.first?.space?.profileID })
     private var globalHotkey: GlobalHotkeyManager?
-    private let softwareUpdate = SoftwareUpdate(client: .live()) { ApplicationDelegate.relaunch() }
+    private var softwareUpdate: SoftwareUpdate { store.features.updates }
     private var macLifecycle: MacLifecycle?
-    private var autoUpdateCheck: Task<Void, Never>?
+    private lazy var unattendedRestart = UnattendedRestart(updates: store.features.updates) { [weak self] in
+        await self?.unattendedRestartFacts()
+            ?? UnattendedRestartFacts(
+                pagePreventsClosing: true, incognitoPagesOpen: false, dialogVisible: false, downloadsRunning: false,
+                secondsSinceInput: 0, isOnline: false)
+    }
     private let spaceNamesWithMissingProfiles: [String]
     private var askingToQuit = false
     private lazy var quit = makeQuit()
@@ -137,8 +142,16 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         defaults.set(true, forKey: Self.restoresWindowsThroughAppKitKey)
         engine.finishedRestoringWindows()
         candidate?.storage.sessions.finishRegistration()
+        softwareUpdate.quit = { [weak self] in self?.terminateFromRunLoop() }
+        softwareUpdate.relaunch = { ApplicationDelegate.startRelaunchHelper() }
+        #if DEBUG
+            if CandidateConfiguration.rehearsalScript != nil {
+                UpdateRehearsalRig.shared.install(on: softwareUpdate)
+                UpdateRehearsalRig.shared.unattended = unattendedRestart
+            }
+        #endif
         softwareUpdate.setUp()
-        macLifecycle = MacLifecycle { [weak self] in self?.inactiveLengthSatisfiedForAutoUpdate() }
+        macLifecycle = MacLifecycle { [weak self] in self?.unattendedRestart.userWasAway() }
         let offerImport = pendingLinks.isEmpty && !store.hasSavedSidebar && ArcImport.isAvailable
         openExternalLinks(pendingLinks)
         pendingLinks.removeAll()
@@ -231,7 +244,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private func makeQuit() -> QuitCoordinator {
         QuitCoordinator(
             dependencies: QuitDependencies(
-                quitRequested: { [softwareUpdate] in softwareUpdate.applicationWasAskedToQuit() },
+                quitRequested: { [updates = store.features.updates] in updates.applicationWasAskedToQuit() },
                 confirmsCancellingDownloads: { [weak self] in await self?.confirmsCancellingDownloads() ?? true },
                 flush: { [store, candidate] in
                     let saved = store.flush()
@@ -239,7 +252,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                 },
                 askToLeave: { [runtime] in await runtime.askToLeaveForQuit() },
                 leaveCoversEveryPage: { [runtime] in runtime.leaveCoversEveryPage },
-                stayed: { [softwareUpdate] in softwareUpdate.updateRelaunchCancelled() },
+                stayed: { [updates = store.features.updates] in updates.updateRelaunchCancelled() },
                 captureFinalState: { [weak self] in self?.archivePeeksForQuit() },
                 discardFinalState: { [weak self] in self?.takeBackPeeksArchivedForQuit() },
                 resolve: { [quitFailure] in await quitFailure.resolve($0) },
@@ -267,6 +280,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         candidate?.storage.coordinator.freeze()
         downloads.stop()
         engine.saveSessionsForQuit()
+        store.features.updates.quitCommitted()
     }
 
     private func confirmsCancellingDownloads() async -> Bool {
@@ -297,38 +311,18 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
     #endif
 
-    private static let autoUpdateRequiredIdleDuration: TimeInterval = 2
-
-    private func inactiveLengthSatisfiedForAutoUpdate(ignoringUserIdle: Bool = false) {
-        guard softwareUpdate.canRestartUnattended, autoUpdateCheck == nil else { return }
-        autoUpdateCheck = Task {
-            defer { autoUpdateCheck = nil }
-            let models = windows.map(\.model)
-            let idle = CGEventSource.secondsSinceLastEventType(
-                .combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-            let reasons = [
-                ("active_tabs_blocked_update", models.contains(where: \.hasPagePreventingClosing)),
-                (
-                    "incognito_windows_with_web_contents_exist",
-                    models.contains { $0.sidebarContext == .incognito && !$0.pages.isEmpty }
-                ),
-                (
-                    "window_dialog_sheet_visible",
-                    NSApplication.shared.modalWindow != nil
-                        || NSApplication.shared.windows.contains { $0.attachedSheet != nil }
-                        || models.contains { $0.dialog != nil }
-                ),
-                ("downloads_in_progress", !downloads.running.isEmpty),
-                ("app_active", !ignoringUserIdle && idle < Self.autoUpdateRequiredIdleDuration),
-                ("internet_unreachable", !(await Self.isInternetReachable())),
-            ].filter(\.1).map(\.0)
-            guard reasons.isEmpty, softwareUpdate.canRestartUnattended else {
-                return NSLog("Ody: automatic update put off: %@", reasons.joined(separator: ", "))
-            }
-            RunLoop.main.perform { [softwareUpdate] in
-                MainActor.assumeIsolated { softwareUpdate.performUpdate(.automatic) }
-            }
-        }
+    private func unattendedRestartFacts() async -> UnattendedRestartFacts {
+        let models = windows.map(\.model)
+        return UnattendedRestartFacts(
+            pagePreventsClosing: models.contains(where: \.hasPagePreventingClosing),
+            incognitoPagesOpen: models.contains { $0.sidebarContext == .incognito && !$0.pages.isEmpty },
+            dialogVisible: NSApplication.shared.modalWindow != nil
+                || NSApplication.shared.windows.contains { $0.attachedSheet != nil }
+                || models.contains { $0.dialog != nil },
+            downloadsRunning: !downloads.running.isEmpty,
+            secondsSinceInput: CGEventSource.secondsSinceLastEventType(
+                .combinedSessionState, eventType: CGEventType(rawValue: ~0)!),
+            isOnline: await Self.isInternetReachable())
     }
 
     private static func isInternetReachable() async -> Bool {
@@ -587,7 +581,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
 
     @objc func restoreData(_ sender: Any?) { restoreData.show() }
     @objc func simulateSoftwareUpdate(_ sender: Any?) { softwareUpdate.simulateUpdateAvailable() }
-    @objc func simulateTimeAway(_ sender: Any?) { inactiveLengthSatisfiedForAutoUpdate(ignoringUserIdle: true) }
+    @objc func simulateTimeAway(_ sender: Any?) { unattendedRestart.userWasAway(ignoringUserIdle: true) }
 
     private func openHelp(_ url: URL) {
         let model = frontWindows.first { $0.sidebarContext == .global } ?? openWindow()
@@ -627,6 +621,11 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     private static func relaunch() {
+        startRelaunchHelper()
+        NSApplication.shared.terminate(nil)
+    }
+
+    private static func startRelaunchHelper() {
         var open = ["open", "-n", Bundle.main.bundlePath]
         if let value = AppEngine.environment("DATA_DIRECTORY") { open += ["--env", "ODY_DATA_DIRECTORY=\(value)"] }
         let shell = Process()
@@ -639,7 +638,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             ]
             + open
         try? shell.run()
-        NSApplication.shared.terminate(nil)
     }
 
     @discardableResult
@@ -668,7 +666,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         let controller = BrowserWindowController(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
-            downloadEvents: downloadEvents, softwareUpdate: softwareUpdate,
+            downloadEvents: downloadEvents,
             spaceID: spaceID ?? openerSpaceID ?? lastFocusedSpaceID, archive: candidate?.archive(for: id),
             restoring: record
         ) { [weak self] closed in

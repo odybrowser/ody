@@ -2,9 +2,6 @@ import AppKit
 import OdyDomain
 import SwiftUI
 
-/// What Arc's `UpdaterStatusView` and `UpdaterWindowView` each build for themselves: its window background without
-/// a theme, the app's icon and the button. Sizes are Arc's; the colours were measured on its dark window, and
-/// the light ones mirror them.
 @MainActor
 class UpdaterContentView: NSView {
     static let secondaryTextColor = NSColor(name: nil) { appearance in
@@ -59,8 +56,6 @@ private struct UpdaterBackground: View {
     }
 }
 
-/// Arc's `HoverableButton` as its updater styles it. The shadow stands in for Arc's `CellDropShadow` image, which
-/// fades over 10 pt around the button.
 @MainActor
 final class UpdaterButton: NSButton {
     var onClick: () -> Void = {}
@@ -100,7 +95,6 @@ final class UpdaterButton: NSButton {
         updateBackground()
     }
 
-    // Arc's `UpdaterButtonBackgroundColor`.
     private func updateBackground() {
         let isDark = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         layer?.backgroundColor = isDark ? .black : .white

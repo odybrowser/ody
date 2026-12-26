@@ -1,8 +1,8 @@
+import OdyApplication
 import SwiftUI
 
-/// Arc's `UpdateAvailableBanner`: the card's rows are the Automatic Updates box and the button.
 struct UpdateAvailableBanner: View {
-    let state: SidebarBanner.UpdateAvailableV2State
+    let state: UpdateBanner.UpdateAvailableV2State
     let primaryAction: () -> Void
     let toggleAutoUpdateAction: () -> Void
     @Environment(\.theme) private var theme
@@ -31,8 +31,6 @@ struct UpdateAvailableBanner: View {
     }
 }
 
-/// What Arc's update banners share: a 24 pt pill that the pointer, after 0.3 s over it, opens upward into a card
-/// with the rows, and that closes as the pointer leaves.
 struct SidebarBannerCard<Rows: View>: View {
     let title: String
     var narrowTitle: String?
@@ -49,8 +47,6 @@ struct SidebarBannerCard<Rows: View>: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let pillOpacity = (theme.isDark ? 0.1 : 0.03) * (isHovered ? 2 : 1)
         let height: CGFloat = isExpanded ? expandedHeight : 24
-        // As seen in Arc: the rows come with the card, so the button's colours start their turn at each opening, and
-        // they keep their places about the card's middle while its top carries the title up.
         ZStack {
             if isExpanded {
                 VStack(spacing: 0) {
@@ -76,7 +72,6 @@ struct SidebarBannerCard<Rows: View>: View {
             .frame(height: 24)
             .transaction { $0.animation = nil }
             .overlay(alignment: .trailing) {
-                // Ody's own: the pill shows it too once the pointer is over it. Arc's was seen on the card only.
                 if let dismissAction, isHovered || isExpanded {
                     Button(action: dismissAction) {
                         Image(systemName: "xmark")
@@ -116,14 +111,11 @@ struct SidebarBannerCard<Rows: View>: View {
     }
 }
 
-/// The height the banner asks the sidebar for, which changes at once where the card's own is animated.
 struct SidebarBannerHeight: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// The card's height laid out afresh at each frame, which the title follows with no animation of its own: left to
-/// SwiftUI's, the title ran ahead of the card's edge.
 private struct AnimatedHeight: ViewModifier, Animatable {
     var height: CGFloat
     nonisolated var animatableData: CGFloat {
@@ -152,7 +144,6 @@ private struct BannerBackgroundContainer: View {
     }
 }
 
-/// Arc's `PrimaryButton` and its style: 24 pt tall, pressed to 0.97 on a spring.
 private struct PrimaryButton: View {
     let title: String
     let action: () -> Void
@@ -184,8 +175,6 @@ private struct PrimaryButton: View {
     }
 }
 
-/// Arc's `ButtonBackground`: over the theme's darkest colour, two blurred capsules of it turn against each other, one
-/// brightened and once round in 8 s, one darkened and once round in 20 s, both in hard light.
 private struct ButtonBackground: View {
     let blurRadius: CGFloat
     let blurOpacity: Double

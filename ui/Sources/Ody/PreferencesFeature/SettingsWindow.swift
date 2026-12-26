@@ -13,7 +13,7 @@ final class SettingsWindowController: NSWindowController {
     private let state: PreferencesState
 
     init(
-        engine: any BrowserApplication, store: SidebarStore, softwareUpdate: SoftwareUpdate,
+        engine: any BrowserApplication, store: SidebarStore,
         openSettings: @escaping (ChromiumSettings, UUID) -> Void, openHelp: @escaping (URL) -> Void,
         createProfile: @escaping () -> Void, frontProfile: @escaping () -> UUID?
     ) {
@@ -26,7 +26,7 @@ final class SettingsWindowController: NSWindowController {
         add("General", symbol: "gearshape") {
             GeneralPreferencePane(
                 adBlocker: store.adBlocker, previews: store.features.accounts.preferences,
-                softwareUpdate: softwareUpdate
+                softwareUpdate: store.features.updates
             ) { [weak tabs] in
                 tabs?.selectedTabViewItemIndex = 1
             }

@@ -27,7 +27,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, softwareUpdate: SoftwareUpdate,
+        downloads: DownloadsController, downloadEvents: EngineDownloadEvents,
         spaceID: UUID, archive: WindowArchive? = nil,
         restoring record: WindowRecord? = nil, didClose: @escaping (BrowserWindowController) -> Void
     ) {
@@ -36,7 +36,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         self.didClose = didClose
         model = WindowModel(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
-            downloadEvents: downloadEvents, softwareUpdate: softwareUpdate,
+            downloadEvents: downloadEvents,
             spaceID: spaceID, archive: archive)
         if let record { model.restore(record) }
         let isLittle = model.isLittle
