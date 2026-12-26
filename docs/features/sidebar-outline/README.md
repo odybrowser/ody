@@ -401,7 +401,7 @@ From `SidebarUI/FolderRowView.swift`, now `Features/Sidebar/macOS/FolderRowView.
 
 ### Previews and the folder menu
 
-`SidebarUI/SidebarPreviewAnchor.swift` and `App/WindowLayoutController.swift` keep the first two. The folder menu was `ContextMenus/FolderContextMenu.swift` and is `Features/Sidebar/macOS/FolderRowMenu.swift`.
+`Features/SidebarPreviews/macOS/SidebarPreviewAnchor.swift` and `App/WindowLayoutController.swift` keep the first two. The folder menu was `ContextMenus/FolderContextMenu.swift` and is `Features/Sidebar/macOS/FolderRowMenu.swift`.
 
 - **`SidebarPreviewAnchor.body`**: Ody uses the same deliberate hover for a folder, pinned row and Favorite.
 - **`WindowLayoutController.tabPreviewMaxHeight`**: Arc's StandardPreviewConfiguration.contentHeight: the list grows to it, then scrolls.
@@ -432,3 +432,61 @@ From `App/SpaceManagementSpacesPage.swift`, which keeps these members. Its cards
 - **`SpaceManagementCollectionViewItem.footer`**, at `.foregroundStyle(isDark ? Color.white.opacity(0.55) : .black.opacity(0.5…`: As measured on Arc over three themes.
 - **`SpaceManagementDraggerView`**: Arc's `SpaceManagementDrggerView`: the open hand over it, as Arc's cursor rect.
 - **`SpaceManagementAddSpaceView`**: Arc's item after the last card: a 30 pt `CircularProgressView` with a plus in a 48 pt square, activated under the pointer.
+
+### Sidebar views and native code
+
+From `App/FloatingSidebarBackgroundView.swift`, now `Features/Sidebar/macOS/FloatingSidebarBackgroundView.swift`.
+
+- **`FloatingSidebarBackgroundView`**: Arc's container for a hidden sidebar that floats over the page, around the one sidebar view the docked mode shows: 5 pt in from the window's left, top and bottom, a white rim at 30% and a soft shadow. Docking it morphs the same view back, so the page never shows through in between. Ody's own, by the author's decision, as open-arch: its background is the window's own, cut out where it sits, where Arc's is the theme over a blur of the page, so the sidebar's colour doesn't change as it docks or floats.
+- **`FloatingSidebarBackgroundView.cornerRadius`**: Arc's code: 12 pt from macOS 26, 8 pt before.
+- **`FloatingSidebarBackgroundView.isPanel`**: Still a panel while docking, as open-arch: the background stays under the sidebar until the page has slid out from under it, while the shape goes with `isFloating`.
+- **`FloatingSidebarBackgroundView.inset`**, at `.background {`: The background, rim and shadow are gone while docked rather than clear: under a docked sidebar that fades or shrinks they would show.
+- **`FloatingSidebarBackgroundView.inset`**, at `WindowSurface(`: Switched at once, as open-arch: it matches the window's where it sits, and half faded the page sliding under it would show.
+- **`FloatingSidebarBackgroundView.inset`**, at `.background {`: Fitted to Arc's `CellDropShadow` as captured over a white page. Cut out under the panel, whose blur would pick it up.
+
+From `SidebarUI/FolderPreviewView.swift`, now `Features/Sidebar/macOS/FolderPreviewView.swift`.
+
+- **`FolderPreviewView.results`**, at `return model.state.tree.tabs(under: folder.id)`: Ody searches descendants and uses sidebar order to break ties in visit time.
+- **`FolderPreviewSearchField`**: AppKit's field editor consumes the arrow keys before SwiftUI receives them.
+
+From `SidebarUI/SidebarMultiSelection.swift`, now `Features/Sidebar/macOS/SidebarMultiSelection.swift`.
+
+- **`SidebarMultiSelection`**: Arc's `multiSelectedItems`, which its tab list keeps as AppKit's outline view does: the rows ⌘-clicked, and the last ⇧-click's range from the anchor, besides the window's selected tab. The window's own, not saved.
+- **`SidebarMultiSelection.anchorID`**: The last row ⌘-clicked in, where a ⇧-click's range starts; else it starts at the selected tab.
+- **`SidebarMultiSelection.select`**: As AppKit's: a ⇧-click's range takes the place of the last one, and the rows ⌘-clicked stay.
+
+From `App/SidebarPlusMenu.swift`, now `Features/Sidebar/macOS/SidebarPlusMenu.swift`.
+
+- **`SidebarPlusButton`**: Arc's dock "+": its menu above it, and the plus turns into ✕ while it is open. Its rows are Arc's in Arc's order; what Ody doesn't have yet is listed disabled.
+- **`SidebarPlusButton.body`**, at `Image(systemName: isOpen ? "xmark" : "plus")`: As measured on Arc: a 14 pt glyph in a 32 pt button, in the header's grey.
+- **`SidebarPlusButton.body`**, at `.allowsHitTesting(!isOpen)`: The click that closes the menu is not one that opens it.
+- **`SidebarPlusButton.body`**, at `.overlay(alignment: .topTrailing) {`: As measured on Arc: the menu's right edge is the button's, and it has no arrow of AppKit's.
+- **`SidebarPlusMenu`**: As measured on Arc 1.174, light and dark: 210 pt wide with 40 pt rows, in the palette the app's appearance picks from the window's theme, whatever the theme's content is. The card is its `backgroundExtra`, the chosen row and the dividers its `hover`, the shortcuts its `subtitle`; the rest is black or white, and grey when disabled.
+- **`SidebarPlusMenu.highlighted`**: As Arc's: New Tab is highlighted until the pointer picks another row.
+- **`SidebarPlusMenu.item`**, at `.allowsHitTesting(enabled)`: Not `disabled`, which would dim the grey again.
+
+From `App/SidebarResizeState.swift`, now `Features/Sidebar/macOS/SidebarResizeState.swift`.
+
+- **`SidebarResizeState`**: Arc's state of a drag on the sidebar's edge, with its limits: 164 to 500 pt, hidden below 82 pt, and a snap to the 228 pt a double-click resets to. The 14 pt band, the 50 pt/s and the 0.5 s are Arc's; that a slow drag inside the band snaps, with a tap at most that often, is Ody's reading of them.
+- **`SidebarResizeState.width`**: The width a drag asks for, or nil for a docked sidebar dragged narrow enough to hide.
+- **`SidebarResizeRegion`**: Arc's resize region: 8 pt across the sidebar's trailing edge, 11 pt short of the window's top and bottom.
+
+### Sidebar legacy adapters
+
+From `ContextMenus/TabContextMenu.swift`, now `LegacyBoundary/Sidebar/LegacyTabMenu.swift`.
+
+- **`TabContextMenu`**: Arc's tab menu (`SidebarMenu+TabContextMenu`) for one tab: a row, pinned or not, in a folder or not, or a Favorite's tile; or, as Arc's `menu(clickedItem:)`, for every selected row when the row clicked is one of them. AppKit's, as Arc's is: a SwiftUI menu can't show a submenu disabled.
+- **`TabContextMenu.rename`**: A row's inline field; a Favorite's tile has the dialog instead.
+- **`TabContextMenu.copy`**, at `model.select(tab.id)`: As Arc's: the Favorite is selected first, then asked about.
+- **`TabContextMenu.audio`**: As Arc's: on while the page plays sound or is muted, never without a page.
+- **`TabContextMenu.make`**, at `if model.sidebarContext != .incognito, let scheme = model.pages[tab.id]?.url?.scheme,`: Arc's opens Boosts, which Ody doesn't have. As seen in Arc, an incognito window has none.
+- **`TabContextMenu.make`**, at `if model.sidebarContext != .incognito { menu.addItem(move([tab.id], favorite: favori …`: As seen in Arc, an incognito window has none.
+- **`TabContextMenu.make`**: As seen in Arc for several rows: no one-item entries, Change Icon… off, New Folder with N Items under Move to, and the last group by kind. Share N Items… (Arc's sharing service) is left out, as Ody's own.
+- **`TabContextMenu.pinned`**, at `if pinned.isEmpty {`: As Arc's: below and above are for one tab.
+- **`TabContextMenu.typedURL`**: Ody's own: an address typed without a scheme is taken as https.
+- **`TabContextMenu.move`**: Every global Space, the tab's own ticked, then New Space…, which does nothing in a Blank Window as Arc's `showSpaceCreationFlow` there; for a Favorite, as Arc's, a Profile submenu of every profile with a Space, its own ticked.
+- **`TabContextMenu.removal`**: Arc's `CloseSidebarItemConstants`: a Favorite closes while shown and is removed, a pin is removed, which archives it, and a Today tab is archived.
+- **`TabContextMenu.archiveOtherTabs`**: Arc's ⌥ alternate of Archive Tab(s), for Today tabs only.
+- **`SharingServiceList`**: Arc's list of services, which AppKit has deprecated for its own Share item, reached without the warning.
+- **`NSMenu.sharing`**: Arc's `ShareMenu`: the system's sharing services for the address without its trackers, each with its own title and image, and no "More…".
+- **`NSMenuItem.alternate`**: As Arc's generator: shown in place of the item before it while ⌥ is held.

@@ -66,3 +66,21 @@ does, which is the window's. ArcCore's view does the same.
 As in Arc, the menu doesn't follow while a page has the keyboard: Undo and
 Redo stay enabled and keep the title they last had, because the page's view
 answers for them. Choosing Undo then undoes the real last step.
+
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Window views and native code
+
+From `SharedWindowFeature/Undo/ArcUndoManager.swift`, now `Features/Windows/macOS/ArcUndoManager.swift`.
+
+- **`UndoAction`**: What ⌘Z and ⇧⌘Z send back to a window, as Arc registers `WindowAction`s.
+- **`UndoAction.undoCloseItems`**: Arc's `undoCloseItems`: everything one close took, by its group in the window's closed items.
+- **`UndoAction.updateSpaceTheme`**: Arc's `undoUpdateSpaceTheme`: the theme the Space had before, none for the default.
+- **`UndoAction.moveItems`**: As Arc's move undo holds `SidebarItemAndLocation`s, with a pane's `tabGroupAncestor`: the moved items, where each was, and the splits panes were taken from.
+- **`UndoStrings`**: Arc's names for what Edit ▸ Undo takes back.
+- **`ArcUndoManager`**: Arc's `ArcUndoManager`, over the window's own undo manager: a step is a name and the actions that take it back, which the window replays. A replayed action registers its own, inside the undo or redo that runs it, so AppKit files it on the other stack.
+- **`ArcUndoManager.targets`**: The undo manager doesn't keep a step's target alive; this does, until the step runs or is removed.

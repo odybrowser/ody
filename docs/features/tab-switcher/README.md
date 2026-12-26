@@ -113,7 +113,48 @@ scrollbar would take (0016).
 
 | Layer | Holds |
 | --- | --- |
-| UI | `ModalItemSwitcher/`: the cards' state, the window controller with the key monitor, the panel view; the list, commit and close in `WindowModel`; `ContentSnapshotClient/`: a page's last thumbnail |
+| UI | `Features/Switcher/`: the cards' state and `SwitcherController`, with the window controller, the key monitor and the panel view in `macOS/`; the list, commit and close reach `WindowModel` through `LegacyBoundary/Switcher/`; `ContentSnapshotClient/`: a page's last thumbnail |
 | ODK | A page's `startObservingThumbnails()`, `stopObservingThumbnails()` and `requestThumbnail()` |
 | Core | Observing a page's thumbnails, which subscribes to Chrome's tab thumbnail; the request, through Chrome's own copy |
 | Chromium | Patches 0015 and 0016: ArcCore's readiness rule and whole-view copy |
+
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Switcher views and native code
+
+From `ModalItemSwitcher/ModalItemSwitcherView.swift`, now `Features/Switcher/macOS/SwitcherView.swift`.
+
+- **`ModalItemSwitcherView`**: Arc's switcher panel as measured live (arc-tab-switcher-live.md §4): a 190 pt strip of 181.75 pt cards inside 16 pt, neutral whatever the Space, with nothing animated.
+- **`ModalItemSwitcherView.shadowInsets`**: The room the window leaves around the panel for its shadow, as Arc's window has it.
+- **`ModalItemSwitcherItemView`**: Reads the model itself, so a card follows its page's title, icon and picture.
+- **`ModalItemSwitcherItemView.panes`**: As seen in Arc: a split's card has its panes' pictures in a white frame, as the split lays them out, and a favicon under each in place of a title.
+- **`ModalItemSwitcherItemView.vertical`**, at `.overlay {`: As Arc's card for a tab with a Peek: the Peek's page over the dimmed tab's.
+- **`ModalItemSwitcherItemView.picture`**: As Arc's card: a picture fills the width from its top, over the grey a page without one has.
+- **`ModalItemSwitcherItemView.selectionFill`**: As Arc's focused card: the Space palette's `hover` in dark, and its `focus` at half in light.
+
+From `ModalItemSwitcher/ModalItemSwitcherWindowController.swift`, now `Features/Switcher/macOS/SwitcherWindowController.swift`.
+
+- **`ModalItemSwitcherWindowController`**: Arc's `ModalItemSwitcherWindowController`. While the switcher is up a local monitor takes every key, so the panel never needs the keyboard: a borderless child window centred on the browser window, shown 0.1 s after the shortcut so that a quick tap switches with nothing on screen.
+- **`ModalItemSwitcherWindowController.alternatePreviousShortcut`**: Arc's second key for backward, which is no binding.
+- **`ModalItemSwitcherWindowController.nextShortcut`**: As Arc's state holds them: the two bindings as they were when the switcher came up.
+- **`ModalItemSwitcherWindowController.beginObservingEvents`**: As Arc's, which tests the modifiers of its shortcuts together: with all of them up already, the tap commits at once, and with the default keys Shift alone still down keeps the switcher until it goes.
+- **`ModalItemSwitcherWindowController.endings`**: Arc's ends on the app resigning active. Ody's own, where Arc's is unknown: also on its window giving up the keyboard, so that the monitor doesn't take another window's keys.
+- **`ModalItemSwitcherWindowController.handle`**: As Arc's monitor: the modifiers of any of its shortcuts keep the switcher, any other change of modifiers commits, and a key it has no use for is swallowed. A shortcut with no modifiers, a function key's, so keeps the switcher with every modifier up, as Arc's monitor reads.
+- **`ModalItemSwitcherWindowController.hover`**: As Arc's cards, which follow the pointer's moves and not its presence (ARCUI's `onMouseMove`): a card that comes up under a pointer at rest doesn't take the focus.
+- **`ModalItemSwitcherWindowController.layOut`**: As Arc's `windowDidResize:`, which its own change of size reaches: the panel is centred on the browser window's frame and kept on its screen.
+
+### Files outside the feature folders
+
+From `ModalItemSwitcher/ModalItemSwitcher.swift`, which is gone.
+
+- **`ModalItemSwitcher`**: Arc's `ModalItemSwitcher` state, the ⌃⇥ switcher's: a window's recent tabs as cards, one of them focused.
+- **`ModalItemSwitcher.Target`**: Arc's `CycleRecentTabsTarget`, the cases its menu items send.
+- **`ModalItemSwitcher.itemIDs`**: One more than is shown, as Arc builds it, so the next tab is at hand when a card closes.
+- **`ModalItemSwitcher.keptSnapshots`**: The pictures of the cards whose pages this switcher's close dropped; a picture goes with its page otherwise.
+- **`ModalItemSwitcher.?`**: As Arc: forward starts on the tab before the current one, which is the second card, or on the first when the window shows no tab; backward starts on the last card.
+- **`ModalItemSwitcher.focusAdjacentItem`**: Wraps at either end, as Arc's `itemIdOffset(by:fromID:)`.
+- **`ModalItemSwitcher.update`**: The list built again after a close, never empty. As Arc's `updateModalItemSwitcher`, the focus keeps its place in the row and not its tab, so it lands on the card that took a closed one's place.

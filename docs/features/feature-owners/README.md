@@ -1,0 +1,187 @@
+# Feature owners
+
+Briefs 25–38 of the [migration plan](../../decisions/migration/features/README.md)
+gave every feature that runs on a normal launch an owner under
+`ui/Sources/Ody/Features/`. The look and the interactions are Arc's, as
+before. What changed is who holds each feature's state and who may change it.
+
+The legacy `WindowModel`, `SidebarStore` and `SidebarState` still hold the
+tabs, Spaces and windows, and the JSON writers still save them. A feature
+reaches them only through a host protocol that an adapter in
+`LegacyBoundary/` answers. No file under `Features/` names a legacy owner.
+
+## Where it lives
+
+A feature folder holds the rules that need no Mac: commands, state, policies
+and message values, built into `OdyApplication`. Its `macOS/` folder holds
+the views, windows, AppKit interaction and system clients. `LegacyBoundary/`
+holds the adapters, one folder per feature.
+
+Two scopes hold the owners.
+
+- **`ApplicationFeatures`** in `Features/Application/macOS/` has one of each
+  per launch: waiting navigations, page requests, profiles, import, Live
+  Folder refreshes, account previews, picture-in-picture, the capture
+  library, software updates and the Peek link preferences.
+- **`WindowFeatures`** in `Features/Windows/macOS/` has one of each per
+  window: undo, layout actions, commands, the Space editor, the command bar,
+  navigation, find, site settings, the switcher, Peek, Little Ody, the
+  permission prompt, save prompts, toasts, focus, extensions, developer
+  tools, sidebar previews and capture. It also carries the application's
+  owners a window's views use.
+
+A leaf view takes the owner it uses. A composite surface, such as a toolbar,
+Peek, the Little window or a sidebar page, takes the window's
+`WindowFeatures`. A fact no controller owns yet comes from a small host
+protocol: `PageChrome` for the front page and its address, `SplitPaneActions`
+for pane actions, `SpacePagesHost` for the shown Space and its cards, and
+`LittleWindowHost` for a Little window's profile and downloads.
+
+## Owners
+
+| Feature | Owner | Scope | Rules that need no Mac |
+| --- | --- | --- | --- |
+| Space editor and themes | `SpaceEditorController`, `SpaceCommands` | Window | `SpaceCreation`, `SpaceStyleEditor`, `ThemeColorConversion`, the theme's coding in `OdyDomain` |
+| Command bar | `CommandBarController` | Window | Ranking, text matching, the empty bar's order, picks |
+| Commands, shortcuts and undo | `WindowCommands`, `CommandGate` | Window | `WindowCommand` and each feature's command enum, `WindowSituation` |
+| Recent-tab switcher | `SwitcherController` | Window | `RecentSwitcher` |
+| Peek | `PeekController` | Window | Anchorage, dismissal, expansion |
+| Little Ody | `LittleController`, `LittleWindowPresenter` | Window | Entry points, opening, reuse, restoring, archiving, frames |
+| Navigation, find and site controls | `NavigationController`, `FindController`, `SiteSettingsController` | Window | `WaitingNavigations`, `NavigationTarget`, `FindSession`, `ZoomState` |
+| Dialogs and permissions | `PageRequestCenter`, `PermissionPrompt`, `SavePrompts` | Application, window | `PageRequests` keyed by page |
+| Extensions and developer tools | `WindowExtensions`, `DeveloperController` | Window | `ExtensionPicker`, the two command enums |
+| Profiles and settings | `ProfilesController` | Application | `ProfileDeletion`, `ProfileNames`, `SearchChoices` |
+| Import | `ImportController` | Application | The imported tree, selection, placement, translation into tab edits, recovery |
+| Mail, calendar and Live Folders | `AccountPreviews`, `SidebarPreviewsController`, `LiveFolderRefreshes` | Application, window | Refresh gate, per-profile registry, sign-in flows, the row plan |
+| Media and capture | `PictureInPicture`, `CaptureController`, `CaptureLibrary` | Application, window | `MediaTargeting`, `MediaTray`, `CaptureSession`, `CaptureNotice` |
+| Updates | `SoftwareUpdate`, `UnattendedRestart` | Application | `UpdateState`, `UpdateRelaunchPolicy`, `UpdateBanner` |
+| Toasts | `ToastCenter` | Window | `ToastMessage` and where a toast shows |
+
+The menu bar, shortcuts and context menus send a `WindowCommand`.
+`CommandGate` decides whether the window's kind and what it is answering
+allow it, and one handler per feature performs it. `BrowserWindowController`
+keeps one action, `performWindowCommand`, in place of a selector per item.
+
+## Behavior that changed
+
+Each change follows its brief. Arc's behavior is unknown for the ones marked
+as Ody's own.
+
+- **Peek.** Reopening an archived Peek keeps its Archive record until the
+  Peek holds a page. Before, the record went first and the page was lost
+  when another Peek was up. An archived preview from another profile is made
+  again in the destination's profile when it expands.
+- **Requests.** A dialog or permission request belongs to its page. A window
+  that closes no longer drops the requests of a page another window takes,
+  and a request is answered once.
+- **Extension popup.** When a window starts showing another profile, the
+  popup of the profile it left closes and the extension picker ends. Ody's
+  own: before, a popup stayed over the other profile's page.
+- **Developer tools.** Closing docked tools gives the page the keyboard only
+  when its view is in a window.
+- **Little Ody.** A Little window asks its focus owner for the keyboard and
+  the page's host reports when it attaches, as in a regular window. Before,
+  the view activated its page directly.
+- **Profiles.** Deleting a profile the engine no longer lists is refused.
+- **Calendar sign-in.** A Google Calendar sign-in belongs to the profile it
+  started in. When its tab moves to another profile it is cancelled, as the
+  Outlook sign-in already was. Ody's own.
+- **Mail refreshes.** Deleting a profile cancels its Gmail and Outlook
+  refreshes in flight.
+- **Capture.** A cancelled region capture drops its finished selection at
+  once.
+- **Simulated restart.** Developer ▸ Simulate Software Update asks to quit
+  first. The relaunch helper starts and the completed mark is written only
+  when the quit commits. Before, a quit a page turned away left a helper
+  that relaunched Ody at the next ordinary quit.
+- **New Folder from the plus menu** goes through the same command as the
+  Space menu's item, so it leaves the Library first.
+
+## Exercising it
+
+The [candidate's rehearsal](../tab-model/README.md#the-disposable-configuration)
+gained feature and service steps. They run in the app's own process against
+real windows of an isolated copy. None presses a key or a mouse button.
+
+| Step | Does |
+| --- | --- |
+| `features` | Reports each window's destination page, bar, find, switcher, Space editor, Peek, Little window, extensions, toast and undo titles. |
+| `command`, `commandStates` | Perform a `WindowCommand` through the window's commands, or report the state the gate and handlers give a list of them. |
+| `find`, `typeInBar`, `submitBar`, `switcher`, `peek`, `little`, `extensions` | Drive one owner by action name. |
+| `editTheme`, `themeCoding`, `windowUndo` | Edit a Space's theme, compare the theme's JSON with saved samples, and undo or redo. |
+| `profiles`, `imports` | Report and delete profiles, and read, route, place, commit and recover an import. |
+| `previews`, `liveFolders` | Start and hold refreshes and sign-ins, and report what each profile holds. |
+| `media`, `capture`, `updates` | Drive picture-in-picture, a capture and a scripted updater. |
+
+The stub's `popup`, `video` and `holdDocuments` controls stand in for an
+engine-made window, a playing video and a document still loading, and its
+`state` control counts the replies a page's dialog and permission request
+got.
+
+What the runs showed, on the stub and on the live engine unless marked:
+
+- **Commands.** Each command's state and target, with a split's focused pane
+  and find per page. Zoom, the switcher's list, the bar's rows, and a theme
+  edit with Undo and Redo. The theme's JSON equals the earlier type's for
+  four samples.
+- **Waiting navigation.** With held creations (stub) the newest of two
+  windows' addresses loaded in the window that got the page. A wait survived
+  a selection change. A closed tab loaded nothing. An address entered during
+  a quit's leave check loaded once after Keep Browsing.
+- **Peek.** A Peek opened, expanded, closed to the Archive and reopened. On
+  the live engine the Peek was the site settings page's, since no control
+  clicks a link there.
+- **Little Ody.** An engine popup became a Little window (stub) and a link
+  opened one (live). The page moved to a regular window once. A window
+  closed while its page was being made dropped the page (stub). The focus
+  journal shows the host's attachment giving the page the keyboard.
+- **Requests.** A dialog and a permission request followed their page to
+  another window and got one reply each. A page closed with a dialog up got
+  none.
+- **Extensions and developer tools.** A popup closed on a profile change and
+  did not return (stub). Docked tools, inspect, a page closed with tools
+  open, and an undocked tools window in a Little window.
+- **Profiles.** The default profile and one in use were kept, and one in a
+  pending move (stub, on imported saved data). A second delete of the same
+  profile was refused.
+- **Import.** A synthetic Arc sidebar and a Chrome fixture, two destination
+  profiles, a repeated import and a kill between reserving a profile and
+  committing. The owed history job resumed on the next launch.
+- **Previews and Live Folders (stub).** A refresh held across a profile
+  change landed in the profile it started for. Sign-ins ended with their tab
+  or their profile.
+- **Media and capture.** Picture-in-picture started when its page left the
+  front and ended when it returned (stub). A region capture and the portrait
+  popover ended on a tab change. A full-page capture put a JPEG on a private
+  pasteboard and showed its toast.
+- **Updates.** A scripted updater went from found to downloaded. A restart a
+  page turned away started no helper. An unattended restart committed and
+  the next launch showed Update Complete once.
+
+## Limits
+
+- No real key or pointer event reached a window. Hit regions, drags, hover
+  timing, shortcut hints and reduced motion were not checked this way. The
+  moved controls keep their code. Browser automation cannot attach to an Ody
+  copy.
+- The live engine did not run the preview and Live Folder steps, which would
+  load Google, Microsoft and GitHub pages, nor picture-in-picture, which
+  needs a video that plays without a gesture.
+- No account signed in and no token was exchanged. No update was checked,
+  downloaded or installed.
+- No extension was installed in the live copy's profile.
+- In a Little window the host attached before the selection's turn in every
+  run, so its focus was applied by the attachment itself. A selection left
+  waiting for a host, as regular windows show, did not occur there.
+- `App/WindowLayoutController.swift` still reads `WindowModel`. It is the
+  only file outside the legacy owners, the two assembly controllers and
+  `LegacyBoundary/` that does.
+
+## Temporary adapters
+
+Every adapter, its replacement and the brief that removes it are in the
+[migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-6--feature-migrations).
+
+Related: [Window presentation and page hosts](../presentation/README.md) · [Sidebar outline, rows and drops](../sidebar-outline/README.md) · [Native controls, tooltips and toasts](../native-controls/README.md) · [Navigation, find and site controls](../navigation/README.md).
+
+Return to the [feature inventory](../README.md).

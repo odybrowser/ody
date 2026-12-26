@@ -44,7 +44,8 @@ context stores, Archive and undo behavior are permanent.
   to the close group. The menu bar and shortcuts still call `WindowModel`.
 - [ ] **27–28, 41 · Remove the Library reader switch.** Follow
   `ApplicationDelegate` → `BrowserWindowController` → `WindowModel` →
-  `LibraryWindowHost.reader`. Replace the optional `archive` argument,
+  `LegacyLibraryHost.reader` in `LegacyBoundary/Library/`. Replace the
+  optional `archive` argument,
   Restore/Delete branches and Peek guard with one scoped Archive reader
   and actions. Retire the legacy host once its other actions have owners.
   Verify restored tabs appear in the sidebar and Peek, Restore and Delete
@@ -91,19 +92,21 @@ leave checks, quit recovery and the ODK and Core cancellation support.
   split handoff with one consumer per page. Briefs 19–21 moved the page
   area: it draws a `WindowPresentation` snapshot, attaches pages through
   `PageHostLedger` and asks `FocusArbiter` for the keyboard. The projections
-  stay for the toolbar, Peek, Little Ody, the Library and the boundary
-  adapters listed under Phase 5.
-- [ ] **30 · Move the waiting navigation.** `WindowModel.queuedNavigations`
-  and `LegacyBoundary/Runtime/QueuedNavigation.swift` keep an address entered
-  before a tab's page reaches the window, and `created`, `took` and `missed`
-  consume it. Give it to the navigation owner with the request it waits on,
-  then remove the type and the selection observers' call that drops it.
-  Verify with held creations that the newest of two windows' addresses loads
-  whichever window gets the page, and that an address entered during a quit's
-  leave check loads once after Keep Browsing and not on a later transfer.
-  Briefs 19–21 left it in place: no navigation owner exists before brief 30.
-  The presentation reads a waiting page as `creating` or `held` and never
-  reads the queue.
+  stay for the boundary adapters listed under Phases 5 and 6. Briefs 25–38
+  gave the toolbar, Peek, Little Ody, dialogs and the sidebar pages their
+  feature owners, so no file under `Features/` reads a projection.
+- [x] **30 · Move the waiting navigation.** `WindowModel.queuedNavigations`
+  and `LegacyBoundary/Runtime/QueuedNavigation.swift` are gone.
+  `Features/Navigation/WaitingNavigations.swift` keeps an address entered
+  before a tab's page reaches a window, with the request it waits on, and
+  `WindowWaitingNavigations` is each window's view of it. `created`, `took`
+  and `missed` consume it through the navigation owner, and the presentation
+  change feeds it in place of the selection observers' call. With held
+  creations the newest of two windows' addresses loaded in the window that
+  got the page, a tab closed while waiting loaded nothing, and an address
+  entered during a quit's leave check loaded once after Keep Browsing and not
+  on a later transfer, in the
+  [feature rehearsal](../../../features/navigation/README.md#exercising-it).
 - [ ] **39 · Remove identity shortcuts.** Replace `WindowStyle.kind`,
   `WindowModel.key(for:)`, `holder(of:)` and `membership()` conversions that
   treat a legacy tab UUID as a content ID. Pass the actual context and
@@ -121,6 +124,11 @@ leave checks, quit recovery and the ODK and Core cancellation support.
   Check the `ODKEngine` hooks for page start, interception and teardown.
   Preserve synchronous navigation decisions, readiness, URL lock cleanup,
   picture-in-picture and a single reply from the current holder after a move.
+  Briefs 31, 32 and 36 moved what the callbacks reach: requests are keyed by
+  page in `PageRequestCenter`, DevTools follow their page in
+  `DevToolsWindowController` and picture-in-picture events go to
+  `PictureInPicture`. The file still installs the hooks, and the navigation
+  policy and the Back rule still ask `WindowModel`. Brief 41 removes it.
 
 ## Phase 4 · Storage and migration
 
@@ -207,7 +215,11 @@ the stores are the records.
   draw a pane's top bar, find, toasts and developer mode from `WindowModel`.
   Move each with its feature, then let the pane views take a `PaneSurfaces`
   alone. Verify a split's bars, find in one pane and a toast over the
-  focused pane.
+  focused pane. Briefs 26, 30, 32 and 38 moved the parts: the top bar,
+  the toolbar, find, the toast slot and the developer toolbar take their
+  owners from `WindowFeatures`. The two views still compose them and read
+  the pane's page, placeholder and theme from `WindowModel`. Brief 41
+  replaces them with the window's assembly.
 - [ ] **41 · Give page hosts and focus their owner.** `SidebarStore.pageHosts`
   holds the application's `PageHosts`, `LegacyPageRouting` feeds its
   readiness and reports closes, and `WindowModel.focus` reads its blockers
@@ -232,14 +244,22 @@ the stores are the records.
   `LegacyLiveFolderMenu` in `LegacyBoundary/Sidebar/` supply what the queries
   do not: favicon images, the tab menu, preview anchors, the unread badge
   and a live folder's options. Remove a member when its feature owns the
-  view, and the protocol with its last member.
-- [ ] **25, 30, 32, 41 · Migrate the remaining sidebar views.**
-  `SidebarView.swift`, `SidebarHeader.swift`,
-  `App/{SidebarPagingContainerView,SidebarSpacePage,SpaceNameRow,SidebarPageRows,SidebarTray,PagedHover}.swift`
-  and `SidebarUI/{SidebarDock,PinnedExtensionsGrid,TabFavicon,SplitViewCountBadge,FolderDeletion,SpaceDeletion}.swift`
-  were split into smaller files and still read `WindowModel`. Move each to
-  its feature's queries. Verify the swipe between Spaces, the dock and a
-  Space's deletion prompt.
+  view, and the protocol with its last member. Brief 38 moved the tab menu
+  to `LegacyBoundary/Sidebar/LegacyTabMenu.swift`: its actions address
+  legacy records by UUID across a multi-selection, which no command covers
+  yet. Give `SidebarCommand` those actions, then build the menu in
+  `Features/Sidebar/macOS/`.
+- [x] **25, 30, 32, 38 · Migrate the remaining sidebar views.** The
+  sidebar's frame, header, Space pages, tray, dock and plus menu are in
+  `Features/Sidebar/macOS/`, the Space name row, card header, Spaces page,
+  deletion prompt and rename dialog in `Features/Spaces/macOS/`, and the
+  pinned extension grid in `Features/Extensions/macOS/`. Each takes
+  `WindowFeatures`, the window's `WindowSidebar` and the row chrome. None
+  names `WindowModel`. `SpacePagesHost` supplies the facts no controller
+  owns yet. Its adapter is listed under Phase 6. The swipe between Spaces,
+  the dock and the deletion prompt were not driven by pointer. The
+  [sidebar rehearsal](../../../features/sidebar-outline/README.md#exercising-it)
+  gave the same reports before and after the move.
 - [ ] **40 · Switch Favorites to the Space's list.** The legacy adapter
   reports a profile's shared grid as `FavoritesList.Membership.profile`. The
   store queries report `.space`. The grid pages by whichever it is given, so
@@ -266,6 +286,135 @@ the stores are the records.
   set a page's title, icon and playback, and the `fullscreen` control and
   `StubPage.setFullscreen` its fullscreen origin. Remove them with the
   script paths below. Keep the stub's `exitFullscreen`.
+
+## Phase 6 · Feature migrations
+
+Briefs 25–38 gave each running feature an owner under `Features/` and a
+window or application scope: `WindowFeatures` in `Features/Windows/macOS/`
+and `ApplicationFeatures` in `Features/Application/macOS/`. No file under
+`Features/` names `WindowModel`, `SidebarStore` or `SidebarState`. Outside
+`LegacyBoundary/` the three owners are named only by themselves,
+`SidebarSnapshot.swift`, `SidebarPersistence.swift`, `ApplicationDelegate`,
+`BrowserWindowController` and `App/WindowLayoutController.swift`. The
+adapters below answer the features' host protocols from the legacy owners.
+Each goes when its replacement reads the stores. The
+[feature owners](../../../features/feature-owners/README.md) note lists what
+each rehearsal showed.
+
+- [ ] **39–41 · Replace the feature assemblies.**
+  `LegacyBoundary/Assembly/LegacyWindowAssembly.swift` builds a window's
+  `WindowFeatures` and attaches every host below to `WindowModel`.
+  `LegacyApplicationAssembly.swift` does the same for `ApplicationFeatures`,
+  which `SidebarStore.features` holds, and makes the settings window's
+  `SettingsClients`. Build both scopes in normal window and application
+  assembly over the stores. Keep the two scope types. Verify a launch makes
+  one scope per window and a closed window's hosts end with it.
+- [ ] **41 · Move the window's composition.**
+  `LegacyBoundary/Assembly/BrowserWindowView.swift` lays out the sidebar,
+  page area, Peek, dialogs and toasts from `WindowModel`.
+  `App/WindowLayoutController.swift` is the window's content view controller
+  and reads the sidebar's mode and width, the Library, the shown Space and
+  the overlays from it. Both stay until those facts have a window record
+  and presentation queries, since the layout's pager writes the Space
+  selection and the sidebar mode that the legacy window record saves. Give
+  the layout a `WindowFeatures` and a window presentation, then move both
+  to `Features/Windows/macOS/`. Verify the sidebar's lock, hover and resize,
+  the swipe between Spaces and the Library's travel.
+- [ ] **39–41 · Replace the Space records and hosts.** `LegacySpaceRecords`,
+  `LegacySpaceHost`, `LegacySpacePagesHost`, `SidebarSpace+Theme`,
+  `SpaceMenu+Legacy` and `WindowModel+Theme` in `LegacyBoundary/Spaces/`
+  answer `SpaceRecords`, `SpaceEditorHost` and `SpacePagesHost`. Write
+  Spaces through the context stores and read the shown Space, the Library
+  and the reveal state from the window presentation. Verify a theme edit
+  with Undo and Redo, a new Space with its profile and a card's rows.
+- [ ] **41 · Replace the command handlers.** `LegacyCommandHandlers`,
+  `LegacyTabCommands`, `LegacyOutlineCommands`, `LegacyLibraryCommands` and
+  `LegacyPageCommands` in `LegacyBoundary/Commands/` perform the commands no
+  controller takes yet, and `LegacyWindowSituation` reports the window's
+  kind to `CommandGate`. Move each case to its feature's controller. Verify
+  every command's state and target in a regular, Little and private window.
+- [ ] **39–41 · Replace the command bar's source and host.**
+  `LegacyCommandBarSource` and `LegacyCommandBarHost` in
+  `LegacyBoundary/CommandBar/` list tabs and fill `CommandActionFacts` from
+  the legacy state. Use `StoreCommandBarSource` and take the facts from the
+  presentation and the tab store. Verify the rows for an empty bar, a query
+  and a command, and that picks stay per profile.
+- [ ] **41 · Replace the navigation, switcher, Peek and Little hosts.**
+  `LegacyNavigationHost`, `LegacyPageChrome`, `WindowModel+AddressLabel` and
+  `WindowModel+Pasteboard` in `LegacyBoundary/Navigation/`,
+  `LegacyBoundary/Switcher/LegacySwitcherHost.swift`, `LegacyPeekHost` and
+  `WindowModel+PeekSource` in `LegacyBoundary/Peek/`, and `LegacyLittleHost`,
+  `LegacyLittleWindowHost`, `LittleBrowserState`, `LittleWindowViewController`
+  and the two `WindowModel` extensions in `LegacyBoundary/LittleOdy/` supply
+  the front page, the address, the copy actions and each feature's legacy
+  entry points. Answer them from the window presentation, the runtime and
+  the tab store. `WindowModel` keeps `peek(_:from:)`, `expandPeek(_:as:)`,
+  `closePeek`, `reopenPeek`, `perform(_:in:anchored:ending:)`,
+  `returnToOpener(fromPage:)`, `closeSwitcherItem` and `copyCurrentURLs`
+  for them. Verify Back to the opener, a Peek's expansion into a split, a
+  Little window's move to a Space and the switcher's close.
+- [ ] **41 · Replace the request, extension and developer hosts.**
+  `LegacyBoundary/Dialogs/WindowModel+Requests.swift` forwards the shown
+  dialog and requests for the layout and the reports.
+  `LegacyBoundary/Extensions/LegacyExtensionsHost.swift` and
+  `LegacyBoundary/Developer/LegacyDeveloperHost.swift` give the shown
+  profile's browser, the front page and the developer-mode formatter. Read
+  them from the presentation and the runtime. Verify a request follows its
+  page to another window and is answered once, and DevTools close with
+  their page.
+- [ ] **41 · Replace the profile adapters.** `LegacyProfileQueries`,
+  `LegacyProfilesHost` and `LegacyProfileDialogs` in
+  `LegacyBoundary/Profiles/` list profiles, gather the deletion facts,
+  remove a profile and present the create, change and switch dialogs over
+  `WindowModel`. Give the application scope a profile directory over the
+  stores and let `SpaceCommands` present the dialogs. Verify a profile in
+  use, importing or in a pending move is kept, and a Space's profile change
+  asks once.
+- [ ] **39–40 · Replace the import host.**
+  `LegacyBoundary/BrowserImport/LegacyImportHost.swift` stages a
+  `SidebarState` from an `ImportPlacement`, writes it through
+  `SidebarPersistence` and adopts it. `ImportTranslation` already turns the
+  same placement into `TabEdit`s per context. Apply those at activation and
+  delete the host with `SidebarStore.writeImport` and `canImport`. Verify an
+  import into two profiles, a second import of the same source and a crash
+  between reserving a profile and committing.
+- [ ] **39–41 · Replace the Live Folder and preview hosts.**
+  `LegacyLiveFolderHost` and `SidebarState+LiveFolders` in
+  `LegacyBoundary/LiveFolders/` read the saved folder and apply a row plan
+  to the legacy tree. `LegacyBoundary/SidebarPreviews/LegacySidebarPreviewsHost.swift`
+  gives the shown profile, the selected tab and the sign-in tab's open and
+  close. `WindowModel` keeps `openSaved`, `openSignInTab`, `closeSignInTab`
+  and `isOpen` for it. Write the folder's rows through the tab store and
+  read the rest from the presentation. Verify a refresh held across a
+  profile change lands in the profile it started for.
+- [ ] **41 · Replace the media and capture hosts.**
+  `LegacyBoundary/Media/LegacyMediaHost.swift` finds a page's window, its
+  presentation and its site block across `store.windows`.
+  `LegacyBoundary/Capture/LegacyCaptureHost.swift` gives the window, the
+  front page, the theme and the download folder. Use the runtime's page
+  registry and the window presentation. Verify picture-in-picture starts
+  when its page leaves the front and a capture ends on a tab change.
+- [ ] **41 · Replace the split, toast and deletion adapters.**
+  `LegacySplitPaneActions` and `SidebarState+SplitViews` in
+  `LegacyBoundary/Presentation/`, `LegacyBoundary/Toasts/LegacyToastHost.swift`
+  and `LegacyDeletion` in `LegacyBoundary/Sidebar/` perform pane actions,
+  reveal a toast's tab and delete a folder or Space through `WindowModel`.
+  `WindowModel.present(_:at:)` and `dismissToast()` forward to
+  `ToastCenter`. Route pane actions through `SidebarCommands`, give the
+  toast host the presentation and let callers present on `ToastCenter`.
+  Verify a toast over the focused pane and its Undo.
+- [ ] **41 · Retire the store's forwards.** `SidebarStore.linkRouter`
+  delegates to `Features/LinkRouting/LinkRouter`, `WindowModel.focus`,
+  `peekTransition`, `theme` and `previewPreferences` forward to the window's
+  features, and `ApplicationDelegate.unattendedRestartFacts()` gathers the
+  restart policy's facts from the windows. Read each from its scope.
+- [ ] **39 · Remove the feature and service rehearsals.**
+  `LegacyBoundary/Features/Rehearsal/` and `LegacyBoundary/Services/Rehearsal/`
+  hold the steps and reports, with `UpdateRehearsalRig` standing in for the
+  updater. In `odk/Sources/ODKStub/`, the `popup`, `video` and
+  `holdDocuments` controls and the reply counters serve them. The command
+  enums are `Codable` for the scripts. Remove them with the script paths
+  below.
 
 ## All phases · Rehearsal code
 
@@ -299,9 +448,10 @@ Search from the repository root for leftover entry points and dependencies.
 
 ```sh
 rg -n 'LegacyBoundary|Candidate(Model|Window|Configuration|Storage)|Rehearsal|MODEL_REHEARSAL|StubControls|engineControl' ui odk
-rg -n 'LegacyPageRouting|PeekArchiveCapture|LibraryWindowHost|ArcUndoManager|WindowModel|Sidebar(Store|State|Persistence)' ui/Sources
+rg -n 'LegacyPageRouting|PeekArchiveCapture|LegacyLibraryHost|ArcUndoManager|WindowModel|Sidebar(Store|State|Persistence)' ui/Sources
 rg -n 'FaultProbe|STORAGE_(FAULT|PROFILES)|STUB_RESTORE|StubRestores|restoreMatcher|storageCapture|blocksProfileDeletion|LegacyRestoreData' ui odk
 rg -n 'pageHosts|sidebarDrag|rowChrome|paneSurfaces|presentedTab\b|paneAvailability|commitPaneProportions' ui/Sources
+rg -n 'SpacePagesHost|PageChrome|SplitPaneActions|LittleWindowHost|ToastHost|SettingsClients|CommandActionFacts' ui/Sources
 ```
 
 Review each hit, including package entries and retained readers. Build

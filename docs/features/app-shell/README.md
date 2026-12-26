@@ -174,3 +174,31 @@ feature's notes and delete it here.
 - **`lastSession`**: As read at launch: the last session's tabs.
 - **`owner`**: Arc's `getTabOwnerId`: the item whose tab had `sessionID` in the last session, in the window's own browser first.
 - **`Mapping`**: Arc's dictionary encoding: keys and values one after another in `keysToValues`.
+
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Files outside the feature folders
+
+`MainMenu.swift` keeps these members.
+
+- **`MainMenu.install`**, at `app.addItem(`: As Arc's item, whose key is one no keyboard has.
+- **`MainMenu.newTab`**: In File and in Tabs, as Arc's.
+- **`MainMenu.install`**, at `file.addItem(`: Arc's own action: AppKit gives a `performClose:` item an alternate, Close All.
+- **`MainMenu.findItems`**, at `(`: Arc's tag 0, which no handler answers.
+- **`MainMenu.spelling`**: AppKit's own text commands, with the keys and tags of Arc's nib.
+- **`MainMenu.panes`**: Hidden with their keys kept, as in Arc's menu. The numbered IDs are Ody's own: Arc builds its own.
+- **`MainMenu.zoomAlternates`**: The alternates are hidden with their keys kept, as in Arc's menu, which has the ⌘= one twice.
+- **`MainMenu.f12`**: Hidden with its key kept, as in Arc's menu.
+- **`MainMenu.install`**, at `developer.addItem(.separator())`: Arc's is in its own developer menu, under Sidebar Banner Simulation.
+- **`MainMenu.install`**, at `developer.addItem(item("Simulate Time Away", #selector(ApplicationDelegate.simulateT …`: Ody's own, as the user back from two minutes away: Arc's menu simulates only the banners.
+- **`MainMenu.exit`**: Arc's item for an Escape the page leaves, last in its View menu and not shown there.
+- **`MainMenu.expandPeek`**: As Arc's Open Little Arc or Peek in…, which its menu shows only while there is one.
+- **`MainMenu.hidden`**: Hidden with their keys kept, as in Arc's menu and as the items of its Hidden Shortcuts menu. The same titles as the two above, as Arc's: Settings names the second of a pair the alternate.
+- **`MainMenu.install`**, at `hidden.append(`: Ody's own: Arc's Favorite Tab is a command of its command bar alone, and this item is what gives it to Ody's.
+- **`MainMenu.back`**: The alternates are hidden with their keys kept and the same titles, as in Arc's menu.
+- **`MainMenu.troubleshooting`**: As seen in Arc: its rows are the window's, off while no browser window is main.
+- **`MainMenu.item`**: The ID and the priority are the item's in Arc's menu, and make it a bindable action whose default is the key here.

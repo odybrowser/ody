@@ -303,6 +303,142 @@ Space as a trigger, and an empty scope's recent searches.
 
 Not done yet, as a later slice: the onboarding rows.
 
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Command bar views and native code
+
+From `CommandBar.swift`, which is gone. Its members are in `Features/CommandBar/macOS/CommandBarView.swift`, `Features/CommandBar/macOS/CommandBar.swift`, `Features/CommandBar/macOS/CommandBarField.swift`, `Features/CommandBar/macOS/CommandBarRowView.swift`.
+
+- **`CommandBar`**: Arc's command bar: one card for ⌘T, ⌘L, the toolbar's URL and the sidebar's New Tab row.
+- **`CommandBar.Destination`**: As Arc's `CommandBarDestinationType`.
+- **`CommandBar.Action`**: As Arc's `CommandBarSelectionOptions.Action`.
+- **`CommandBar.Row`**: One of Chromium's matches, one of the profile's tabs, a page of the empty bar, or a Type Travel command.
+- **`CommandBar.Row.id`**: As ASE2's `DedupKey`: a search by its text, a page by its readable URL, a tab apart from its page, and a command by its ID.
+- **`CommandBar.ScopeColor.isFromTable`**: Arc's `isFromAutoActivatedList`.
+- **`CommandBar.anchor`**: As Arc's `overCommandBarPlaceholder`: the sidebar's URL field the bar opened from, in the window, which it then covers; nil from ⌘L, ⌘T and the toolbar, whose bar is centred.
+- **`CommandBar.currentURL`**: The page ⌘L edits. Its address fills the field, selected, and as seen in Arc isn't searched for: the rows stay the empty bar's until something is typed.
+- **`CommandBar.text`**: What the user typed; the field may show more.
+- **`CommandBar.scope`**: As Arc's `scopedSearchType`: Site Search, where Chromium searches only this engine.
+- **`CommandBar.scopeColor`**: As Arc's `scopedSearchColor`: nil until the Site Search has one, and for good when it has none.
+- **`CommandBar.textBeforeScope`**: The text typed before Site Search, which Backspace puts back.
+- **`CommandBar.rows`**: Ranked once for each change of the text, of Chromium's answer and of the Space's tabs.
+- **`CommandBar.selectedKey`**: Ody's own: the highlight stays on its row when results change; Arc keeps a numeric position.
+- **`CommandBar.showsPrefill`**: ⌘L's address stays in the field through caret moves, until the text is edited.
+- **`CommandBar.suppressesInline`**: Chromium's rule: no completion after a deletion, unless the selection is a caret at the end, or while an input method composes, until the next typing.
+- **`CommandBar.selection`**: The user's selection in the field, in UTF-16 code units.
+- **`CommandBar.acceptedText`**: Caret movement preserves the displayed text without changing the query, as Arc does.
+- **`CommandBar.usesPicks`**: Off in an incognito window, which neither applies the profile's picks nor records its own, as seen in Arc.
+- **`CommandBar.currentPage`**: As Arc's `WindowData.currentItem`, the empty bar's first row from ⌘L.
+- **`CommandBar.pendingReturn`**: As Arc's `pendingSelection`: Return pressed before Chromium answered the text, with its modifiers.
+- **`CommandBar.field`**: As Arc's field: ⌘L's URL all selected until the first edit or arrow; the typed text with the top row's completion selected after it; on another row, a search's text with the untyped rest selected, a page's URL, or for a tab the typed text. Ody's own, as Arc's wasn't seen: a page row of the empty bar fills its URL too.
+- **`CommandBar.contents`**: In the suggestion's own units: an equivalent prefix can be shorter or longer than what was typed.
+- **`CommandBar.completion`**: Chromium's for its default match; for a tab, the rest of its readable URL, as Arc completed "loc" to an open tab's "localtest.me:8795/…".
+- **`CommandBar.edit`**: `selection` is the field's, in UTF-16 code units.
+- **`CommandBar.selectText`**: The user moved the caret or selected text without an edit.
+- **`CommandBar.siteSearchHint`**: As Arc's "Search YouTube · Tab": the typed text, not the field's, starts an active engine's keyword. The shortest keyword wins, then the engines' order.
+- **`CommandBar.pressTab`**: As Arc's Tab: into the hinted Site Search with an empty query, or out of Site Search while its query is empty.
+- **`CommandBar.loadScopeColor`**: As Arc's reducer on entering a Site Search: its table's colour at once, else the favicon's when it comes.
+- **`CommandBar.leaveScopeBackward`**: As Arc's Backspace at the field's start: out of Site Search, the text from before it joined to the query and the caret between them.
+- **`CommandBar.cancelScope`**: As Arc's Escape: out of Site Search with the field cleared. False outside it.
+- **`CommandBar.deleteSelectedRow`**: As Arc's ⇧⌦: a past search goes, while a page from history stays.
+- **`CommandBar.submit`**: As Arc from ⌘T: ⌘ opens a new tab in the background, ⌥ one in a split beside the current tab; ⇧ is plain Return. From ⌘L, where Arc's ⌘Return and ⌥Return weren't tested, ⌘ does the same and ⌥ is plain Return, as Ody's own.
+- **`CommandBar.rank`**: As Arc: with nothing typed, ⌘T and ⌘L share the empty bar's list, ⌘L's with its current page first and its tabs as pages; an empty Site Search has no rows. With text, open tabs only when the bar makes a new tab, as Switch to Tab. Commands show for non-empty queries in both ⌘T and ⌘L outside Site Search. In Site Search only the engine's search for the text and its past searches, as Arc's `isEligibleInSiteSearch`.
+- **`CommandBar.rank`**, at `lastSuggestedText = output`: Arc removes duplicate outputs before checking the selection, so a rejected completion isn't replayed.
+- **`BrowserContext.siteSearchDominantColor`**: As Arc's `siteSearchDominantColor`: the dominant colour of the favicon of the newest page the history search finds for `host`, darkened. Nil without such a page, icon or colour. Asked each time, as Arc keeps no cache.
+- **`CommandBarView`**: Measured in Arc: a 766 pt card centred on the whole window, its top 169.5 pt above the window's middle (270 pt down an 879 pt window, 256.5 down an 851 pt one), five 50 pt rows showing before the list scrolls.
+- **`CommandBarView.Presentation`**: As seen in Arc: a Little window's bar is narrower and has a ✕, and before the window has a page the bar is the whole window.
+- **`CommandBarView.anchoredWidths`**: Arc's `CommandBarConstants`: a bar over the sidebar's URL field is at least `searchResultsMinimumWidth` and at most `maxWidth` wide.
+- **`CommandBarView.themeFocus`**: The window theme's `focus`, which Arc's bar draws a Site Search without a colour in.
+- **`CommandBarView.sidebarWidth`**: How much of the window's left the sidebar covers, where a click leaves the bar open, as seen in Arc.
+- **`CommandBarView.body`**, at `.onChange(of: bar.scope != nil) { _, _ in`: As Arc: the bar bounces whenever it enters or leaves a Site Search.
+- **`CommandBarView.body`**, at `.onChange(of: bar.scopeColor) { _, color in`: As Arc: the glow plays on entry once the colour is known, so a favicon's starts when it arrives.
+- **`CommandBarView.anchor`**: As Arc's constraints for `overCommandBarPlaceholder`, with what was measured there: the card starts at the field's left, 2 pt above its top, and is as wide as the widest of the field, 350 pt and the text with 110 pt around it, up to 720 pt and to 80 pt from the window's right.
+- **`CommandBarView.scopeFocus`**: What Arc draws the pill and the scoped row in: its table's colour as it is, a favicon's colour as the `focus` of the theme that colour generates, and the window theme's `focus` without either.
+- **`CommandBarView.card`**: As measured on Arc 1.174 over three themes, light and dark: the card and its inks go by the app's appearance, not the theme's, and only the chosen row takes the theme, its `focus`. Over the sidebar's URL field, as measured on Arc 1.168: a 50 pt header in the field's 13 pt, its text 1 pt further from the icon, no hairline, rows without their addresses, 10 pt under them, and the card's bottom at least 24 pt inside the window.
+- **`CommandBarView.anchored`**, at `SiteSearchPill(name: scope.name, color: scopeFocus)`: As measured in Arc: 13 pt from the icon, the field 11.5 pt after it.
+- **`CommandBarView.anchored`**, at `if let chosen, chosen.isPage, let favicon = favicon(for: chosen) {`: As seen in Arc: the field shows the current page's favicon, and keeps it over the cleared field.
+- **`CommandBarView.anchored`**, at `Rectangle()`: A hairline 12 pt in from the card's sides, 6 pt above the first row's fill.
+- **`CommandBarView.card`**, at `.modifier(`: As Arc: `CommandBarConstants.cornerRadius` and the floating bar's shadow; the window's own where the bar is the window.
+- **`CommandBarView.fieldIcon`**: As measured on Arc: the magnifier stays while the chosen row is an open tab or a command.
+- **`CommandBarInk`**: Black over Arc's light card and white over its dark one, at the alphas measured there.
+- **`CommandBarRow.focus`**: As Arc: the chosen row is filled with the theme's `focus`, or a Site Search's colour, under white text.
+- **`CommandBarRow.box`**, at `Image(nsImage: favicon).resizable().scaledToFit()`: As Arc: the chosen row's favicon sits on a white tile.
+- **`CommandBarRow.box`**, at `Text(tab.spaceName ?? (tab.isSplitView ? "Switch to Split View" : "Switch to Tab"))`: As Arc: a tab of another Space names its Space.
+- **`SiteSearchPill`**: Arc's pill: 24 pt high with continuous 12 pt corners, its name in white, and an `NSShadow` of blur 8 one point down in its colour at 0.3, which is a SwiftUI radius of 4.
+- **`CommandBarBounce`**: Arc's `arc_commandBarBounce`: a spring of damping ratio 0.9 and response 0.7 toward a scale of 0.95, cut off after 0.1 s and played back, so the bar dips to about 0.988. `count` runs linearly from one bounce to the next.
+- **`SiteSearchGlow`**: Arc's glow on entering a Site Search: the colour as it is, behind the card and of its size, blurring out.
+- **`SiteSearchHint`**: As measured in Arc: "Search YouTube" with a 30 × 24 pt "Tab" key cap; a click enters Site Search as Tab does.
+- **`displayP3`**: Arc reads its table's hex colours as Display P3: its YouTube red measures #FF0000 in the display's own space.
+- **`CommandBarTextField`**: As Arc's `commandBarUndoManager`: the bar's typing has its own undo steps, apart from the window's.
+- **`CommandBarField`**: An AppKit field, which a SwiftUI one can't be: it takes focus over a web page, selects an inline completion and reports the caret, the arrow keys, Return, Esc, Tab, Backspace at its start and ⇧⌦.
+- **`CommandBarField.isUnderDialog`**: As Arc: a JavaScript dialog keeps the keys while the bar is open behind it.
+- **`CommandBarField.style`**: The card's light or dark is the app's, which the field's own colours must follow; the prompt as measured on Arc.
+- **`CommandBarField.updateNSView`**, at `guard editor?.hasMarkedText() != true else { return }`: An input method's marked text is the field's until it is committed.
+- **`CommandBarField.Coordinator.shown`**: What the field shows, with the user's selection in it.
+- **`CommandBarField.Coordinator.isShowing`**: The field is being written here, so its selection changes aren't the user's.
+- **`CommandBarField.Coordinator.deleting`**: Chromium's rule for a deletion: the text got shorter and the caret didn't move forward.
+- **`CommandBarField.Coordinator.Selector`**: ⌘Return and ⌘Enter on the keypad.
+
+From `CommandBarRanking.swift`, which is gone. Its members are in `Features/CommandBar/macOS/CommandBarPicks.swift`, `Features/CommandBar/TextMatch.swift`, `Features/CommandBar/RankingOrder.swift`, `Features/CommandBar/RankingWeights.swift`.
+
+- **`CommandBarRanking`**: Arc's ASE2 ranking with its compiled-in constants (Arc 1.172.2): every row gets all of ASE2's features, each is z-normalised over the query's rows, categories are weighted means, and boosts join the final weighted mean. Features Ody has no source for keep ASE2's defaults, which normalise to 0, as in an Arc query without such rows.
+- **`CommandBarRanking.Page`**: A row of the empty bar that opens an address: ⌘L's current page and tabs, and a most visited site.
+- **`CommandBarRanking.Page.tab`**: The tab whose favicon the row shows; a most visited site shows its profile's stored one.
+- **`CommandBarRanking.Page.isCurrent`**: ⌘L's first row, its title alone as seen in Arc.
+- **`CommandBarRanking.ProfileState`**: As Arc's `SearchClientManager.ProfileSpecificState`: what the bar reads of the profile's Chromium services.
+- **`CommandBarRanking.ProfileState.siteEngagementScores`**: By host, as Arc keys them. Ody's own: the highest score of a host's origins, as Arc's rule for them isn't known.
+- **`CommandBarRanking.Tab.url`**: As Arc's `urlForTab`: the live page's, else the saved one.
+- **`CommandBarRanking.Tab.spaceName`**: The owning Space's, for a tab of another Space; Arc offers those only before anything is typed.
+- **`CommandBarRanking.Tab.activeAt`**: When the bar's window last showed it, else when it was made there; nil for a tab the window never had.
+- **`CommandBarRanking.Tab.saveLevel`**: Pinned tabs and Favorites: folders above them; nil for the rest, as ASE2 gives unsaved items its default.
+- **`CommandBarRanking.Tab.isSplitView`**: A split's row, as the focused pane's tab.
+- **`CommandBarRanking.CommandUsage`**: As Arc's `TypeTravelUsage`: the last 15 execution dates and total frequency per profile.
+- **`CommandBarRanking.maxSuggestions`**: The `maxSuggestions` Arc's bar gives ASE2. Where Arc cuts the list wasn't traced, so the cut after ranking is Ody's own.
+- **`CommandBarRanking.maxEmptySuggestions`**: Arc's `maxNullStateNavigationSuggestions`.
+- **`CommandBarRanking.Boost`**: ASE2's boosts that Ody's rows can get, with its `BoostConfiguration` score and weight.
+- **`CommandBarRanking.rank`**, at `for tab in tabs where tab.spaceName == nil {`: As Arc's sidebar provider: the Space's tabs and the profile's Favorites whose title or whole URL holds the query.
+- **`CommandBarRanking.candidates`**, at `candidate.values[.lastNavigated] = tab.tab.viewedAt.map { now.timeIntervalSince($0) }`: As Arc's `SidebarTab.timeLastActiveAt`.
+- **`CommandBarRanking.rank`**, at `for command in commands where command.matches(lowercaseQuery: lowered, queryTokens: …`: As Arc's TypeTravel provider: matched enabled commands with their bump and per-profile usage.
+- **`CommandBarRanking.additional`**: As Arc's Chromium provider: of the additional results only pages and what was typed, without a rank.
+- **`CommandBarRanking.visitedRanks`**: As ASE2 reads the profile's most visited sites and engagement scores. Ody's own, as Arc's wasn't decoded: only a tab or a page is given them, a site is found by its readable URL, and its rank counts from 0.
+- **`CommandBarRanking.empty`**: As Arc's null state, which ASE2 never scores, in its builder's order: ⌘L's current page; the tabs the window has shown or made, latest first; the open tabs of the most visited sites, in the sites' order; the other tabs by their own last view; then the most visited sites that aren't rows yet, without the Web Store. One row for an address and four in all. Arc fills up to five with its onboarding links, which Ody leaves out; a tab never viewed has a creation date in Arc, and comes last here as Ody's own.
+- **`CommandBarRanking.add`**: As seen in Arc: from ⌘L a tab is a page to load, "Title — address" with no Switch to Tab.
+- **`CommandBarRanking.boosts`**: ASE2's `Boost.applies`, for a tab and for Chromium's rows: the URL boosts go to a tab and to a page (history, a typed URL, a navigation suggestion), the search-only one to a search. Of the three URL boosts a page gets at most one; a tab can get both `exactURL` and `baseDomain`. Two of its conditions are narrowed to Arc's live orders, which the decoded ones don't reproduce: the typed search gets no `autocompleteSearchOnly`, as a matching page always stood above it, and a navigation suggestion gets no `baseDomain`, as "quillbot.com" stood below the history rows for "quill".
+- **`CommandBarRanking.completes`**: Arc compares a typed URL's own text, and any other page's readable URL.
+- **`CommandBarRanking.applyPostSortRules`**, at `if let lastPick, now.timeIntervalSince(lastPick.selectedAt) <= 86_400,`: ASE2's target index for the pick wasn't decoded; the top is Ody's reading of "promote".
+- **`CommandBarRanking.applyPostSortRules`**, at `applyPreferredMaxRanks(&rows, query: query)`: ASE2's next pass moves the current page off the top when `derankCurrentItemURLEnabled` is set. In Arc's live runs the current page stayed first, so the flag reads as off and the pass is left out.
+- **`CommandBarRanking.applyPostSortRules`**, at `if query.contains(" "), rows.first?.row.isCommand != true,`: ASE2 asks that the query isn't a URL, which is read here as Chromium offering no typed URL, and keeps a top Type Travel command in place (Arc 1.174.3 `0x101d74074`, `cmp w0, #7`).
+- **`CommandBarRanking.mergeTabsWithHistory`**: ASE2's two passes after the sort: a history row gives its place to the open tab of its page, and the tab or history row that comes later goes. So a tab and its page are one row, the tab, at the better of their places.
+- **`CommandBarRanking.applyPreferredMaxRanks`**: ASE2's preferred max ranks as Arc's bar sets them for a window that isn't incognito: the typed search no lower than second, or first for a search operator, and a typed URL of four characters or more first. From the bottom up, a row below its rank moves up to it, once.
+- **`CommandBarRanking.isSearchOperator`**: Arc's pattern for a search operator such as "site:example": two words around a colon, the first not a URL scheme.
+- **`CommandBarRanking.firstMatch`**: Ody's own, as Arc's matcher wasn't decoded: 2 for a prefix, 1 at a word start, 0.5 inside a word.
+- **`CommandBarRanking.readable`**: As Arc's human-readable URL, which its boosts and dedup compare lowercased.
+- **`CommandBarPicks`**: As Arc's `queriesToSelectedArchetype` and `typeTravelUsage` in `StorableCommandBarAdditionalRanking.json`: by profile, the row picked for a query (promoted for 24 hours) and command execution counts. Older picks no longer count, so they are dropped, and so are a profile's entries when it is gone, both as Ody's own: Arc keeps them.
+- **`CommandBarProfileStates`**: As Arc's `SearchClientManager.ProfileSpecificState`, by browser context. Ody's own, as Arc's schedule wasn't traced: Chromium is asked when a bar opens or takes another profile, never as it is typed in, and a bar shows the last answer until the next arrives.
+- **`CommandBarProfileStates.states`**: The engine keeps a context for good; holding it keeps its identity from being reused.
+- **`CommandBarProfileStates.refresh`**: `update` gets the sites and scores, then the same with the favicons the profile keeps for new sites.
+
+From `CommandBarActions.swift`, now `Features/CommandBar/macOS/BuiltInCommandActions.swift`.
+
+- **`TypeTravelMenuInfo`**: Metadata Arc's nib attaches to a `MainMenu` item to expose it as a Type Travel command.
+- **`SettingsPane`**: Settings panes reachable by command, in `SettingsWindowController`'s tab order.
+- **`CommandAction`**: One command row in the command bar, matching Arc's `ASE2.TypeTravelCandidate` (tagged menu items plus built-in dynamic kinds).
+- **`CommandAction.searchableProperties`**: Lowercased title and trigger phrases, as Arc's `TypeTravelSearchableProperty.lowercaseQuery`.
+- **`CommandAction.tokens`**: Space-separated words across `searchableProperties`, as Arc's cached token set.
+- **`CommandAction.matches`**: As Arc's `TypeTravelClientImpl` (1.174.3): either every query word is in the candidate's token set (unordered), or any searchable property contains the whole lowercased query as a substring.
+- **`CommandBarActions`**: Builds a per-window snapshot of enabled commands (tagged `MainMenu` items plus built-in kinds), matching Arc's `TypeTravelMainMenuSnapshot` and `TypeTravelClientImpl`, which omit disabled items.
+- **`CommandBarActions.builtInActions`**, at `actions += [`: Settings panes, as Arc's `openPreferencePane` and direct Settings shortcuts.
+- **`CommandBarActions.builtInActions`**, at `if model.sidebarContext == .global, model.spaceCreation == nil {`: Spaces (focus / move), in global windows only.
+- **`CommandBarActions.builtInActions`**, at `if model.sidebarContext != .incognito {`: Extensions, omitted in incognito windows as Arc's Extensions menu is.
+- **`CommandBarActions.builtInActions`**, at `if let tabID = model.selectedTabID, !model.isLittle {`: Current-tab actions.
+- **`CommandBarActions.livePages`**: Audio across all windows.
+- **`CommandBarActions.builtInActions`**, at `if model.presentedTabIDs.count > 1, let tabID = model.selectedTabID,`: Split View orientation conversion.
+- **`CommandBarActions.builtInActions`**, at `if let undo = model.window?.undoManager {`: Live Undo / Redo from the window's undo manager.
+
 Related: [Sidebar state](../sidebar/README.md) · [Peek](../peek/README.md).
 
 Return to the [feature inventory](../README.md).

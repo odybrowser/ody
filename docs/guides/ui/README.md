@@ -13,12 +13,13 @@ to see when the draft becomes shared.
 
 ## Locate the draft
 
-[SpaceCreationState][state] holds the title being edited and derives
+[SpaceCreation][state] holds the title being edited and derives
 `canCreate` from the trimmed text. [SpaceCreationView][view] already
-exposes a `title` binding. Its setter calls `model.updateSpaceCreation`.
+exposes a `title` binding. Its setter calls `spaces.updateCreation` on the
+window's `SpaceEditorController`.
 
 The draft belongs to this window. Another window should only see a new
-Space once [completeSpaceCreation][commit] inserts it through the shared
+Space once [completeCreation][commit] inserts it through the shared
 store. Clearing a field should never start a shared edit.
 
 ## Give the component one input
@@ -69,6 +70,6 @@ Rebuild with `scripts/run.sh --stub` and open **New Space…**.
 If a change needs to outlive the draft, move on to
 [shared state and mutations](../../programming/state/README.mdx).
 
-[state]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SpaceCreation/SpaceCreationState.swift
-[view]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SpaceCreation/SpaceCreationView.swift#L73-L172
-[commit]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L2032-L2071
+[state]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/SpaceCreation.swift
+[view]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/macOS/SpaceCreationView.swift
+[commit]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/SpaceEditorController.swift

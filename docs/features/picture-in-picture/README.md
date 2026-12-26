@@ -227,3 +227,85 @@ handles their toggles.
 Not done yet: the per-site snooze, a refreshed site configuration, pinch and
 two-finger gestures, the window's keys, Document Picture-in-Picture and Google
 Meet with its meeting controls. Of the mini player: the notes on a Favorite's tile.
+
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Media views and native code
+
+From `MediaControlsFeature/MediaControlsFlags.swift`, now `Features/Media/macOS/MediaControlsFlags.swift`.
+
+- **`MediaControlsFlags`**: Arc's remote flags for the mini player, as user defaults under Arc's names. Each default is what Arc 1.175.0 had on the author's Mac: the recording tabs' mini player on, the scrolling title off.
+
+From `MediaControlsFeature/MediaControlsView.swift`, now `Features/Media/macOS/MediaControlsView.swift`.
+
+- **`MediaControlsView`**: Arc's `MediaControlsView` as its binary lays it out and as measured live (arc-mini-player.md §2, §6): the mini players of the pages that play out of sight, above the dock. At rest the newest shows its controls with the others' edges behind it; under the pointer each opens to its title and controls, one over the other. A mini player comes and goes with no animation.
+- **`MiniPlayerView`**: Arc's `MiniPlayerView` for a page's audio or video: the tab's title, Open Picture in Picture and Close Mini Player over its favicon, the session's track and play controls and its volume, whose drawer holds a slider. The title, the favicon and the rows themselves go back to the tab. A page that records has its microphone and camera instead, as its session declares them (arc-mini-player-extras-live.md §A).
+- **`MiniPlayerView.body`**, at `.offset(y: showsVolume ? -33 : 0)`: The controls rise off the slider as the card grows over it.
+- **`MiniPlayerView.body`**, at `.overlay(alignment: .top) {`: As seen in Arc: the title rides the card's top edge and fades over the controls while the card is short.
+- **`MiniPlayerView.body`**, at `.background(palette.backgroundExtra.color, in: RoundedRectangle(cornerRadius: 8, sty …`: No clip: a music site's notes rise past the card's top edge, as Arc's.
+- **`MiniPlayerView.shouldAnimateMusicalIcon`**: Arc's `shouldAnimateMusicalIcon`: its music hosts and their subdomains.
+- **`MiniPlayerView.volumeSymbol`**: As seen in Arc: struck through for a muted tab, bare where the page muted its media, else one wave to three.
+- **`MiniPlayerButton`**: Arc's glyphs and title take its `PlaybackControlForeground`: white at 66 % on a dark scheme, black at 50 % on a light one, and a third of that where the page doesn't take the action, which has no tooltip.
+- **`MiniPlayerHoverFill`**: As measured on Arc's recording: a 24 pt square with 6 pt corners behind the favicon or the glyph under the pointer.
+- **`VolumeSlider`**: As seen in Arc, whose slider gave the page tenths only.
+
+From `PictureInPicture/ObservablePlayer.swift`, now `Features/Media/macOS/ObservablePlayer.swift`.
+
+- **`ObservablePlayer`**: Arc's `ObservablePlayer` behind its picture-in-picture controls (arc-picture-in-picture-controls-static.md §1–§4): `playing` follows the engine alone, the time is read from it every half second while it plays, and every seek goes to it in whole seconds.
+- **`ObservablePlayer.showPlaybackControls`**: The engine's rule for a play button, which a stream or a live video doesn't pass.
+- **`ObservablePlayer.scrubSpeed`**: The tier of a scrubber drag under way, as Arc's `scrubSpeed`.
+- **`ObservablePlayer.init`**, at `session.play()`: As Arc's, whose init ends with play: a paused video that enters picture-in-picture plays.
+- **`ObservablePlayer.beginScrubbing`**: A scrubber drag stops the clock without pausing the media, as Arc's. Returns whether it was running, for `endScrubbing`.
+
+From `PictureInPictureWindow.swift`, now `Features/Media/macOS/PictureInPictureContentView.swift`.
+
+- **`PictureInPictureWindow`**: Arc's video picture-in-picture window as read from its binary (arc-picture-in-picture-static.md §8): a non-activating resizable panel with no title bar, floating on every Space and beside full-screen windows, with 6 pt corners, at least 224×126, 320 pt wide at first, the video's aspect ratio kept, and dragged from its content. It opens where it last closed, the first time in the bottom right corner.
+- **`PictureInPictureWindow.init`**, at `panel.canHide = false`: Ody's own by the author's choice: the video stays up while Ody is hidden, where Arc's goes with the app.
+- **`PictureInPictureWindow.fittedFrame`**: Keeps the position's width, and its corner or top left, and takes the height from the video.
+- **`PictureInPictureContentView`**: The video under Arc's controls as measured live (arc-picture-in-picture-live-controls.md §3–§4, arc-picture-in-picture-controls-live.md): Back to Tab top left, Minimize and Close top right, 28 pt tall and 16 pt in, 12 pt under 280 pt of width, where Minimize and Close lose their labels; from 400 pt Back to Tab has one. With the playback controls they show over a video dimmed by a third while the pointer is over the window and moved 3 pt or more in the last 3 s. The button under the pointer brightens, and Back to Tab's arrow grows. A double click goes back to the tab. By the author's choice the site's name Arc 1.175 draws at the top isn't here, nor the keys Arc's window takes.
+- **`PictureInPictureContentView.image`**: The button keeps the arrow's place and the view above it draws it, so it can grow.
+- **`PictureInPictureContentView.init`**, at `addTrackingArea(`: Enter and exit during a drag too: Arc's controls go when a scrubber drag leaves the window.
+- **`PictureInPictureContentView.show`**: The site's attributes hold for the window's life, as Arc's.
+- **`PictureInPictureContentView.observeScrubbing`**: The corner buttons leave while the scrubber is dragged, as Arc's.
+- **`PictureInPictureContentView.button`**: Arc's buttons carry no accessibility labels; Ody's do.
+- **`GrowingGlyphView`**: Back to Tab's arrow as measured on a 120 fps recording of Arc 1.175.0: under the pointer it grows to 1.4 times toward the corner it points at, about a point near its tail, and settles within 0.15 s. The spring is the one Arc's other picture-in-picture buttons use.
+
+From `PictureInPicture/PlayControls.swift`, now `Features/Media/macOS/PlayControls.swift`.
+
+- **`PIPSizeClass`**: Arc's `PIPSizeClass`, from the window's width.
+- **`PlaybackControls`**: The playback half of Arc's picture-in-picture `Controls`: skip back, play or pause and skip ahead at the centre, the scrubber along the bottom, and the precision label that takes the centre while the scrubber is dragged. The values are Arc 1.175.0's (arc-picture-in-picture-controls-static.md, arc-picture-in-picture-controls-live.md).
+- **`PlayButton`**: The glyph follows the engine's state and never the press, as Arc's.
+- **`SkipButton`**: Arc's `AnimatedSkipButton` as it shows live: no turn on a press, larger and fully opaque under the pointer. Arc draws its own arrow; the system's is its match.
+- **`BasicScrubber`**: Arc's `BasicScrubber`: a press seeks to its point and every step of a drag seeks again, slower by a power of two for each 60 pt the pointer is above where it went down.
+
+From `PictureInPicture.swift`, which is gone. Its members are in `Features/Media/macOS/PictureInPicture.swift`, `Features/Media/PictureInPictureConfiguration.swift`.
+
+- **`PictureInPicture`**: Arc's video picture-in-picture, one for the app as the engine shows one video at a time: the rule that asks for it when a window stops presenting a playing page and ends it when one presents the page again (arc-picture-in-picture-static.md §5), and the window the engine's video view goes in. As Arc's `MediaControlsDataStore`, it also keeps the pages with a mini player (arc-mini-player.md).
+- **`PictureInPicture.SessionState`**: Arc's `PIPSessionState`. Ody reaches the pending, active, hidden, user-requested and failed ones so far.
+- **`PictureInPicture.MediaControlsType`**: Arc's `MediaControlsType`.
+- **`PictureInPicture.MediaControl`**: A page's mini player. Its kind is the one it came up with, as Arc's.
+- **`PictureInPicture.isOnScreen`**: Ody's own by the author's choice: a window that is minimized, or whose app is hidden, presents nothing, so its playing page goes to picture-in-picture. Arc's rule answers nothing while its app is hidden and has no hook for a minimized window (arc-picture-in-picture-hide-static.md §1–§2).
+- **`PictureInPicture.presentationChanged`**: A window presents `page` or stopped presenting it. Answered once the change has settled: a page moving between windows is presented by neither for a moment. As seen in Arc when a split's videos leave together: the first named, the focused pane's, gets picture-in-picture, and one after it only a mini player.
+- **`PictureInPicture..show`**, at `if session.state == .pendingHidden, let page = page(pageID) {`: The page was shown again while the engine was still entering, when there was nothing to exit.
+- **`PictureInPicture.update`**: As Arc's visibility update: its `pictureInPictureEffect`, the rule's answer against what the page has, then its `mediaControlsEffect`. True when the engine took a request for picture-in-picture, made only when `requesting`.
+- **`PictureInPicture.update`**, at `guard isPresented == unpresentedPageIDs.contains(page.id) else { return false }`: As Arc's updates, which name a page only as it stops or starts being shown: one left out of sight, as by Minimize under a minimized window, isn't asked again while Ody hides around it.
+- **`PictureInPicture.mediaControlsType`**: Arc's decision in `mediaControlsEffect`, in its order: a page that records is asked first, whatever it plays.
+- **`PictureInPicture.visibleMediaControls`**: As Arc's `visibleMediaControls`, a page with picture-in-picture under way, or closed by the user, has none; and as its windows take them, an incognito window shows its kind's and the others the rest.
+- **`PictureInPicture.canOpenPictureInPicture`**: As Arc's `isBackToPIPButtonEnabled`.
+- **`PictureInPicture.openPictureInPicture`**: The mini player's Open Picture in Picture.
+- **`PictureInPicture.closeMediaControls`**: The mini player's close: the page plays on, with no mini player until a window has presented it again.
+- **`PictureInPicture.toggleMuted`**: As Arc's `toggleMuteStatusRequested`: the tab's own mute, in the window that holds it.
+- **`PictureInPicture.showTab`**: As the mini player's Back to Tab, and the picture-in-picture window's.
+- **`PictureInPicture.canAutoManage`**: Arc's `canAutoManagePictureInPicture`, in its order: the disallow list, the setting, the site's Automatic Picture-in-Picture setting. Arc leaves the page's picture-in-picture alone otherwise.
+- **`PictureInPicture.shouldShow`**: Arc's `shouldShowPictureInPicture`, in its order.
+- **`PictureInPicture.backToTab`**: As Arc's Back to Tab: the source tab is selected in its window, which comes to the front with the app, and the page plays on there.
+- **`PictureInPicture.minimize`**: As Arc's Minimize: the page plays on where it is, and the rule asks again only once it was presented.
+- **`PictureInPicture.close`**: As Arc's Close: the video pauses, and the selection stays where it is.
+- **`PictureInPicture.exit`**: The engine's `hide` follows and takes the window down. A request the engine hasn't entered yet can't be ended; its state stays, and its `show` ends it.
+- **`AutomaticPictureInPicture`**: Arc's key, stored the same way: absent means on.
+- **`PictureInPictureConfiguration`**: Arc's `WebContentBehaviorConfiguration` for picture-in-picture, in its shape and with what Arc 1.175.0 bundles. Arc refreshes it from its server; Ody's is fixed.
+- **`PictureInPictureConfiguration.CustomAttribute`**: Arc's `PIPCustomAttribute`.

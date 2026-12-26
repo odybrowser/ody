@@ -123,6 +123,7 @@ const sidebars = {
             page("features/little-ody", "Little Ody"),
             page("features/split-view", "Split View"),
             page("features/tab-switcher", "Recent-tab switcher"),
+            page("features/feature-owners", "Feature owners"),
           ],
         },
         {
@@ -134,6 +135,9 @@ const sidebars = {
             page("features/context-menu", "Page context menu"),
             page("features/copy-url", "Copy URL"),
             page("features/undo", "Undo and redo"),
+            page("features/navigation", "Navigation, find and site controls"),
+            page("features/dialogs", "Dialogs and permission prompts"),
+            page("features/preferences", "Settings window"),
           ],
         },
         {
@@ -141,6 +145,7 @@ const sidebars = {
           label: "Profiles and storage",
           items: [
             page("features/profiles", "Profiles"),
+            page("features/import", "Import"),
             page("features/saved-state", "Saved state and recovery"),
             page("features/storage", "Durable storage candidate"),
             page("features/passwords", "Saved passwords"),
@@ -156,6 +161,10 @@ const sidebars = {
             page("features/ad-blocker", "Ad blocker"),
             page("features/picture-in-picture", "Picture-in-picture"),
             page("features/protected-media", "Protected media and codecs"),
+            page("features/developer", "Developer tools"),
+            page("features/sidebar-previews", "Live Folders and sidebar previews"),
+            page("features/capture", "Captures"),
+            page("features/updates", "Software updates"),
           ],
         },
         {
@@ -164,6 +173,7 @@ const sidebars = {
           items: [
             page("features/sidebar-motion", "Sidebar motion"),
             page("features/space-theme", "Space theme editor"),
+            page("features/native-controls", "Native controls, tooltips and toasts"),
           ],
         },
       ],
