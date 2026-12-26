@@ -8,6 +8,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private let engine: any BrowserApplication
     /// As ADK's `incognitoDisabled`: the app's `IncognitoModeAvailability` default is 1, as read at launch.
     private let incognitoDisabled: Bool
+    private let runtime: PageRuntime
     private let store: SidebarStore
     private let candidate: CandidateModel?
     private let downloads: DownloadsController
@@ -52,7 +53,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private init(engine: any BrowserApplication, recovery: ImportRecoveryFiles, incognitoDisabled: Bool) {
         self.engine = engine
         self.incognitoDisabled = incognitoDisabled
-        store = SidebarStore(directory: AppEngine.dataDirectory, engine: engine, recovery: recovery)
+        runtime = PageRuntime(engine: ODKEngine(engine))
+        store = SidebarStore(
+            directory: AppEngine.dataDirectory, engine: engine, recovery: recovery, runtime: runtime)
         spaceNamesWithMissingProfiles = store.resetMissingProfiles(in: engine)
         store.handProfileNames(to: engine)
         candidate = CandidateModel.make(from: store)
@@ -61,6 +64,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             dependencies: .engine(engine, events: downloadEvents) { [store] in store.state.profiles.map(\.id) })
         pictureInPicture = PictureInPicture(store: store)
         super.init()
+        LegacyPageRouting.install(on: runtime, store: store, pictureInPicture: pictureInPicture)
         store.didCreateProfile = { [weak self] in self?.settings.profileCreated($0) }
         store.showShortcut = { [weak self] in self?.settings.showShortcuts(selecting: $0) }
         downloads.start()
@@ -232,6 +236,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                 return sender.reply(toApplicationShouldTerminate: false)
             }
             store.quitting = true
+            runtime.beginShutdown()
             engine.saveSessionsForQuit()
             store.saveSessionRestorationAndFreeze()
             for window in windows { window.model.archivePeeks() }

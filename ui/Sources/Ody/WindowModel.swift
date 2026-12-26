@@ -4,10 +4,13 @@ import Foundation
 import ODK
 import Observation
 import OdyApplication
+import OdyDomain
 
 @MainActor
 @Observable
-final class WindowModel {
+final class WindowModel: WindowHost {
+    typealias Engine = ODKEngine
+
     let id: UUID
     private(set) var style: WindowStyle {
         didSet { store.windowStateChanged() }
@@ -156,11 +159,7 @@ final class WindowModel {
     private var splitViewLayout: WindowSplitViewLayout?
     @ObservationIgnored var splitViewLength: CGFloat = 0
     @ObservationIgnored private var pendingURLs: [UUID: URL] = [:]
-    @ObservationIgnored private var creating: [UUID: UUID] = [:]
-    @ObservationIgnored private var departures: [UUID: (pageID: UUID, date: Date)] = [:]
-    @ObservationIgnored private var askingToClose = false
     @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
-    @ObservationIgnored private var browserListeners: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
     @ObservationIgnored var undoManager: ArcUndoManager?
@@ -397,6 +396,29 @@ final class WindowModel {
     private func profile(containing tabID: UUID) -> SidebarProfile? {
         little.flatMap { state.profile($0.profile) } ?? state.profile(containing: tabID)
     }
+    var windowID: WindowID { WindowID(id) }
+    private var runtime: PageRuntime { store.runtime }
+
+    private func contextID(_ profileID: UUID) -> ContextID {
+        ContextID(profile: ProfileID(profileID), mode: sidebarContext == .incognito ? .incognito : .regular)
+    }
+
+    private func key(for tabID: UUID) -> ContentKey? {
+        let content = ContentID(tabID)
+        return runtime.index.key(of: content)
+            ?? profile(containing: tabID).map { ContentKey(context: contextID($0.id), content: content) }
+    }
+
+    private func isCreating(_ tabID: UUID) -> Bool {
+        key(for: tabID).map { runtime.isCreating($0, for: windowID) } ?? false
+    }
+
+    private func holder(of tabID: UUID) -> WindowModel? {
+        guard let key = runtime.index.key(of: ContentID(tabID)), runtime.index.contents[key]?.page != nil,
+            let holder = runtime.holder(of: key)
+        else { return nil }
+        return store.windows.first { $0.windowID == holder }
+    }
     var browser: (any Browser)? { profileID.flatMap { browsers[$0] } }
     func profileName(_ id: UUID) -> String { engine.userVisibleName(of: id) ?? "" }
     var profiles: [ProfileState] { store.visibleProfiles(in: engine) }
@@ -519,7 +541,7 @@ final class WindowModel {
 
     var awaitsPage: Bool {
         guard let tabID = selectedTabID, pages[tabID] == nil else { return false }
-        return creating[tabID] != nil || awaitedRestoration?.tabID == tabID
+        return isCreating(tabID) || awaitedRestoration?.tabID == tabID
     }
 
     func title(for tab: SidebarTab) -> String {
@@ -562,7 +584,7 @@ final class WindowModel {
     }
 
     private func livePage(for tabID: UUID) -> (any Page)? {
-        pages[tabID] ?? store.windows.lazy.compactMap { $0.pages[tabID] }.first
+        pages[tabID] ?? runtime.index.key(of: ContentID(tabID)).flatMap { runtime.page(of: $0)?.page }
     }
 
     func savedFavicon(_ id: UUID) -> NSImage? { store.savedFavicon(id) }
@@ -701,21 +723,7 @@ final class WindowModel {
     }
 
     private func ensureBrowser(for profileID: UUID) {
-        guard browsers[profileID] == nil else { return }
-        let claimed = claimedBrowser?.profileID == profileID ? claimedBrowser?.id : nil
-        if claimed != nil { claimedBrowser = nil }
-        let browser = context(for: profileID).browser(
-            windowID: id, type: isLittle ? .popup : .normal, claiming: claimed)
-        browsers[profileID] = browser
-        browserListeners[profileID] = Task { [weak self] in
-            for await event in browser.events {
-                guard let self else { continue }
-                switch event {
-                case .opened(let page, let isActive): place(page, isActive: isActive, in: profileID)
-                case .restoredPages(let pages): receive(pages, in: profileID)
-                }
-            }
-        }
+        runtime.openBrowser(for: windowID, in: contextID(profileID))
     }
 
     private func receive(_ restored: [RestoredPage], in profileID: UUID) {
@@ -730,7 +738,6 @@ final class WindowModel {
                 continue
             }
             install(entry.page, for: owner.itemId)
-            listen(to: entry.page)
         }
         guard let awaited = awaitedRestoration, awaited.profileID == profileID else { return }
         awaitedRestoration = nil
@@ -744,7 +751,7 @@ final class WindowModel {
                 }
                 return
             }
-            if creating[tabID] == nil { selectedTabIDs[shownIn] = nil }
+            if !isCreating(tabID) { selectedTabIDs[shownIn] = nil }
         }
         guard selectedTabID == nil, commandBar == nil else { return }
         if let tabID = awaited.tabID, pages[tabID] != nil { select(tabID) } else { openCommandBar(.newTab) }
@@ -759,7 +766,6 @@ final class WindowModel {
         store.edit { $0.insertTab(tab, atTopOf: spaceID) }
         createdDates[tab.id] = .now
         install(page, for: tab.id)
-        listen(to: page)
         if isActive { show(tab.id) }
     }
 
@@ -1857,12 +1863,13 @@ final class WindowModel {
     func separatePage(of tabID: UUID) {
         guard state.tree.tab(tabID)?.url != nil else { return }
         if let peek = peeks[tabID] { close(peek: peek, inArchive: false) }
-        if pages[tabID] != nil, let page = release(tabID) {
+        if let page = pages[tabID] {
+            forget(tabID)
             placeholders[tabID] = nil
             let tab = SidebarTab(id: UUID(), title: page.title, url: page.url)
             store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
             createdDates[tab.id] = .now
-            install(page, for: tab.id)
+            reinstall(page, for: tab.id)
             present(.backgroundTabCreated(tab.id, space: nil), at: .contentCard)
         }
         if presentedTabIDs.contains(tabID) { ensurePresentedPages() } else { select(tabID) }
@@ -2139,17 +2146,16 @@ final class WindowModel {
 
     func forgetProfile(_ id: UUID) {
         if let profile = state.profile(id) { dropPages(of: state.tree.tabs(under: profile.favoritesRootID).map(\.id)) }
-        browserListeners.removeValue(forKey: id)?.cancel()
-        browsers[id] = nil
+        runtime.endOwner(of: windowID, in: contextID(id))
         autocompletes[id] = nil
     }
 
     private func dropPages(of tabIDs: [UUID]) {
         for tabID in tabIDs {
-            if let peek = peeks.removeValue(forKey: tabID) {
+            if let peek = peeks[tabID] {
                 dialogs[peek.id] = nil
                 permissionRequests[peek.id] = nil
-                peek.drop()
+                discard(peek)
             }
             placeholders[tabID] = nil
             release(tabID)?.drop()
@@ -2161,16 +2167,19 @@ final class WindowModel {
         let tabIDs = state.tabs(in: spaceID).map(\.id)
         for window in store.windows {
             for tabID in tabIDs {
-                guard let peek = window.peeks.removeValue(forKey: tabID) else { continue }
+                guard let peek = window.peeks[tabID] else { continue }
                 window.dialogs[peek.id] = nil
                 window.permissionRequests[peek.id] = nil
-                peek.drop()
+                window.discard(peek)
             }
         }
         let live = store.windows.flatMap { window in tabIDs.compactMap { window.pages[$0] } }
         guard !live.isEmpty else { return removeSpace(spaceID) }
         store.deletingSpaces[spaceID] = ClosingSpace(id: spaceID, window: self, closing: Set(live.map(\.id)))
-        for page in live { page.close() }
+        let group = UUID()
+        runtime.gather(group) {
+            for page in live { runtime.requestClose(PageID(page.id), in: group) }
+        }
     }
 
     private func removeSpace(_ spaceID: UUID) {
@@ -2248,12 +2257,11 @@ final class WindowModel {
 
     func removeFavorite(_ tabID: UUID, group: ClosedGroup? = nil) {
         guard state.isFavorite(tabID) else { return }
-        guard let page = store.windows.lazy.compactMap({ $0.pages[tabID] }).first else {
+        guard let page = holder(of: tabID)?.pages[tabID] else {
             for window in store.windows { window.placeholders[tabID] = nil }
             return archive(tabID, reason: .manual, closedBy: .window(id, group: group), sessionID: nil)
         }
-        store.closing[page.id] = .window(id, group: group)
-        page.close()
+        requestClose(page, as: .window(id, group: group))
     }
 
     func setSidebarMode(_ mode: SidebarMode) {
@@ -2312,16 +2320,15 @@ final class WindowModel {
         Task { [weak self, id] in
             guard let page = await context.makePage(windowID: id, restoring: nil)?.page, let self else { return }
             guard showingArchive, archivePeekID == entryID else { return page.drop() }
-            peeks[entryID] = page
+            guard bindPeek(page, at: entryID, in: profileID) else { return }
             presentPeek(page, openedBy: nil)
-            listen(to: page)
             page.startObservingThumbnails()
             page.load(url)
         }
     }
 
     func expandPeek() {
-        guard let ownerID = peekOwnerID, let page = peeks.removeValue(forKey: ownerID) else { return }
+        guard let ownerID = peekOwnerID, let page = peeks[ownerID] else { return }
         guard ownerID != archivePeekID else { return expandArchivePeek(page, entryID: ownerID) }
         let spaceID = store.routedSpace(for: page.url, from: selectedSpaceID) ?? selectedSpaceID
         guard state.space(spaceID)?.profileID == profile(containing: ownerID)?.id else {
@@ -2335,7 +2342,7 @@ final class WindowModel {
             if besideOpener { $0.openTab(tab, from: ownerID, in: spaceID) } else { $0.insertTab(tab, atTopOf: spaceID) }
         }
         createdDates[tab.id] = .now
-        install(page, for: tab.id)
+        reinstall(page, for: tab.id)
         if !besideOpener { selectSpace(spaceID) }
         select(tab.id)
     }
@@ -2353,7 +2360,7 @@ final class WindowModel {
             $0.insertTab(tab, atTopOf: selectedSpaceID)
         }
         createdDates[tab.id] = .now
-        install(page, for: tab.id)
+        reinstall(page, for: tab.id)
         select(tab.id)
     }
 
@@ -2361,6 +2368,11 @@ final class WindowModel {
         dialogs[page.id] = nil
         permissionRequests[page.id] = nil
         extensionRequests[page.id] = nil
+        discard(page)
+    }
+
+    private func discard(_ page: any Page) {
+        runtime.unbind(PageID(page.id))
         page.drop()
     }
 
@@ -2370,9 +2382,7 @@ final class WindowModel {
     }
 
     func addPeekToSplitView() {
-        guard canAddPeekToSplitView, let ownerID = peekOwnerID, let page = peeks.removeValue(forKey: ownerID) else {
-            return
-        }
+        guard canAddPeekToSplitView, let ownerID = peekOwnerID, let page = peeks[ownerID] else { return }
         let tab = makeTab(url: page.url, title: page.title, opener: ownerID, peekOwner: ownerID)
         let spaceID = selectedSpaceID
         editSplitView(taking: [ownerID]) {
@@ -2381,7 +2391,7 @@ final class WindowModel {
             $0.openInSplitView(tab.id, beside: ownerID, in: spaceID, at: index)
         }
         createdDates[tab.id] = .now
-        install(page, for: tab.id)
+        reinstall(page, for: tab.id)
         select(tab.id)
     }
 
@@ -2400,8 +2410,8 @@ final class WindowModel {
 
     private func close(peek page: any Page, inArchive: Bool) {
         if peekAwaitingDismissal?.pageID == page.id { endPeekDismissConfirmation() }
+        guard runtime.requestClose(PageID(page.id)) else { return }
         if !inArchive { store.closing[page.id] = .window(id) }
-        page.close()
     }
 
     private func escapeKeyPressed(consumedKeyDown: Bool, by pageID: UUID) {
@@ -2592,8 +2602,7 @@ final class WindowModel {
             guard let page = peeks[ownerID] else { return }
             let group = ClosedGroup(undoPrompt: UndoStrings.closePeek)
             push(group)
-            store.closing[page.id] = .window(id, group: group)
-            page.close()
+            requestClose(page, as: .window(id, group: group))
         }
     }
 
@@ -2633,13 +2642,17 @@ final class WindowModel {
             }
             return deselect(tabID)
         }
-        let page = store.windows.lazy.compactMap { $0.pages[tabID] }.first
+        let page = holder(of: tabID)?.pages[tabID]
         let request: CloseRequest = reason == .auto ? .auto : .window(id, group: group)
         guard let page, !state.isPinned(tabID) else {
             return end(tabID, reason: reason, closedBy: request, leavingPage: true) { page, _ in page.drop() }
         }
+        requestClose(page, as: request)
+    }
+
+    private func requestClose(_ page: any Page, as request: CloseRequest) {
+        guard runtime.requestClose(PageID(page.id), in: request.group?.id) else { return }
         store.closing[page.id] = request
-        page.close()
     }
 
     func closeModalItemSwitcherItem(_ tabID: UUID) {
@@ -2662,11 +2675,10 @@ final class WindowModel {
     func archivePinned(_ tabID: UUID, group: ClosedGroup? = nil) {
         guard state.isPinned(tabID) else { return close(tabID, group: group) }
         store.archivingPins.insert(tabID)
-        guard let page = store.windows.lazy.compactMap({ $0.pages[tabID] }).first else {
+        guard let page = holder(of: tabID)?.pages[tabID] else {
             return end(tabID, reason: .manual, closedBy: .window(id, group: group)) { page, _ in page.drop() }
         }
-        store.closing[page.id] = .window(id, group: group)
-        page.close()
+        requestClose(page, as: .window(id, group: group))
     }
 
     var canClearTabs: Bool { !unpinnedTabs.isEmpty }
@@ -2711,7 +2723,7 @@ final class WindowModel {
 
     func duplicate(_ tabID: UUID) {
         multiSelection = SidebarMultiSelection()
-        let holder = store.windows.first { $0.pages[tabID] != nil }
+        let holder = holder(of: tabID)
         let page = holder?.pages[tabID]
         let left = state.tree.tab(tabID).flatMap { leftAddress($0, page: page) }.map { ($0, page?.title ?? "") }
         let spaceID = selectedSpaceID
@@ -2721,7 +2733,6 @@ final class WindowModel {
         createdDates[copyID] = .now
         guard let holder, let clone = page?.duplicate() else { return ensurePage(copyID) }
         holder.install(clone, for: copyID)
-        listen(to: clone)
     }
 
     func replacePinnedURLWithCurrent(_ tabID: UUID) {
@@ -2820,8 +2831,10 @@ final class WindowModel {
                 ?? nextSelection(closing: selected, deselecting: false, in: selectedSpaceID, alsoClosing: closing)
             show(next, after: nil, in: selectedSpaceID)
         }
-        for tabID in tabIDs {
-            if state.isPinned(tabID) { archivePinned(tabID, group: group) } else { close(tabID, group: group) }
+        runtime.gather(group.id) {
+            for tabID in tabIDs {
+                if state.isPinned(tabID) { archivePinned(tabID, group: group) } else { close(tabID, group: group) }
+            }
         }
     }
 
@@ -2853,46 +2866,34 @@ final class WindowModel {
         }
     }
 
-    func ejectPagesForClose() {
-        askingToClose = true
-        guard sidebarContext == .global else { return }
-        let others = store.windows.filter { $0 !== self && $0.sidebarContext == .global }
-        for (tabID, page) in pages {
-            let showing = others.filter { $0.shows(tabID) }
-            let heir = showing.max { $0.departure(of: page, from: tabID) < $1.departure(of: page, from: tabID) }
-            (heir ?? others.first)?.adopt(tabID, from: self, keepingFrame: true)
-        }
+    func beginClose() {
+        runtime.beginClose(windowID)
     }
 
-    private func departure(of page: any Page, from tabID: UUID) -> Date {
-        departures[tabID].flatMap { $0.pageID == page.id ? $0.date : nil } ?? .distantPast
+    func cancelClose() {
+        runtime.cancelClose(windowID)
+        ensurePresentedPages()
     }
-
-    func cancelClose() { askingToClose = false }
 
     func dropAll() {
         for (tabID, signIn) in calendarSignIns {
             signIn.schedule.cancelConnection()
             finishCalendarSignIn(tabID)
         }
-        if !askingToClose { ejectPagesForClose() }
-        for tabID in Array(pages.keys) { release(tabID)?.drop() }
+        runtime.beginClose(windowID)
         if sidebarContext == .global { archivePeeks() }
-        peeks.values.forEach { $0.drop() }
-        peeks = [:]
         dialogs = [:]
         permissionRequests = [:]
         extensionRequests = [:]
         openSaveDeclines.values.forEach { $0() }
         openSaveDeclines = [:]
         closeExtensionPopup()
-        browserListeners.values.forEach { $0.cancel() }
-        browserListeners = [:]
         littleDownloads?.end()
         libraryModel.end()
-        browsers = [:]
         archivePeekID = nil
-        creating = [:]
+        pendingURLs = [:]
+        runtime.finishClose(windowID)
+        runtimeChanged()
     }
 
     func archivePeeks() {
@@ -2913,10 +2914,16 @@ final class WindowModel {
 
     @discardableResult
     func release(_ tabID: UUID) -> (any Page)? {
-        creating.removeValue(forKey: tabID)
+        if let key = key(for: tabID), runtime.isCreating(key, for: windowID) { runtime.cancelCreation(key) }
+        forget(tabID)
+        guard let page = pages[tabID] else { return nil }
+        runtime.unbind(PageID(page.id))
+        return page
+    }
+
+    private func forget(_ tabID: UUID) {
         pendingURLs.removeValue(forKey: tabID)
         settledLiveTitles.removeValue(forKey: tabID)
-        return pages.removeValue(forKey: tabID)
     }
 
     func reconcile() {
@@ -2931,13 +2938,11 @@ final class WindowModel {
         if let tabID = reopenableTabID, state.tree.tab(tabID) == nil { reopenableTabID = nil }
         for tabID in Array(pages.keys) where state.tree.tab(tabID) == nil { release(tabID)?.drop() }
         for (ownerID, page) in peeks where ownerID != archivePeekID && state.tree.tab(ownerID) == nil {
-            peeks[ownerID] = nil
+            runtime.unbind(PageID(page.id))
             archivePeek(page, of: ownerID)
             page.close()
         }
-        for tabID in Array(creating.keys) where state.tree.tab(tabID) == nil { release(tabID) }
         for tabID in Array(placeholders.keys) where state.tree.tab(tabID) == nil { placeholders[tabID] = nil }
-        for tabID in Array(departures.keys) where state.tree.tab(tabID) == nil { departures[tabID] = nil }
         for tabID in Array(lastActiveDates.keys) where state.tree.tab(tabID) == nil { lastActiveDates[tabID] = nil }
         for tabID in Array(createdDates.keys) where state.tree.tab(tabID) == nil { createdDates[tabID] = nil }
         if let previousTabID, state.tree.tab(previousTabID) == nil { self.previousTabID = nil }
@@ -2996,7 +3001,7 @@ final class WindowModel {
     private func closeArchivePeek() {
         guard let entryID = archivePeekID, let page = peeks[entryID] else { return }
         archivePeekID = nil
-        page.close()
+        runtime.requestClose(PageID(page.id))
     }
 
     private func end(
@@ -3140,39 +3145,12 @@ final class WindowModel {
     }
 
     private func hasPage(for tabID: UUID) -> Bool {
-        store.windows.contains { $0.pages[tabID] != nil || $0.creating[tabID] != nil }
+        key(for: tabID).map { runtime.index.contents[$0] != nil } ?? false
     }
 
     private func ensurePage(_ tabID: UUID, restoring sessionID: PageSessionID? = nil) {
-        guard pages[tabID] == nil, creating[tabID] == nil else { return }
-        let holder = store.windows.first { $0 !== self && $0.pages[tabID] != nil }
-        let maker = store.windows.first { $0 !== self && $0.creating[tabID] != nil }
-        if askingToClose, holder != nil || maker != nil { return }
-        if let holder {
-            adopt(tabID, from: holder, keepingFrame: true)
-            return
-        }
-        if let maker { return takeCreation(of: tabID, from: maker) }
-        guard let profile = profile(containing: tabID) else { return }
-        let token = UUID()
-        creating[tabID] = token
-        let context = context(for: profile.id)
-        ensureBrowser(for: profile.id)
-        Task { [store, id] in
-            let made = await context.makePage(windowID: id, restoring: sessionID)
-            let owner = store.windows.first { $0.creating[tabID] == token }
-            owner?.creating.removeValue(forKey: tabID)
-            guard let page = made?.page else { return }
-            guard let owner, let tab = store.state.tree.tab(tabID) else { return page.drop() }
-            if owner.id != id, !page.move(toWindow: owner.id) { return page.drop() }
-            if tab.muteStatus == .mute { page.isMuted = true }
-            owner.install(page, for: tabID)
-            owner.listen(to: page)
-            if let url = owner.pendingURLs.removeValue(forKey: tabID) ?? (made?.restored == true ? nil : tab.url) {
-                page.load(url)
-            }
-            for window in store.windows where window !== owner { window.keepFrameLater(of: page, for: tabID) }
-        }
+        guard let key = key(for: tabID) else { return }
+        runtime.ensure(key, for: windowID, restoring: sessionID.map { ClosedPageSessionID(rawValue: $0.rawValue) })
     }
 
     private func leavePage(of tabID: UUID) -> Bool {
@@ -3183,42 +3161,20 @@ final class WindowModel {
     }
 
     private func handOff(_ tabID: UUID) {
-        guard let heir = store.windows.first(where: { $0 !== self && $0.shows(tabID) }) else { return }
-        heir.takePage(of: tabID, from: self)
+        guard let key = key(for: tabID), let heir = store.windows.first(where: { $0 !== self && $0.shows(tabID) })
+        else { return }
+        runtime.ensure(key, for: heir.windowID, keepingFrame: false)
     }
 
     private func takePage(of tabID: UUID, from holder: WindowModel) {
-        if holder.creating[tabID] != nil { return takeCreation(of: tabID, from: holder) }
-        adopt(tabID, from: holder)
+        guard let key = holder.key(for: tabID) else { return }
+        runtime.ensure(key, for: windowID, keepingFrame: false)
     }
 
-    private func takeCreation(of tabID: UUID, from maker: WindowModel) {
-        creating[tabID] = maker.creating.removeValue(forKey: tabID)
-        if let url = maker.pendingURLs.removeValue(forKey: tabID) { pendingURLs[tabID] = url }
-    }
-
-    @discardableResult
-    private func adopt(_ tabID: UUID, from holder: WindowModel, keepingFrame: Bool = false) -> Bool {
-        guard let page = holder.pages[tabID] else { return false }
-        if keepingFrame { holder.keepFrame(of: page, for: tabID) }
-        guard page.move(toWindow: id) else { return false }
-        holder.release(tabID)
-        holder.departures[tabID] = (page.id, .now)
-        takeExtensionRequests(of: page, from: holder)
-        if let peek = holder.peeks[tabID], peek.move(toWindow: id) {
-            holder.peeks[tabID] = nil
-            peeks[tabID] = peek
-            takeExtensionRequests(of: peek, from: holder)
-        }
-        placeholders[tabID] = nil
-        install(page, for: tabID)
-        return true
-    }
-
-    private func takeExtensionRequests(of page: any Page, from holder: WindowModel) {
-        if let requests = holder.extensionRequests.removeValue(forKey: page.id) {
-            extensionRequests[page.id] = requests
-        }
+    private func takeRequests(of page: any Page, from holder: WindowModel) {
+        if let moved = holder.dialogs.removeValue(forKey: page.id) { dialogs[page.id] = moved }
+        if let moved = holder.permissionRequests.removeValue(forKey: page.id) { permissionRequests[page.id] = moved }
+        if let moved = holder.extensionRequests.removeValue(forKey: page.id) { extensionRequests[page.id] = moved }
     }
 
     private func keepFrame(of page: any Page, for tabID: UUID) {
@@ -3247,52 +3203,120 @@ final class WindowModel {
         }
     }
 
-    private func install(_ page: any Page, for tabID: UUID) {
-        pages[tabID] = page
+    @discardableResult
+    private func install(_ page: any Page, for tabID: UUID) -> Bool {
+        guard let profileID = profile(containing: tabID)?.id ?? shownProfileID,
+            runtime.bind(EnginePage(page), as: .content(ContentID(tabID)), in: contextID(profileID), to: windowID)
+        else {
+            page.drop()
+            return false
+        }
+        installed(page, for: tabID)
+        return true
+    }
+
+    private func reinstall(_ page: any Page, for tabID: UUID) {
+        guard runtime.rebind(PageID(page.id), as: .content(ContentID(tabID))) else { return }
+        installed(page, for: tabID)
+    }
+
+    private func installed(_ page: any Page, for tabID: UUID) {
         if let profile = profile(containing: tabID) { ensureBrowser(for: profile.id) }
         save(page, for: tabID)
         observe(page, for: tabID)
     }
 
-    private func listen(to page: any Page) {
-        let store = store
-        let pictureInPicture = pictureInPicture
-        let pageID = page.id
-        DevToolsWindowController.follow(page)
-        WebContentReadiness.follow(page)
-        page.canNavigateExternally = { [weak store] direction in
-            guard direction == .back, let window = store?.windows.first(where: { $0.holds(pageID) }) else {
-                return false
-            }
-            return window.tabID(of: pageID).map(window.canNavigateBackToReferrer) == true
+    @discardableResult
+    private func bindPeek(_ page: any Page, at ownerID: UUID, in profileID: UUID?) -> Bool {
+        guard let profileID = profileID ?? shownProfileID,
+            runtime.bind(EnginePage(page), as: .peek(PeekAnchor(ownerID)), in: contextID(profileID), to: windowID)
+        else {
+            page.drop()
+            return false
         }
-        page.navigationPolicy = { [weak store] url, disposition in
-            store?.windows.first { $0.holds(pageID) }?.decidePolicy(for: pageID, to: url, disposition: disposition)
-                ?? .navigate
+        return true
+    }
+
+    func runtimeChanged() {
+        var held: [UUID: any Page] = [:]
+        var previews: [UUID: any Page] = [:]
+        var opened: [UUID: any Browser] = [:]
+        for owner in runtime.owners(of: windowID) {
+            for (content, page) in owner.contents { held[content.rawValue] = page.page }
+            for (anchor, page) in owner.peeks { previews[anchor.rawValue] = page.page }
+            if let browser = owner.browser { opened[owner.context.profile.rawValue] = browser }
         }
-        Task {
-            for await event in page.events {
-                if case .pictureInPicture(let event) = event {
-                    pictureInPicture.handle(event, for: pageID)
-                } else if case .webDialogClosed(let dialog) = event {
-                    for window in store.windows where window.webDialog === dialog { window.webDialog = nil }
-                } else if let window = store.windows.first(where: { $0.holds(pageID) }) {
-                    window.handle(event, for: pageID)
-                } else if case .dialog(let dialog) = event, case .beforeUnload = dialog.kind {
-                    dialog.accept()
-                } else if case .passwordSaveRequest(let request) = event {
-                    request.respond(.cancel)
-                } else if case .creditCardInfoSaveRequest(let request) = event {
-                    request.respond(save: false)
-                } else if case .addressEntrySaveRequest(let request) = event {
-                    request.respond(save: false)
-                }
-            }
-            DevToolsWindowController.pageClosed(pageID)
-            WebContentReadiness.pageClosed(pageID)
-            store.urlLocks[pageID] = nil
-            pictureInPicture.pageClosed(pageID)
+        if pages.mapValues(ObjectIdentifier.init) != held.mapValues(ObjectIdentifier.init) { pages = held }
+        if peeks.mapValues(ObjectIdentifier.init) != previews.mapValues(ObjectIdentifier.init) { peeks = previews }
+        if browsers.mapValues(ObjectIdentifier.init) != opened.mapValues(ObjectIdentifier.init) { browsers = opened }
+    }
+
+    func claim(for context: ContextID) -> CreatedBrowser.ID? {
+        guard let claimed = claimedBrowser, claimed.profileID == context.profile.rawValue else { return nil }
+        claimedBrowser = nil
+        return claimed.id
+    }
+
+    func received(_ event: BrowserEvent, in context: ContextID) {
+        switch event {
+        case .opened(let page, let isActive): place(page, isActive: isActive, in: context.profile.rawValue)
+        case .restoredPages(let pages): receive(pages, in: context.profile.rawValue)
         }
+    }
+
+    func wants(_ content: ContentID, in context: ContextID) -> Bool {
+        guard state.tree.tab(content.rawValue) != nil, let profile = profile(containing: content.rawValue) else {
+            return false
+        }
+        return contextID(profile.id) == context
+    }
+
+    func presents(_ content: ContentID) -> Bool { presentedTabIDs.contains(content.rawValue) }
+
+    func created(_ page: EnginePage, for content: ContentID, restored: Bool, requesters: [WindowID]) {
+        let tabID = content.rawValue
+        guard let tab = state.tree.tab(tabID) else { return }
+        if tab.muteStatus == .mute { page.page.isMuted = true }
+        installed(page.page, for: tabID)
+        let waiting = requesters.compactMap { id in store.windows.first { $0.windowID == id } }
+        let pending = waiting.compactMap { $0.pendingURLs.removeValue(forKey: tabID) }.first
+        if let url = pending ?? (restored ? nil : tab.url) { page.page.load(url) }
+    }
+
+    func received(_ event: PageEvent, from page: EnginePage, as role: PageRole) {
+        handle(event, for: page.page.id)
+    }
+
+    func willGive(_ page: EnginePage, as role: PageRole) {
+        if let content = role.content { keepFrame(of: page.page, for: content.rawValue) }
+    }
+
+    func took(_ page: EnginePage, as role: PageRole, from source: WindowID) {
+        let holder = store.windows.first { $0.windowID == source }
+        if let holder { takeRequests(of: page.page, from: holder) }
+        guard let tabID = role.content?.rawValue else { return }
+        holder?.forget(tabID)
+        placeholders[tabID] = nil
+        installed(page.page, for: tabID)
+    }
+
+    func missed(_ page: EnginePage, for content: ContentID) {
+        keepFrameLater(of: page.page, for: content.rawValue)
+    }
+
+    func membership() -> WindowMembership {
+        WindowMembership(
+            shownSpace: SpaceID(selectedSpaceID),
+            selection: Dictionary(
+                uniqueKeysWithValues: selectedTabIDs.map { (SpaceID($0.key), ContentID($0.value)) }))
+    }
+
+    func webDialogClosed(_ dialog: WebDialog) {
+        if webDialog === dialog { webDialog = nil }
+    }
+
+    func canNavigateBack(from pageID: UUID) -> Bool {
+        tabID(of: pageID).map(canNavigateBackToReferrer) == true
     }
 
     private func showSavePasswordPrompt(_ request: PagePasswordSaveRequest, url: URL?) {
@@ -3328,10 +3352,6 @@ final class WindowModel {
         }
     }
 
-    private func holds(_ pageID: UUID) -> Bool {
-        tabID(of: pageID) != nil || peekOwner(of: pageID) != nil
-    }
-
     private func tabID(of pageID: UUID) -> UUID? {
         pages.first { $0.value.id == pageID }?.key
     }
@@ -3353,7 +3373,6 @@ final class WindowModel {
     }
 
     private func handle(_ event: PageEvent, for pageID: UUID) {
-        if case .closed = event, store.quitting { return }
         if case .closed = event { findInPage[pageID] = nil }
         switch event {
         case .dialog(let dialog):
@@ -3464,7 +3483,8 @@ final class WindowModel {
     }
 
     private func peekEnded(_ ownerID: UUID, sessionID: PageSessionID?) {
-        guard let page = peeks.removeValue(forKey: ownerID) else { return }
+        guard let page = peeks[ownerID] else { return }
+        runtime.unbind(PageID(page.id))
         dialogs[page.id] = nil
         permissionRequests[page.id] = nil
         extensionRequests[page.id] = nil
@@ -3488,7 +3508,7 @@ final class WindowModel {
             && LittleBrowserPreferences.opensOnOptionCommandClick ? .littleWindow : .navigate
     }
 
-    private func decidePolicy(for pageID: UUID, to url: URL, disposition: OpenDisposition?) -> NavigationPolicy {
+    func decidePolicy(for pageID: UUID, to url: URL, disposition: OpenDisposition?) -> NavigationPolicy {
         if disposition != nil, !isInSight(pageID) { return .ignore }
         switch disposition {
         case .backgroundTab:
@@ -3571,7 +3591,6 @@ final class WindowModel {
             store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
             createdDates[tab.id] = .now
             install(page, for: tab.id)
-            listen(to: page)
             return inWindow ? openWindow(tab.id) : select(tab.id)
         }
         guard let spaceID = spaceToShow(openerID) else { return page.drop() }
@@ -3592,7 +3611,6 @@ final class WindowModel {
             store.edit { $0.insertTab(tab, atTopOf: routedSpaceID) }
             createdDates[tab.id] = .now
             install(page, for: tab.id)
-            listen(to: page)
             if background { announceBackgroundTab(tab.id, from: pages[openerID]) } else { show(tab.id) }
             return
         }
@@ -3608,7 +3626,6 @@ final class WindowModel {
         }
         createdDates[tab.id] = .now
         install(page, for: tab.id)
-        listen(to: page)
         if full { return present(.splitViewFull, at: .window) }
         if splitSpaceID != nil { return show(tab.id) }
         guard state.isSelectable(tab.id, in: selectedSpaceID) else { return }
@@ -3627,11 +3644,11 @@ final class WindowModel {
     private func peek(_ page: any Page, from openerID: UUID) {
         if let current = peeks[openerID] {
             archivePeek(current, of: openerID, saving: true)
+            runtime.unbind(PageID(current.id))
             current.close()
         }
-        peeks[openerID] = page
+        guard bindPeek(page, at: openerID, in: profile(containing: openerID)?.id) else { return }
         presentPeek(page, openedBy: pages[openerID])
-        listen(to: page)
         page.startObservingThumbnails()
     }
 
