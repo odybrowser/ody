@@ -27,7 +27,7 @@ package final class StorageCoordinator: TabJournal {
         self.makeContext = makeContext
         applicationQueue = WriteQueue(
             name: "application", durableRevision: application.revision, policy: policy, write: storage.write)
-        applicationQueue.changed = { [weak self] in self?.changed() }
+        applicationQueue.changed = { [weak self] in self?.applicationChanged() }
         for storage in contexts {
             guard let store = stores.store(storage.context) else { continue }
             attach(store, to: storage)
@@ -68,13 +68,19 @@ package final class StorageCoordinator: TabJournal {
 
     package func durableRevision(of context: ContextID) -> Revision? { queues[context]?.durableRevision }
 
-    package var isSaved: Bool { applicationQueue.isSaved && queues.values.allSatisfy(\.isSaved) }
+    package var isSaved: Bool {
+        isDirectoryRecorded && applicationQueue.isSaved && queues.values.allSatisfy(\.isSaved)
+    }
 
     @discardableResult
     package func flush() -> Bool {
         var saved = true
         for context in contexts { saved = (queues[context]?.flush() ?? true) && saved }
-        return applicationQueue.flush() && saved
+        if !isDirectoryRecorded {
+            applicationQueue.flush()
+            record(stores.directory)
+        }
+        return isDirectoryRecorded && applicationQueue.flush() && saved
     }
 
     @discardableResult
@@ -108,6 +114,15 @@ package final class StorageCoordinator: TabJournal {
         queue.changed = { [weak self] in self?.changed() }
         queues[storage.context] = queue
         store.journal = self
+    }
+
+    private var isDirectoryRecorded: Bool {
+        isFrozen || application.records.directory == held.merged(with: stores.directory.references)
+    }
+
+    private func applicationChanged() {
+        if !applicationQueue.isBlocked, !isDirectoryRecorded { record(stores.directory) }
+        changed()
     }
 
     private func record(_ directory: SpaceDirectory) {
