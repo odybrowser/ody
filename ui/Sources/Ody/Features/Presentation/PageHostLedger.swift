@@ -15,12 +15,10 @@ package final class PageHostLedger {
         lastTicket += 1
         let claim = HostClaim(
             ticket: lastTicket, page: request.page, window: request.window, pane: request.pane,
-            generation: request.generation)
+            generation: request.generation, covers: request.covers)
         var held = claims[request.page] ?? []
-        let outranked = held.last.map {
-            $0.window != nil && $0.window == claim.window && $0.generation > claim.generation
-        }
-        held.insert(claim, at: outranked == true ? held.count - 1 : held.count)
+        let outranked = held.last?.outranks(claim) == true
+        held.insert(claim, at: outranked ? held.count - 1 : held.count)
         claims[request.page] = held
         restorers[claim.ticket] = restored
         return claim
