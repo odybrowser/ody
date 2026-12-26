@@ -44,6 +44,13 @@ public enum StubControls {
         case "alert":
             guard let page else { return nil }
             page.alert()
+        case "holdRestores": StubRestores.holdsNew = isOn
+        case "deliverRestore":
+            guard let window = arguments["window"].flatMap(UUID.init(uuidString:)),
+                let profile = arguments["profile"].flatMap(UUID.init(uuidString:))
+            else { return nil }
+            let sessions = (arguments["sessions"] ?? "").split(separator: ",").compactMap { Int32($0) }
+            guard StubRestores.deliver(window: window, profile: profile, sessions: sessions) else { return nil }
         case "state": break
         default: return nil
         }
@@ -59,6 +66,8 @@ public enum StubControls {
     private static var state: [String: String] {
         var state = counts.mapValues(String.init)
         state["heldCreations"] = "\(held.count)"
+        state["heldRestores"] = "\(StubRestores.held)"
+        state["deliveredRestores"] = "\(StubRestores.delivered)"
         state["moves"] = "\(StubPage.moves.accepted)"
         state["refusedMoves"] = "\(StubPage.moves.refused)"
         state["leaving"] = StubPage.leavingWindowIDs.map(\.uuidString).sorted().joined(separator: ",")
