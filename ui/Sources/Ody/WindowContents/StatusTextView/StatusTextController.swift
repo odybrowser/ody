@@ -9,19 +9,16 @@ struct StatusText: Equatable {
     let outcome: LinkExplainedOutcome?
 }
 
-/// Arc's `StatusTextController`, one per page view: when the pill shows, widens and hides.
 @MainActor
 @Observable
 final class StatusTextController {
     enum Style { case compact, expanded }
     enum PinPosition { case leading, trailing }
 
-    /// The last text, kept while the pill fades out.
     private(set) var content: StatusText?
     private(set) var isVisible = false
     private(set) var style = Style.compact
     private(set) var pinPosition = PinPosition.leading
-    /// The page's view, whose lower corners the pill sits in.
     @ObservationIgnored weak var container: NSView?
     @ObservationIgnored var pillWidth = 0.0
     @ObservationIgnored private var mouseMonitor: Any?
@@ -37,12 +34,10 @@ final class StatusTextController {
     @ObservationIgnored private var expansion: Task<Void, Never>?
     @ObservationIgnored private var animationID: UUID?
 
-    // As Arc's feed: the first change passes at once, later ones at most every 0.2 s, the latest winning.
     func receive(_ text: String?) {
         latest = text
         guard throttle == nil else { return }
         self.text = text
-        // A modifier released while another app was active sent no event.
         modifierFlags = NSEvent.modifierFlags
         update()
         throttle = Task { [weak self] in
@@ -66,7 +61,6 @@ final class StatusTextController {
         if let statusText { content = statusText }
         guard statusText != self.statusText else { return }
         self.statusText = statusText
-        // As Arc: shown or hidden 0.5 s after the last change, so a pointer crossing links shows nothing.
         visibility?.cancel()
         visibility = Task { [weak self] in
             try? await Task.sleep(for: .seconds(0.5))
@@ -74,7 +68,6 @@ final class StatusTextController {
         }
         expansion?.cancel()
         guard let statusText else { return }
-        // As Arc: an address widens 1.5 s after it came, words at once; wide stays wide until the pill has hidden.
         expansion = Task { [weak self] in
             try? await Task.sleep(for: .seconds(statusText.outcome == nil ? 1.5 : 0))
             if !Task.isCancelled { self?.style = .expanded }
@@ -85,7 +78,6 @@ final class StatusTextController {
         let id = UUID()
         animationID = id
         if visible { willShow() }
-        // AppKit's default animation, which Arc's fade leaves as it is.
         withAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.25)) {
             isVisible = visible
         } completion: { [weak self] in
@@ -95,7 +87,6 @@ final class StatusTextController {
         }
     }
 
-    // Arc's `status-pill-mouse-avoidance-enabled`, off in its binary and on from its flag service.
     private func willShow() {
         didHide()
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
@@ -110,8 +101,6 @@ final class StatusTextController {
         mouseMonitor = nil
     }
 
-    // As Arc's rule: each zone is the pill's place at that side grown by 10 pt, and a pointer in both, under a wide
-    // pill, moves nothing.
     private func avoidPointer(at windowPoint: CGPoint) {
         guard let container else { return }
         let point = container.convert(windowPoint, from: nil)
@@ -124,7 +113,6 @@ final class StatusTextController {
         pinPosition = leading ? .trailing : .leading
     }
 
-    // As Arc: the engine's text read back as an address, elided or not.
     private func outcome(of text: String) -> LinkExplainedOutcome? {
         guard let url = URL(string: text) else { return nil }
         let flags = LinkModifiers(modifierFlags)

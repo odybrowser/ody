@@ -86,7 +86,7 @@ let sharedFeatureSources: [String: [String]] = [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
     ],
     "Settings": [
-        "SearchChoices.swift",
+        "SearchChoices.swift"
     ],
     "Sidebar": [
         "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift", "OutlineCommand.swift",
