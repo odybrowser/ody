@@ -3,14 +3,12 @@ import Foundation
 import ODK
 import Observation
 
-/// An engine without a web engine: pages are placeholders. UI work runs on it without a Chromium build.
 @MainActor
 public final class StubBrowserApplication: BrowserApplication {
     private var contexts: [UUID: StubBrowserContext] = [:]
     private var incognitoContexts: [UUID: StubBrowserContext] = [:]
     public let chromiumVersion: String? = nil
     private let profilesFile: URL
-    /// What Chromium's profile storage is to the live engine: the stub's profiles and names, kept across launches.
     private var profiles: [StubProfile] {
         didSet {
             try? FileManager.default.createDirectory(
@@ -156,8 +154,6 @@ final class StubBrowserContext: BrowserContext {
         stubExtensions = StubExtensions(profileID: id)
     }
 
-    /// An incognito context, on its profile's preferences and extensions. Its downloads are its own, and the stub
-    /// keeps them listed after its windows have closed, where the engine drops them.
     init(sharingWith parent: StubBrowserContext) {
         id = parent.id
         name = parent.name
@@ -179,8 +175,6 @@ final class StubBrowserContext: BrowserContext {
         return (StubPage(id: UUID(), windowID: windowID, context: self), false)
     }
 
-    /// As the engine's popup for a Little window's page: a browser of its own, in a window of its own until one claims
-    /// it.
     func makeCreatedBrowser(opening url: URL) {
         let browserWindowID = UUID()
         StubPage.popupWindowIDs.insert(browserWindowID)
@@ -211,7 +205,6 @@ final class StubBrowserContext: BrowserContext {
         visitCounts[entry.url, default: 0] += 1
     }
 
-    /// The stub's own: the ten pages of its history visited most, the latest first among equals.
     func mostVisitedSites() async -> [MostVisitedSite] {
         let ranked = visits.enumerated().sorted {
             let (left, right) = (visitCounts[$0.element.url] ?? 0, visitCounts[$1.element.url] ?? 0)
@@ -220,8 +213,6 @@ final class StubBrowserContext: BrowserContext {
         return ranked.prefix(10).map { MostVisitedSite(url: $0.element.url, title: $0.element.title) }
     }
 
-    /// The stub's own: Chromium's 1.5 points for a visit, up to its 100, by origin. An incognito context reads its
-    /// profile's, as Chromium's does.
     func siteEngagementScores() async -> [URL: Double] {
         let profile = parent ?? self
         return profile.visits.reduce(into: [:]) { scores, page in
@@ -231,8 +222,6 @@ final class StubBrowserContext: BrowserContext {
     }
 
     func importData(from source: ImportSourceProfile, categories: ImportCategories) -> AsyncStream<ImportEvent> {
-        // No history or form entry is read. A missing file fails as the engine's importer would, and so does a file
-        // of Safari's that macOS keeps from the app.
         let isSafari = source.browser == .safari
         let files = StubImportSources.files(of: source.browser, at: source.path)
         let found = FileManager.default.fileExists(atPath: files.history.path)
@@ -285,7 +274,6 @@ final class StubBrowserContext: BrowserContext {
     func clearBookmarks() { bookmarks = [] }
 
     func importPasswords(from file: URL) async -> PasswordsImportResult {
-        // Nothing is stored. The answer is the engine importer's, by its limits and the column names it knows.
         guard !isIncognito else { return .profileUnavailable }
         guard let data = try? Data(contentsOf: file) else { return .unreadable }
         guard data.count <= 1000 * 1024 else { return .tooLarge }
@@ -302,7 +290,6 @@ final class StubBrowserContext: BrowserContext {
         return hasLogin ? .imported : .nothingImported
     }
 
-    /// A quoted field keeps its commas and line breaks, and a doubled quote in one is a quote.
     private static func csvRows(_ text: String) -> [[String]] {
         var rows: [[String]] = []
         var row: [String] = []
@@ -422,7 +409,6 @@ private struct WeakBrowser {
 final class StubPreferences: BrowserContextPreferences {
     var downloadDirectory = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
     var asksWhereToSaveDownloads = false
-    /// As a profile Arc makes: its popular site searches from the start.
     private(set) var searchEngines =
         [
             SearchEngine(name: "Google", keyword: "google.com", url: "https://www.google.com/search?q={searchTerms}"),
@@ -442,8 +428,6 @@ final class StubPreferences: BrowserContextPreferences {
     }
 }
 
-/// What you typed, some remembered pages and one suggestion, in Chromium's order: the first 8 as its combined result,
-/// all of them as the providers' own.
 @MainActor
 @Observable
 final class StubAutocomplete: Autocomplete {
