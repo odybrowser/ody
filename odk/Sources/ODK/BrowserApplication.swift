@@ -63,6 +63,7 @@ public protocol BrowserApplication: AnyObject {
     /// As ADK's `didCreateNewBrowser`: a popup browser the engine made itself, as for a page answered `littleWindow`.
     /// It holds its pages until a window claims it with `browser(windowID:type:claiming:)`.
     var createdBrowsers: AsyncStream<CreatedBrowser> { get }
+    func cancelLeave(windowIDs: [UUID])
 }
 
 /// As ADK's pending browser: one the engine made, waiting for a window.

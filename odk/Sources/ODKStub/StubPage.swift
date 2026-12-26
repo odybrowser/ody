@@ -88,6 +88,7 @@ final class StubPage: Page, MediaSession {
     @ObservationIgnored private var dialogsShown = 0
     @ObservationIgnored private var suppressesDialogs = false
     @ObservationIgnored private var pendingDialog: PageDialog?
+    @ObservationIgnored private var leaveDialog: (dialog: PageDialog, isShown: Bool)?
     @ObservationIgnored private var permissionQueue: [[PermissionKind]] = []
     @ObservationIgnored private var shownPermissionRequest: PagePermissionRequest?
     @ObservationIgnored private var hasPlayedVideo = false
@@ -136,6 +137,7 @@ final class StubPage: Page, MediaSession {
         self.context = context
         (events, continuation) = AsyncStream<PageEvent>.makeStream()
         stubDevTools.canDock = { [weak self] in self.map { !Self.popupWindowIDs.contains($0.windowID) } ?? true }
+        Self.open[id] = self
         Self.arrive(self)
     }
 
@@ -145,7 +147,13 @@ final class StubPage: Page, MediaSession {
         init(_ page: StubPage) { self.page = page }
     }
     private static var arrivals: [Arrival] = []
-    private var windowID: UUID
+    private(set) static var leavingWindowIDs: Set<UUID> = []
+    private(set) static var open: [UUID: StubPage] = [:]
+    private(set) static var leaveChecks: [UUID: Int] = [:]
+    private(set) static var moves = (accepted: 0, refused: 0)
+    static var refusesEveryMove = false
+    static var refusedMoves: Set<UUID> = []
+    private(set) var windowID: UUID
 
     private static func arrive(_ page: StubPage) {
         arrivals.removeAll { $0.page == nil || $0.page === page }
@@ -175,12 +183,18 @@ final class StubPage: Page, MediaSession {
     }
 
     static func askToLeave(windowIDs: [UUID]) async -> Bool {
-        for windowID in windowIDs {
+        for windowID in windowIDs where !leavingWindowIDs.contains(windowID) {
+            leaveChecks[windowID, default: 0] += 1
             for page in arrivals.compactMap(\.page) where page.windowID == windowID {
                 guard await page.askToLeave() else { return false }
             }
         }
+        leavingWindowIDs.formUnion(windowIDs)
         return true
+    }
+
+    static func cancelLeave(windowIDs: [UUID]) {
+        leavingWindowIDs.subtract(windowIDs)
     }
 
     func load(_ url: URL) {
@@ -300,6 +314,11 @@ final class StubPage: Page, MediaSession {
     @discardableResult
     func move(toWindow windowID: UUID) -> Bool {
         guard windowID != self.windowID else { return true }
+        guard !Self.refusesEveryMove, !Self.refusedMoves.contains(id) else {
+            Self.moves.refused += 1
+            return false
+        }
+        Self.moves.accepted += 1
         if Self.activePages[self.windowID]?.page === self { Self.activePages[self.windowID] = nil }
         closePermissionRequest()
         self.windowID = windowID
@@ -437,6 +456,8 @@ final class StubPage: Page, MediaSession {
         if Self.activePages[windowID]?.page === self { Self.activePages[windowID] = nil }
         continuation?.finish()
         continuation = nil
+        leaveDialog?.dialog.cancel()
+        Self.open[id] = nil
         Self.arrivals.removeAll { $0.page == nil || $0.page === self }
     }
 
@@ -638,12 +659,16 @@ final class StubPage: Page, MediaSession {
                 && dialogsShown >= 7
         ) { [weak self] accepted, _, suppress in
             if suppress { self?.suppressesDialogs = true }
+            let wasShown = self?.leaveDialog?.isShown ?? true
+            self?.leaveDialog = nil
             reply(accepted)
-            if case .beforeUnload = kind { Self.showNextLeaveDialog(after: true) }
+            if case .beforeUnload = kind, wasShown { Self.showNextLeaveDialog(after: true) }
         }
         if case .beforeUnload = kind {
+            leaveDialog = (dialog, false)
             Self.leaveDialogs.append { [weak self] in
-                guard let self else { return Self.showNextLeaveDialog(after: true) }
+                guard let self, leaveDialog?.dialog === dialog else { return Self.showNextLeaveDialog(after: true) }
+                leaveDialog?.isShown = true
                 pendingDialog = dialog
                 continuation?.yield(.wantsActivation)
                 showPendingDialog()

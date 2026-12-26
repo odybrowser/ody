@@ -41,9 +41,12 @@ public final class StubBrowserApplication: BrowserApplication {
     public func finishedRestoringWindows() {}
     public let supportsTaskManager = false
     public func showTaskManager() {}
-    public func saveSessionsForQuit() {}
+    public func saveSessionsForQuit() {
+        StubControls.counts["savedSessions", default: 0] += 1
+    }
 
     public func terminate() {
+        StubControls.counts["terminated", default: 0] += 1
         NSApplication.shared.reply(toApplicationShouldTerminate: true)
     }
 
@@ -96,10 +99,18 @@ public final class StubBrowserApplication: BrowserApplication {
 
     public func attachWindow(_ window: NSWindow, id: UUID) {}
 
-    public func closeWindow(id: UUID) {}
+    public func closeWindow(id: UUID) {
+        StubControls.counts["closed \(id.uuidString)", default: 0] += 1
+        StubPage.cancelLeave(windowIDs: [id])
+    }
 
     public func askToLeave(windowIDs: [UUID]) async -> Bool {
         await StubPage.askToLeave(windowIDs: windowIDs)
+    }
+
+    public func cancelLeave(windowIDs: [UUID]) {
+        StubControls.counts["cancelledLeaves", default: 0] += 1
+        StubPage.cancelLeave(windowIDs: windowIDs)
     }
 }
 
@@ -161,6 +172,7 @@ final class StubBrowserContext: BrowserContext {
     func setUserVisibleName(_ name: String) { self.name(name) }
 
     func makePage(windowID: UUID, restoring sessionID: PageSessionID?) async -> (page: any Page, restored: Bool)? {
+        guard await StubControls.admitsCreation() else { return nil }
         if let sessionID, let page = StubPage.restore(sessionID, id: UUID(), windowID: windowID, context: self) {
             return (page, true)
         }

@@ -157,6 +157,10 @@ public final class ChromiumBrowserApplication: BrowserApplication {
         }
     }
 
+    public func cancelLeave(windowIDs: [UUID]) {
+        engine?.cancelLeaveWindows(withIdentifiers: windowIDs.map(\.uuidString))
+    }
+
     @MainActor
     private final class Start {
         let application: ChromiumBrowserApplication
