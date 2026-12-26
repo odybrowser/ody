@@ -9,7 +9,7 @@ extension ContextRecords {
             detach(.tab(id))
             discard(.tab(id))
             for content in tab.contents {
-                record(content, title: tab.isSplit ? nil : tab.customTitle, origin: origin, reason, at: date)
+                record(content, named: tab.isSplit ? nil : tab.customTitle, origin: origin, reason, at: date)
             }
         }
     }
@@ -22,19 +22,19 @@ extension ContextRecords {
             throw EditRejection(.unknownRecord, "\(id)")
         }
         try removeContent(id)
-        record(content, title: nil, origin: archiveOrigin(of: key.space), reason, at: date)
+        record(content, named: nil, origin: archiveOrigin(of: key.space), reason, at: date)
     }
 
     private mutating func record(
-        _ content: Content, title: String?, origin: ArchiveRecord.Origin?, _ reason: ArchiveRecord.Reason,
-        at date: Date
+        _ content: Content, named customTitle: String?, origin: ArchiveRecord.Origin?,
+        _ reason: ArchiveRecord.Reason, at date: Date
     ) {
         guard !context.isPrivate else { return }
         var content = content
         content.session = nil
         file(
             ArchiveRecord(
-                content: content, title: title ?? content.title, origin: origin, archivedAt: date, reason: reason))
+                content: content, customTitle: customTitle, origin: origin, archivedAt: date, reason: reason))
     }
 
     mutating func restoreArchived(
@@ -46,7 +46,7 @@ extension ContextRecords {
         }
         try checkContainer(key)
         archive.remove(id: entry)
-        store(Tab(id: tab, contents: [record.content]))
+        store(Tab(id: tab, contents: [record.content], customTitle: record.customTitle))
         attach([.tab(tab)], to: .container(key), at: index)
     }
 
