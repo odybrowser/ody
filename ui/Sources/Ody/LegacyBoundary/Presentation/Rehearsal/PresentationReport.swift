@@ -71,6 +71,13 @@
             let focus: [Focus]
             let frontPage: PageID?
             let blockers: [FocusBlocker]
+            let keyboard: Keyboard
+        }
+
+        struct Keyboard: Encodable {
+            let isKey: Bool
+            let holder: String
+            let page: PageID?
         }
 
         struct Host: Encodable {

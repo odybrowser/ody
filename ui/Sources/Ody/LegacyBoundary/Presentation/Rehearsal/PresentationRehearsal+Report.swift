@@ -1,5 +1,5 @@
 #if DEBUG
-    import Foundation
+    import AppKit
     import OdyApplication
     import OdyDomain
 
@@ -20,7 +20,8 @@
                     slots: window.presentation.slots.count, changes: logged.map(PresentationReport.Change.init),
                     focus: decisions.map { PresentationReport.Focus($0, hidden: hidden) },
                     frontPage: hidden ? nil : surface.target,
-                    blockers: surface.blockers.sorted { $0.rawValue < $1.rawValue })
+                    blockers: surface.blockers.sorted { $0.rawValue < $1.rawValue },
+                    keyboard: keyboard(of: window, hidden: hidden))
             }
             let ledger = legacy.pageHosts.ledger
             let held = ledger.pages.values.sorted { $0.ticket < $1.ticket }
@@ -37,10 +38,33 @@
                 checks: checks(privacy))
         }
 
+        private func keyboard(of model: WindowModel, hidden: Bool) -> PresentationReport.Keyboard {
+            let window = model.window
+            let responder = window?.firstResponder
+            var holder = responder.map { String(describing: type(of: $0)) } ?? "none"
+            var held: PageID?
+            if let view = responder as? NSView {
+                let pages = Array(model.pages.values) + Array(model.peeks.values)
+                if let page = pages.first(where: { view.isDescendant(of: $0.view) }) {
+                    holder = "page"
+                    held = hidden ? nil : PageID(page.id)
+                } else if (view as? NSText)?.isFieldEditor == true {
+                    holder = "field"
+                }
+            } else if responder === window {
+                holder = "window"
+            }
+            return PresentationReport.Keyboard(isKey: window?.isKeyWindow ?? false, holder: holder, page: held)
+        }
+
         private func checks(_ privacy: RuntimePrivacy) -> [String] {
             var found: [String] = []
             var live: [PageID: UUID] = [:]
             for window in legacy.windows {
+                let keyboard = keyboard(of: window, hidden: true)
+                if window.commandBar != nil, keyboard.isKey, keyboard.holder == "page" {
+                    found.append("window \(window.id) has the command bar open and a page holds the keyboard")
+                }
                 guard let shown = window.presentation.snapshot else { continue }
                 if shown.focusedPane == nil { found.append("window \(window.id) shows a tab with no focused pane") }
                 if abs(shown.shares.reduce(0, +) - 1) > 0.001 {
