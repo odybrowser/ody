@@ -1,10 +1,6 @@
 import AppKit
 import ODK
 
-/// Arc's extension popup as measured (arc-extensions.md §8b): a titled window with no title, 50 pt in from the
-/// browser window's right edge and 10 pt below its top whichever button opened it, sized to the popup's page, closed
-/// when it stops being the key window. The page fills the content area under a standard title bar, which leaves the
-/// window 4 pt shorter than Arc's for the same page.
 @MainActor
 final class ExtensionPopupWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?

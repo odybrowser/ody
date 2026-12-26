@@ -2,19 +2,15 @@ import AppKit
 import ODK
 import Observation
 
-/// As Arc's `DevToolsWindowController`: a page's undocked DevTools, in a "Developer Tools" window of its own.
 @MainActor
 final class DevToolsWindowController: NSWindowController, NSWindowDelegate {
-    /// As Arc's `DevToolsManager.devToolsWindows`: one window per page.
     private static var windows: [UUID: DevToolsWindowController] = [:]
-    /// Arc's name; its own key reads `Optional(…)` around the bundle ID, a slip Ody doesn't copy.
+    static var openPages: [UUID] { Array(windows.keys) }
     private static let frameName = "\(Bundle.main.bundleIdentifier ?? "Ody").devToolsWindowAutosaveFrame"
 
     private let page: any Page
     private var isClosedByParent = false
 
-    /// Shows and closes the page's window as its DevTools' display changes, for the page's life. A Little window's
-    /// page has them undocked because the engine doesn't dock a popup browser's, as ArcCore's.
     static func follow(_ page: any Page) {
         withObservationTracking {
             update(page)
@@ -38,8 +34,6 @@ final class DevToolsWindowController: NSWindowController, NSWindowDelegate {
 
     private init(page: any Page) {
         self.page = page
-        // As Arc's: a 1 × 1 window, as its hosting view makes it, centred unless a frame was saved, then grown to
-        // 512 × 544 from its top left, so a first window opens a little right of the screen's middle.
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1, height: 1),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered,
@@ -80,7 +74,6 @@ final class DevToolsWindowController: NSWindowController, NSWindowDelegate {
         close()
     }
 
-    /// As Arc's: ⌥⌘I and F12 close the window they're pressed in.
     @objc func toggleDevTools(_ sender: Any?) { page.devTools.setOpen(false) }
 
     func windowDidMove(_ notification: Notification) { window?.saveFrame(usingName: Self.frameName) }
@@ -92,7 +85,6 @@ final class DevToolsWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
-/// Read back on the main actor only.
 final class FollowedPage: @unchecked Sendable {
     weak var page: (any Page)?
 

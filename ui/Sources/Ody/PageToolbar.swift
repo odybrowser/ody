@@ -40,7 +40,7 @@ struct PageToolbar: View {
         let trailingFixed: CGFloat = 5 + 32 + 4 + 32
         // As Arc's `TopBarPanelView`: 36 pt per pinned extension slot, showing the trailing pins that fit between
         // the centred URL (at least 150 pt) and Site Controls.
-        let pinned = model.pinnedExtensionActions
+        let pinned = model.features.extensions.pinnedActions
         let maxCenter = max(150, toolbarWidth - 2 * leadingWidth - 16)
         let shownCenter = min(max(naturalURLWidth, 150), maxCenter)
         let rightRoom = max(0, (toolbarWidth - shownCenter) / 2 - trailingFixed - 8)

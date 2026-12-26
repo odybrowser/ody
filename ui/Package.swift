@@ -26,6 +26,9 @@ let sharedFeatureSources: [String: [String]] = [
         "CommandGate.swift", "CommandHandling.swift", "CommandState.swift", "WindowCommand.swift",
         "WindowCommandHandlers.swift", "WindowCommands.swift", "WindowSituation.swift",
     ],
+    "Developer": [
+        "DeveloperCommand.swift", "DeveloperController.swift",
+    ],
     "Dialogs": [
         "PageRequests.swift", "PermissionPrompt.swift",
     ],
@@ -35,7 +38,7 @@ let sharedFeatureSources: [String: [String]] = [
         "DownloadsDependencies.swift", "DownloadsQueries.swift",
     ],
     "Extensions": [
-        "ExtensionCommand.swift"
+        "ExtensionCommand.swift", "ExtensionPicker.swift",
     ],
     "Library": [
         "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
@@ -116,10 +119,10 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Dialogs/macOS",
-    "Downloads/macOS", "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "Navigation/macOS", "Peek/macOS",
-    "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS",
-    "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Developer/macOS",
+    "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS",
+    "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS",
+    "Switcher/macOS", "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

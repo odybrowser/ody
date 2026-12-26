@@ -55,6 +55,18 @@
             let frontPageIsInItsWindow: Bool?
         }
 
+        struct Extensions: Encodable {
+            let actions: [String]
+            let pinned: [String]
+            let hasPopup: Bool
+            let pickerFocus: String?
+        }
+
+        struct Tools: Encodable {
+            let display: String?
+            let undockedWindows: Int
+        }
+
         struct Undo: Encodable {
             let canUndo: Bool
             let canRedo: Bool
@@ -73,6 +85,8 @@
             var undo: Undo?
             var peek: Peek?
             var little: Little?
+            var extensions: Extensions?
+            var tools: Tools?
             var archiveRecords = 0
             var selectedProfile: UUID?
             var toast: String?
@@ -141,6 +155,13 @@
                         tabs: model.state.tabs(in: model.selectedSpaceID).count,
                         frontPageIsInItsWindow: model.frontPage.map { $0.view.window === model.window })
                 }
+                let extensions = model.features.extensions
+                window.extensions = Extensions(
+                    actions: extensions.actions.map(\.name), pinned: extensions.pinnedActions.map(\.name),
+                    hasPopup: extensions.popup != nil, pickerFocus: extensions.picker?.focusedExtension)
+                window.tools = Tools(
+                    display: (model.frontPage?.devTools.display).map { "\($0)" },
+                    undockedWindows: DevToolsWindowController.openPages.count)
                 window.archiveRecords = model.state.archive.count
                 window.selectedProfile = model.profileID
                 window.toast = model.toast.map { "\($0.type)" }

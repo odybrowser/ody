@@ -64,7 +64,7 @@ struct ExtensionPickerHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: model.extensionPicker?.id) {
+            .onChange(of: model.features.extensions.picker?.id) {
                 guard $1 != nil else { return }
                 if inToolbar { host() } else { DispatchQueue.main.async(execute: host) }
             }
@@ -73,8 +73,8 @@ struct ExtensionPickerHost: ViewModifier {
     }
 
     private func host() {
-        guard isFront, model.extensionPicker?.isHosted == false else { return }
-        model.extensionPicker?.isHosted = true
+        guard isFront, model.features.extensions.picker?.isHosted == false else { return }
+        model.features.extensions.picker?.isHosted = true
         showingSiteControls = true
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged], handler: handle)
         // ⌘ can be up before the monitor is.
@@ -89,8 +89,8 @@ struct ExtensionPickerHost: ViewModifier {
         }
         guard event.type == .keyDown else { return event }
         switch event.keyCode {
-        case 123, 126: model.moveExtensionPickerFocus(by: -1)
-        case 124, 125, 14: model.moveExtensionPickerFocus(by: 1)
+        case 123, 126: model.features.extensions.movePickerFocus(by: -1)
+        case 124, 125, 14: model.features.extensions.movePickerFocus(by: 1)
         case 36: select()
         // Arc sends a cancel here, yet seen live Escape and other keys change nothing.
         default: break
@@ -99,17 +99,17 @@ struct ExtensionPickerHost: ViewModifier {
     }
 
     private func select() {
-        let id = model.extensionPicker?.focusedExtension
+        let id = model.features.extensions.picker?.focusedExtension
         showingSiteControls = false
         end()
-        if let id { model.runExtension(id) }
+        if let id { model.features.extensions.run(id) }
     }
 
     private func end() {
         guard let monitor else { return }
         NSEvent.removeMonitor(monitor)
         self.monitor = nil
-        model.extensionPicker = nil
+        model.features.extensions.picker = nil
     }
 }
 
@@ -195,7 +195,7 @@ struct PinnedExtensionButton: View {
     var body: some View {
         Button {
             selectTab?()
-            model.runExtension(action.id)
+            model.features.extensions.run(action.id)
         } label: {
             ExtensionActionIcon(action: action)
                 .frame(width: size.width, height: size.height)
@@ -204,7 +204,7 @@ struct PinnedExtensionButton: View {
         .overlay {
             SecondaryClick {
                 selectTab?()
-                model.showExtensionMenu(for: action.id)
+                model.features.extensions.showMenu(for: action.id)
             }
         }
         .odyToolTip(action.tooltip.isEmpty ? action.name : action.tooltip)

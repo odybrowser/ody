@@ -73,7 +73,7 @@ extension WindowModel {
                 "deviceId": String(cString: model),
                 "osVersion": "MacOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
             ],
-            "extensions": extensions.map { ["name": $0.name, "version": $0.version] },
+            "extensions": features.extensions.installed.map { ["name": $0.name, "version": $0.version] },
             "numProfiles": profileCount,
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys])

@@ -62,7 +62,7 @@ private struct PinnedExtensionTile: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         Button {
-            model.runExtension(action.id)
+            model.features.extensions.run(action.id)
         } label: {
             ExtensionActionIcon(action: action)
                 .frame(width: width, height: 28)
@@ -72,7 +72,7 @@ private struct PinnedExtensionTile: View {
         .buttonStyle(.plain)
         .onPagedHover { hovering = $0 }
         .animation(.easeOut(duration: hovering ? 0.14 : 0.1), value: hovering)
-        .overlay { SecondaryClick { model.showExtensionMenu(for: action.id) } }
+        .overlay { SecondaryClick { model.features.extensions.showMenu(for: action.id) } }
         .odyToolTip(action.tooltip.isEmpty ? action.name : action.tooltip)
         .accessibilityLabel(action.name)
     }

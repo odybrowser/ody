@@ -46,11 +46,11 @@ struct SiteControlsView: View {
                         Divider()
                         Button("Manage Extensions…") {
                             dismiss()
-                            model.manageExtensions()
+                            model.features.extensions.perform(.manage)
                         }
                         Button("Add Extension…") {
                             dismiss()
-                            model.addExtension()
+                            model.features.extensions.perform(.add)
                         }
                         Divider()
                         Button("All Site Settings…") { openAllSiteSettings() }
@@ -203,7 +203,7 @@ struct ExtensionsSection: View {
                 Spacer()
                 Button("Manage") {
                     dismiss()
-                    model.manageExtensions()
+                    model.features.extensions.perform(.manage)
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 12, weight: .semibold))
@@ -213,12 +213,12 @@ struct ExtensionsSection: View {
             LazyVGrid(
                 columns: Array(repeating: GridItem(.fixed(48), spacing: 8), count: 4), alignment: .leading, spacing: 8
             ) {
-                ForEach(model.extensionActions) { action in
+                ForEach(model.features.extensions.actions) { action in
                     ExtensionActionTile(model: model, action: action, dismiss: dismiss)
                 }
                 ExtensionTile(help: "Add Extension") {
                     dismiss()
-                    model.addExtension()
+                    model.features.extensions.perform(.add)
                 } label: {
                     Image(systemName: "plus").font(.system(size: 13, weight: .semibold))
                 }
@@ -344,9 +344,9 @@ private struct ExtensionActionTile: View {
         let pinned = action.pinnedPosition != nil
         ExtensionTile(help: action.tooltip.isEmpty ? action.name : action.tooltip) {
             dismiss()
-            model.runExtension(action.id)
+            model.features.extensions.run(action.id)
         } menu: {
-            model.showExtensionMenu(for: action.id)
+            model.features.extensions.showMenu(for: action.id)
             dismiss()
         } label: {
             ExtensionActionIcon(action: action)
@@ -354,12 +354,12 @@ private struct ExtensionActionTile: View {
         .onHover { overTile = $0 }
         // As seen in Arc's picker.
         .overlay {
-            if let picker = model.extensionPicker, picker.isHosted, picker.focusedExtension == action.id {
+            if let picker = model.features.extensions.picker, picker.isHosted, picker.focusedExtension == action.id {
                 RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.9), lineWidth: 2)
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            PinBadge(pinned: pinned) { model.togglePin(of: action) }
+            PinBadge(pinned: pinned) { model.features.extensions.togglePin(of: action) }
                 .onHover { overPin = $0 }
                 .offset(x: 4, y: 4)
                 .opacity(pinned || overTile || overPin ? 1 : 0)
