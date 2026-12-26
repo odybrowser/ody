@@ -609,6 +609,12 @@ final class StubPage: Page, MediaSession {
         return page
     }
 
+    func describe(title: String?, playing: Bool?, symbol: String?) {
+        if let title { self.title = title }
+        if let playing { isPlayingVideo = playing }
+        if let symbol { favicon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+    }
+
     func alert() { ask(.alert, message: "Hello from the stub page") { _ in } }
 
     func confirm() { ask(.confirm, message: "Leave the stub page?") { _ in } }

@@ -44,6 +44,11 @@ public enum StubControls {
         case "alert":
             guard let page else { return nil }
             page.alert()
+        case "describe":
+            guard let page else { return nil }
+            page.describe(
+                title: arguments["title"], playing: arguments["playing"].map { $0 == "true" },
+                symbol: arguments["symbol"])
         case "holdRestores": StubRestores.holdsNew = isOn
         case "deliverRestore":
             guard let window = arguments["window"].flatMap(UUID.init(uuidString:)),
