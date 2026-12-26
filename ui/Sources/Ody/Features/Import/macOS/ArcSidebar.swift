@@ -1,5 +1,6 @@
 import Foundation
 import ODK
+import OdyApplication
 import OdyDomain
 
 enum ArcImport {
@@ -12,11 +13,10 @@ enum ArcImport {
         CFPreferencesCopyAppValue("machineID" as CFString, bundleID as CFString) as? String
     }
 
-    struct History: Codable {
+    struct History: Codable, Sendable {
         fileprivate let key: ArcSidebar.ProfileKey
         let name: String
 
-        // The sidebar names the folder, so keep it inside Arc's user data, and on the profile the dialog showed.
         var profile: URL? {
             let folder = key.directory
             guard key.isLocal(to: machineID), profileNames()[folder] == name, !folder.isEmpty, !folder.contains("/"),
@@ -41,7 +41,6 @@ enum ArcImport {
         if url.deletingLastPathComponent().standardizedFileURL.path == directory.path {
             reader.names = profileNames()
         }
-        // A saved sidebar can describe a different Mac or an older owner of the same profile directory.
         reader.isInstalled = url.standardizedFileURL == sidebar.standardizedFileURL
         return try reader.read(data)
     }
@@ -59,15 +58,16 @@ enum ArcImport {
 
 private struct ArcSidebar {
     typealias Record = [String: Any]
-    typealias Item = BrowserImport.Item
+    typealias Item = ImportedNode
 
     var names: [String: String] = [:]
     var isInstalled = false
     private var items: [String: Record] = [:]
     private var visited = Set<String>()
+    private static let muted = ["mute": true, "allowAudio": false]
     private var result = BrowserImport()
 
-    struct ProfileKey: Hashable, Codable {
+    struct ProfileKey: Hashable, Codable, Sendable {
         let directory: String
         let machine: String?
 
@@ -91,7 +91,6 @@ private struct ArcSidebar {
         }
     }
 
-    // Arc encodes ordered dictionaries as alternating keys and values, including non-UUID keys.
     private func pairs(_ value: Any?) throws -> [(Any, Any)] {
         guard let array = value as? [Any], array.count.isMultiple(of: 2) else { throw ImportError.invalid }
         return stride(from: 0, to: array.count, by: 2).map { (array[$0], array[$0 + 1]) }
@@ -147,10 +146,10 @@ private struct ArcSidebar {
             var space = BrowserImport.Space(
                 id: "arc:" + id, profile: profileID,
                 name: title.isEmpty ? "Space \(result.spaces.count + 1)" : title, icon: icon(info), theme: theme(info))
-            var seen = Set<SidebarItem.Container>()
+            var seen = Set<ImportedSection>()
             for (tag, value) in try pairs(record["newContainerIDs"] ?? record["containerIDs"]) {
                 guard let name = tag as? String ?? (tag as? Record)?.keys.first,
-                    let section = SidebarItem.Container(rawValue: name), section != .favorites,
+                    let section = ImportedSection(rawValue: name), section != .favorites,
                     let root = value as? String, seen.insert(section).inserted
                 else { throw ImportError.invalid }
                 let entries = try children(of: root, section: section)
@@ -163,17 +162,17 @@ private struct ArcSidebar {
         return result
     }
 
-    private mutating func children(of root: String, section: SidebarItem.Container) throws -> [Item] {
+    private mutating func children(of root: String, section: ImportedSection) throws -> [Item] {
         guard let record = items[root], (record["data"] as? Record)?["itemContainer"] != nil,
             let ids = record["childrenIds"] as? [String], visited.insert(root).inserted
         else { throw ImportError.invalid }
         return try ids.flatMap { try entries($0, parent: root, section: section, depth: 0) }
     }
 
-    private mutating func entries(_ id: String, parent: String, section: SidebarItem.Container, depth: Int) throws
+    private mutating func entries(_ id: String, parent: String, section: ImportedSection, depth: Int) throws
         -> [Item]
     {
-        guard depth <= SidebarState.maxFolderDepth + 1, visited.insert(id).inserted,
+        guard depth <= ImportedNode.folderDepthLimit + 1, visited.insert(id).inserted,
             let record = items[id], record["parentID"] as? String == parent,
             let data = record["data"] as? Record, let ids = record["childrenIds"] as? [String]
         else {
@@ -186,7 +185,7 @@ private struct ArcSidebar {
                 let item = Item.tab(
                     address, title: tab["savedTitle"] as? String ?? "", customTitle: title,
                     icon: icon(tab["customInfo"] as? Record),
-                    muteStatus: (tab["savedMuteStatus"] as? String).flatMap(SidebarTab.MuteStatus.init))
+                    isMuted: Self.muted[tab["savedMuteStatus"] as? String ?? ""])
             {
                 return [item]
             }
@@ -194,28 +193,28 @@ private struct ArcSidebar {
             return []
         }
         let children = try ids.flatMap { try entries($0, parent: id, section: section, depth: depth + 1) }
-        if let list = data["list"] as? Record, section == .pinned, depth < SidebarState.maxFolderDepth {
+        if let list = data["list"] as? Record, section == .pinned, depth < ImportedNode.folderDepthLimit {
             if list["automaticLiveFolderData"] is Record { result.hasLiveFolders = true }
-            let folder = SidebarFolder(id: UUID(), title: title ?? "", icon: icon(list["customInfo"] as? Record))
-            return [Item(id: folder.id, kind: .folder(folder), children: children)]
+            return [
+                Item(kind: .folder(title: title ?? "", icon: icon(list["customInfo"] as? Record)), children: children)
+            ]
         }
         if let split = data["splitView"] as? Record,
-            (2...SidebarSplitViewData.maxNumberSplit).contains(children.count),
-            children.allSatisfy({ if case .tab = $0.kind { true } else { false } })
+            (2...ImportedSplit.paneLimit).contains(children.count),
+            children.allSatisfy({ $0.tab != nil })
         {
-            var layout = SidebarSplitViewData()
-            layout.title = title
-            layout.icon = icon(split["customInfo"] as? Record)
-            if split["layoutOrientation"] as? String == "vertical" { layout.layoutOrientation = .vertical }
+            var layout = ImportedSplit(
+                title: title, icon: icon(split["customInfo"] as? Record),
+                isVertical: split["layoutOrientation"] as? String == "vertical")
             if ids.count == children.count, let widths = try? pairs(split["itemWidthFactors"]) {
                 for (key, value) in widths {
                     guard let key = key as? String, let index = ids.firstIndex(of: key),
                         let width = value as? Double, width > 0, width < 1
                     else { continue }
-                    layout.itemWidthFactors[children[index].id] = width
+                    layout.widths[children[index].id] = width
                 }
             }
-            return [Item(id: UUID(), kind: .splitView(layout), children: children)]
+            return [Item(kind: .split(layout), children: children)]
         }
         result.skipped += 1
         return children

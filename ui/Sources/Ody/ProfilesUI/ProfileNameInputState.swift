@@ -1,12 +1,10 @@
 import Foundation
+import OdyApplication
 
 enum ProfileName {
-    /// Chromium's own profiles' names, which Arc refuses for a profile.
-    static let reserved: Set<String> = ["System Profile", "Guest Profile", "__ARC_SYSTEM_PROFILE"]
+    static let reserved = ProfileNames.reserved
 }
 
-/// Arc's `ProfileNameInputState` for a new profile's name. As it is typed, newlines become spaces and the name is cut
-/// at `limit`; no character is refused.
 struct ProfileNameInputState {
     var limit = 500
     let existingProfileNames: Set<String>

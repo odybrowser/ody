@@ -1,9 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Arc's "Import from Safari" sheet, shown when macOS keeps Safari's files from the app. It opens System Settings at
-/// Full Disk Access and watches for the grant. Ody's own, where Arc's button wasn't tried: Restart relaunches the
-/// app, and the import starts over from the menu.
 struct FullDiskAccessView: View {
     let dismiss: () -> Void
     let next: () -> Void
@@ -45,7 +42,6 @@ struct FullDiskAccessView: View {
         .background(ImportColor.sheet)
         .task {
             FullDiskAccessAuthorizer.openSystemSettings()
-            // Arc's `FullDiskAccessTimerID`. Its interval is unknown: a second is Ody's own.
             while !Task.isCancelled {
                 isAuthorized = FullDiskAccessAuthorizer.isAuthorized
                 try? await Task.sleep(for: .seconds(1))
@@ -54,8 +50,6 @@ struct FullDiskAccessView: View {
     }
 }
 
-/// Ody's own drawing in the frame of Arc's screenshot of System Settings: the Full Disk Access list with Ody
-/// switched on, and Arc's callout under it.
 private struct FullDiskAccessIllustration: View {
     private static let faint = ImportColor.cardText.opacity(0.22)
 
@@ -72,7 +66,6 @@ private struct FullDiskAccessIllustration: View {
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(ImportColor.cardBorder))
             .offset(x: 14, y: 10)
 
-            // From the list's + to the callout.
             Path { path in
                 path.move(to: CGPoint(x: 154.5, y: 187))
                 path.addLine(to: CGPoint(x: 154.5, y: 377))

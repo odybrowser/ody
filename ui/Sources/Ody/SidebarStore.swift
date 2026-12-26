@@ -26,7 +26,7 @@ final class SidebarStore {
         didSet { if lastFocusedSpaceID != oldValue { scheduleSave() } }
     }
     @ObservationIgnored let runtime: PageRuntime
-    @ObservationIgnored let features = ApplicationFeatures()
+    @ObservationIgnored let features: ApplicationFeatures
     @ObservationIgnored let pageHosts = PageHosts()
     @ObservationIgnored private let persistence: SidebarPersistence
     @ObservationIgnored private let favicons: FaviconCache
@@ -34,8 +34,6 @@ final class SidebarStore {
     @ObservationIgnored private var sweep: Task<Void, Never>?
     @ObservationIgnored private var littleSweep: Task<Void, Never>?
     @ObservationIgnored private var frozen = false
-    @ObservationIgnored let importProfiles: ImportProfiles
-    @ObservationIgnored let importHistory: ImportHistory
     @ObservationIgnored var quitting = false
     @ObservationIgnored var closing: [UUID: CloseRequest] = [:]
     @ObservationIgnored var urlLocks: [UUID: (url: URL?, state: URLLockState)] = [:]
@@ -103,10 +101,14 @@ final class SidebarStore {
         outlookCredentials = OutlookCredentials(directory: directory)
         calendarDirectory = directory
         persistence = SidebarPersistence(directory: directory)
-        importProfiles = ImportProfiles(
-            file: directory.appendingPathComponent(recovery.profiles),
-            otherFile: directory.appendingPathComponent(recovery.otherEngineProfiles), engine: engine)
-        importHistory = ImportHistory(file: directory.appendingPathComponent(recovery.history))
+        features = ApplicationFeatures(
+            imports: ImportController(
+                profiles: ImportProfiles(
+                    file: directory.appendingPathComponent(recovery.profiles),
+                    otherFile: directory.appendingPathComponent(recovery.otherEngineProfiles), engine: engine,
+                    defaultProfile: SidebarProfile.defaultID),
+                history: ImportHistory(file: directory.appendingPathComponent(recovery.history)), engine: engine,
+                defaultProfile: SidebarProfile.defaultID))
         favicons = FaviconCache(directory: directory)
         commandBarPicks = CommandBarPicks(directory: directory)
         captureLibrary = CaptureLibrary(directory: directory)
@@ -122,8 +124,7 @@ final class SidebarStore {
         sidebarViewPreferences = windows?.sidebarViewPreferences ?? SidebarViewPreferences()
         lastFocusedSpaceID = windows?.lastFocusedSpaceID
         commandBarPicks.prune(keeping: state.profiles.map(\.id))
-        importProfiles.recover(keeping: persistence.canSaveSidebar ? state : nil)
-        importHistory.recover(keeping: persistence.canSaveSidebar ? state : nil)
+        features.imports.recover(adopted: adoptedProfiles, spaces: Set(state.allSpaces.map(\.id)))
     }
 
     func edit(_ change: (inout SidebarState) -> Void) {
@@ -297,44 +298,21 @@ final class SidebarStore {
 
     func visibleProfiles(in engine: any BrowserApplication) -> [ProfileState] {
         engine.allProfiles().compactMap { id in
-            if importProfiles.pending.contains(id), state.profile(id) == nil { return nil }
+            if features.imports.profiles.pending.contains(id), state.profile(id) == nil { return nil }
             return ProfileState(id: id, name: engine.userVisibleName(of: id) ?? "")
         }
     }
 
-    func importDestinations(in engine: any BrowserApplication) -> [ProfileState] {
-        var profiles = visibleProfiles(in: engine)
-        let listed = Set(profiles.map(\.id))
-        for (index, profile) in state.profiles.enumerated() where !listed.contains(profile.id) {
-            let isDefault = profile.id == SidebarProfile.defaultID
-            guard isDefault || !engine.listsEveryProfile else { continue }
-            let name = engine.userVisibleName(of: profile.id) ?? (isDefault ? "Personal" : "Profile \(index + 1)")
-            profiles.append(ProfileState(id: profile.id, name: name))
-        }
-        return profiles
+    private var adoptedProfiles: Set<UUID>? {
+        persistence.canSaveSidebar ? Set(state.profiles.map(\.id)) : nil
     }
 
-    func commitImport(_ candidate: SidebarState, history: [ImportHistory.Job], firstSpace: UUID) throws {
-        guard canImport else { throw ImportError.save }
-        do {
-            try importHistory.commit(history, firstSpace: firstSpace) {
-                try persistence.commitImport(candidate, replacing: state)
-            }
-        } catch {
-            throw ImportError.save
-        }
-        edit { $0 = candidate }
-        do {
-            try importProfiles.clear()
-        } catch {
-            NSLog("Ody could not clear the completed profile import: %@", "\(error)")
-        }
-    }
+    func writeImport(_ candidate: SidebarState) throws { try persistence.commitImport(candidate, replacing: state) }
 
     func read(_ backup: SidebarBackup) throws -> SidebarState { try persistence.read(backup) }
 
     func restore(_ backup: SidebarBackup) throws {
-        try importProfiles.prepareForRestore(replacing: persistence.canSaveSidebar ? state : nil)
+        try features.imports.profiles.prepareForRestore(adopted: adoptedProfiles)
         try persistence.restore(backup)
         pendingSave?.cancel()
         frozen = true
@@ -377,7 +355,7 @@ final class SidebarStore {
 
     @discardableResult
     private func save() -> Bool {
-        importHistory.flush()
+        features.imports.history.flush()
         let saved = persistence.save(
             state,
             windows: WindowsSnapshot(
