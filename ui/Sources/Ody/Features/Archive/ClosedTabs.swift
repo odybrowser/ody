@@ -80,9 +80,13 @@ package final class ClosedTabs {
 
     private func undoClose(_ id: CloseGroup.ID) {
         guard let group = groups.first(where: { $0.id == id }) else { return }
-        let recloses = settle(restore(group.items, of: group), in: id).recloses
-        guard !recloses.isEmpty else { return }
-        undo.register(group.name, id: UUID()) { [weak self] in self?.closeAgain(recloses, of: group) }
+        let recloses = group.recloses + settle(restore(group.items, of: group), in: id).recloses
+        if let index = groups.firstIndex(where: { $0.id == id }) {
+            groups[index].recloses = recloses
+            undo.keep(group.name, id: id) { [weak self] in self?.undoClose(id) }
+        } else if !recloses.isEmpty {
+            undo.register(group.name, id: UUID()) { [weak self] in self?.closeAgain(recloses, of: group) }
+        }
     }
 
     private func closeAgain(_ recloses: [Reclose], of group: CloseGroup) {

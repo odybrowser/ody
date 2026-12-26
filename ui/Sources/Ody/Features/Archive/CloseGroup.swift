@@ -41,6 +41,7 @@ package struct CloseGroup: Identifiable, Sendable {
     package let focused: ContentID?
     package var items: [ClosedItem]
     package var handles: [ContentID: ClosedPageSessionID]
+    package var recloses: [Reclose] = []
 }
 
 package struct Reopened: Equatable, Sendable, Codable {
