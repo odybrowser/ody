@@ -10,7 +10,6 @@ final class LegacyCommandHandlers {
     private let capture = LegacyCaptureCommands()
     private let developer: LegacyDeveloperCommands
     private let extensions = LegacyExtensionCommands()
-    private let little = LegacyLittleCommands()
     private let chrome = LegacyChromeCommands()
 
     init(engine: any BrowserApplication, layout: WindowLayoutActions) {
@@ -22,7 +21,7 @@ final class LegacyCommandHandlers {
 
     func all(
         navigation: NavigationController, find: FindController, spaces: SpaceCommands,
-        commandBar: CommandBarController, peek: PeekController
+        commandBar: CommandBarController, peek: PeekController, little: LittleController
     ) -> WindowCommandHandlers {
         WindowCommandHandlers(
             navigation: navigation, find: find, commandBar: commandBar, tabs: tabs, panes: panes, outline: outline,
@@ -38,7 +37,6 @@ final class LegacyCommandHandlers {
         capture.model = model
         developer.model = model
         extensions.model = model
-        little.model = model
         chrome.model = model
     }
 }

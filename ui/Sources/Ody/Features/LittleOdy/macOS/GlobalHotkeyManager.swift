@@ -1,8 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Arc's `GlobalHotkeyManager`: the New Little Arc Window shortcut as a Carbon hot key, which fires while another app
-/// is in front. Registered while its switch is on, and again whenever the shortcut changes.
 @MainActor
 final class GlobalHotkeyManager {
     private let keyBindings: KeyBindingsClient

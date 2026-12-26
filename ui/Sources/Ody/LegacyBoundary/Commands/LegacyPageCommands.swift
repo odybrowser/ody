@@ -82,30 +82,6 @@ final class LegacyExtensionCommands: CommandHandling {
 }
 
 @MainActor
-final class LegacyLittleCommands: CommandHandling {
-    weak var model: WindowModel?
-
-    func state(of command: LittleCommand) -> CommandState {
-        guard let model else { return .disabled }
-        let destination = model.littleDestinationSpace
-        switch command {
-        case .showMoveMenu: return .enabled(destination != nil)
-        case .openInDestination:
-            return CommandState(
-                isEnabled: destination != nil && model.frontPage != nil, title: "Open in \(destination?.name ?? "")",
-                isHidden: false)
-        }
-    }
-
-    func perform(_ command: LittleCommand) {
-        switch command {
-        case .showMoveMenu: model?.little?.showsMoveMenu = true
-        case .openInDestination: model?.openInLittleDestination()
-        }
-    }
-}
-
-@MainActor
 final class LegacyChromeCommands: CommandHandling {
     weak var model: WindowModel?
 

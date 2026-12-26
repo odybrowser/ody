@@ -44,6 +44,17 @@
             let awaitsConfirmation: Bool
         }
 
+        struct Little: Encodable {
+            let entryPoint: String
+            let isPresented: Bool
+            let profile: UUID
+            let destination: String?
+            let showsMoveMenu: Bool
+            let showsTip: Bool
+            let tabs: Int
+            let frontPageIsInItsWindow: Bool?
+        }
+
         struct Undo: Encodable {
             let canUndo: Bool
             let canRedo: Bool
@@ -61,6 +72,7 @@
             var spaces: Spaces?
             var undo: Undo?
             var peek: Peek?
+            var little: Little?
             var archiveRecords = 0
             var selectedProfile: UUID?
             var toast: String?
@@ -119,6 +131,15 @@
                         case .archived: "archived"
                         }
                     return Peek(source: source, awaitsConfirmation: model.features.peek.isAwaitingConfirmation)
+                }
+                window.little = model.little.map { state in
+                    let little = model.features.little
+                    return Little(
+                        entryPoint: "\(state.session.entryPoint)", isPresented: state.isPresented,
+                        profile: state.profile, destination: little.destinationName,
+                        showsMoveMenu: little.showsMoveMenu, showsTip: little.showsTip,
+                        tabs: model.state.tabs(in: model.selectedSpaceID).count,
+                        frontPageIsInItsWindow: model.frontPage.map { $0.view.window === model.window })
                 }
                 window.archiveRecords = model.state.archive.count
                 window.selectedProfile = model.profileID

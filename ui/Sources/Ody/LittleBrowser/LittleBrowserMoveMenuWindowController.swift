@@ -2,8 +2,6 @@ import AppKit
 import OdyDomain
 import SwiftUI
 
-/// Arc's `LittleBrowserMoveMenuWindowController`: the Open in list is a clear window of its own, as big as the Little
-/// window and over it, that has the keyboard while it is open and goes when it loses it.
 @MainActor
 final class LittleBrowserMoveMenuWindowController {
     private var window: MoveMenuWindow?
@@ -14,7 +12,7 @@ final class LittleBrowserMoveMenuWindowController {
         let window = MoveMenuWindow(
             contentRect: parent.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.onCancel = { [weak model] in model?.little?.showsMoveMenu = false }
+        window.onCancel = { [weak model] in model?.features.little.showsMoveMenu = false }
         window.isOpaque = false
         window.backgroundColor = .clear
         window.hasShadow = false
@@ -34,7 +32,7 @@ final class LittleBrowserMoveMenuWindowController {
             },
             center.addObserver(forName: NSWindow.didResignKeyNotification, object: window, queue: .main) {
                 [weak model] _ in
-                MainActor.assumeIsolated { model?.little?.showsMoveMenu = false }
+                MainActor.assumeIsolated { model?.features.little.showsMoveMenu = false }
             },
         ]
         self.window = window
@@ -63,7 +61,6 @@ final class LittleBrowserMoveMenuWindowController {
     }
 }
 
-/// The Little window's palette and appearance, which the list is drawn in as the bar is.
 private struct MoveMenuContent: View {
     let model: WindowModel
     @Environment(\.colorScheme) private var colorScheme
@@ -71,7 +68,7 @@ private struct MoveMenuContent: View {
     var body: some View {
         let theme = WindowTheme.default
         let appearance = theme.background[colorScheme].contentOverBackgroundAppearance
-        if model.little?.showsMoveMenu == true {
+        if model.features.little.showsMoveMenu {
             LittleBrowserMoveMenu(model: model)
                 .environment(
                     \.theme, Theme(palette: theme.semanticColorPalette[appearance.colorScheme], appearance: appearance)
@@ -82,9 +79,6 @@ private struct MoveMenuContent: View {
     }
 }
 
-/// Arc's `LittleBrowserMoveMenuView`, expanded: over the button, a little wider above and to its right. As seen in
-/// Arc, one row is lit at a time: the button's Space at first, then the last one the pointer or an arrow key
-/// reached, and the first match once the search changes.
 private struct LittleBrowserMoveMenu: View {
     let model: WindowModel
     @State private var search = ""
@@ -101,7 +95,7 @@ private struct LittleBrowserMoveMenu: View {
     }
 
     var body: some View {
-        let button = model.littleMoveButtonFrame
+        let button = model.features.little.moveButtonFrame
         let litID = lit ?? spaces.first?.id
         GeometryReader { window in
             VStack(spacing: 0) {
@@ -115,7 +109,7 @@ private struct LittleBrowserMoveMenu: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(ink(0.85, 0.85))
                         .focused($searching)
-                        .onSubmit { litID.map(model.moveLittlePage) }
+                        .onSubmit { litID.map { model.features.little.move(to: SpaceID($0)) } }
                         .onKeyPress(.downArrow) { light(1) }
                         .onKeyPress(.upArrow) { light(-1) }
                     ink(0.1, 0.1).frame(width: 1, height: 18).opacity(isCloseHovered ? 0 : 1)
@@ -150,7 +144,7 @@ private struct LittleBrowserMoveMenu: View {
                                     isLit: space.id == litID,
                                     hover: { lit = space.id }
                                 ) {
-                                    model.moveLittlePage(toSpace: space.id)
+                                    model.features.little.move(to: SpaceID(space.id))
                                 }
                             }
                         }
@@ -158,7 +152,6 @@ private struct LittleBrowserMoveMenu: View {
                     .frame(height: min(CGFloat(spaces.count) * Self.rowHeight, 350))
                 }
             }
-            // Ody's own floor: Arc's width was only seen under a long Space name.
             .frame(width: max(button.width - 4, 244))
             .background(theme.modalButtonFill)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -174,7 +167,6 @@ private struct LittleBrowserMoveMenu: View {
             .padding(.trailing, window.size.width - button.maxX - 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
-        // Once the window has the keyboard: a field focused as it appears doesn't take it.
         .task { searching = true }
         .onAppear {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.63)) { isExpanded = true }
@@ -183,7 +175,7 @@ private struct LittleBrowserMoveMenu: View {
         .onExitCommand(perform: close)
     }
 
-    private func close() { model.little?.showsMoveMenu = false }
+    private func close() { model.features.little.showsMoveMenu = false }
 
     private func light(_ step: Int) -> KeyPress.Result {
         let ids = spaces.map(\.id)
@@ -192,16 +184,13 @@ private struct LittleBrowserMoveMenu: View {
         return .handled
     }
 
-    /// As seen in Arc: the button's Space, then the others in the sidebar's order, of every profile.
     private var spaces: [SidebarSpace] {
         let all = model.state.spaces
-        let target = all.filter { $0.id == model.little?.destinationSpaceID }
-        let ordered = target + all.filter { $0.id != model.little?.destinationSpaceID }
+        let target = all.filter { $0.id == model.features.little.destination?.rawValue }
+        let ordered = target + all.filter { $0.id != model.features.little.destination?.rawValue }
         return search.isEmpty ? ordered : ordered.filter { $0.name.localizedCaseInsensitiveContains(search) }
     }
 
-    /// As seen in Arc: the icon is the Space's colour under a white glyph in a dark list, and a pale wash of it
-    /// under a glyph in the colour in a light one.
     private struct Row: View {
         let space: SidebarSpace
         let color: Color

@@ -3,13 +3,9 @@ import ODK
 import OdyApplication
 import SwiftUI
 
-/// Arc's `LittleBrowserDownloadsTrayViewController`: one row of cards along the bottom of the content, oldest first,
-/// with no cap, nothing animated and no scroll to a new card.
 struct LittleBrowserDownloadsTray: View {
     let model: WindowModel
     @Environment(\.colorScheme) private var colorScheme
-    /// As seen in Arc: a click opens a finished card's file only when it selects the card, so a second click on the
-    /// same card does nothing until the row changes or another card is clicked.
     @State private var selectedID: DownloadData.ID?
 
     var body: some View {
@@ -45,8 +41,6 @@ private enum LittleBrowserDownloadsRowMetrics {
     static let height = cardSize.height + 2 * inset
 }
 
-/// The row scrolls sideways under a card, and only a card takes a click or a scroll: the strip around the cards
-/// leaves them to the page, as Arc's `PassthroughView` does.
 private struct LittleBrowserDownloadsRow<Content: View>: NSViewRepresentable {
     let count: Int
     @ViewBuilder let content: Content
@@ -89,7 +83,6 @@ private final class LittleBrowserDownloadsScrollView: NSScrollView {
     }
 }
 
-/// Arc's `LittleBrowserDownloadsTrayItemView`.
 private struct LittleBrowserDownloadCard: View {
     let model: WindowModel
     let download: DownloadData
@@ -144,7 +137,6 @@ private struct LittleBrowserDownloadCard: View {
         .accessibilityLabel(download.localURL.lastPathComponent)
     }
 
-    /// Arc's `DownloadItemBackground` and its hovered one.
     private var fill: Color {
         switch (colorScheme, isHovered) {
         case (.dark, false): Color(.displayP3, white: 0.05)
@@ -155,20 +147,16 @@ private struct LittleBrowserDownloadCard: View {
     }
 }
 
-/// Arc's `IconWithProgressIndicatorView`: the file's icon cut to a circle, ringed clockwise from the top while the
-/// download runs.
 private struct LittleBrowserDownloadIcon: View {
     let download: DownloadData
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Arc's `DownloadProgressBarBackground` and `LoadingPageBorder`.
     private static let lightTrack = Color(red: 0xCE / 255, green: 0xD7 / 255, blue: 0xE7 / 255)
     private static let darkTrack = Color(red: 0x71 / 255, green: 0x77 / 255, blue: 0x82 / 255)
     private static let lightFill = Color(red: 0x0C / 255, green: 0x50 / 255, blue: 1)
     private static let darkFill = Color(red: 0x2A / 255, green: 0xB6 / 255, blue: 0xF6 / 255)
 
     var body: some View {
-        // As seen in Arc: the icon of a file that isn't there yet, or no longer, is drawn large and off centre.
         let exists = FileManager.default.fileExists(atPath: download.localURL.path)
         Image(nsImage: NSWorkspace.shared.icon(forFile: download.localURL.path))
             .resizable()
