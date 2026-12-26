@@ -3,9 +3,9 @@ extension ContextRecords {
         switch edit {
         case .expect: []
         case .insertTab(let tab, _, _):
-            [.expect([.contents(tab.id, tab.contents.ids.elements)]), .removeItems([.tab(tab.id)])]
+            removal(of: .tab(tab.id), still: .contents(tab.id, tab.contents.ids.elements), applied: after)
         case .insertFolder(let folder, _, _):
-            [.expect([.members(.folder(folder.id), [])]), .removeItems([.folder(folder.id)])]
+            removal(of: .folder(folder.id), still: .members(.folder(folder.id), []), applied: after)
         case .moveItems(let items, _, _): inverseMove(items, applied: after)
         case .restoreItems(let places): inverseMove(places.map(\.item), applied: after)
         case .moveContent(let id, _): inverseOrder(of: id, applied: after)
@@ -36,6 +36,11 @@ extension ContextRecords {
         return [.expect([expectation]), edit]
     }
 
+    private func removal(of item: ItemID, still state: Expectation, applied after: ContextRecords) -> [TabEdit]? {
+        guard let parent = after.parentByItem[item] else { return nil }
+        return [.expect([state, .parent(item, parent)]), .removeItems([item])]
+    }
+
     private func inverseMove(_ items: [ItemID], applied after: ContextRecords) -> [TabEdit]? {
         var places: [ItemPlace] = []
         var expectations: [Expectation] = []
@@ -44,7 +49,7 @@ extension ContextRecords {
                 let moved = after.parentByItem[item]
             else { return nil }
             places.append(ItemPlace(item: item, parent: place.parent, index: place.index))
-            expectations.append(.parent(item, moved))
+            expectations.append(.place(item, in: moved, among: Array(after.items(in: moved))))
         }
         return [.expect(expectations), .restoreItems(places)]
     }
