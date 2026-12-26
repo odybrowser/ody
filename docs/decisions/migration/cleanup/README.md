@@ -214,8 +214,9 @@ the stores are the records.
   from the window model's `commandBar`, `dialog`, `extensionRequest` and the
   sidebar preview. Move the ledger and readiness to application assembly and
   each blocker to its feature. Verify one host per page across a tab switch,
-  a move between windows and a Peek's collapse, and that the command bar
-  keeps the keyboard while a page loads under it.
+  a move between windows and a Peek's collapse, that the command bar keeps
+  the keyboard while a page loads under it, and that a new tab's page takes
+  it when its host attaches.
 - [ ] **39–41 · Replace the sidebar adapters.** `LegacySidebarQueries`,
   `LegacyTabRow`, `LegacySidebarCommands` and `LegacyDrop` in
   `LegacyBoundary/Sidebar/` answer `SidebarQueries` and `SidebarCommands`
