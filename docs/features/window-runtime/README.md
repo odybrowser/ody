@@ -163,20 +163,35 @@ before.
    the one whose placeholder for the tab is newest, else the first. A window
    that is closing is never a receiver from this moment, even inside one turn.
 2. `askToLeave` runs through one gate, so two windows are never asked at once
-   and a quit's check waits for a window's.
+   and a quit's check waits for a window's. It notes the pages the window held
+   when its check began. If the window holds another page when the engine
+   approves, the approval is cancelled with `cancelLeave(windowIDs:)` and the
+   window is asked again, whole, until an approval covers the pages it holds.
+   A window that holds what it was asked about is asked once.
 3. A refusal clears the closing mark with `cancelClose`. Pages that left stay
    where they went and waiting handoffs run.
 4. On approval `finishClose` cancels the window's pending creations, releases
    what it still holds, closes the engine window once and unregisters the
    window. A regular window leaves a `ClosedWindowRecord`: its shown Space, its
-   selection by Space and the contents it held when the close began. Standalone,
-   incognito and Little windows leave none, and an incognito close forgets the
-   failed creations of private contexts.
+   selection by Space, the contents it held when the close began and the ones
+   that were bound to it while it was closing. Standalone, incognito and Little
+   windows leave none, and an incognito close forgets the failed creations of
+   private contexts.
+
+A closing window accepts no page through `ensure`, so a tab the user makes
+there waits as a row. A page the engine makes is different: a page that one of
+the window's pages opens arrives as `.opened`, gets its tab and is bound by
+`bind`, closing or not, because dropping it would lose it. The second ask of
+step 2 is for that page. It is Ody's own, as Arc's close was not seen with a
+page opened during its leave check. Without it the stub released the late page
+unasked, and on the live engine its `beforeunload` ran only from Chrome's own
+window close, after Ody had closed the window and dropped the page, when no
+window was left to show its "Leave site?".
 
 A window that AppKit closes without asking goes through `finishClose` directly.
-If it was being asked, the `LeaveCheck` settles when the last asked window has
-closed, so the gate is free for the next close whatever the engine does with
-the abandoned question.
+If it was being asked, for the first time or again, the `LeaveCheck` settles
+when the last asked window has closed, so the gate is free for the next close
+whatever the engine does with the abandoned question.
 
 The records are kept in memory for the brief that reopens closed windows.
 Nothing reads them yet. A content can appear in two records when its window's
@@ -328,7 +343,7 @@ leaves out a page whose window is not an open regular one.
 | `refuseMoves` | Refuse every move, none, or those of the listed pages. |
 | `holdCreations`, `releaseCreations`, `failCreations` | Keep page creations waiting, let some through, or fail them. |
 | `askBeforeClosing` | Give a page a "Leave site?". |
-| `download`, `openLink`, `askPermission`, `alert` | Start a download, open a link, raise a permission request or an alert from a page. |
+| `download`, `openLink`, `askPermission`, `alert` | Start a download, open a link, raise a permission request or an alert from a page. `openLink` with `asks` gives the opened page a "Leave site?". |
 | `state` | Counts of creations, moves, refusals, closes, leave checks, cancelled leaves, saved sessions and terminations, and each open page's window. |
 
 Run it on a renamed copy of the bundle with its own data directory, never on an
@@ -336,19 +351,21 @@ Ody in use. On the live engine a page shows a "Leave site?" only after a real
 click in it, so prompts are a stub scenario; a `beforeunload` handler that only
 takes time still delays the live leave check long enough to act during it, and
 one that sends a beacon to a local server shows in its log whether a leave
-check reached the page.
+check reached the page. A page that opens another by script needs the copy
+started with `--disable-popup-blocking`, as Chromium blocks a `window.open`
+that no click caused.
 
 ## Limits
 
-- A quit's approval is kept by window and by page. A window that gained a page
-  is asked whole, so a page that already agreed can show its "Leave site?" a
-  second time. A page that was asked and gets unsaved input afterwards is not
-  asked again. A page that keeps opening pages keeps the quit asking.
+- Approval is kept by window and by page, for a quit and for a window's close.
+  A window that gained a page is asked whole, so a page that already agreed can
+  show its "Leave site?" a second time. A page that was asked and gets unsaved
+  input afterwards is not asked again. A page that keeps opening pages keeps
+  the quit or the close asking.
 - A page still being made when the quit commits is not waited for. Its tab is
   saved and loads at the next launch.
-- Only the quit compares the pages it asked with the pages that exist. A
-  window's own close does not: a page the engine makes in a window while that
-  window is being asked is released with it unasked.
+- A page that arrives in a closing window is asked there. It is not handed to
+  another regular window, even when one could take it.
 - The legacy undo of a close brings a reopen handle back only for the tab it
   selects again. The other tabs of the group return as rows and load fresh.
 - An alert raised by a page in a window the engine does not count as last

@@ -72,11 +72,13 @@ pending creations, self-closing pages and repeated callbacks once.
 
 Mark the window as closing before looking for receivers. Hand off eligible
 shared pages, then call `askToLeave(windowIDs:)` for what remains. Other
-closing windows cannot receive content. On denial restore eligibility and
-reconcile presentations. Completed handoffs stand. On approval retain the
-regular window's recoverable lists and selection, end outstanding work,
-close the engine window once and unregister its controllers. Private windows
-leave no recovery records. A forced close must still clean up the registry.
+closing windows cannot receive content. Approval counts only for the pages
+that were asked: a page the engine opened in the window since is asked before
+the window closes. On denial restore eligibility and reconcile presentations.
+Completed handoffs stand. On approval retain the regular window's recoverable
+lists and selection, end outstanding work, close the engine window once and
+unregister its controllers. Private windows leave no recovery records. A
+forced close must still clean up the registry.
 
 ## Quitting safely
 
