@@ -12,6 +12,7 @@ final class LegacyWindowAssembly {
     private let navigationHost = LegacyNavigationHost()
     private let switcherHost = LegacySwitcherHost()
     private let peekHost = LegacyPeekHost()
+    private let littleHost = LegacyLittleHost()
     private weak var model: WindowModel?
 
     init(store: SidebarStore, engine: any BrowserApplication, window: WindowID) {
@@ -32,12 +33,14 @@ final class LegacyWindowAssembly {
         let find = FindController()
         find.host = navigationHost
         let peek = PeekController()
+        let little = LittleController(host: littleHost)
         let handlers = LegacyCommandHandlers(engine: engine, layout: layout)
         self.handlers = handlers
         let situation = LegacyWindowSituation()
         let commands = WindowCommands(
             handlers: handlers.all(
-                navigation: navigation, find: find, spaces: spaceCommands, commandBar: commandBar, peek: peek)
+                navigation: navigation, find: find, spaces: spaceCommands, commandBar: commandBar, peek: peek,
+                little: little)
         ) {
             situation.current
         }
@@ -45,7 +48,7 @@ final class LegacyWindowAssembly {
         features = WindowFeatures(
             undo: undo, layout: layout, commands: commands,
             profiles: LegacyProfileQueries(store: store, engine: engine), spaces: spaces, commandBar: commandBar,
-            navigation: navigation, find: find, switcherCards: switcherHost, peek: peek)
+            navigation: navigation, find: find, switcherCards: switcherHost, peek: peek, little: little)
     }
 
     private let situation: LegacyWindowSituation
@@ -58,6 +61,7 @@ final class LegacyWindowAssembly {
         switcherHost.model = model
         features.switcher.host = switcherHost
         peekHost.model = model
+        littleHost.model = model
         features.peek.host = peekHost
         features.siteSettings.attach(model)
         let earlier = model.presentation.changed

@@ -21,9 +21,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private var fullscreenPage: FullscreenPage?
     private var webDialog: WebDialogWindowController?
     private var viewTimer: Task<Void, Never>?
-    private var isPlacingLittleWindow = false
     private let windowButtons: [NSButton]
-    private var littleLayout: ModalWindowLayoutController?
+    private var little: LittleWindowPresenter?
     private let littleMoveMenu = LittleBrowserMoveMenuWindowController()
 
     init(
@@ -68,19 +67,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let little = window as? LittleBrowserWindow,
             let content = little.contentViewController as? LittleWindowViewController
         {
-            little.onCancel = { [weak model] in model?.little?.showsMoveMenu = false }
-            little.dismiss = { [weak self] finish in
-                if let self { dismissLittleWindow(finish) } else { finish() }
-            }
             content.loadViewIfNeeded()
-            littleLayout = ModalWindowLayoutController(window: little, card: content.card)
+            self.little = LittleWindowPresenter(
+                window: little, card: content.card, little: model.features.little,
+                session: { [weak model] in model?.little?.session },
+                isPresented: { [weak model] in model?.little?.isPresented == true })
         }
-        model.bringToFront = { [weak window, weak model] in
-            if let little = window as? LittleBrowserWindow {
-                little.show(on: model?.little?.session.screen, isNew: false)
-            } else {
-                window?.makeKeyAndOrderFront(nil)
-            }
+        model.bringToFront = { [weak window, little] in
+            if let little { little.show(isNew: false) } else { window?.makeKeyAndOrderFront(nil) }
         }
         model.window = window
         model.undoManager = ArcUndoManager(window.undoManager) { [weak model] in model?.perform($0) }
@@ -99,35 +93,15 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         engine.attachWindow(window, id: model.id)
         store.addWindow(model)
         model.ensureBrowsersCreated()
-        var presentation: (source: NSPoint, frame: NSRect)?
-        if let littleFrame {
-            if case .center(let source) = model.little?.session.preferredFrame.anchor, let littleLayout {
-                isPlacingLittleWindow = true
-                littleLayout.apply(.screen(contentRect: littleFrame))
-                presentation = (source, littleFrame)
-            } else {
-                placeLittleWindow(at: littleFrame)
-            }
-            observeLittlePresentation()
+        if let little, let littleFrame {
+            little.open(at: littleFrame)
         } else if let from = previous?.frame ?? (window.setFrameUsingName(Self.frameName) ? window.frame : nil) {
             window.setFrameTopLeftPoint(window.cascadeTopLeft(from: NSPoint(x: from.minX, y: from.maxY)))
         } else {
             window.center()
         }
-        if let little = window as? LittleBrowserWindow {
-            little.show(on: model.little?.session.screen, isNew: true)
-        } else {
-            window.makeKeyAndOrderFront(nil)
-        }
+        if little == nil { window.makeKeyAndOrderFront(nil) }
         if case .shimmer = initialAnimation { DispatchQueue.main.async { window.shimmer() } }
-        if let presentation, let littleLayout {
-            littleLayout.apply(.screen(contentRect: presentation.frame))
-            littleLayout.present(from: presentation.source) { [weak self] in
-                littleLayout.apply(.intrinsic(rect: presentation.frame))
-                littleLayout.endTransition()
-                self?.isPlacingLittleWindow = false
-            }
-        }
         observeTitle()
         observeFilePreview()
         observeLittleMoveMenu()
@@ -144,50 +118,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    private func placeLittleWindow(at frame: NSRect) {
-        isPlacingLittleWindow = true
-        window?.setFrame(frame, display: true)
-        isPlacingLittleWindow = false
-    }
-
-    private func observeLittlePresentation() {
-        let presented = withObservationTracking {
-            model.little?.isPresented == true
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observeLittlePresentation() }
-        }
-        guard let window, presented, window.minSize != LittleBrowserFrame.minSize else { return }
-        if window.frame.size == LittleBrowserFrame.barSize {
-            placeLittleWindow(at: LittleBrowserFrame.page(growingFrom: window.frame, on: window.screen))
-        }
-        window.minSize = LittleBrowserFrame.minSize
-        Task { [weak model] in
-            try? await Task.sleep(for: .seconds(0.3))
-            model?.showLittleTipIfDue()
-        }
-    }
-
-    private func dismissLittleWindow(_ finish: @escaping () -> Void) {
-        guard let window, let littleLayout, window.isVisible, !window.isMiniaturized,
-            !window.styleMask.contains(.fullScreen)
-        else { return finish() }
-        if window.isKeyWindow {
-            window.level = .floating
-            (window as? NSPanel)?.isFloatingPanel = true
-        }
-        guard case .center(let source) = model.little?.session.preferredFrame.anchor else { return finish() }
-        isPlacingLittleWindow = true
-        if !littleLayout.isScreenSized { littleLayout.apply(.screen(contentRect: window.frame)) }
-        littleLayout.dismiss(to: source, completion: finish)
-    }
-
-    private func saveLittleFrame() {
-        guard let window, model.little?.isPresented == true, !isPlacingLittleWindow,
-            !window.styleMask.contains(.fullScreen)
-        else { return }
-        LittleBrowserFrame.save(window.frame)
-    }
-
     static let isLittleArcKey = "isLittleArc"
     static let isMiniaturizedKey = "isMiniaturized"
     static let isFullscreenKey = "isFullscreen"
@@ -198,8 +128,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         state.encode(window.styleMask.contains(.fullScreen), forKey: Self.isFullscreenKey)
     }
 
-    func windowDidMove(_ notification: Notification) { saveLittleFrame() }
-    func windowDidEndLiveResize(_ notification: Notification) { saveLittleFrame() }
+    func windowDidMove(_ notification: Notification) { little?.saveFrame() }
+    func windowDidEndLiveResize(_ notification: Notification) { little?.saveFrame() }
 
     private func observeFilePreview() {
         let shown = withObservationTracking {
@@ -220,7 +150,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     private func observeLittleMoveMenu() {
         let shown = withObservationTracking {
-            model.little?.showsMoveMenu == true
+            model.features.little.showsMoveMenu
         } onChange: { [weak self] in
             Task { @MainActor in self?.observeLittleMoveMenu() }
         }
@@ -324,7 +254,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     func windowDidBecomeKey(_ notification: Notification) {
         model.noteFocusedSpace()
         model.refreshLiveFolders()
-        model.updateLittleDestination()
+        model.features.little.updateDestination()
         model.showSelected()
         if model.regionCapture.hasResult { return }
         let devTools = model.page?.devTools.view

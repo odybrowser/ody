@@ -50,13 +50,11 @@ struct LittleWindowView: View {
         }
         .onChange(of: model.page?.id) { _, _ in
             DispatchQueue.main.async {
-                if model.dialog == nil, model.extensionRequest == nil, model.features.commandBar.bar == nil {
-                    model.page?.activate()
-                }
+                model.focus.request(.selection)
             }
         }
         .onChange(of: model.dialog == nil && model.extensionRequest == nil) { _, none in
-            if none, model.features.commandBar.bar == nil { model.frontPage?.activate() }
+            if none { model.focus.request(.overlayDismissed) }
         }
         .environment(
             \.theme, Theme(palette: theme.semanticColorPalette[appearance.colorScheme], appearance: appearance)
@@ -90,9 +88,9 @@ struct LittleWindowView: View {
         }
         .animation(.easeInOut(duration: 0.1), value: model.permissionRequest == nil)
         .overlay(alignment: .topTrailing) {
-            if model.little?.showsTip == true {
+            if model.features.little.showsTip {
                 let scaleFade = AnyTransition.scale(scale: 0.8, anchor: .trailing).combined(with: .opacity)
-                LittleBrowserTip { model.little?.showsTip = false }
+                LittleBrowserTip { model.features.little.dismissTip() }
                     .padding(8)
                     .transition(
                         .asymmetric(
@@ -100,7 +98,7 @@ struct LittleWindowView: View {
                             removal: scaleFade))
             }
         }
-        .animation(.easeInOut(duration: 0.1), value: model.little?.showsTip)
+        .animation(.easeInOut(duration: 0.1), value: model.features.little.showsTip)
         .overlay(alignment: .top) {
             LoadingIndicator(isLoading: model.page?.isLoading == true)
         }
@@ -121,7 +119,7 @@ struct LittleBrowserToolbar: View {
     var body: some View {
         let canGoBack = model.canGoBack(model.page)
         HStack(spacing: 0) {
-            WindowStandardButtonsView(zoomAction: { model.openInLittleDestination() })
+            WindowStandardButtonsView(zoomAction: { model.features.little.openInDestination() })
                 .padding(.leading, 10)
             if canGoBack {
                 Button {
@@ -238,7 +236,7 @@ struct LittleBrowserToolbar: View {
     private var moveButton: some View {
         HStack(spacing: 0) {
             Button {
-                model.openInLittleDestination()
+                model.features.little.openInDestination()
             } label: {
                 HStack(spacing: 4) {
                     Text("Open in").foregroundStyle(ink(0.5, 0.5))
@@ -262,7 +260,7 @@ struct LittleBrowserToolbar: View {
             .onHover { hoveredSegment = $0 ? .move : hoveredSegment == .move ? nil : hoveredSegment }
             ink(0.1, 0.1).frame(width: 1, height: 18).opacity(hoveredSegment == nil ? 1 : 0)
             Button {
-                model.little?.showsMoveMenu = true
+                model.features.little.showsMoveMenu = true
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 10, weight: .semibold))
@@ -285,7 +283,7 @@ struct LittleBrowserToolbar: View {
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
-            model.littleMoveButtonFrame = $0
+            model.features.little.moveButtonFrame = $0
         }
     }
 }

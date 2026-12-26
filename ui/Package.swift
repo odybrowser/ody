@@ -43,7 +43,9 @@ let sharedFeatureSources: [String: [String]] = [
         "LinkExplainedOutcome.swift", "LinkRouter.swift", "LinkRouting.swift",
     ],
     "LittleOdy": [
-        "LittleCommand.swift"
+        "LittleArchiving.swift", "LittleCommand.swift", "LittleController.swift", "LittleEntryPoint.swift",
+        "LittleFrames.swift", "LittleOpening.swift", "LittleRestoring.swift", "LittleReuse.swift",
+        "LittleSession.swift",
     ],
     "Navigation": [
         "FindController.swift", "FindSession.swift", "NavigationCommand.swift", "NavigationController.swift",
@@ -112,8 +114,8 @@ let sharedFeatureSources: [String: [String]] = [
 ]
 let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Downloads/macOS",
-    "Library/macOS", "LinkRouting/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS",
-    "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
+    "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS",
+    "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

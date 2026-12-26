@@ -15,6 +15,8 @@
         case queryTracker(events: [String])
         case windowUndo(window: UUID, redo: Bool?)
         case peek(window: UUID, action: String)
+        case little(window: UUID, action: String, space: UUID?)
+        case littleRules
 
         static func handles(_ name: String) -> Bool { CodingKeys(stringValue: name) != nil }
     }

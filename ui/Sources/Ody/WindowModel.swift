@@ -88,7 +88,6 @@ final class WindowModel: WindowHost {
     private var openSaveDeclines: [ObjectIdentifier: () -> Void] = [:]
     private(set) var webDialog: WebDialog?
     private(set) var browsers: [UUID: any Browser] = [:]
-    var littleMoveButtonFrame = CGRect.zero
     @ObservationIgnored var afterClose: (() -> Void)?
     private(set) var lastActiveDates: [UUID: Date] = [:]
     private(set) var createdDates: [UUID: Date] = [:]
@@ -512,13 +511,14 @@ final class WindowModel: WindowHost {
     }
     var canRestoreLastClosed: Bool { reopenableTabID != nil || closedGroups.contains { !$0.steps.isEmpty } }
     func isLittleIdle(since date: Date) -> Bool {
-        let tabs = state.tabs(in: selectedSpaceID)
-        guard isLittle, !tabs.isEmpty else { return false }
-        return tabs.allSatisfy { tab in
-            guard let active = lastActiveDates[tab.id], active < date else { return false }
-            guard let page = pages[tab.id] else { return true }
-            return !page.isAudible && !page.isCameraOn && !page.isMicrophoneOn
-        }
+        guard isLittle else { return false }
+        return LittleIdle.isIdle(
+            state.tabs(in: selectedSpaceID).map { tab in
+                let page = pages[tab.id]
+                return LittleIdleTab(
+                    lastActive: lastActiveDates[tab.id], isLive: page != nil,
+                    isInUse: page.map { $0.isAudible || $0.isCameraOn || $0.isMicrophoneOn } ?? false)
+            }, since: date)
     }
 
     var record: WindowRecord {
@@ -818,13 +818,6 @@ final class WindowModel: WindowHost {
         store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
         createdDates[tab.id] = .now
         select(tab.id)
-    }
-
-    func reusesLittleWindow(for url: URL) -> Bool {
-        guard let page, let tab = selectedTab, little?.session.entryPoint.url == url, page.url?.host() == url.host(),
-            !page.canGoBack
-        else { return false }
-        return tab.openerID.flatMap { state.tree.tab($0) } == nil
     }
 
     func openLittleLink(_ url: URL) {

@@ -442,12 +442,20 @@ final class StubPage: Page, MediaSession {
         Self.arrivals.removeAll { $0.page == nil || $0.page === self }
     }
 
-    func open(_ disposition: OpenDisposition, byPage: Bool = true, asking: Bool = false) {
-        guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
+    func openPopup() {
+        if let target = nextOpenedAddress() { context.makeCreatedBrowser(opening: target) }
+    }
+
+    private func nextOpenedAddress() -> URL? {
+        guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
         StubPage.openedCount += 1
         components.path = "/opened-\(StubPage.openedCount)"
         components.query = nil
-        guard let target = components.url else { return }
+        return components.url
+    }
+
+    func open(_ disposition: OpenDisposition, byPage: Bool = true, asking: Bool = false) {
+        guard let target = nextOpenedAddress() else { return }
         switch navigationPolicy?(target, disposition) {
         case .ignore: return
         case .littleWindow: return context.makeCreatedBrowser(opening: target)

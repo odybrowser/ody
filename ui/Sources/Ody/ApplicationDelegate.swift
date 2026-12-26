@@ -2,6 +2,7 @@ import AppKit
 import Network
 import ODK
 import OdyApplication
+import OdyDomain
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {
@@ -86,8 +87,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     ) {
         guard let current, let id = UUID(uuidString: identifier.rawValue) else { return completionHandler(nil, nil) }
         guard
-            !state.decodeBool(forKey: BrowserWindowController.isLittleArcKey)
-                || SoftwareUpdate.launchFollowsAutomaticUpdate
+            LittleRestoring.restores(
+                isLittle: state.decodeBool(forKey: BrowserWindowController.isLittleArcKey),
+                afterAutomaticUpdate: SoftwareUpdate.launchFollowsAutomaticUpdate)
         else {
             NSLog("Ody: Little Ody window %@ will not be restored.", id.uuidString)
             return completionHandler(nil, nil)
@@ -365,27 +367,37 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         _ entryPoint: LittleBrowserEntryPoint, profileID: UUID?, claiming created: CreatedBrowser? = nil
     ) -> WindowModel {
         let session = LittleBrowserSession(entryPoint: entryPoint)
-        if let url = entryPoint.url, let open = frontLittleWindows.first(where: { $0.reusesLittleWindow(for: url) }) {
+        let little = frontLittleWindows
+        let standard = frontWindows.first { $0.sidebarContext == .global || $0.sidebarContext == .standalone }
+        let opening = LittleOpening(
+            entryPoint, claimsEngineWindow: created != nil,
+            frontToBack: little.map { LittleOpening.Open(window: WindowID($0.id), shown: $0.littleShownPage) },
+            profiles: LittleOpening.Profiles(
+                requested: profileID.flatMap { store.state.profile($0)?.id }.map(ProfileID.init),
+                ofFrontStandardWindow: (standard?.space?.profileID).map(ProfileID.init),
+                firstInEngine: engine.allProfiles().first.map(ProfileID.init),
+                fallback: ProfileID(SidebarProfile.defaultID)))
+        switch opening {
+        case .reuse(let window):
+            guard let open = little.first(where: { $0.id == window.rawValue }), let url = entryPoint.url else {
+                fatalError("a reused Little window is one of the open ones, for a link")
+            }
             open.openLittleLink(url)
             open.little?.session = session
-            open.showLittleTipIfDue()
+            open.features.little.showTipIfDue()
             open.bringToFront()
             return open
+        case .create(let profile, let isPresented):
+            let model = openWindow(
+                style: .little(
+                    LittleBrowserState(
+                        session: session, profile: profile.rawValue,
+                        shouldShowProfileIndicators: store.state.hasMultipleProfilesInUse,
+                        modalState: isPresented ? .presented : .initial)),
+                profileID: profile.rawValue, empty: isPresented, claiming: created)
+            if let url = entryPoint.url { model.newTab(url) }
+            return model
         }
-        let standard = frontWindows.first { $0.sidebarContext == .global || $0.sidebarContext == .standalone }
-        let profileID =
-            profileID.flatMap { store.state.profile($0)?.id } ?? standard?.space?.profileID
-            ?? engine.allProfiles().first ?? SidebarProfile.defaultID
-        let opensPage = entryPoint.url != nil || created != nil
-        let model = openWindow(
-            style: .little(
-                LittleBrowserState(
-                    session: session, profile: profileID,
-                    shouldShowProfileIndicators: store.state.hasMultipleProfilesInUse,
-                    modalState: opensPage ? .presented : .initial)),
-            profileID: profileID, empty: opensPage, claiming: created)
-        if let url = entryPoint.url { model.newTab(url) }
-        return model
     }
 
     private func littleDestination(for profileID: UUID) -> UUID? {
@@ -684,7 +696,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         windows.append(controller)
         controller.open(cascadingFrom: previous, littleFrame: littleFrame, initialAnimation: initialAnimation)
-        controller.model.updateLittleDestination()
+        controller.model.features.little.updateDestination()
         if record == nil {
             if let opener = source ?? key?.model { controller.model.inheritCollapsedPinnedSpaces(from: opener) }
             if let tabID {

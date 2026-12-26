@@ -55,6 +55,9 @@
             case .themeCoding(let file): outcome.notes = try themeCoding(file)
             case .queryTracker(let events): outcome.notes = queryTracker(events)
             case .peek(let window, let action): try peek(action, in: try model(window))
+            case .little(let window, let action, let space):
+                try little(action, space: space.map(SpaceID.init), in: try model(window))
+            case .littleRules: outcome.notes = littleRules()
             case .windowUndo(let window, let redo):
                 guard let undo = try model(window).window?.undoManager else { throw Failure("no undo manager") }
                 outcome.notes["title"] = redo == true ? undo.redoMenuItemTitle : undo.undoMenuItemTitle
@@ -85,6 +88,40 @@
                     consumedKeyDown: action == "escapeConsumed", isEditingText: false, by: PageID(page.id))
             default: throw Failure("unknown Peek action \(action)")
             }
+        }
+
+        private func little(_ action: String, space: SpaceID?, in model: WindowModel) throws {
+            let little = model.features.little
+            switch action {
+            case "openInDestination": little.openInDestination()
+            case "move":
+                guard let space else { throw Failure("no Space to move to") }
+                little.move(to: space)
+            case "showMoveMenu": little.perform(.showMoveMenu)
+            case "tip": little.showTipIfDue()
+            case "dismissTip": little.dismissTip()
+            case "updateDestination": little.updateDestination()
+            default: throw Failure("unknown Little action \(action)")
+            }
+        }
+
+        private func littleRules() -> [String: String] {
+            let link = URL(string: "https://example.com/a")!
+            let shown = LittleShownPage(entryURL: link, pageURL: link, canGoBack: false, wasOpenedByATab: false)
+            var navigated = shown
+            navigated.canGoBack = true
+            let visible = CGRect(x: 0, y: 0, width: 1440, height: 900)
+            return [
+                "restoresRegularWindow": "\(LittleRestoring.restores(isLittle: false, afterAutomaticUpdate: false))",
+                "restoresLittleWindow": "\(LittleRestoring.restores(isLittle: true, afterAutomaticUpdate: false))",
+                "restoresLittleAfterUpdate": "\(LittleRestoring.restores(isLittle: true, afterAutomaticUpdate: true))",
+                "reusesSameLink": "\(shown.isReused(for: link))",
+                "reusesAfterNavigation": "\(navigated.isReused(for: link))",
+                "bar": "\(LittleFrames.bar(under: CGPoint(x: 1424, y: 884), visible: visible))",
+                "page":
+                    "\(LittleFrames.centered(LittleFrames.pageSize(saved: nil), on: CGPoint(x: 100, y: 100), visible: visible))",
+                "tipThirdShowing": "\(LittleTip.isDue(for: .mainMenu, isShown: false, count: 2))",
+            ]
         }
 
         private func switcher(_ action: String, in model: WindowModel) throws {

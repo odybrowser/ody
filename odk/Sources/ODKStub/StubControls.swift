@@ -38,6 +38,9 @@ public enum StubControls {
             page.open(
                 arguments["disposition"] == "background" ? .backgroundTab : .foregroundTab,
                 asking: arguments["asks"] == "true")
+        case "popup":
+            guard let page else { return nil }
+            page.openPopup()
         case "askPermission":
             guard let page else { return nil }
             page.askPermission([.notifications])
