@@ -73,11 +73,24 @@
             case .favorite(let window, let tab): try model(window).favorite(tab, at: nil)
             case .setProfile(let window, let profile, let spaces):
                 try model(window).setProfile(profile, forSpaces: spaces)
+            case .deleteProfile(let window, let profile):
+                guard legacy.deleteProfile(profile, from: try model(window).engine) else {
+                    throw Failure("profile \(profile) was not deleted")
+                }
             case .closeTab(let window, let tab): try model(window).close(tab)
             case .closeTabs(let window, let tabs): try model(window).archiveTabs(tabs)
             case .splitTabs(let window, let tabs): try model(window).openInSplitView(tabs)
             case .restoreLastClosed(let window): try model(window).restoreLastClosed()
+            case .previewArchived(let window, let entry):
+                let model = try model(window)
+                model.viewLibrary(.archive)
+                model.peekArchived(entry)
             case .navigate(let window, let tab, let url): try page(tab, in: window).load(url)
+            case .enterAddress(let window, let url):
+                let model = try model(window)
+                model.openCommandBar(.currentTab)
+                guard let bar = model.commandBar else { throw Failure("window \(window) opened no command bar") }
+                bar.perform(.open(url, background: false))
             case .goBack(let window, let tab): try model(window).goBack(try page(tab, in: window))
             case .bindPage(let window, let tab, let peek, let label):
                 let model = try model(window)

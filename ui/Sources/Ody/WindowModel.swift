@@ -158,7 +158,7 @@ final class WindowModel: WindowHost {
     private var emptySplitViewPaneOrientation: SidebarSplitViewData.LayoutOrientation = .horizontal
     private var splitViewLayout: WindowSplitViewLayout?
     @ObservationIgnored var splitViewLength: CGFloat = 0
-    @ObservationIgnored private var pendingURLs: [UUID: URL] = [:]
+    @ObservationIgnored private(set) var pendingURLs: [UUID: URL] = [:]
     @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
