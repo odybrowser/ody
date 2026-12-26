@@ -5,6 +5,7 @@ package enum CloseOutcome: Equatable, Sendable {
     case closed(ClosedPageSessionID?)
     case kept
     case released
+    case busy
 }
 
 package struct ClosingResult: Equatable, Sendable {
@@ -12,10 +13,11 @@ package struct ClosingResult: Equatable, Sendable {
     package var closed: [PageRole] = []
     package var kept: [PageRole] = []
     package var released: [PageRole] = []
+    package var busy: [PageRole] = []
     package var handles: [ContentID: ClosedPageSessionID] = [:]
 
     package var closedContents: [ContentID] { closed.compactMap(\.content) }
-    package var isCancelled: Bool { closed.isEmpty && released.isEmpty && !kept.isEmpty }
+    package var isCancelled: Bool { closed.isEmpty && released.isEmpty && !(kept.isEmpty && busy.isEmpty) }
 }
 
 struct ClosingGroup {
@@ -39,6 +41,7 @@ struct ClosingGroup {
                 result.closed.append(member.role)
                 if let handle, let content = member.role.content { result.handles[content] = handle }
             case .kept: result.kept.append(member.role)
+            case .busy: result.busy.append(member.role)
             case .released, nil: result.released.append(member.role)
             }
         }

@@ -36,11 +36,6 @@ extension WindowCoordinator {
         return true
     }
 
-    package func noteClosed(_ content: ContentID, in group: UUID) {
-        closingGroups[group]?.members.append(
-            ClosingGroup.Member(role: .content(content), page: nil, outcome: .closed(nil)))
-    }
-
     package func close(
         _ contents: [ContentID], in context: ContextID, finish: @escaping @MainActor (ClosingResult) -> Void
     ) {
@@ -49,10 +44,18 @@ extension WindowCoordinator {
             for content in contents {
                 let key = ContentKey(context: context, content: content)
                 cancelCreation(key)
-                if let page = index.contents[key]?.page, requestClose(page, in: group) { continue }
-                noteClosed(content, in: group)
+                guard let page = index.contents[key]?.page else {
+                    note(.closed(nil), of: content, in: group)
+                    continue
+                }
+                if !requestClose(page, in: group) { note(.busy, of: content, in: group) }
             }
         }
+    }
+
+    private func note(_ outcome: CloseOutcome, of content: ContentID, in group: UUID) {
+        closingGroups[group]?.members.append(
+            ClosingGroup.Member(role: .content(content), page: nil, outcome: outcome))
     }
 
     func noteOutcome(_ outcome: CloseOutcome, of page: PageID) {
