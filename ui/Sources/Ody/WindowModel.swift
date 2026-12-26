@@ -131,6 +131,10 @@ final class WindowModel: WindowHost {
     @ObservationIgnored let libraryModel: LibraryViewModel
     @ObservationIgnored let presentation: WindowPresentation
     @ObservationIgnored let focus = FocusRouter()
+    @ObservationIgnored let sidebar: WindowSidebar
+    @ObservationIgnored private(set) lazy var rowChrome = LegacyRowChrome(model: self)
+    @ObservationIgnored private let sidebarQueries = LegacySidebarQueries()
+    @ObservationIgnored private let sidebarCommands = LegacySidebarCommands()
     @ObservationIgnored var showsSidebarPreview: () -> Bool = { false }
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
@@ -538,6 +542,7 @@ final class WindowModel: WindowHost {
         let libraryHost = LibraryWindowHost(archive: archive)
         let presentationSource = LegacyPresentationSource()
         presentation = WindowPresentation(window: WindowID(id), source: presentationSource)
+        sidebar = WindowSidebar(window: WindowID(id), queries: sidebarQueries, commands: sidebarCommands)
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
                 downloads: downloads, captures: store.captureLibrary, archive: libraryHost.reader, host: libraryHost
@@ -549,6 +554,8 @@ final class WindowModel: WindowHost {
         sidebarWidth = store.sidebarViewPreferences.sidebarWidth
         libraryHost.model = self
         presentationSource.model = self
+        sidebarQueries.model = self
+        sidebarCommands.model = self
         focus.page = { [weak self] id in self?.frontPages.first { $0.id == id.rawValue } }
         focus.arbiter.surface = { [weak self] in
             self?.focusSurface ?? FocusSurface(isOpen: false, blockers: [], target: nil, generation: 0)

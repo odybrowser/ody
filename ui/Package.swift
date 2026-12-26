@@ -33,6 +33,11 @@ let sharedFeatureSources: [String: [String]] = [
     "Sessions": [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
     ],
+    "Sidebar": [
+        "FolderRowState.swift", "OutlineFolding.swift", "SidebarCommand.swift", "SidebarOutline.swift",
+        "SidebarQueries.swift", "SplitRowState.swift", "StoreSidebarQueries.swift", "TabRowState.swift",
+        "WindowSidebar.swift",
+    ],
     "Spaces": [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
     ],
@@ -59,8 +64,8 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Presentation/macOS", "Storage/macOS",
-    "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Presentation/macOS", "Sidebar/macOS",
+    "Storage/macOS", "Windows/macOS",
 ]
 
 let package = Package(

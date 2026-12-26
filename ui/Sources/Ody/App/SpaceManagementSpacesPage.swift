@@ -1,4 +1,5 @@
 import AppKit
+import OdyDomain
 import SwiftUI
 
 /// Arc's Spaces page of the Library: a card for each Space in a row that scrolls sideways, 24 pt apart and 24 pt in,
@@ -229,7 +230,8 @@ private struct SpaceManagementCollectionViewItem: View {
                             row(tab, depth: pinnedRow.depth)
                         case .folder(let folder):
                             FolderRowView(
-                                model: model, layout: layout, folder: folder, spaceID: space.id, depth: pinnedRow.depth,
+                                sidebar: model.sidebar, chrome: model.rowChrome, layout: layout,
+                                folder: FolderID(folder.id), space: SpaceID(space.id), depth: pinnedRow.depth,
                                 isExpanded: pinnedRow.isExpanded, isPeeked: pinnedRow.isPeeked, place: .card
                             )
                             .transition(.opacity)
@@ -313,8 +315,11 @@ private struct SpaceManagementCollectionViewItem: View {
     }
 
     private func row(_ tab: SidebarTab, depth: Int = 0) -> some View {
-        TabRow(model: model, layout: layout, tab: tab, spaceID: space.id, depth: depth, place: .card)
-            .transition(.opacity)
+        TabRow(
+            sidebar: model.sidebar, chrome: model.rowChrome, layout: layout, content: ContentID(tab.id),
+            space: SpaceID(space.id), depth: depth, place: .card
+        )
+        .transition(.opacity)
     }
 }
 
