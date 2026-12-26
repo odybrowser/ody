@@ -275,9 +275,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                     self?.windows.first { $0.model.id == id }?.window?.performClose(nil)
                 },
                 quit: { [weak self] in self?.terminateFromRunLoop() },
-                scriptQuit: { [quitDownloads, quitFailure] downloads, failures, before in
+                scriptQuit: { [quitDownloads, quitFailure] downloads, failures, delay, before in
                     quitDownloads.scripted = downloads
                     quitFailure.scripted = failures
+                    quitFailure.scriptedDelay = delay
                     quitFailure.beforeScripted = before
                 },
                 quitCoordinator: { [quit] in quit })

@@ -40,6 +40,7 @@ package struct RuntimeSnapshot: Encodable, Sendable {
     package let deferredHandoffs: Int
     package let leaveChecksQueued: Int
     package let isLeavingForQuit: Bool
+    package let leaveCoversEveryPage: Bool
     package let isShuttingDown: Bool
     package let closedWindows: [ClosedWindowRecord]
     package let violations: [String]
@@ -64,7 +65,8 @@ extension WindowCoordinator {
             detachedConsumers: subscriptions.keys.count { index.pages[$0] == nil },
             pendingCreations: creations.count, failedCreations: failures.count, closingPages: closingPages.count,
             closingGroups: closingGroups.count, deferredHandoffs: deferredHandoffs.count,
-            leaveChecksQueued: leaveChecks.queued, isLeavingForQuit: isLeavingForQuit, isShuttingDown: isShuttingDown,
+            leaveChecksQueued: leaveChecks.queued, isLeavingForQuit: isLeavingForQuit,
+            leaveCoversEveryPage: leaveCoversEveryPage, isShuttingDown: isShuttingDown,
             closedWindows: closedWindows, violations: violations)
     }
 

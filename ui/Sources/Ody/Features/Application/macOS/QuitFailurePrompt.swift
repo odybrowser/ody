@@ -5,12 +5,14 @@ import OdyApplication
 final class QuitFailurePrompt {
     #if DEBUG
         var scripted: [QuitRecovery] = []
+        var scriptedDelay: Duration = .zero
         var beforeScripted: () -> Void = {}
     #endif
 
     func resolve(_ failure: QuitFailure) async -> QuitRecovery {
         #if DEBUG
             if !scripted.isEmpty {
+                if scriptedDelay > .zero { try? await Task.sleep(for: scriptedDelay) }
                 beforeScripted()
                 return scripted.removeFirst()
             }
