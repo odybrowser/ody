@@ -54,6 +54,12 @@ window's owner for the new context. The owner for the old context stays for the
 window's other Spaces and ends when its profile is forgotten. Other windows are
 untouched.
 
+Ending an owner (`endOwner`) releases each page it still holds, once, while the
+owner is still registered, then forgets the owner and stops its browser's
+events. An Archive preview opened before its Space changed profile is such a
+page: it is held in the old context until that profile is deleted. Each
+released page's consumer ends with its stream.
+
 The bridge to the legacy model is by identity: a legacy tab ID is the content
 ID, and `WindowModel.key(for:)` adds the context of the tab's profile and the
 window's mode. Nothing is written twice.
@@ -78,10 +84,17 @@ closing, takes the context and still has the tab; then to a window that
 presents the content; then to its maker. A page made in another window is moved
 by the engine before it is bound, and one that nobody can take is released.
 
-The holder's `created` loads the address a requester was waiting to open, else
-the tab's saved one, unless the page was restored. A window decides focus from
-what it presents when the page arrives, so a page that arrives after a Space
-switch is installed and neither shown nor activated.
+An address entered for a tab whose page is not in the window yet waits in that
+window as a `QueuedNavigation`. A tab has one at most across all windows: a
+newer entry in any window replaces it, and so does an address loaded on the
+page itself. The holder's `created` loads the waiting address of whichever
+requester holds it, else the tab's saved one, unless the page was restored. The
+order in which windows asked plays no part. When window A enters an address and
+window B then enters another, B's loads, also when A asks again and gets the
+page, and a window that only selected the tab loads the address the other
+entered. A window decides focus from what it presents when the page arrives, so
+a page that arrives after a Space switch is installed and neither shown nor
+activated.
 
 A failed creation clears the reservation and is remembered by generation. The
 next request reserves a new one.
@@ -119,6 +132,15 @@ accepted and save prompts are declined.
 4. On acceptance the owners and the index change together, then both hosts are
    told. The receiver takes the dialogs, permission requests and extension
    requests the source was presenting for the page.
+
+An address entered in a window whose request is waiting (step 1) is kept as a
+`QueuedNavigation` that waits for the handoff. `took` loads it once when the
+page arrives, in whichever window receives it, and removes it. A transfer with
+nothing waiting loads nothing, so the page keeps its address and history. The
+waiting address is dropped when its window stops presenting the tab and when
+the engine refuses the move, so a later transfer does not load it. When the
+holding window closes instead, the page made anew for the waiting window loads
+it.
 
 Each pane of a split is its own content and moves by its own answer. A pane the
 engine refuses stays with its holder and the receiver shows a placeholder for
@@ -299,7 +321,9 @@ delegate, the paths a click takes, and not around them.
 | Step | Does |
 | --- | --- |
 | `bindWindows` | Names the open windows, their Spaces and profiles `$window0`, `$space0`, `$profile0` and up. |
-| `openLittle`, `newTab`, `select`, `selectSpace`, `createSpace`, `pin`, `favorite`, `createProfile`, `setProfile`, `splitTabs`, `navigate`, `goBack` | The window model's own commands. `"as"` names what a step made. |
+| `openLittle`, `newTab`, `select`, `selectSpace`, `createSpace`, `pin`, `favorite`, `createProfile`, `setProfile`, `deleteProfile`, `splitTabs`, `navigate`, `goBack` | The window model's own commands, and the store's for deleting a profile. `"as"` names what a step made. `navigate` loads on the page a window holds. |
+| `enterAddress` | Opens the command bar on the selected tab and performs its open action, the path an entered address takes, so it also works before the tab's page is in the window. |
+| `previewArchived` | Shows Library ▸ Archive and opens an entry's preview. |
 | `closeTab`, `closeTabs`, `restoreLastClosed` | ⌘W, a close of several and ⇧⌘T. |
 | `closeThroughRuntime` | Closes candidate tabs as one coordinator group and files the result with `ClosedTabs.record`. |
 | `requestWindowClose` | `performClose`, which asks. The candidate's `closeWindow` step closes without asking. |
@@ -313,9 +337,10 @@ delegate, the paths a click takes, and not around them.
 The report gains, per `runtime` step and once more as `final`, the coordinator's
 snapshot (windows, owners, entries, counts of pages, consumers, pending
 creations and closing groups, closed-window records and its own invariant
-violations), each window's projection, pages with their address and history,
-the quit attempt, `leaveCoversEveryPage` (whether a quit's approval covers the
-pages that exist, false while no quit has asked), the stub's state, and the
+violations), each window's projection with its count of waiting navigations,
+pages with their address and history, the quit attempt, `leaveCoversEveryPage`
+(whether a quit's approval covers the pages that exist, false while no quit has
+asked), the stub's state, and the
 checks that compare them: a projection that differs from its owner, a tab with
 two pages, a close intent for a page that has ended, a duplicate Archive row,
 and a stub page that ended, sits in another window or has no holder. `ending`
@@ -324,8 +349,8 @@ says whether the steps completed or the application terminated first.
 An incognito window is written by counts only, as an incognito context is in
 the [candidate's report](../tab-model/README.md#the-disposable-configuration).
 Its projection is its `counts` of presented contents, pages, Peeks,
-placeholders, browsers, dialogs and permission requests, and whether it can
-undo and reopen. Its context gives `contentCount` and `peekCount`; its index
+placeholders, browsers, dialogs, permission requests and waiting navigations,
+and whether it can undo and reopen. Its context gives `contentCount` and `peekCount`; its index
 entries and pages are counted in `privateEntries` and `privatePages`; the
 stub's state leaves out its pages and its active page and counts them in
 `hiddenPages`; a name bound from it is counted in `privateBound` and not
@@ -366,6 +391,9 @@ that no click caused.
   saved and loads at the next launch.
 - A page that arrives in a closing window is asked there. It is not handed to
   another regular window, even when one could take it.
+- An address waiting for a page is dropped with its window. When the window
+  that entered it closes before the page is made, the tab's saved address
+  loads.
 - The legacy undo of a close brings a reopen handle back only for the tab it
   selects again. The other tabs of the group return as rows and load fresh.
 - An alert raised by a page in a window the engine does not count as last

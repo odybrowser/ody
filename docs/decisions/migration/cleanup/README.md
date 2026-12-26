@@ -76,6 +76,14 @@ leave checks, quit recovery and the ODK and Core cancellation support.
   old `WindowModel` conformance to `WindowHost` once the replacement delivers
   events and handles page movement. Verify independent selection and partial
   split handoff with one consumer per page.
+- [ ] **19–21, 30 · Move the waiting navigation.** `WindowModel.queuedNavigations`
+  and `LegacyBoundary/Runtime/QueuedNavigation.swift` keep an address entered
+  before a tab's page reaches the window, and `created`, `took` and `missed`
+  consume it. Give it to the navigation owner with the request it waits on,
+  then remove the type and the selection observers' call that drops it.
+  Verify with held creations that the newest of two windows' addresses loads
+  whichever window gets the page, and that an address entered during a quit's
+  leave check loads once after Keep Browsing and not on a later transfer.
 - [ ] **19–24, 39 · Remove identity shortcuts.** Replace `WindowStyle.kind`,
   `WindowModel.key(for:)`, `holder(of:)` and `membership()` conversions that
   treat a legacy tab UUID as a content ID. Pass the actual context and
