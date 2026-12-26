@@ -9,7 +9,6 @@ final class CandidateModel {
     let audit: LegacyConversionAudit
     private(set) var windows: [WindowID: CandidateWindow] = [:]
     private var archives: [WindowID: WindowArchive] = [:]
-    private var rehearsal: CandidateRehearsal?
 
     private init(stores: ContextStores, issues: [LegacyConversionIssue], audit: LegacyConversionAudit) {
         self.stores = stores
@@ -18,19 +17,23 @@ final class CandidateModel {
     }
 
     static func make(from legacy: SidebarStore) -> CandidateModel? {
-        guard CandidateConfiguration.isRequested else { return nil }
-        do {
-            let conversion = try LegacyContextConverter(
-                state: legacy.state, windows: legacy.savedWindows, sessions: legacy.sessionRestoration.lastSession
-            ).convert()
-            let stores = try ContextStores(conversion.records, directory: conversion.directory)
-            let audit = LegacyConversionAudit(state: legacy.state, records: conversion.records)
-            NSLog("Ody: candidate model active with %d contexts.", conversion.records.count)
-            return CandidateModel(stores: stores, issues: conversion.issues, audit: audit)
-        } catch {
-            NSLog("Ody: candidate model not built: %@", "\(error)")
+        #if DEBUG
+            guard CandidateConfiguration.dataDirectory != nil else { return nil }
+            do {
+                let conversion = try LegacyContextConverter(
+                    state: legacy.state, windows: legacy.savedWindows, sessions: legacy.sessionRestoration.lastSession
+                ).convert()
+                let stores = try ContextStores(conversion.records, directory: conversion.directory)
+                let audit = LegacyConversionAudit(state: legacy.state, records: conversion.records)
+                NSLog("Ody: candidate model active with %d contexts.", conversion.records.count)
+                return CandidateModel(stores: stores, issues: conversion.issues, audit: audit)
+            } catch {
+                NSLog("Ody: candidate model not built: %@", "\(error)")
+                return nil
+            }
+        #else
             return nil
-        }
+        #endif
     }
 
     func archive(for window: UUID) -> WindowArchive {
@@ -62,16 +65,6 @@ final class CandidateModel {
         where store.records.spaces.values.contains(where: { $0.owningWindow == window }) {
             _ = try? store.commit(.retireWindow(window))
         }
-    }
-
-    func rehearse(
-        legacy: SidebarStore, opening open: @escaping (WindowStyle) -> WindowModel?,
-        closing close: @escaping (UUID) -> Void
-    ) {
-        guard rehearsal == nil, let script = CandidateConfiguration.rehearsalScript else { return }
-        let rehearsal = CandidateRehearsal(model: self, legacy: legacy, script: script, open: open, close: close)
-        self.rehearsal = rehearsal
-        Task { await rehearsal.run() }
     }
 
     private func recognize(_ model: WindowModel, as window: WindowID) {
