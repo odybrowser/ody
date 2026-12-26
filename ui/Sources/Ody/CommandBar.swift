@@ -909,8 +909,14 @@ private func dynamic(_ light: UInt32, _ dark: UInt32) -> NSColor {
 /// As Arc's `commandBarUndoManager`: the bar's typing has its own undo steps, apart from the window's.
 private final class CommandBarTextField: NSTextField {
     private let commandBarUndoManager = UndoManager()
+    var joinedWindow: () -> Void = {}
 
     override var undoManager: UndoManager? { commandBarUndoManager }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { joinedWindow() }
+    }
 }
 
 /// An AppKit field, which a SwiftUI one can't be: it takes focus over a web page, selects an inline completion and
@@ -958,6 +964,7 @@ private struct CommandBarField: NSViewRepresentable {
         NotificationCenter.default.addObserver(
             coordinator, selector: #selector(Coordinator.selectionChanged(_:)),
             name: NSTextView.didChangeSelectionNotification, object: nil)
+        field.joinedWindow = { [weak coordinator] in coordinator?.joinedWindow() }
         if !isUnderDialog { DispatchQueue.main.async { coordinator.focus() } }
         return field
     }
@@ -992,6 +999,7 @@ private struct CommandBarField: NSViewRepresentable {
         var isUnderDialog = false
         /// The field is being written here, so its selection changes aren't the user's.
         private var isShowing = false
+        private var awaitsWindow = false
 
         init(bar: CommandBar, model: WindowModel) {
             self.bar = bar
@@ -1008,10 +1016,21 @@ private struct CommandBarField: NSViewRepresentable {
 
         func focus() {
             guard let field else { return }
+            awaitsWindow = field.window == nil
+            guard !awaitsWindow else { return }
             isShowing = true
             defer { isShowing = false }
             field.window?.makeFirstResponder(field)
             (field.currentEditor() as? NSTextView)?.setSelectedRange(shown.selection)
+        }
+
+        func joinedWindow() {
+            guard awaitsWindow else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, awaitsWindow else { return }
+                awaitsWindow = false
+                if !isUnderDialog { focus() }
+            }
         }
 
         func controlTextDidChange(_ notification: Notification) {
