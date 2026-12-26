@@ -57,7 +57,7 @@ struct DeveloperToolbar<Trailing: View>: View {
             }
             Button {
                 model.select(tabID)
-                model.openCommandBar(.currentTab)
+                model.features.commandBar.open(.currentTab)
             } label: {
                 Text(page.url?.absoluteString ?? "")
                     .font(.system(size: 12, design: .monospaced))

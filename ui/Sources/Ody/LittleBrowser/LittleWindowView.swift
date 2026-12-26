@@ -21,14 +21,20 @@ struct LittleWindowView: View {
                 .background { WindowSurface(background: background, next: nil) }
                 .windowToast(of: model)
                 .overlay {
-                    if let bar = model.commandBar {
-                        CommandBarView(model: model, bar: bar, themeFocus: focus, presentation: .littleWindow)
-                            .id(ObjectIdentifier(bar))
+                    if let bar = model.features.commandBar.bar {
+                        CommandBarView(
+                            controller: model.features.commandBar, surroundings: CommandBarSurroundings(model),
+                            bar: bar, themeFocus: focus, presentation: .littleWindow
+                        )
+                        .id(ObjectIdentifier(bar))
                     }
                 }
-            } else if let bar = model.commandBar {
-                CommandBarView(model: model, bar: bar, themeFocus: focus, presentation: .littleBar)
-                    .id(ObjectIdentifier(bar))
+            } else if let bar = model.features.commandBar.bar {
+                CommandBarView(
+                    controller: model.features.commandBar, surroundings: CommandBarSurroundings(model), bar: bar,
+                    themeFocus: focus, presentation: .littleBar
+                )
+                .id(ObjectIdentifier(bar))
             }
         }
         .overlay {
@@ -43,13 +49,13 @@ struct LittleWindowView: View {
         }
         .onChange(of: model.page?.id) { _, _ in
             DispatchQueue.main.async {
-                if model.dialog == nil, model.extensionRequest == nil, model.commandBar == nil {
+                if model.dialog == nil, model.extensionRequest == nil, model.features.commandBar.bar == nil {
                     model.page?.activate()
                 }
             }
         }
         .onChange(of: model.dialog == nil && model.extensionRequest == nil) { _, none in
-            if none, model.commandBar == nil { model.frontPage?.activate() }
+            if none, model.features.commandBar.bar == nil { model.frontPage?.activate() }
         }
         .environment(
             \.theme, Theme(palette: theme.semanticColorPalette[appearance.colorScheme], appearance: appearance)
@@ -147,7 +153,7 @@ struct LittleBrowserToolbar: View {
         HStack(spacing: 0) {
             if model.little?.shouldShowProfileIndicators == true { profileChip }
             Button {
-                model.openCommandBar(.currentTab)
+                model.features.commandBar.open(.currentTab)
             } label: {
                 HStack(spacing: 5) {
                     if let page = model.page, page.url?.scheme != nil {

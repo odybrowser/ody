@@ -17,7 +17,10 @@ let sharedFeatureSources: [String: [String]] = [
         "CaptureCommand.swift"
     ],
     "CommandBar": [
-        "CommandBarCommand.swift"
+        "CommandBarCommand.swift", "CommandBarPick.swift", "CommandBarQuery.swift", "CommandBarRanker.swift",
+        "CommandBarTab.swift", "EmptyBarOrder.swift", "RankingBoosts.swift", "RankingCandidate.swift",
+        "RankingInput.swift", "RankingOrder.swift", "RankingScore.swift", "RankingWeights.swift",
+        "ReadableAddress.swift", "StoreCommandBarSource.swift", "TextMatch.swift",
     ],
     "Commands": [
         "CommandGate.swift", "CommandHandling.swift", "CommandState.swift", "WindowCommand.swift",
@@ -99,8 +102,9 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "Commands/macOS", "Controls/macOS", "Downloads/macOS", "Library/macOS",
-    "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Themes/macOS", "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Downloads/macOS",
+    "Library/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Themes/macOS",
+    "Windows/macOS",
 ]
 
 let package = Package(

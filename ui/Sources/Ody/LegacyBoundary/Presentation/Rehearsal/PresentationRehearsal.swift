@@ -54,7 +54,7 @@
                 try presentation(of: window, stored: true).settle(reason: .records)
             case .commandBar(let window, let open):
                 let model = try self.window(window)
-                if open { model.openCommandBar(.newTab) } else { model.closeCommandBar() }
+                if open { model.features.commandBar.open(.newTab) } else { model.features.commandBar.close() }
             case .focusPane(let window, let index):
                 let model = try self.window(window)
                 guard let shown = model.presentation.snapshot, shown.panes.indices.contains(index) else {

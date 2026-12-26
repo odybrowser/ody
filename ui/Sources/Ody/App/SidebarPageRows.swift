@@ -126,10 +126,10 @@ struct NewTabRow: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        let active = isCurrent && model.commandBar?.destination == .newTab
+        let active = isCurrent && model.features.commandBar.bar?.destination == .newTab
         let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
         Button {
-            model.openCommandBar(.newTab)
+            model.features.commandBar.open(.newTab)
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "plus")

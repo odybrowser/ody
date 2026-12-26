@@ -94,7 +94,7 @@ struct PageToolbar: View {
                         .opacity(model.address == nil ? 0 : 1)
                     // As Arc: the URL opens the command bar to edit it, rather than being edited in place.
                     Button {
-                        model.openCommandBar(.currentTab)
+                        model.features.commandBar.open(.currentTab)
                     } label: {
                         ToolbarAddressLabel(url: model.address, placeholder: "Search or Enter URL…")
                             .frame(height: 24)

@@ -59,7 +59,7 @@ final class CaptureLibrary {
         components?.user = nil
         components?.password = nil
         let sourceURL = components?.url
-        let address = sourceURL.map { CommandBarRanking.readable($0) }
+        let address = sourceURL.map { ReadableAddress.text($0) }
         let metadataFile = file.appendingPathExtension("json")
         try JSONEncoder().encode(Metadata(date: date, address: address, sourceURL: sourceURL)).write(
             to: metadataFile, options: .atomic)

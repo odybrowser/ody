@@ -135,9 +135,10 @@ struct BrowserWindowView: View {
         .background { WindowSurface(background: background, next: next) }
         .windowToast(of: model)
         .overlay {
-            if let bar = model.commandBar {
+            if let bar = model.features.commandBar.bar {
                 CommandBarView(
-                    model: model, bar: bar, themeFocus: theme.semanticColorPalette[colorScheme].focus.color,
+                    controller: model.features.commandBar, surroundings: CommandBarSurroundings(model), bar: bar,
+                    themeFocus: theme.semanticColorPalette[colorScheme].focus.color,
                     sidebarWidth: locked
                         ? layout.sidebarWidth
                         : presentation == .floating ? layout.sidebarWidth + WindowLayoutController.floatingInset : 0
