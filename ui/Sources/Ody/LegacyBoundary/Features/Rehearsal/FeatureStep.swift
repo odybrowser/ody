@@ -14,6 +14,7 @@
         case themeCoding(file: String)
         case queryTracker(events: [String])
         case windowUndo(window: UUID, redo: Bool?)
+        case peek(window: UUID, action: String)
 
         static func handles(_ name: String) -> Bool { CodingKeys(stringValue: name) != nil }
     }

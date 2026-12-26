@@ -54,7 +54,6 @@ final class WindowModel: WindowHost {
         didSet { peekTransition.keep(Set(peeks.values.map(\.id))) }
     }
     let peekTransition = PeekTransition()
-    @ObservationIgnored private var peekAwaitingDismissal: (pageID: UUID, wait: Task<Void, Never>)?
     @ObservationIgnored private var pagesConsumingEscape: Set<UUID> = []
     private(set) var collapsedPinnedSpaces: Set<UUID> = []
     private(set) var expandedFolderIDs: Set<UUID> = []
@@ -164,7 +163,10 @@ final class WindowModel: WindowHost {
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
     @ObservationIgnored var undoManager: ArcUndoManager?
-    private var archivePeekID: UUID?
+    private var archivePeekID: UUID? {
+        get { features.peek.archived?.rawValue }
+        set { features.peek.preview(newValue.map { ArchiveEntryID($0) }) }
+    }
 
     var state: SidebarState { store.state }
     var developerMode: DeveloperModeClient { store.developerMode }
@@ -490,7 +492,7 @@ final class WindowModel: WindowHost {
     }
     var extensionPopup: ExtensionPopup? { browsers.values.lazy.compactMap(\.extensionPopup).first }
     var promptedPermissionRequest: PagePermissionRequest? { permissionRequest ?? answeredPermissionRequest?.request }
-    private var peekOwnerID: UUID? { showingArchive ? archivePeekID : selectedTabID }
+    var peekOwnerID: UUID? { showingArchive ? archivePeekID : selectedTabID }
     var address: URL? { frontPage?.url ?? selectedTab?.url }
     var favorites: [SidebarTab] { state.favorites(for: selectedSpaceID) }
     var pinnedTabs: [SidebarTab] { state.tabs(in: selectedSpaceID, pinned: true) }
@@ -1536,7 +1538,9 @@ final class WindowModel: WindowHost {
             guard page?.id == pageID || peek?.id == pageID else { return }
             if type == .rawKeyDown { pagesConsumingEscape.insert(pageID) }
             if type == .char {
-                escapeKeyPressed(consumedKeyDown: pagesConsumingEscape.remove(pageID) != nil, by: pageID)
+                features.peek.escapePressed(
+                    consumedKeyDown: pagesConsumingEscape.remove(pageID) != nil,
+                    isEditingText: page(id: pageID)?.isTextFieldActive == true, by: PageID(pageID))
             }
             return
         }
@@ -2144,41 +2148,50 @@ final class WindowModel: WindowHost {
         }
     }
 
-    func expandPeek() {
-        guard let ownerID = peekOwnerID, let page = peeks[ownerID] else { return }
-        guard ownerID != archivePeekID else { return expandArchivePeek(page, entryID: ownerID) }
-        let spaceID = store.routedSpace(for: page.url, from: selectedSpaceID) ?? selectedSpaceID
-        guard state.space(spaceID)?.profileID == profile(containing: ownerID)?.id else {
-            discardPeekPage(page)
-            if let url = page.url { openRoutedLink(url, in: spaceID) }
-            return
-        }
-        let besideOpener = spaceID == selectedSpaceID
-        let tab = makeTab(url: page.url, title: page.title, opener: besideOpener ? ownerID : nil, peekOwner: ownerID)
-        store.edit {
-            if besideOpener { $0.openTab(tab, from: ownerID, in: spaceID) } else { $0.insertTab(tab, atTopOf: spaceID) }
-        }
-        createdDates[tab.id] = .now
-        reinstall(page, for: tab.id)
-        if !besideOpener { selectSpace(spaceID) }
-        select(tab.id)
+    func routedSpace(forPeekAt ownerID: UUID) -> UUID? {
+        store.routedSpace(for: peeks[ownerID]?.url, from: selectedSpaceID)
     }
 
-    private func expandArchivePeek(_ page: any Page, entryID: UUID) {
-        archivePeekID = nil
-        if let spaceID = state.space(containing: entryID)?.id {
+    func expandPeek(_ front: PeekFront, as expansion: PeekExpansion) {
+        switch (front.source, expansion) {
+        case (.content(let owner), .recreate(let space)):
+            guard let page = peeks[owner.rawValue] else { return }
             discardPeekPage(page)
-            selectSpace(spaceID)
-            return select(entryID)
+            if let url = page.url { openRoutedLink(url, in: space.rawValue) }
+        case (.content(let owner), .adopt(let space, let besideSource)):
+            let (ownerID, spaceID) = (owner.rawValue, space.rawValue)
+            guard let page = peeks[ownerID] else { return }
+            let tab = makeTab(
+                url: page.url, title: page.title, opener: besideSource ? ownerID : nil, peekOwner: ownerID)
+            store.edit {
+                if besideSource {
+                    $0.openTab(tab, from: ownerID, in: spaceID)
+                } else {
+                    $0.insertTab(tab, atTopOf: spaceID)
+                }
+            }
+            createdDates[tab.id] = .now
+            reinstall(page, for: tab.id)
+            if !besideSource { selectSpace(spaceID) }
+            select(tab.id)
+        case (.archived(let entry), .reveal(let space)):
+            guard let page = peeks[entry.rawValue] else { return }
+            discardPeekPage(page)
+            selectSpace(space.rawValue)
+            select(entry.rawValue)
+        case (.archived(let entry), .restore(let adoptingPage)):
+            guard let page = peeks[entry.rawValue] else { return }
+            let tab = SidebarTab(id: entry.rawValue, title: page.title, url: page.url, viewedAt: .now)
+            if !adoptingPage { discardPeekPage(page) }
+            store.edit {
+                $0.removeArchived(entry.rawValue)
+                $0.insertTab(tab, atTopOf: selectedSpaceID)
+            }
+            createdDates[tab.id] = .now
+            if adoptingPage { reinstall(page, for: tab.id) }
+            select(tab.id)
+        default: break
         }
-        let tab = SidebarTab(id: entryID, title: page.title, url: page.url, viewedAt: .now)
-        store.edit {
-            $0.removeArchived(entryID)
-            $0.insertTab(tab, atTopOf: selectedSpaceID)
-        }
-        createdDates[tab.id] = .now
-        reinstall(page, for: tab.id)
-        select(tab.id)
     }
 
     private func discardPeekPage(_ page: any Page) {
@@ -2226,32 +2239,9 @@ final class WindowModel: WindowHost {
     }
 
     private func close(peek page: any Page, inArchive: Bool) {
-        if peekAwaitingDismissal?.pageID == page.id { endPeekDismissConfirmation() }
+        features.peek.closing(PageID(page.id))
         guard runtime.requestClose(PageID(page.id)) else { return }
         if !inArchive { store.closing[page.id] = .window(id) }
-    }
-
-    private func escapeKeyPressed(consumedKeyDown: Bool, by pageID: UUID) {
-        if let front = frontPage, front.isLoading { return front.stopLoading() }
-        var prefersConfirmation = consumedKeyDown || page(id: pageID)?.isTextFieldActive == true
-        switch keyBindings.state.bindings["exit"].flatMap({ $0.shortcut == nil ? nil : $0.priority }) {
-        case nil, .low?: prefersConfirmation = true
-        case .overrideWebView?: prefersConfirmation = false
-        case .promptAfterConsumedByWebView?: break
-        }
-        guard let peek, peek.id == pageID else { return }
-        guard prefersConfirmation, peekAwaitingDismissal?.pageID != pageID else { return closePeek() }
-        endPeekDismissConfirmation()
-        let wait = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(1), tolerance: .zero)
-            if !Task.isCancelled, self?.peekAwaitingDismissal?.pageID == pageID { self?.peekAwaitingDismissal = nil }
-        }
-        peekAwaitingDismissal = (pageID, wait)
-    }
-
-    private func endPeekDismissConfirmation() {
-        peekAwaitingDismissal?.wait.cancel()
-        peekAwaitingDismissal = nil
     }
 
     func restoreLastClosed() {
@@ -2418,8 +2408,10 @@ final class WindowModel: WindowHost {
 
     private func reopenPeek(_ closed: ClosedPage) {
         guard case .peek(let ownerID) = closed.place, let profile = profile(containing: ownerID) else { return }
-        store.edit { $0.removeArchived(closed.id) }
-        guard !store.windows.contains(where: { $0.peeks[ownerID] != nil }) else { return }
+        let reopening = PeekReopening(
+            sourceExists: state.tree.tab(ownerID) != nil,
+            hasPeek: store.windows.contains { $0.peeks[ownerID] != nil })
+        guard reopening == .reopen else { return }
         if let spaceID = state.space(containing: ownerID)?.id { selectSpace(spaceID) }
         library = nil
         select(ownerID)
@@ -2428,7 +2420,8 @@ final class WindowModel: WindowHost {
         Task { [weak self, id] in
             guard let made = await context.makePage(windowID: id, restoring: closed.sessionID), let self else { return }
             guard state.tree.tab(ownerID) != nil, peeks[ownerID] == nil else { return made.page.drop() }
-            peek(made.page, from: ownerID)
+            guard peek(made.page, from: ownerID) else { return }
+            store.edit { $0.removeArchived(closed.id) }
             if !made.restored, let url = closed.url { made.page.load(url) }
         }
     }
@@ -3413,7 +3406,8 @@ final class WindowModel: WindowHost {
         let peeksFromKeptTab =
             fromKeptTab && store.peekFromPinnedTabs && !(disposition == .popup && routedSpaceID != nil)
         if !insidePeek, !inWindow, disposition == .newWindow || peeksFromKeptTab {
-            return peek(page, from: openerID)
+            peek(page, from: openerID)
+            return
         }
         let tab = makeTab(url: url, opener: openerID)
         if let routedSpaceID {
@@ -3450,15 +3444,17 @@ final class WindowModel: WindowHost {
         return route.spaceID
     }
 
-    private func peek(_ page: any Page, from openerID: UUID) {
+    @discardableResult
+    private func peek(_ page: any Page, from openerID: UUID) -> Bool {
         if let current = peeks[openerID] {
             archivePeek(current, of: openerID, saving: true)
             runtime.unbind(PageID(current.id))
             current.close()
         }
-        guard bindPeek(page, at: openerID, in: profile(containing: openerID)?.id) else { return }
+        guard bindPeek(page, at: openerID, in: profile(containing: openerID)?.id) else { return false }
         presentPeek(page, openedBy: pages[openerID])
         page.startObservingThumbnails()
+        return true
     }
 
     private func presentPeek(_ page: any Page, openedBy opener: (any Page)?) {

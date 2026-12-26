@@ -51,7 +51,8 @@ let sharedFeatureSources: [String: [String]] = [
         "ZoomState.swift",
     ],
     "Peek": [
-        "PeekCommand.swift"
+        "PeekAnchorage.swift", "PeekCommand.swift", "PeekController.swift", "PeekDismissal.swift",
+        "PeekExpansion.swift",
     ],
     "Presentation": [
         "FocusArbiter.swift", "FocusIntent.swift", "HostClaim.swift", "LayoutPreview.swift", "PageHostLedger.swift",
@@ -111,8 +112,8 @@ let sharedFeatureSources: [String: [String]] = [
 ]
 let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Downloads/macOS",
-    "Library/macOS", "LinkRouting/macOS", "Navigation/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS",
-    "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
+    "Library/macOS", "LinkRouting/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS",
+    "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

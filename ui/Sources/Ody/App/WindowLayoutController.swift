@@ -183,7 +183,7 @@ final class WindowLayoutController: NSViewController {
         let id = swipeablePeekID
         return peekSwipe.handle(event, pageID: id, startsInContent: isOverPeekContent(event)) { [weak self] in
             guard let self else { return }
-            if let id, swipeablePeekID == id { model.closePeekAtOnce() } else { peekSwipe.cancel() }
+            if let id, swipeablePeekID == id { model.features.peek.close(animated: false) } else { peekSwipe.cancel() }
         }
     }
 

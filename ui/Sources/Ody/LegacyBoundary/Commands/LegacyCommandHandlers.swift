@@ -7,7 +7,6 @@ final class LegacyCommandHandlers {
     private let panes = LegacyPaneCommands()
     private let outline = LegacyOutlineCommands()
     private let library = LegacyLibraryCommands()
-    private let peek = LegacyPeekCommands()
     private let capture = LegacyCaptureCommands()
     private let developer: LegacyDeveloperCommands
     private let extensions = LegacyExtensionCommands()
@@ -23,7 +22,7 @@ final class LegacyCommandHandlers {
 
     func all(
         navigation: NavigationController, find: FindController, spaces: SpaceCommands,
-        commandBar: CommandBarController
+        commandBar: CommandBarController, peek: PeekController
     ) -> WindowCommandHandlers {
         WindowCommandHandlers(
             navigation: navigation, find: find, commandBar: commandBar, tabs: tabs, panes: panes, outline: outline,
@@ -36,7 +35,6 @@ final class LegacyCommandHandlers {
         panes.model = model
         outline.model = model
         library.model = model
-        peek.model = model
         capture.model = model
         developer.model = model
         extensions.model = model

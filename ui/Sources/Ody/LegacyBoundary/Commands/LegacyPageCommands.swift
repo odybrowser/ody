@@ -3,34 +3,6 @@ import ODK
 import OdyApplication
 
 @MainActor
-final class LegacyPeekCommands: CommandHandling {
-    weak var model: WindowModel?
-
-    func state(of command: PeekCommand) -> CommandState {
-        guard let model else { return .disabled }
-        let peek = model.peek
-        switch command {
-        case .exit:
-            return .enabled(
-                peek != nil && model.features.commandBar.bar == nil && model.dialog == nil
-                    && model.extensionRequest == nil
-                    && model.frontPage?.fullscreenOrigin == nil && peek?.isTextFieldActive != true)
-        case .expand:
-            return CommandState(
-                isEnabled: peek != nil, title: peek != nil ? "Open in \(model.space?.name ?? "")" : "Expand Peek",
-                isHidden: peek == nil)
-        }
-    }
-
-    func perform(_ command: PeekCommand) {
-        switch command {
-        case .exit: model?.closePeek()
-        case .expand: model?.expandPeek()
-        }
-    }
-}
-
-@MainActor
 final class LegacyCaptureCommands: CommandHandling {
     weak var model: WindowModel?
 

@@ -12,12 +12,13 @@ final class WindowFeatures {
     let find: FindController
     let siteSettings = SiteSettingsController()
     let switcher = SwitcherController()
+    let peek: PeekController
     let switcherCards: any SwitcherCards
 
     init(
         undo: DeferredUndo, layout: WindowLayoutActions, commands: WindowCommands, profiles: any ProfileQueries,
         spaces: SpaceEditorController, commandBar: CommandBarController, navigation: NavigationController,
-        find: FindController, switcherCards: any SwitcherCards
+        find: FindController, switcherCards: any SwitcherCards, peek: PeekController
     ) {
         self.undo = undo
         self.layout = layout
@@ -28,5 +29,6 @@ final class WindowFeatures {
         self.navigation = navigation
         self.find = find
         self.switcherCards = switcherCards
+        self.peek = peek
     }
 }
