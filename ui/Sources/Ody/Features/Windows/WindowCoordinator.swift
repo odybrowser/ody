@@ -20,6 +20,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     var closingPages: [PageID: UUID] = [:]
     var delivering: PageID?
     var leaveCheck: LeaveCheck?
+    var askedForQuit: [WindowID: Set<PageID>] = [:]
 
     package init(engine: Engine) {
         self.engine = engine

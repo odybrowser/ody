@@ -23,6 +23,7 @@ package struct QuitDependencies {
     package var confirmsCancellingDownloads: () async -> Bool
     package var flush: () -> Bool
     package var askToLeave: () async -> Bool
+    package var leaveCoversEveryPage: () -> Bool
     package var stayed: () -> Void
     package var captureFinalState: () -> Void
     package var discardFinalState: () -> Void
@@ -32,7 +33,8 @@ package struct QuitDependencies {
 
     package init(
         quitRequested: @escaping () -> Void, confirmsCancellingDownloads: @escaping () async -> Bool,
-        flush: @escaping () -> Bool, askToLeave: @escaping () async -> Bool, stayed: @escaping () -> Void,
+        flush: @escaping () -> Bool, askToLeave: @escaping () async -> Bool,
+        leaveCoversEveryPage: @escaping () -> Bool, stayed: @escaping () -> Void,
         captureFinalState: @escaping () -> Void, discardFinalState: @escaping () -> Void,
         resolve: @escaping (QuitFailure) async -> QuitRecovery, cancelLeave: @escaping () -> Void,
         commit: @escaping () -> Void
@@ -41,6 +43,7 @@ package struct QuitDependencies {
         self.confirmsCancellingDownloads = confirmsCancellingDownloads
         self.flush = flush
         self.askToLeave = askToLeave
+        self.leaveCoversEveryPage = leaveCoversEveryPage
         self.stayed = stayed
         self.captureFinalState = captureFinalState
         self.discardFinalState = discardFinalState
@@ -72,19 +75,27 @@ package final class QuitCoordinator {
         guard await dependencies.confirmsCancellingDownloads() else { return stay() }
         phase = .flushing
         guard await writes(dependencies.flush, or: .beforeLeaveChecks) else { return stay() }
-        phase = .asking
-        leaveChecks += 1
-        guard await dependencies.askToLeave() else { return stay() }
-        phase = .finalizing
-        dependencies.captureFinalState()
-        guard await writes(dependencies.flush, or: .afterLeaveApproval) else {
-            dependencies.discardFinalState()
-            dependencies.cancelLeave()
-            return stay()
-        }
+        repeat {
+            phase = .asking
+            leaveChecks += 1
+            guard await dependencies.askToLeave() else { return stay() }
+            phase = .finalizing
+            dependencies.captureFinalState()
+            guard await writes(dependencies.flush, or: .afterLeaveApproval) else {
+                dependencies.discardFinalState()
+                dependencies.cancelLeave()
+                return stay()
+            }
+        } while !approvalHolds()
         phase = .committed
         dependencies.commit()
         return true
+    }
+
+    private func approvalHolds() -> Bool {
+        if dependencies.leaveCoversEveryPage() { return true }
+        dependencies.discardFinalState()
+        return false
     }
 
     private func writes(_ write: () -> Bool, or failure: QuitFailure) async -> Bool {
