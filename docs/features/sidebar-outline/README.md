@@ -11,8 +11,8 @@ motion, which did not change.
 This code runs on a standard launch. Every tab, split and folder row, every
 Favorite tile and the drag session read a `WindowSidebar`: a set of queries
 and a set of commands for one window. The answers still come from the legacy
-records through [boundary adapters](#the-legacy-boundary), and `sidebar.json`
-is still the only file written. The store-backed queries and commands answer
+records through [boundary adapters](#the-legacy-boundary), and the legacy
+JSON files are still the only ones written. The store-backed queries and commands answer
 the same protocol over the [candidate](../tab-model/README.md).
 
 ## Where it lives

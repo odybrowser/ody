@@ -9,8 +9,9 @@ which native view may hold a page, and who may take the keyboard.
 This code runs on a standard launch. The page area of every regular window is
 drawn from a `WindowPresentation`, pages are attached through the host ledger
 and focus goes through the arbiter. The records behind them are still the
-legacy ones: `WindowModel` and `SidebarStore` write `sidebar.json`, and a
-[boundary adapter](#the-legacy-boundary) reads them. The same presentation
+legacy ones: `SidebarStore` writes `sidebar.json`, `windows.json` and the
+session mapping as before, and a [boundary adapter](#the-legacy-boundary)
+reads them. The same presentation
 runs over the [candidate](../tab-model/README.md)'s stores in a rehearsal.
 
 ## Where it lives
