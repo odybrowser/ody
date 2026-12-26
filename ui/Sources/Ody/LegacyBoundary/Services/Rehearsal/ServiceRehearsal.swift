@@ -1,5 +1,5 @@
 #if DEBUG
-    import Foundation
+    import AppKit
     import OdyApplication
     import OdyDomain
 
@@ -24,6 +24,7 @@
         var gmailProfile: UUID?
         var outlook: OutlookInbox?
         var calendar: GoogleCalendarSchedule?
+        let pasteboard = NSPasteboard.withUniqueName()
 
         init(model: CandidateModel, legacy: SidebarStore) {
             self.model = model
@@ -38,6 +39,10 @@
                 return try await previews(action, window: window, tab: tab, url: url)
             case .liveFolders(let window, let action, let folder):
                 return try await liveFolders(action, window: window, folder: folder)
+            case .media(let window, let action, let page, let value):
+                return try media(action, window: window, page: page, value: value)
+            case .capture(let window, let action, let value):
+                return try capture(action, window: window, value: value)
             }
         }
 

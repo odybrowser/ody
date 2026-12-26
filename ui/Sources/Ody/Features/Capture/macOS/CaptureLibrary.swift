@@ -54,7 +54,6 @@ final class CaptureLibrary {
         let stamp = date.ISO8601Format().replacingOccurrences(of: ":", with: "-")
         let file = MediaItem.canonicalFile(
             directory.appendingPathComponent("Capture \(stamp) \(UUID().uuidString).png"))
-        // Keep the page address in the library, outside the PNG that gets shared or exported.
         var components = source.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: true) }
         components?.user = nil
         components?.password = nil

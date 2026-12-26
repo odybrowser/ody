@@ -15,7 +15,6 @@ struct DeveloperToolbar<Trailing: View>: View {
 
     var body: some View {
         let palette = (model.space.map(model.features.spaces.theme(of:)) ?? .default).semanticColorPalette[scheme]
-        // Calibrated against Arc's orange dark toolbar and its default light toolbar.
         let fill = scheme == .dark ? palette.focus.over(.black) : palette.maxContrastColor.opacity(0.02).over(.white)
         let chrome = Theme(toolbarOver: fill.nsColor)
         let accent = palette.maxContrastColor.color
@@ -74,10 +73,10 @@ struct DeveloperToolbar<Trailing: View>: View {
                 HStack(spacing: 2) {
                     tool("Copy Link", "link") { model.copyURL(of: tabID) }
                     divider
-                    PortraitCaptureButton(model: model, page: page, tabID: tabID)
+                    PortraitCaptureButton(capture: model.features.capture, page: page, tabID: tabID)
                     Button {
                         model.select(tabID)
-                        model.startRegionCapture(on: page)
+                        model.features.capture.startRegion(on: page)
                     } label: {
                         Image(systemName: "camera").frame(width: 28, height: 28).contentShape(Rectangle())
                     }
@@ -96,9 +95,9 @@ struct DeveloperToolbar<Trailing: View>: View {
                     tool("Copy Link", "link") { model.copyURL(of: tabID) }
                     Divider()
                     tool("Capture in Portrait Mode", "camera.macro") {
-                        model.portraitCapture.capture(page: page, in: model, quick: false)
+                        model.features.capture.perform(.portrait, on: page)
                     }
-                    tool("Capture a portion of this page", "camera") { model.startRegionCapture(on: page) }
+                    tool("Capture a portion of this page", "camera") { model.features.capture.startRegion(on: page) }
                     Divider()
                     inspectorActions
                 } label: {

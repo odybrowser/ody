@@ -3,10 +3,6 @@ import ODK
 import OdyDomain
 import SwiftUI
 
-/// Arc's toast as its views draw it with `newToastBackgroundEnabled` off, which is how Arc ships: the Space
-/// theme's colour at 0.8 over a light material with a sheen, the words and key caps of its kind, and for a
-/// consumed shortcut the accessory under the card's bottom edge, half a second later. The consumed shortcut's
-/// paddings are the ones measured on Arc's, which are a point under the ones its code names.
 struct ToastView: View {
     let toast: WindowToast
     let background: WindowTheme.Background
@@ -34,7 +30,6 @@ struct ToastView: View {
                 .clipShape(shape)
             }
             .overlay(shape.strokeBorder(.black.opacity(0.3), lineWidth: 1 / displayScale))
-            // Cast from a point inside the card and cut out under it, so it doesn't darken the see-through fill.
             .background {
                 shape.padding(1)
                     .shadow(color: .black.opacity(0.2), radius: 16, y: 6)
@@ -99,26 +94,21 @@ struct ToastView: View {
         case .tabUnarchived(_, let location):
             label("Tab restored to \(location). Click to view.")
                 .padding(.horizontal, 12)
-        // As seen in Arc: the singular, for several tabs too.
         case .itemsMoved:
             label("Tab moved! Click to go there.")
                 .padding(.horizontal, 12)
         case .zoomChanged(let text), .capture(let text):
             label(text)
                 .padding(.horizontal, 12)
-        // Arc's words, from its binary.
-        // As seen in Arc.
         case .splitViewFull:
             label("Cannot Add New Pane")
                 .padding(.horizontal, 12)
         case .backgroundTabCreated(_, let space):
             label(space.map { "New Tab Created in \($0)" } ?? "New Tab Created")
                 .padding(.horizontal, 12)
-        // Arc's words, from its binary; its toast has a `list.clipboard.fill` icon, not seen.
         case .copiedInfo:
             label("Copied \(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody") Info!")
                 .padding(.horizontal, 12)
-        // As seen in Arc, whose toast also has a share button for its Shared Quote link.
         case .copiedQuote:
             HStack(spacing: 8) {
                 Image(systemName: "quote.bubble.fill").font(.system(size: 13))
@@ -128,7 +118,6 @@ struct ToastView: View {
                 }
             }
             .padding(.horizontal, 12)
-        // As seen in Arc, whose toast also has a share button after Save.
         case .screenshotCopied(let file):
             HStack(spacing: 8) {
                 label("Screenshot Copied to Clipboard")
@@ -172,7 +161,6 @@ struct ToastView: View {
 }
 
 extension WindowTheme.Background {
-    /// Arc's colour for a toast: the theme's own, or the mean of a gradient's base colours, worked in Display P3.
     var toastBaseColor: NSColor {
         let colors: [ThemeColor] =
             switch style {
@@ -201,15 +189,12 @@ extension NSColor {
 }
 
 extension View {
-    /// As Arc's toast on a page: 8 pt in from the card's top and right, coming and going on one spring, growing
-    /// from a point a tenth of the way down its middle.
     func toast(of model: WindowModel, on page: (any Page)?, isContentCard: Bool = false) -> some View {
         let pageLocation = page.map { WindowToast.Location.windowContent($0.id) }
         let locations = [pageLocation, isContentCard ? .contentCard : nil].compactMap(\.self)
         return overlay(alignment: .topTrailing) { ToastSlot(model: model, locations: locations, inset: 8) }
     }
 
-    /// As Arc's toast on the window: 4 pt in from its top and right.
     func windowToast(of model: WindowModel) -> some View {
         overlay(alignment: .topTrailing) { ToastSlot(model: model, locations: [.window], inset: 4) }
     }
@@ -230,7 +215,7 @@ private struct ToastSlot: View {
                 ) {
                     model.editShortcut(of: toast)
                 } onSave: {
-                    model.saveFullPageCapture($0)
+                    model.features.capture.saveFullPage($0)
                 }
                 .onTapGesture {
                     switch toast.type {

@@ -72,7 +72,6 @@ final class WindowModel: WindowHost {
             libraryModel.sectionChanged(to: library)
         }
     }
-    var captureLibrary: CaptureLibrary { store.captureLibrary }
     var home: StorableHome { store.home }
     var lastLibrarySection: LibrarySection {
         librarySections.contains(store.home.lastSelectedHomePage) ? store.home.lastSelectedHomePage : librarySections[0]
@@ -87,8 +86,6 @@ final class WindowModel: WindowHost {
     @ObservationIgnored var afterClose: (() -> Void)?
     private(set) var lastActiveDates: [UUID: Date] = [:]
     private(set) var createdDates: [UUID: Date] = [:]
-    let regionCapture = RegionCapture()
-    let portraitCapture = PortraitCaptureController()
     private(set) var toast: WindowToast?
     @ObservationIgnored private weak var queuedHotkey: NSMenuItem?
     @ObservationIgnored private var toastRemoval: Task<Void, Never>?
@@ -128,7 +125,6 @@ final class WindowModel: WindowHost {
     @ObservationIgnored private let sidebarCommands = LegacySidebarCommands()
     @ObservationIgnored var showsSidebarPreview: () -> Bool = { false }
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
-    @ObservationIgnored let pictureInPicture: PictureInPicture
     @ObservationIgnored private var shownPages: [any Page] = []
     @ObservationIgnored let engine: any BrowserApplication
     @ObservationIgnored private let store: SidebarStore
@@ -367,8 +363,8 @@ final class WindowModel: WindowHost {
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, pictureInPicture: PictureInPicture,
-        softwareUpdate: SoftwareUpdate, spaceID: UUID, archive: WindowArchive? = nil
+        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, softwareUpdate: SoftwareUpdate,
+        spaceID: UUID, archive: WindowArchive? = nil
     ) {
         self.id = id
         self.style = style
@@ -383,9 +379,8 @@ final class WindowModel: WindowHost {
         assembly = LegacyWindowAssembly(store: store, engine: engine, window: WindowID(id))
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
-                downloads: downloads, captures: store.captureLibrary, archive: libraryHost.reader, host: libraryHost
+                downloads: downloads, captures: store.features.captures, archive: libraryHost.reader, host: libraryHost
             ))
-        self.pictureInPicture = pictureInPicture
         self.softwareUpdate = softwareUpdate
         selectedSpaceID = spaceID
         sidebarMode = store.sidebarViewPreferences.sidebarMode
@@ -530,7 +525,7 @@ final class WindowModel: WindowHost {
         let left = shownPages.filter { shown in !pages.contains { $0.id == shown.id } }
         let joined = pages.filter { page in !shownPages.contains { $0.id == page.id } }
         shownPages = pages
-        (left + joined).forEach(pictureInPicture.presentationChanged)
+        (left + joined).forEach(features.media.presentationChanged)
         joined.forEach { $0.startObservingThumbnails() }
     }
 

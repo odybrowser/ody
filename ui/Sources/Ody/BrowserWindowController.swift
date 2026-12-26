@@ -27,8 +27,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     init(
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
-        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, pictureInPicture: PictureInPicture,
-        softwareUpdate: SoftwareUpdate, spaceID: UUID, archive: WindowArchive? = nil,
+        downloads: DownloadsController, downloadEvents: EngineDownloadEvents, softwareUpdate: SoftwareUpdate,
+        spaceID: UUID, archive: WindowArchive? = nil,
         restoring record: WindowRecord? = nil, didClose: @escaping (BrowserWindowController) -> Void
     ) {
         self.engine = engine
@@ -36,7 +36,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         self.didClose = didClose
         model = WindowModel(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
-            downloadEvents: downloadEvents, pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate,
+            downloadEvents: downloadEvents, softwareUpdate: softwareUpdate,
             spaceID: spaceID, archive: archive)
         if let record { model.restore(record) }
         let isLittle = model.isLittle
@@ -256,7 +256,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         model.refreshLiveFolders()
         model.features.little.updateDestination()
         model.showSelected()
-        if model.regionCapture.hasResult { return }
+        if model.features.capture.holdsResult { return }
         let devTools = model.page?.devTools.view
         if let devTools, (window?.firstResponder as? NSView)?.isDescendant(of: devTools) == true { return }
         let field = ((window?.firstResponder as? NSText)?.delegate as AnyObject?) as? NSTextField
@@ -265,7 +265,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     }
 
     func windowDidResignKey(_ notification: Notification) {
-        model.regionCapture.windowResignedKey()
+        model.features.capture.windowResignedKey()
         if model.little?.isPresented == false, !isClosing { window?.close() }
     }
 
@@ -284,8 +284,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     func windowWillClose(_ notification: Notification) {
         isClosing = true
-        model.portraitCapture.cancel()
-        model.regionCapture.cancel()
+        model.features.capture.cancel()
         fullscreenPage?.dismiss(refocus: false)
         fullscreenPage = nil
         viewTimer?.cancel()

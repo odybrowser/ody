@@ -16,6 +16,7 @@ final class LegacyWindowAssembly {
     private let extensionsHost: LegacyExtensionsHost
     private let developerHost: LegacyDeveloperHost
     private let previewsHost = LegacySidebarPreviewsHost()
+    private let captureHost = LegacyCaptureHost()
     private weak var model: WindowModel?
 
     init(store: SidebarStore, engine: any BrowserApplication, window: WindowID) {
@@ -42,12 +43,13 @@ final class LegacyWindowAssembly {
         extensionsHost = LegacyExtensionsHost(engine: engine)
         developerHost = LegacyDeveloperHost(engine: engine)
         let handlers = LegacyCommandHandlers(layout: layout)
+        let capture = CaptureController(library: store.features.captures)
         self.handlers = handlers
         let situation = LegacyWindowSituation()
         let commands = WindowCommands(
             handlers: handlers.all(
                 navigation: navigation, find: find, spaces: spaceCommands, commandBar: commandBar, peek: peek,
-                little: little, developer: developer, extensions: extensions)
+                little: little, developer: developer, extensions: extensions, capture: capture)
         ) {
             situation.current
         }
@@ -58,7 +60,8 @@ final class LegacyWindowAssembly {
             navigation: navigation, find: find, switcherCards: switcherHost, peek: peek, little: little,
             permissionPrompt: PermissionPrompt(requests: store.features.requests.permissions),
             extensions: extensions, developer: developer,
-            previews: SidebarPreviewsController(accounts: store.features.accounts))
+            previews: SidebarPreviewsController(accounts: store.features.accounts),
+            capture: capture, media: store.features.media)
     }
 
     private let situation: LegacyWindowSituation
@@ -79,6 +82,8 @@ final class LegacyWindowAssembly {
         features.peek.host = peekHost
         previewsHost.model = model
         features.previews.host = previewsHost
+        captureHost.model = model
+        features.capture.host = captureHost
         features.siteSettings.attach(model)
         let earlier = model.presentation.changed
         model.presentation.changed = { [waiting = features.navigation.waiting] change in

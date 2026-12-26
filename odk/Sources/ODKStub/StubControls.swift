@@ -66,6 +66,9 @@ public enum StubControls {
             page.describe(
                 title: arguments["title"], playing: arguments["playing"].map { $0 == "true" },
                 symbol: arguments["symbol"])
+        case "video":
+            guard let page else { return nil }
+            if page.isPlayingVideo != isOn { page.toggleVideo() }
         case "fullscreen":
             guard let page else { return nil }
             page.setFullscreen(arguments["origin"])

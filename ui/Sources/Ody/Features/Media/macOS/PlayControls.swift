@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Arc's `PIPSizeClass`, from the window's width.
 enum PIPSizeClass {
     case tiny, small, normal, large
 
@@ -9,9 +8,6 @@ enum PIPSizeClass {
     }
 }
 
-/// The playback half of Arc's picture-in-picture `Controls`: skip back, play or pause and skip ahead at the centre,
-/// the scrubber along the bottom, and the precision label that takes the centre while the scrubber is dragged. The
-/// values are Arc 1.175.0's (arc-picture-in-picture-controls-static.md, arc-picture-in-picture-controls-live.md).
 struct PlaybackControls: View {
     let player: ObservablePlayer
     let onInteraction: () -> Void
@@ -70,7 +66,6 @@ private struct PlayControls: View {
     private var showsSkip: Bool { player.skipButtonEnabled && sizeClass != .tiny }
 }
 
-/// The glyph follows the engine's state and never the press, as Arc's.
 private struct PlayButton: View {
     let playing: Bool
     let sizeClass: PIPSizeClass
@@ -116,8 +111,6 @@ private struct PlayButton: View {
     }
 }
 
-/// Arc's `AnimatedSkipButton` as it shows live: no turn on a press, larger and fully opaque under the pointer. Arc
-/// draws its own arrow; the system's is its match.
 private struct SkipButton: View {
     let seconds: TimeInterval
     let player: ObservablePlayer
@@ -156,8 +149,6 @@ private struct UnstyledButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
-/// Arc's `BasicScrubber`: a press seeks to its point and every step of a drag seeks again, slower by a power of two
-/// for each 60 pt the pointer is above where it went down.
 private struct BasicScrubber: View {
     let player: ObservablePlayer
     let onInteraction: () -> Void

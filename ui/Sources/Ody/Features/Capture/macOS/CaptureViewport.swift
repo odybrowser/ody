@@ -2,10 +2,8 @@ import SwiftUI
 
 struct CaptureViewport {
     private(set) var zoom: CGFloat = 1
-    // The top-left of the visible area in fractions of the original image, independent of window size.
     private var origin = CGPoint.zero
 
-    // A pinch past fit briefly reveals the white canvas, as in Arc's editor.
     var pinchScale: CGFloat { 1 - max(0, 1 - zoom) * 0.2 }
 
     func transform(image: CGSize, in size: CGSize) -> CGAffineTransform {
@@ -74,7 +72,6 @@ struct CaptureViewportGestures: NSViewRepresentable {
             if let monitor { NSEvent.removeMonitor(monitor); self.monitor = nil }
             pinching = false
             guard window != nil else { return }
-            // The canvas keeps mouse drags and the inline text field keeps focus while zooming.
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.magnify, .smartMagnify, .scrollWheel]) {
                 [weak self] event in
                 MainActor.assumeIsolated {
@@ -83,7 +80,6 @@ struct CaptureViewportGestures: NSViewRepresentable {
                     if let target = event.window {
                         guard target === window else { return false }
                     } else {
-                        // AppKit reports windowless scroll events in screen coordinates.
                         guard NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: 0) == window.windowNumber
                         else { return false }
                         location = window.convertPoint(fromScreen: location)

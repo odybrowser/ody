@@ -42,7 +42,6 @@ final class SidebarStore {
     @ObservationIgnored let commandBarProfileStates = CommandBarProfileStates()
     @ObservationIgnored let topBarColors = TopBarColorClient()
     @ObservationIgnored let contentSnapshots = ContentSnapshotClient()
-    @ObservationIgnored let captureLibrary: CaptureLibrary
     @ObservationIgnored let home: StorableHome
     @ObservationIgnored let keyBindings: KeyBindingsClient
     @ObservationIgnored let adBlocker: AdBlocker
@@ -66,10 +65,9 @@ final class SidebarStore {
                     defaultProfile: SidebarProfile.defaultID),
                 history: ImportHistory(file: directory.appendingPathComponent(recovery.history)), engine: engine,
                 defaultProfile: SidebarProfile.defaultID), liveFolders: LiveFolderRefreshes(engine: engine),
-            accounts: AccountPreviews(directory: directory))
+            accounts: AccountPreviews(directory: directory), captures: CaptureLibrary(directory: directory))
         favicons = FaviconCache(directory: directory)
         commandBarPicks = CommandBarPicks(directory: directory)
-        captureLibrary = CaptureLibrary(directory: directory)
         home = StorableHome(directory: directory)
         keyBindings = KeyBindingsClient(directory: directory)
         developerMode = DeveloperModeClient(directory: directory)
