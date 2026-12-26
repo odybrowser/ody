@@ -77,6 +77,10 @@ extension ContextRecords {
         return ownSpace(of: window).map { $0 == space.id } ?? space.isShared
     }
 
+    package func isShown(_ item: ItemID, in window: WindowID) -> Bool {
+        root(of: item).map { isShown($0, in: window) } ?? false
+    }
+
     package func archiveOrigin(of space: SpaceID) -> ArchiveRecord.Origin? {
         switch spaces[space]?.scope {
         case .shared: .space(space)

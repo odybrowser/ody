@@ -18,10 +18,14 @@ extension ContextRecords {
         attach([.tab(tab.id)], to: parent, at: index)
     }
 
-    mutating func reopen(_ closed: ClosedContent, fallback: ContainerKey) throws(EditRejection) {
+    mutating func reopen(
+        _ closed: ClosedContent, fallback: ContainerKey, from window: WindowID?
+    ) throws(EditRejection) {
         let content = closed.content
         guard tabByContent[content.id] == nil else { throw EditRejection(.nothingToRestore, "\(content.id)") }
-        if var tab = tabs[closed.tab], tab.liveLink == nil, tab.contents.count < Tab.contentLimit {
+        if var tab = tabs[closed.tab], tab.liveLink == nil, tab.contents.count < Tab.contentLimit,
+            window.map({ isShown(.tab(closed.tab), in: $0) }) ?? true
+        {
             tab.contents.insert(content, at: min(closed.index, tab.contents.count))
             var layout = tab.layout ?? TabLayout(orientation: closed.layout?.orientation ?? .horizontal)
             for (id, share) in closed.layout?.proportions ?? [:] where tab.layout == nil || id == content.id {
@@ -33,6 +37,7 @@ extension ContextRecords {
         } else {
             guard tabs[closed.detached] == nil else { throw EditRejection(.identityInUse, "\(closed.detached)") }
             try checkContainer(fallback)
+            guard window == nil || fallback.window == window else { throw EditRejection(.scope, "\(fallback)") }
             store(Tab(id: closed.detached, contents: [content]))
             attach([.tab(closed.detached)], to: .container(fallback), at: 0)
         }

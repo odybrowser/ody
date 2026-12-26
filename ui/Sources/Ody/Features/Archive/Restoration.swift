@@ -14,13 +14,13 @@ struct Restoration {
 
 extension TabStore {
     func restore(
-        _ items: [ClosedItem], of group: CloseGroup, fallback: (ClosedItem) -> ContainerKey
+        _ items: [ClosedItem], of group: CloseGroup, from window: WindowID, fallback: (ClosedItem) -> ContainerKey
     ) -> Restoration {
         var result = Restoration(reopened: Reopened(context: context))
         var edits: [TabEdit] = []
         var accepted: [(item: ClosedItem, closed: [ContentID])] = []
         for item in items {
-            let edit = item.reopening(fallback: fallback(item))
+            let edit = item.reopening(fallback: fallback(item), from: window)
             switch rejection(of: edits + [edit])?.reason {
             case nil:
                 edits.append(edit)

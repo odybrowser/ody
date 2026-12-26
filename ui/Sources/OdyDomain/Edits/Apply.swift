@@ -39,7 +39,8 @@ extension ContextRecords {
         case .archive(let tabs, let reason, let date): try archive(tabs, reason, at: date)
         case .archiveContent(let content, let reason, let date): try archiveContent(content, reason, at: date)
         case .reopen(let closed, let fallback): try reopen(closed, fallback: fallback)
-        case .reopenContent(let closed, let fallback): try reopen(closed, fallback: fallback)
+        case .reopenContent(let closed, let fallback, let window):
+            try reopen(closed, fallback: fallback, from: window)
         case .restoreArchived(let entry, let tab, let key, let index):
             try restoreArchived(entry, as: tab, into: key, at: index)
         case .putArchive(let record): try putArchive(record)
