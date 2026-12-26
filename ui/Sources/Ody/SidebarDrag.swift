@@ -1,9 +1,6 @@
+import OdyApplication
 import SwiftUI
 
-/// Arc's sidebar drag as measured: past 4 pt a translucent copy of the row or tile follows the pointer while the
-/// rows stay put, a drop line marks the gap in the list, and over the Favorites the grid opens a slot and the copy
-/// turns into a tile. Arc runs it on AppKit's drag session over its outline and collection views; Ody draws it in
-/// SwiftUI, after open-arch, so the copy can morph and the grid can reflow under it.
 @MainActor @Observable
 final class SidebarDrag {
     nonisolated static let space = "SidebarDrag"
@@ -16,19 +13,13 @@ final class SidebarDrag {
 
     struct Target: Equatable {
         var section: Section
-        /// Container (root or folder) receiving the drop, nil for Favorites.
         var parentID: UUID?
-        /// Among `parentID`'s children (or among Favorites without the lifted tile).
         var index: Int
         var line: CGRect?
         var spaceHeaderID: UUID?
-        /// Folder being hovered directly onto (tilts icon open, fills `maxContrast @ 0.5`, appends on drop).
         var dropFolderID: UUID?
-        /// The row whose middle the tab is held on, which it would make a split with or join, last when held on the
-        /// row's right half.
         var combine: UUID?
         var combinesLast = false
-        /// The Space whose icon in the switcher the item is held on.
         var dockSpaceID: UUID?
     }
 
@@ -47,31 +38,22 @@ final class SidebarDrag {
 
     @ObservationIgnored var rows: [UUID: RowFrame] = [:]
     @ObservationIgnored var lists: [UUID: ListFrame] = [:]
-    /// The current Space's Favorites with their insets, and the slot they open.
     @ObservationIgnored var grid = CGRect.zero
     @ObservationIgnored var gap = CGRect.zero
     @ObservationIgnored var tiles: [UUID: CGRect] = [:]
-    /// Where the window's page or panes are.
     @ObservationIgnored var pageArea = CGRect.zero
     @ObservationIgnored var sidebarArea = CGRect.zero
-    /// The Space switcher's icons.
     @ObservationIgnored var dockItems: [UUID: CGRect] = [:]
 
-    /// A tab, folder, or a split's cell or tile, which moves whole.
     private(set) var entry: SidebarEntry?
-    /// The multi-selection the dragged row is in, in the sidebar's order, which moves with it.
     private(set) var memberIDs: [UUID] = []
-    /// As seen in Arc's stack: the selected tab in front when it is a member, else the dragged row.
     private(set) var stack: [SidebarEntry] = []
-    /// A link dragged in from a page.
     private(set) var isLinkDrag = false
     private(set) var revealedFavoritesProfile: UUID?
     private(set) var source: Section?
     private(set) var target: Target?
     private(set) var location = CGPoint.zero
-    /// 0 a row, 1 a tile.
     private(set) var morph: CGFloat = 0
-    /// 0 the row or tile, 1 Arc's page card, shown while the tab is over a place on the page.
     private(set) var pageCard: CGFloat = 0
     private(set) var cardSize = CGSize.zero
     private(set) var glyph = SidebarCellButton.Glyph.close
@@ -81,22 +63,14 @@ final class SidebarDrag {
     private(set) var rowAnchor = CGPoint.zero
     private(set) var tileAnchor = CGPoint.zero
     @ObservationIgnored private var origin = CGRect.zero
-    /// The tab the window showed before the press selected the dragged one.
     @ObservationIgnored private var previousTabID: UUID?
     @ObservationIgnored private var originSpaceID: UUID?
-    /// Arc's `TablistEdgeDragController`: the side the drag is held on, where it was last, and its timer.
     @ObservationIgnored private var edgePaging: (offset: Int, last: CGPoint, timer: Task<Void, Never>)?
-    /// Arc's `DraggingTimerState`, the same for an icon of the Space switcher.
     @ObservationIgnored private var dockHover: (spaceID: UUID, last: CGPoint, timer: Task<Void, Never>)?
     @ObservationIgnored private var showsPrevious = false
-    /// LIKELY as Arc's, whose drag image is the card all the way across the page in the author's recording: the
-    /// tab is over its own page, where its middle proposes nothing.
     @ObservationIgnored private var overOwnPage = false
-    /// The insert shown, which holds while the pointer is over its slot.
     @ObservationIgnored private var heldInsert: (index: Int, layoutOrientation: SidebarSplitViewData.LayoutOrientation)?
-    /// As Arc's `dropHapticSubject`s, one per Space's list and grid: the last slot each was sent, kept across drags.
     @ObservationIgnored private var hapticSlots: [HapticSource: Int] = [:]
-    /// The row under the pointer's middle band, and since when.
     @ObservationIgnored private var combineCandidate: (id: UUID, since: Date)?
 
     private struct HapticSource: Hashable {
@@ -127,7 +101,6 @@ final class SidebarDrag {
         }
         self.location = location
         trackPagingEdge(model: model)
-        // Arc reopens a dismissed tray when a dragged tab reaches the URL field and keeps it open for that drag.
         if grid.width > 0, grid.height == 0, model.sidebarContext == .global,
             CGRect(
                 x: grid.minX, y: grid.minY - SidebarAddressField.height, width: grid.width,
@@ -140,14 +113,12 @@ final class SidebarDrag {
         retarget(model: model)
     }
 
-    /// As seen in Arc: a link dragged from a page over the list shows the line, and over a split's cell joins it.
     func updateLink(at point: CGPoint, model: WindowModel) {
         isLinkDrag = true
         location = point
         retarget(model: model)
     }
 
-    /// Where the link was let go.
     @discardableResult
     func endLink() -> Target? {
         defer {
@@ -165,7 +136,6 @@ final class SidebarDrag {
         if let next, next.line != nil || next.section == .favorites { tick(at: next, in: model.selectedSpaceID) }
         let dropTarget = next == nil ? splitViewDropTarget(at: location, model: model) : nil
         if dropTarget != model.proposedSplitViewDropTarget { model.proposedSplitViewDropTarget = dropTarget }
-        // As measured on Arc at 120 fps: the drag image turns into the card over about 0.27 s.
         let card: CGFloat = dropTarget != nil || next == nil && overOwnPage ? 1 : 0
         if card == 1 { cardSize = pageCardSize(model: model) }
         if card != pageCard { withAnimation(.easeOut(duration: 0.27)) { pageCard = card } }
@@ -175,8 +145,6 @@ final class SidebarDrag {
         }
     }
 
-    /// As Arc: a tick when an insertion slot differs from the last one, which counts even with haptics off; a drop
-    /// onto a row sends nothing.
     private func tick(at target: Target, in spaceID: UUID) {
         let source = HapticSource(spaceID: spaceID, grid: target.section == .favorites, parentID: target.parentID)
         guard hapticSlots.updateValue(target.index, forKey: source) != target.index,
@@ -185,7 +153,6 @@ final class SidebarDrag {
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
     }
 
-    /// Over a place, the item moves there at once and the copy glides onto it; elsewhere it glides back.
     func finish(model: WindowModel, layout: WindowLayoutController) {
         guard let entry, !settling else { return }
         revealedFavoritesProfile = nil
@@ -195,7 +162,6 @@ final class SidebarDrag {
         dockHover?.timer.cancel()
         dockHover = nil
         combineCandidate = nil
-        // As seen in Arc: a drag ends the multi-selection however it ends.
         model.clearMultiSelection()
         let memberIDs = memberIDs
         self.memberIDs = []
@@ -205,7 +171,6 @@ final class SidebarDrag {
             } else if let combine = target?.combine {
                 model.combineIntoSplitView(tab.id, onto: combine, last: target?.combinesLast == true)
             } else {
-                // As measured on Arc: a drop lays the panes out at once.
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { model.acceptSplitViewDrop(of: tab.id) }
@@ -219,10 +184,7 @@ final class SidebarDrag {
             pageCard = 0
             return layout.setHold(.drag, false)
         }
-        // Ody's own: a tab dropped anywhere else is the selected one, as before it was dragged over the page. As seen
-        // in Arc, not once the drag has paged to another Space, which stays shown as it is.
         if let spaceID = target?.dockSpaceID, spaceID != model.selectedSpaceID {
-            // A release on an icon before its hover fires leaves the Space as the hover would.
             showPrevious(model: model)
         } else if showsPrevious, model.selectedSpaceID == originSpaceID, let tab = entry.tabs.first {
             if case .splitView(let id, _) = entry { model.selectSplitView(id) } else { model.select(tab.id) }
@@ -248,8 +210,6 @@ final class SidebarDrag {
                     if let tab = entry.tabs.first {
                         let favorites = model.state.favoriteEntries(for: model.selectedSpaceID)
                         let from = source == .favorites ? favorites.firstIndex { $0.id == entry.id } : nil
-                        // The grid's index leaves the tile out; the tree counts it where it was. A split's tab takes
-                        // its split.
                         model.favorite(
                             [tab.id],
                             at: from.map { $0 < target.index ? target.index + 1 : target.index } ?? target.index
@@ -272,7 +232,6 @@ final class SidebarDrag {
         let frontID = stack.first?.id ?? entry.id
         let before = rows[frontID]?.rect
         Task {
-            // The row's new frame comes with the layout after the move; a row that stays put reports none.
             for _ in 0..<(target.map { $0.section != .favorites && $0.dropFolderID == nil } == true ? 8 : 1) {
                 try? await Task.sleep(for: .milliseconds(15))
                 if let rect = rows[frontID]?.rect, rect != before { break }
@@ -341,17 +300,8 @@ final class SidebarDrag {
         layout.setHold(.drag, true)
     }
 
-    /// Arc's page drop. Over the page the window shows what it showed before the press, as Arc's does once the drag
-    /// begins. An edge of a pane inserts there and the rest of it replaces its tab. As measured on Arc: on a lone page
-    /// the outer 40 % at the sides, 50 pt at the top and 40 pt at the bottom; in a split a pane's outer 80 pt on
-    /// either side, LIKELY a third of the pane where that is less, and 50 pt at the ends of a stacked one. Over a
-    /// shown insert's slot, the gap beside it included, Arc's slot classifier decides instead.
-    /// A pinned tab or a Favorite goes in as itself and a copy keeps its place, LIKELY as by Arc's other ways in.
-    /// As Arc's: the tab the window shows alone takes its own page's edges, for Add Split View, and no middle.
     private func splitViewDropTarget(at point: CGPoint, model: WindowModel) -> SplitViewDropTarget? {
         overOwnPage = false
-        // As seen in Arc: several rows over the page show no drop, and nothing does on the strip beside the sidebar.
-        // LIKELY as Arc's, whose sidebar is above the page: nor does the part of the page a floating sidebar covers.
         guard let entry, memberIDs.isEmpty, pageArea.contains(point), !sidebarArea.contains(point),
             pagingOffset(at: point) == nil, model.library == nil, !model.coversWindow
         else {
@@ -361,7 +311,6 @@ final class SidebarDrag {
         showPrevious(model: model)
         let tabIDs = model.presentedTabIDs
         guard case .tab(let tab) = entry else { return nil }
-        // As seen in Arc: a Space paged to with nothing selected outlines its whole card.
         guard let anchorID = model.selectedTabID else {
             return SplitViewDropTarget(target: .replaceContent(0), layoutOrientation: .horizontal)
         }
@@ -376,9 +325,9 @@ final class SidebarDrag {
         if let held = heldInsert {
             let count = tabIDs.count + 1
             let vertical = held.layoutOrientation == .vertical
-            let slots = SplitViewContentPanes.frames(
-                Array(repeating: 1 / CGFloat(count), count: count), in: pageArea, vertical: vertical)
-            let reach = SplitViewContentPanes.draggerHandleWidth
+            let slots = PaneGeometry.frames(
+                Array(repeating: 1 / Double(count), count: count), in: pageArea, vertical: vertical)
+            let reach = PaneMetrics.handle
             if held.index < slots.count,
                 slots[held.index].insetBy(dx: vertical ? 0 : -reach, dy: vertical ? -reach : 0).contains(point)
             {
@@ -395,8 +344,8 @@ final class SidebarDrag {
         let splitID = model.state.splitViewID(containing: anchorID)
         let orientation =
             splitID == nil ? SidebarSplitViewData.LayoutOrientation.horizontal : model.splitViewLayoutOrientation
-        let frames = SplitViewContentPanes.frames(
-            splitID.map(model.paneShares(of:)) ?? [1], in: pageArea, vertical: orientation == .vertical)
+        let frames = PaneGeometry.frames(
+            model.presentation.snapshot?.shares ?? [1], in: pageArea, vertical: orientation == .vertical)
         guard let pane = frames.firstIndex(where: { $0.insetBy(dx: -5, dy: -5).contains(point) }) else {
             heldInsert = nil
             return nil
@@ -443,9 +392,6 @@ final class SidebarDrag {
         showsPrevious = true
     }
 
-    /// Arc's `PagingDragBuffer` and its edge controller's bands: 80 pt before the sidebar and 20 pt into it for the
-    /// Space before, 20 pt at its other edge and 30 pt past it for the next. Arc puts a panel over each outer strip
-    /// for an AppKit drag to reach; the gesture's location needs none.
     private func pagingOffset(at point: CGPoint) -> Int? {
         guard sidebarArea.width > 0, point.y >= sidebarArea.minY, point.y <= sidebarArea.maxY else { return nil }
         let x = point.x - sidebarArea.minX
@@ -454,10 +400,6 @@ final class SidebarDrag {
         return nil
     }
 
-    /// Arc's `TablistEdgeDragController`: a drag held within 3 pt in a band pages to the Space on that side, with no
-    /// wrap. Its 0.35 s timer starts again from AppKit's periodic drag updates, which a gesture has none of: as
-    /// measured there, the first page comes about 0.45 s after the pointer stops and the next 1.06 s apart. As
-    /// Arc's, it fires only with a button down.
     private func trackPagingEdge(model: WindowModel) {
         let offset = pagingOffset(at: location)
         if let edge = edgePaging, edge.offset == offset,
@@ -483,7 +425,6 @@ final class SidebarDrag {
         edgePaging = (offset, location, timer)
     }
 
-    /// Arc's dock timer: an item held within 2 pt on an icon for 0.1 s switches to its Space.
     private func trackDockHover(model: WindowModel) {
         let spaceID = target?.dockSpaceID
         if let hover = dockHover, hover.spaceID == spaceID,
@@ -506,8 +447,6 @@ final class SidebarDrag {
         dockHover = (spaceID, location, timer)
     }
 
-    /// As seen in Arc: the Space left shows what it showed before the press, the page is the new Space's at once
-    /// and the sidebar slides.
     private func page(by offset: Int, model: WindowModel) {
         guard model.sidebarContext == .global, model.library == nil, model.spaceCreation == nil else { return }
         showPrevious(model: model)
@@ -515,15 +454,11 @@ final class SidebarDrag {
         heldInsert = nil
         retarget(model: model)
         Task {
-            // The rows of the Space paged to report their frames as its page slides in.
             try? await Task.sleep(for: .milliseconds(300))
             if entry != nil, !settling { retarget(model: model) }
         }
     }
 
-    /// Arc's slot classifier, for a lone page's slot: it holds, but a tenth of it, up to 100 pt, at either end across
-    /// the slot's axis moves it there, except within 100 pt more of the slot's own outer edge. A split's slot holds
-    /// anywhere.
     private func slotEdge(
         at point: CGPoint, in slot: CGRect,
         held: (index: Int, layoutOrientation: SidebarSplitViewData.LayoutOrientation)
@@ -540,13 +475,11 @@ final class SidebarDrag {
         return point.x < slot.minX + side ? .left : point.x > slot.maxX - side ? .right : nil
     }
 
-    /// As measured on Arc: the card is the pane one more pane would make, scaled to 249 pt for the page's height,
-    /// so 176 pt wide over a lone page and 70 over a full split. A stacked split's is Ody's own, at the same scale.
     private func pageCardSize(model: WindowModel) -> CGSize {
         let splitID = model.selectedTabID.flatMap(model.state.splitViewID(containing:))
         let count = model.presentedTabIDs.count + 1
-        let frames = SplitViewContentPanes.frames(
-            Array(repeating: 1 / CGFloat(count), count: count), in: pageArea,
+        let frames = PaneGeometry.frames(
+            Array(repeating: 1 / Double(count), count: count), in: pageArea,
             vertical: splitID != nil && model.splitViewLayoutOrientation == .vertical)
         let scale = 249 / max(pageArea.height, 1)
         return CGSize(width: (frames.first?.width ?? 0) * scale, height: (frames.first?.height ?? 0) * scale)
@@ -571,16 +504,11 @@ final class SidebarDrag {
         return ids.allSatisfy { model.state.canMoveItem($0, into: parentID) }
     }
 
-    /// The pointer picks the place, as AppKit's drag destinations do: among the Favorites the slot under it, in the
-    /// list a folder's body or the gap between the rows around it (indented 16 pt per nesting level).
     private func target(at point: CGPoint, model: WindowModel) -> Target? {
-        // As seen in Arc: no line on the strips outside the sidebar, where a Space's page passes as it slides.
         guard entry != nil || isLinkDrag, let list = lists[model.selectedSpaceID],
             isLinkDrag || sidebarArea.contains(point) || pagingOffset(at: point) == nil
         else { return nil }
         let draggingFolder = dragsFolder(model: model)
-        // As seen in Arc: an icon of the Space switcher takes the item to the top of its Space's list. A folder,
-        // which Today doesn't take, has no drop there: Arc's wasn't tried.
         if !isLinkDrag, let spaceID = dockItems.first(where: { $0.value.contains(point) })?.key {
             guard !draggingFolder, let unpinnedRootID = model.state.space(spaceID)?.unpinnedRootID,
                 canMoveDragged(into: unpinnedRootID, model: model)
@@ -588,7 +516,6 @@ final class SidebarDrag {
             return Target(section: .today, parentID: unpinnedRootID, index: 0, dockSpaceID: spaceID)
         }
         if grid.contains(point) {
-            // A link dropped on the Favorites wasn't tried in Arc; folders are pinned-section only.
             guard let entry, !draggingFolder else { return nil }
             let others = model.state.favoriteEntries(for: model.selectedSpaceID).filter { $0.id != entry.id }.count
             let slots = FavoritesGrid.Layout(count: others + 1, width: grid.width)
@@ -606,7 +533,6 @@ final class SidebarDrag {
         if pinned {
             return pinnedTarget(at: point, list: list, pinnedRows: pinnedRows, model: model)
         }
-        // As Arc's `SidebarData.item(_:canHaveContext:)`: folders cannot move to Today.
         guard !draggingFolder, let unpinnedRootID = model.state.space(model.selectedSpaceID)?.unpinnedRootID else {
             return nil
         }
@@ -621,7 +547,6 @@ final class SidebarDrag {
                 list.newTab.maxY + 1
             }
         if let combine = combineTarget(at: point, among: ids, model: model) {
-            // As measured on Arc: the row's middle decides, for a tab's row as for a split's cell.
             let last = point.x > rows[combine]?.rect.midX ?? .infinity
             return Target(section: .today, parentID: unpinnedRootID, index: index, combine: combine, combinesLast: last)
         }
@@ -633,14 +558,12 @@ final class SidebarDrag {
         -> Target?
     {
         guard let pinnedRootID = model.state.space(model.selectedSpaceID)?.pinnedRootID else { return nil }
-        // Arc highlights the full Space row and inserts at the root's first position.
         if point.y >= list.header.minY, point.y < list.header.maxY {
             combineCandidate = nil
             guard canMoveDragged(into: pinnedRootID, model: model) else { return nil }
             return Target(section: .pinned, parentID: pinnedRootID, index: 0, spaceHeaderID: model.selectedSpaceID)
         }
         guard model.state.hasPinnedItems(in: model.selectedSpaceID) else { return nil }
-        // Drop directly onto a folder's middle band: tilts its icon open and fills `maxContrast @ 0.5`.
         for row in pinnedRows where row.entry.folder != nil {
             guard let rect = rows[row.id]?.rect, rect.contains(point),
                 point.y >= rect.minY + 9, point.y <= rect.maxY - 9
@@ -670,7 +593,6 @@ final class SidebarDrag {
         let outermostCollapsed: (UUID) -> UUID? = { id in
             model.state.folderAncestors(of: id).reversed().first { !model.isFolderExpanded($0) }
         }
-        // Do not splice a drop line inside a collapsed (peeked) folder's branch.
         if let below, let collapsed = outermostCollapsed(below.id),
             let above, above.id == collapsed || outermostCollapsed(above.id) == collapsed
         {
@@ -721,10 +643,6 @@ final class SidebarDrag {
         return Target(section: .pinned, parentID: chosen.parentID, index: chosen.index, line: line)
     }
 
-    /// As measured on Arc: a tab held on the middle half of another row for 0.2 s from entering it would make a split
-    /// with it, or join its split, and on a row's edges the line comes back. A split's cell takes a dragged split
-    /// nowhere, and a link only into a split: Arc's link held on a plain row goes into its tab's item, out of sight,
-    /// so Ody's opens at the line.
     private func combineTarget(at point: CGPoint, among ids: [UUID], model: WindowModel) -> UUID? {
         let held: UUID? = if case .tab(let tab) = entry { tab.id } else { nil }
         let band = { (rect: CGRect) in rect.minY + 11 <= point.y && point.y <= rect.minY + 32 }
@@ -796,7 +714,6 @@ extension View {
     }
 }
 
-/// Over the window, so the copy passes over the page's edge as Arc's does.
 struct SidebarDragLayer: View {
     let model: WindowModel
     let drag: SidebarDrag
@@ -808,13 +725,10 @@ struct SidebarDragLayer: View {
                     .frame(width: line.width, height: line.height)
                     .offset(x: line.minX, y: line.minY)
             }
-            // As seen in Arc: the copy stays over a row's preview of the split it would make.
             if let entry = drag.entry {
                 if drag.stack.isEmpty {
                     SidebarDragPreview(model: model, drag: drag, entry: entry, morph: drag.morph, card: drag.pageCard)
                 } else {
-                    // As seen in Arc: AppKit's stack, up to three rows each 6 pt down and right, the count at its
-                    // corner.
                     let shown = Array(drag.stack.prefix(3).enumerated())
                     ForEach(shown.reversed(), id: \.element.id) { depth, item in
                         SidebarDragPreview(
@@ -829,8 +743,6 @@ struct SidebarDragLayer: View {
     }
 }
 
-/// Arc's drop line: 2 pt with an 8 pt ring at its leading end, in the Space's `maxContrastColor`, which Arc's tab list
-/// takes as its `dropHighlightColor` on every palette change.
 private struct SidebarDropLine: View {
     @Environment(\.theme) private var theme
 
@@ -842,9 +754,6 @@ private struct SidebarDropLine: View {
     }
 }
 
-/// The lifted copy: the selected row's card or the selected tile, laid out from `morph` so SwiftUI animates the
-/// whole turn between them. A split's copy carries its tabs' favicons, from their places in its cell to theirs in its
-/// tile.
 private struct SidebarDragPreview: View, Animatable {
     let model: WindowModel
     let drag: SidebarDrag
@@ -871,7 +780,6 @@ private struct SidebarDragPreview: View, Animatable {
         let baseAnchor = CGPoint(
             x: drag.rowAnchor.x + (drag.tileAnchor.x - drag.rowAnchor.x) * t,
             y: drag.rowAnchor.y + (drag.tileAnchor.y - drag.rowAnchor.y) * t)
-        // As measured on Arc: the card keeps the pointer where it held the row, relatively.
         let cardAnchor = CGPoint(
             x: baseAnchor.x / max(baseWidth, 1) * drag.cardSize.width,
             y: baseAnchor.y / max(baseHeight, 1) * drag.cardSize.height)
@@ -880,8 +788,6 @@ private struct SidebarDragPreview: View, Animatable {
         let anchor = CGPoint(
             x: baseAnchor.x + (cardAnchor.x - baseAnchor.x) * c, y: baseAnchor.y + (cardAnchor.y - baseAnchor.y) * c)
         let shape = RoundedRectangle(cornerRadius: 12 + 8 * c, style: .continuous)
-        // As measured on Arc: the copy stays solid as it turns into the card, its fill going to the card's black
-        // while its contents change over.
         let fill = 1 - c * c * c
         ZStack(alignment: .topLeading) {
             switch entry {
@@ -924,8 +830,6 @@ private struct SidebarDragPreview: View, Animatable {
                     title(data?.title ?? "\(tabs.count) Tabs", at: 39, height: height, t: t)
                     glyph(width: width, height: height, t: t)
                 } else {
-                    // As measured on Arc: the cell as it is selected and under the pointer, each tab's card with its
-                    // ✕, 4 pt in and 8.5 pt apart; as the tile, its parts.
                     let count = CGFloat(tabs.count)
                     let row = (drag.rowSize.width - 8 - 8.5 * (count - 1)) / count
                     let parts = SplitTileLayout.parts(tabs.count, in: drag.tileSize)
@@ -963,12 +867,9 @@ private struct SidebarDragPreview: View, Animatable {
         .overlay { if c > 0, case .tab(let tab) = entry { pageCardContent(tab).opacity(c) } }
         .clipShape(shape)
         .shadow(color: .black.opacity(0.25), radius: 6, y: 2)
-        // As measured on Arc: a split's copy at 0.9, and the page card black at 0.9 over the page.
         .opacity({ if case .splitView = entry { 0.9 } else { 0.7 + 0.3 * c } }())
         .overlay(alignment: .topLeading) {
             if let count {
-                // Arc's red 18 pt badge, on the stack's corner rather than left of it as Arc's, which the window
-                // would cut off: Ody's drag is drawn in the window, Arc's in a screen-wide one.
                 Text("\(count)")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.white)
@@ -980,8 +881,6 @@ private struct SidebarDragPreview: View, Animatable {
         .offset(x: drag.location.x - anchor.x + depth * 6, y: drag.location.y - anchor.y + depth * 6)
     }
 
-    /// Arc's card over the page, as measured: black at 0.9, the 16 pt favicon centred 42 % down and the title in
-    /// bold white centred 56 % down.
     private func pageCardContent(_ tab: SidebarTab) -> some View {
         GeometryReader { geometry in
             ZStack {
@@ -1019,7 +918,6 @@ private struct SidebarDragPreview: View, Animatable {
     }
 }
 
-/// Arc's key, stored as the PiP one is: absent means on.
 enum TabReorderingHaptics {
     static let key = "tabReorderingHapticsDisabled"
 

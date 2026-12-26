@@ -1,20 +1,24 @@
 import AppKit
 import ODK
+import OdyApplication
+import OdyDomain
 import SwiftUI
 
 @MainActor
 final class FullscreenPage {
     let page: any Page
-    private weak var host: PageHostView.Container?
+    private let ledger: PageHostLedger
+    private var claim: HostClaim?
     private let surface = NSView()
     private var hint: NSHostingView<FullscreenExitHint>?
     private var hintTimer: Task<Void, Never>?
     private var origin: String?
 
-    init?(page: any Page, in content: NSView, origin: String) {
-        guard let host = page.view.superview as? PageHostView.Container else { return nil }
+    init?(page: any Page, in content: NSView, origin: String, window: WindowID, ledger: PageHostLedger) {
+        guard page.view.superview is PageHostContainer else { return nil }
         self.page = page
-        self.host = host
+        self.ledger = ledger
+        claim = ledger.claim(PageHostRequest(page: PageID(page.id), window: window))
         surface.frame = content.bounds
         surface.autoresizingMask = [.width, .height]
         content.addSubview(surface)
@@ -47,12 +51,9 @@ final class FullscreenPage {
 
     func dismiss(refocus: Bool) {
         hintTimer?.cancel()
-        // A tab switch or an expanded Peek can give the view a new host while fullscreen is closing.
-        if page.view.superview === surface, let host, host.hosted === page.view {
-            host.addSubview(page.view)
-            host.fit()
-            if refocus { page.activate() }
-        }
+        let release = claim.map(ledger.relinquish)
+        claim = nil
+        if release == .restored, refocus, page.view.superview !== surface { page.activate() }
         surface.removeFromSuperview()
     }
 }

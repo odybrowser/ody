@@ -24,10 +24,11 @@ let sharedFeatureSources: [String: [String]] = [
         "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
     ],
     "Presentation": [
-        "LayoutPreview.swift", "PaneAvailability.swift", "PaneFocus.swift", "PaneMetrics.swift", "PaneRegistry.swift",
-        "PaneSlot.swift", "PresentationChange.swift", "PresentationSource.swift", "PresentedPane.swift",
-        "PresentedTab.swift", "StorePresentationSource.swift", "TabPresentation.swift",
-        "WindowPresentation+Layout.swift", "WindowPresentation.swift",
+        "HostClaim.swift", "LayoutPreview.swift", "PageHostLedger.swift", "PageHosts.swift", "PageReadiness.swift",
+        "PaneAvailability.swift", "PaneFocus.swift", "PaneMetrics.swift", "PaneRegistry.swift", "PaneSlot.swift",
+        "PresentationChange.swift", "PresentationSource.swift", "PresentedPane.swift", "PresentedTab.swift",
+        "StorePresentationSource.swift", "TabPresentation.swift", "WindowPresentation+Layout.swift",
+        "WindowPresentation.swift",
     ],
     "Sessions": [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
@@ -58,7 +59,8 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Storage/macOS", "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Presentation/macOS", "Storage/macOS",
+    "Windows/macOS",
 ]
 
 let package = Package(

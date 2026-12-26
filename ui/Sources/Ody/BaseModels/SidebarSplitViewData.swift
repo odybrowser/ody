@@ -1,22 +1,16 @@
 import Foundation
 
-/// Arc's `SidebarSplitViewData`, on a sidebar item whose children are its tabs in pane order.
 struct SidebarSplitViewData: Hashable {
     enum LayoutOrientation: String, Codable {
         case horizontal
         case vertical
     }
 
-    /// Arc's `maxNumberSplit`.
     static let maxNumberSplit = 4
 
-    /// A pane's share of the split. As Arc stores them: none while the panes are equal, and a pane left out takes
-    /// an equal part of what the others leave.
     var itemWidthFactors: [UUID: CGFloat] = [:]
     var layoutOrientation = LayoutOrientation.horizontal
-    /// Arc keeps it as the split item's own `title`, not with this data.
     var title: String?
-    /// Arc's `customInfo.iconType`, kept as a Space's icon is: an SF Symbol's name or an emoji.
     var icon: String?
 
     func shares(of tabIDs: [UUID]) -> [CGFloat] {
@@ -32,7 +26,6 @@ extension SidebarSplitViewData: Codable {
     private enum Key: String, CodingKey { case itemWidthFactors, layoutOrientation, customInfo }
     private struct CustomInfo: Codable { var icon: String? }
 
-    /// The factors as Arc writes them: a flat list of an item's ID and its factor in turn.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         layoutOrientation =
@@ -55,16 +48,6 @@ extension SidebarSplitViewData: Codable {
     }
 }
 
-/// A pane of the split a window shows: a tab's, or the empty one Add Split View opens until the command bar fills it,
-/// as Arc's content with a placeholder blueprint.
-enum SplitViewPane: Hashable {
-    case tab(UUID)
-    case empty
-    /// Where a dragged tab would go.
-    case dropTarget
-}
-
-/// Arc's `ProposedDropTargetInfo`: what a tab dragged over the page would do, among the window's panes.
 struct SplitViewDropTarget: Equatable {
     enum Target: Equatable {
         case replaceContent(Int)
@@ -73,12 +56,6 @@ struct SplitViewDropTarget: Equatable {
 
     var target: Target
     var layoutOrientation: SidebarSplitViewData.LayoutOrientation
-}
-
-/// Arc's `WindowSplitViewLayout`.
-struct WindowSplitViewLayout {
-    let splitID: UUID
-    var itemWidthFactors: [UUID: CGFloat]
 }
 
 enum SidebarEntry: Identifiable, Hashable {
@@ -108,7 +85,6 @@ enum SidebarEntry: Identifiable, Hashable {
     }
 }
 
-/// One visible row in a Space's sidebar list, with its nesting depth (16 pt per level) and folder state.
 struct SidebarRow: Identifiable, Hashable {
     let entry: SidebarEntry
     let depth: Int
@@ -130,7 +106,6 @@ extension SidebarState {
         return nil
     }
 
-    /// What a window shows with `tabID`: its split's tabs in pane order, or the tab alone.
     func presentedTabIDs(with tabID: UUID) -> [UUID] {
         splitViewID(containing: tabID).flatMap { tree[$0]?.childIDs } ?? [tabID]
     }
@@ -145,13 +120,11 @@ extension SidebarState {
         }
     }
 
-    /// The Space a tab goes into a split in: its own, or for a Favorite the one shown.
     private func splitViewSpace(of tabID: UUID, shown spaceID: UUID) -> UUID? {
         guard tree.tab(tabID)?.liveURL == nil else { return nil }
         return isFavorite(tabID) ? (isSelectable(tabID, in: spaceID) ? spaceID : nil) : space(containing: tabID)?.id
     }
 
-    /// As seen in Arc: a Favorite split takes no pane, its Add Tab… off.
     func canAddSplitViewPane(beside anchorID: UUID, in spaceID: UUID) -> Bool {
         splitViewSpace(of: anchorID, shown: spaceID) == spaceID
             && !(isFavorite(anchorID) && splitViewID(containing: anchorID) != nil)
@@ -168,7 +141,6 @@ extension SidebarState {
             && splitViewSpace(of: anchorID, shown: spaceID) == spaceID
     }
 
-    /// As seen in Arc: a tab dragged to the page of another Space joins the split there, leaving its own.
     func canMoveIntoSplitView(_ tabID: UUID, of anchorID: UUID, in spaceID: UUID) -> Bool {
         guard !isFavorite(tabID), let own = space(containing: tabID)?.id, own != spaceID else {
             return canJoinSplitView(tabID, of: anchorID, in: spaceID)
@@ -177,8 +149,6 @@ extension SidebarState {
             && splitViewSpace(of: anchorID, shown: spaceID) == spaceID
     }
 
-    /// As seen in Arc: a lone pinned tab or Favorite goes into a split as its own item, at the top of the Space's
-    /// list, and a copy of it keeps its place. Returns the copy's ID.
     mutating func takeIntoSplitView(_ tabID: UUID, in spaceID: UUID) -> UUID? {
         guard tree.tab(tabID)?.liveURL == nil, keepsAddress(tabID), splitViewID(containing: tabID) == nil,
             let tab = tree.tab(tabID),
@@ -190,9 +160,6 @@ extension SidebarState {
         return copy.id
     }
 
-    /// As Arc's `presentSplitViewWindowContent` with `newPane`: the tab becomes pane `index`, the last when nil, of the
-    /// anchor's split, whose panes are equal again as Arc resets them, or of a split made where a lone anchor was.
-    /// `orientation` is for a split this makes; one the anchor is in keeps its own.
     mutating func openInSplitView(
         _ tabID: UUID, beside anchorID: UUID, in spaceID: UUID, at index: Int? = nil,
         orientation: SidebarSplitViewData.LayoutOrientation = .horizontal
@@ -211,8 +178,6 @@ extension SidebarState {
         }
     }
 
-    /// As seen in Arc: the tab takes the pane and its factor, and the pane's tab is a plain one again right after the
-    /// split.
     mutating func replaceSplitViewPane(_ targetID: UUID, with tabID: UUID, in spaceID: UUID) {
         guard canJoinSplitView(tabID, of: targetID, in: spaceID), let splitID = splitViewID(containing: targetID),
             let pane = tree.location(of: targetID), let place = tree.location(of: splitID)
@@ -222,7 +187,6 @@ extension SidebarState {
         updateSplitView(splitID) { $0.itemWidthFactors[tabID] = $0.itemWidthFactors.removeValue(forKey: targetID) }
     }
 
-    /// As Arc's `removeItemsFromSplitView`: each tab goes right after its split, without its factor.
     mutating func removeFromSplitView(_ tabIDs: [UUID]) {
         for tabID in tabIDs {
             guard let splitID = splitViewID(containing: tabID), let place = tree.location(of: splitID) else {
@@ -233,18 +197,15 @@ extension SidebarState {
         }
     }
 
-    /// Arc's Separate All Tabs: the tabs take the split's place in pane order.
     mutating func separateAllSplitViewChildren(_ splitID: UUID) {
         removeFromSplitView((tree[splitID]?.childIDs ?? []).reversed())
     }
 
-    /// Arc's `movePanel`: a pane keeps its factor where it goes.
     mutating func moveSplitViewPane(_ tabID: UUID, by offset: Int) {
         guard let splitID = splitViewID(containing: tabID), let place = tree.location(of: tabID) else { return }
         tree.move(tabID, into: splitID, at: place.index + offset + (offset > 0 ? 1 : 0))
     }
 
-    /// A closed split again, with its ID and data, holding those of its tabs that are back.
     mutating func restoreSplitView(_ closed: ClosedSplitView, tabs: [SidebarTab], at index: Int) {
         guard tree[closed.id] == nil, tree[closed.parentID] != nil else { return }
         tree.insert(SidebarItem(id: closed.id, kind: .splitView(closed.data)), into: closed.parentID, at: index)
@@ -254,8 +215,6 @@ extension SidebarState {
         }
     }
 
-    /// As seen in Arc: a copy right after the split, with new tabs at the same addresses, its title, layout and
-    /// sizes. Returns the new tabs' IDs.
     mutating func duplicateSplitView(_ id: UUID) -> [UUID] {
         guard var data = splitView(id), let place = tree.location(of: id) else { return [] }
         let tabs = tree.tabs(under: id)
@@ -270,8 +229,6 @@ extension SidebarState {
         return copies.map(\.id)
     }
 
-    /// Move to ▸, the items in their order. As Arc's `moveItems` reads: pinned ones, folders among them, stay
-    /// pinned at the end of the Space's pinned list, and the others go to the top of Today.
     mutating func move(_ ids: [UUID], toSpace spaceID: UUID) {
         guard let space = space(spaceID) else { return }
         let pinned = ids.filter { id in
@@ -281,7 +238,6 @@ extension SidebarState {
         for id in ids.reversed() where !pinned.contains(id) { tree.move(id, into: space.unpinnedRootID, at: 0) }
     }
 
-    /// As seen in Arc: Reset Name and Icon clears both, and the cell shows the tabs again.
     mutating func resetSplitViewNameAndIcon(_ id: UUID) {
         updateSplitView(id) {
             $0.title = nil
@@ -289,13 +245,11 @@ extension SidebarState {
         }
     }
 
-    /// Ody's own: an empty title clears it, and the cell shows the tabs again.
     mutating func renameSplitView(_ id: UUID, to title: String) {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         updateSplitView(id) { $0.title = title.isEmpty ? nil : title }
     }
 
-    /// Arc's `updateSplitView(_:modify:)`.
     mutating func updateSplitView(_ id: UUID, _ modify: (inout SidebarSplitViewData) -> Void) {
         tree.update(id) { item in
             guard case .splitView(var data) = item.kind else { return }
@@ -304,8 +258,6 @@ extension SidebarState {
         }
     }
 
-    /// A split that a move left with one tab, a split again where that tab is, around those of its tabs that are
-    /// still beside it.
     mutating func remakeSplitView(_ closed: ClosedSplitView) {
         guard tree[closed.id] == nil, tree[closed.parentID] != nil else { return }
         let rest = closed.tabIDs.filter { tree[$0]?.parentID == closed.parentID }
@@ -314,8 +266,6 @@ extension SidebarState {
         for tabID in rest { tree.move(tabID, into: closed.id) }
     }
 
-    /// As seen in Arc: a split left with one tab is that tab again, where the split was. One left with none goes,
-    /// Arc's zombie split.
     mutating func dissolveSplitViews() {
         for (id, item) in tree.items {
             guard case .splitView = item.kind, item.childIDs.count < 2, let place = tree.location(of: id) else {

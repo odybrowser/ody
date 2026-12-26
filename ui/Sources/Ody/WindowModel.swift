@@ -31,7 +31,7 @@ final class WindowModel: WindowHost {
             dismissSpaceStyleEditor()
             updateCommandBarForSelection()
             loadExtensions()
-            presentationChanged()
+            presentationChanged(.space)
             dropLeftNavigations()
             dismissModalItemSwitcher()
             noteFocusedSpace()
@@ -41,16 +41,14 @@ final class WindowModel: WindowHost {
         didSet {
             selectionCount += 1
             if little?.isPresented == false, selectedTabID != nil { little?.modalState = .presented }
-            for tabID in selectedTabIDs.values {
-                if let splitID = state.splitViewID(containing: tabID) { focusedPaneIDs[splitID] = tabID }
-            }
+            for tabID in selectedTabIDs.values { presentation.remember(ContentID(tabID)) }
             updateCommandBarForSelection()
             presentationChanged()
             dropLeftNavigations()
         }
     }
     private(set) var pages: [UUID: any Page] = [:] {
-        didSet { presentationChanged() }
+        didSet { presentationChanged(.runtime) }
     }
     private var settledLiveTitles: [UUID: String] = [:]
     private(set) var placeholders: [UUID: NSImage] = [:]
@@ -131,6 +129,7 @@ final class WindowModel: WindowHost {
     @ObservationIgnored let downloads: DownloadsController
     @ObservationIgnored private let downloadEvents: EngineDownloadEvents
     @ObservationIgnored let libraryModel: LibraryViewModel
+    @ObservationIgnored let presentation: WindowPresentation
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
     @ObservationIgnored private var shownPages: [any Page] = []
@@ -153,13 +152,13 @@ final class WindowModel: WindowHost {
     @ObservationIgnored private var reopenableTabID: UUID?
     @ObservationIgnored private var openerPool: Set<UUID> = []
     @ObservationIgnored private var referrerSelections: [UUID: UUID] = [:]
-    @ObservationIgnored private var focusedPaneIDs: [UUID: UUID] = [:]
     @ObservationIgnored private var selectionCount = 0
-    var proposedSplitViewDropTarget: SplitViewDropTarget?
-    private(set) var emptySplitViewPaneIndex: Int?
-    private var emptySplitViewPaneOrientation: SidebarSplitViewData.LayoutOrientation = .horizontal
-    private var splitViewLayout: WindowSplitViewLayout?
-    @ObservationIgnored var splitViewLength: CGFloat = 0
+    var proposedSplitViewDropTarget: SplitViewDropTarget? {
+        get { presentation.proposal.map(SplitViewDropTarget.init) }
+        set { presentation.proposal = newValue?.proposal }
+    }
+    var emptySplitViewPaneIndex: Int? { presentation.pending?.index }
+    @ObservationIgnored private(set) lazy var paneSurfaces = LegacyPaneSurfaces(model: self)
     @ObservationIgnored private(set) var queuedNavigations: [UUID: QueuedNavigation] = [:]
     @ObservationIgnored private var autocompletes: [UUID: any Autocomplete] = [:]
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
@@ -399,6 +398,7 @@ final class WindowModel: WindowHost {
         little.flatMap { state.profile($0.profile) } ?? state.profile(containing: tabID)
     }
     var windowID: WindowID { WindowID(id) }
+    var pageHosts: PageHosts { store.pageHosts }
     private var runtime: PageRuntime { store.runtime }
 
     private func contextID(_ profileID: UUID) -> ContextID {
@@ -420,6 +420,32 @@ final class WindowModel: WindowHost {
             let holder = runtime.holder(of: key)
         else { return nil }
         return store.windows.first { $0.windowID == holder }
+    }
+
+    func presentedTab(_ id: UUID) -> PresentedTab? {
+        let contents = state.splitView(id) == nil ? [id] : state.tree[id]?.childIDs ?? []
+        guard let first = contents.first, state.tree.tab(first) != nil, let profile = profile(containing: first)
+        else { return nil }
+        let layout = state.splitView(id).map {
+            TabLayout(
+                orientation: $0.layoutOrientation == .vertical ? .vertical : .horizontal,
+                proportions: Dictionary(
+                    uniqueKeysWithValues: $0.itemWidthFactors.map { (ContentID($0.key), Double($0.value)) }))
+        }
+        return PresentedTab(
+            id: TabID(id), context: contextID(profile.id), contents: contents.map { ContentID($0) }, layout: layout)
+    }
+
+    func paneAvailability(of tabID: UUID) -> PaneAvailability {
+        if let page = pages[tabID] {
+            let id = PageID(page.id)
+            if page.crash != nil { return .crashed(id) }
+            return page.isReadyToDisplay ? .live(id) : .loading(id)
+        }
+        if let holder = holder(of: tabID), holder !== self { return .held(by: holder.windowID) }
+        guard let key = key(for: tabID) else { return .unloaded }
+        if runtime.isCreating(key, for: windowID) || awaitedRestoration?.tabID == tabID { return .creating }
+        return runtime.failed(key) ? .failed : .unloaded
     }
     var browser: (any Browser)? { profileID.flatMap { browsers[$0] } }
     func profileName(_ id: UUID) -> String { engine.userVisibleName(of: id) ?? "" }
@@ -508,6 +534,8 @@ final class WindowModel: WindowHost {
         self.downloads = downloads
         self.downloadEvents = downloadEvents
         let libraryHost = LibraryWindowHost(archive: archive)
+        let presentationSource = LegacyPresentationSource()
+        presentation = WindowPresentation(window: WindowID(id), source: presentationSource)
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
                 downloads: downloads, captures: store.captureLibrary, archive: libraryHost.reader, host: libraryHost
@@ -518,6 +546,7 @@ final class WindowModel: WindowHost {
         sidebarMode = store.sidebarViewPreferences.sidebarMode
         sidebarWidth = store.sidebarViewPreferences.sidebarWidth
         libraryHost.model = self
+        presentationSource.model = self
         loadExtensions()
     }
 
@@ -653,7 +682,8 @@ final class WindowModel: WindowHost {
         return context(for: profile.id).changedSiteSettings(for: url)?.first { $0.type == type }?.value
     }
 
-    private func presentationChanged() {
+    private func presentationChanged(_ reason: PresentationChange.Reason = .selection) {
+        presentation.show(selectedTabID.map { ContentID($0) }, reason: reason)
         let pages = presentedPages
         let left = shownPages.filter { shown in !pages.contains { $0.id == shown.id } }
         let joined = pages.filter { page in !shownPages.contains { $0.id == page.id } }
@@ -883,8 +913,7 @@ final class WindowModel: WindowHost {
         guard let bar = commandBar else { return }
         bar.autocomplete.stop()
         commandBar = nil
-        emptySplitViewPaneIndex = nil
-        emptySplitViewPaneOrientation = .horizontal
+        presentation.endPendingPane()
         if dialog == nil { frontPage?.activate() }
     }
 
@@ -944,7 +973,7 @@ final class WindowModel: WindowHost {
 
     private func perform(_ action: CommandBar.Action, in destination: CommandBar.Destination) {
         let paneIndex = commandBar?.anchor == nil ? emptySplitViewPaneIndex : nil
-        let orientation = emptySplitViewPaneOrientation
+        let orientation = SidebarSplitViewData.LayoutOrientation(presentation.pending?.orientation ?? .horizontal)
         endCommandBar()
         switch action {
         case .switchTo(let tabID):
@@ -1103,7 +1132,6 @@ final class WindowModel: WindowHost {
         noteSelection(of: tabID, after: selectedTabID)
         if let current = selectedTabID, !presented.contains(current) {
             scheduleDepartingPeek(leaving: current, goingTo: tabID, in: selectedSpaceID)
-            splitViewLayout = nil
             for leaving in presentedTabIDs {
                 placeholders[leaving] = nil
                 handOff(leaving)
@@ -1228,8 +1256,7 @@ final class WindowModel: WindowHost {
     }
 
     func focusedTabID(of splitID: UUID) -> UUID? {
-        let tabIDs = state.tree[splitID]?.childIDs ?? []
-        return focusedPaneIDs[splitID].flatMap { tabIDs.contains($0) ? $0 : nil } ?? tabIDs.last
+        presentation.focusedContent(of: TabID(splitID))?.rawValue
     }
 
     func placeholder(for tabID: UUID) -> NSImage? { pages[tabID] == nil ? placeholders[tabID] : nil }
@@ -1472,18 +1499,8 @@ final class WindowModel: WindowHost {
         store.edit { $0.separateAllSplitViewChildren(splitID) }
     }
 
-    var splitViewPanes: [SplitViewPane] {
-        var panes = presentedTabIDs.map(SplitViewPane.tab)
-        if let index = emptySplitViewPaneIndex { panes.insert(.empty, at: min(index, panes.count)) }
-        if case .insertContent(let index) = proposedSplitViewDropTarget?.target {
-            panes.insert(.dropTarget, at: min(index, panes.count))
-        }
-        return panes
-    }
-
     var splitViewLayoutOrientation: SidebarSplitViewData.LayoutOrientation {
-        selectedTabID.flatMap(state.splitViewID(containing:)).flatMap(state.splitView)?.layoutOrientation
-            ?? proposedSplitViewDropTarget?.layoutOrientation ?? emptySplitViewPaneOrientation
+        SidebarSplitViewData.LayoutOrientation(presentation.orientation)
     }
 
     func acceptSplitViewDrop(of tabID: UUID) {
@@ -1535,8 +1552,7 @@ final class WindowModel: WindowHost {
         at index: Int? = nil, orientation: SidebarSplitViewData.LayoutOrientation = .horizontal
     ) {
         guard canAddSplitViewPane else { return }
-        emptySplitViewPaneIndex = index ?? presentedTabIDs.count
-        emptySplitViewPaneOrientation = orientation
+        presentation.awaitPane(at: index ?? presentedTabIDs.count, orientation: orientation.tabOrientation)
         openCommandBar(.newTab)
     }
 
@@ -1563,26 +1579,14 @@ final class WindowModel: WindowHost {
         }
     }
 
-    func paneShares(of splitID: UUID) -> [CGFloat] {
-        var data = state.splitView(splitID) ?? SidebarSplitViewData()
-        if let layout = splitViewLayout, layout.splitID == splitID { data.itemWidthFactors = layout.itemWidthFactors }
-        return data.shares(of: state.tree[splitID]?.childIDs ?? [])
-    }
-
-    func resizeSplitViewPanes(_ splitID: UUID, to factors: [UUID: CGFloat], ended: Bool) {
-        splitViewLayout = WindowSplitViewLayout(splitID: splitID, itemWidthFactors: factors)
-        if ended { store.edit { $0.updateSplitView(splitID) { $0.itemWidthFactors = factors } } }
+    func commitPaneProportions(_ proportions: [UUID: CGFloat], of splitID: UUID) -> Bool {
+        guard state.splitView(splitID) != nil else { return false }
+        store.edit { $0.updateSplitView(splitID) { $0.itemWidthFactors = proportions } }
+        return true
     }
 
     func expandFocusedSplitViewPane() {
-        guard let tabID = selectedTabID, let splitID = state.splitViewID(containing: tabID) else { return }
-        let tabIDs = state.tree[splitID]?.childIDs ?? []
-        let others = CGFloat(tabIDs.count - 1)
-        let room = splitViewLength - SplitViewContentPanes.draggerHandleWidth * others
-        guard room > SplitViewContentPanes.minimumPaneWidth * CGFloat(tabIDs.count) else { return }
-        let least = SplitViewContentPanes.minimumPaneWidth / room
-        let factors = Dictionary(uniqueKeysWithValues: tabIDs.map { ($0, $0 == tabID ? 1 - least * others : least) })
-        resizeSplitViewPanes(splitID, to: factors, ended: true)
+        presentation.expandFocused()
     }
 
     private var movedPinnedTabs: [SidebarTab] {
@@ -1696,7 +1700,7 @@ final class WindowModel: WindowHost {
         let space = state.space(containing: tabID).flatMap { $0.id == selectedSpaceID ? nil : $0 }
         guard sidebarMode == .noChrome || space != nil else { return }
         let location: WindowToast.Location =
-            if let page, page.id != self.page?.id || splitViewPanes.count > 1 { .windowContent(page.id) } else {
+            if let page, page.id != self.page?.id || presentation.slots.count > 1 { .windowContent(page.id) } else {
                 .contentCard
             }
         present(.backgroundTabCreated(tabID, space: space?.name), at: location)
@@ -2974,18 +2978,12 @@ final class WindowModel: WindowHost {
         for tabID in Array(lastActiveDates.keys) where state.tree.tab(tabID) == nil { lastActiveDates[tabID] = nil }
         for tabID in Array(createdDates.keys) where state.tree.tab(tabID) == nil { createdDates[tabID] = nil }
         if let previousTabID, state.tree.tab(previousTabID) == nil { self.previousTabID = nil }
-        for splitID in Array(focusedPaneIDs.keys) where state.splitView(splitID) == nil {
-            focusedPaneIDs[splitID] = nil
-        }
+        presentation.forget(
+            where: { state.tree[$0.rawValue] != nil }, contents: { state.tree.tab($0.rawValue) != nil })
         expandedFolderIDs = expandedFolderIDs.filter { state.tree.folder($0) != nil }
         if let editingFolderID, state.tree.folder(editingFolderID) == nil { self.editingFolderID = nil }
         if renamingItemID != selectedRowID { renamingItemID = nil }
-        if let layout = splitViewLayout,
-            Set(layout.itemWidthFactors.keys) != Set(state.tree[layout.splitID]?.childIDs ?? [])
-        {
-            splitViewLayout = nil
-        }
-        presentationChanged()
+        presentationChanged(.records)
     }
 
     private func navigationPolicy(for tabID: UUID, to target: URL) -> NavigationPolicy {

@@ -1,7 +1,6 @@
 import ODK
 import SwiftUI
 
-/// Every Little window draws the default theme, as Arc's, whose hidden Space has none.
 struct LittleWindowView: View {
     let model: WindowModel
     @Environment(\.colorScheme) private var colorScheme
@@ -55,26 +54,24 @@ struct LittleWindowView: View {
             \.theme, Theme(palette: theme.semanticColorPalette[appearance.colorScheme], appearance: appearance)
         )
         .environment(\.windowColorScheme, colorScheme)
+        .environment(\.pageHosts, model.pageHosts)
         .ignoresSafeArea()
     }
 
     private func content(palette: WindowTheme.SemanticColorPalette) -> some View {
         Group {
             if let page = model.page {
-                // As Arc's: the Little window's page has the docked layout too, which its DevTools' own shortcut reaches.
-                PageContentView(model: model, page: page)
+                PageContentView(page: page, treatment: .little)
                     .pageRootBackground(page)
             } else {
                 Color.clear
             }
         }
         .overlay(alignment: .bottom) {
-            // As seen in Arc: the cards follow the window's appearance, not the page's.
             LittleBrowserDownloadsTray(model: model).environment(\.colorScheme, colorScheme)
         }
         .findInPage(of: model, on: model.page, hasTopBar: false)
         .toast(of: model, on: model.page)
-        // As Arc's cards: they grow from 0.8 out of the window's edge and fade, in a tenth of a second.
         .overlay(alignment: .topLeading) {
             if let request = model.permissionRequest {
                 LittlePermissionRequestView(model: model, request: request, palette: palette)
@@ -86,7 +83,6 @@ struct LittleWindowView: View {
         .animation(.easeInOut(duration: 0.1), value: model.permissionRequest == nil)
         .overlay(alignment: .topTrailing) {
             if model.little?.showsTip == true {
-                // As seen in Arc: a window from the menu has its tip at once, with its page.
                 let scaleFade = AnyTransition.scale(scale: 0.8, anchor: .trailing).combined(with: .opacity)
                 LittleBrowserTip { model.little?.showsTip = false }
                     .padding(8)
@@ -110,7 +106,6 @@ struct LittleBrowserToolbar: View {
 
     private enum Segment { case move, menu }
 
-    /// As measured on Arc's bar: its greys are plain black or white, whatever the palette.
     private func ink(_ light: Double, _ dark: Double) -> Color {
         theme.isDark ? .white.opacity(dark) : .black.opacity(light)
     }
@@ -118,7 +113,6 @@ struct LittleBrowserToolbar: View {
     var body: some View {
         let canGoBack = model.canGoBack(model.page)
         HStack(spacing: 0) {
-            // As seen in Arc: the green button moves the page out, as Open in does.
             WindowStandardButtonsView(zoomAction: { model.openInLittleDestination() })
                 .padding(.leading, 10)
             if canGoBack {
@@ -148,11 +142,9 @@ struct LittleBrowserToolbar: View {
         .background(WindowDragRegion())
     }
 
-    /// As seen in Arc: the host sits midway between the chip and Copy URL, and both give way in a narrow window.
     private var field: some View {
         HStack(spacing: 0) {
             if model.little?.shouldShowProfileIndicators == true { profileChip }
-            // As Arc: the URL opens the command bar to edit it.
             Button {
                 model.openCommandBar(.currentTab)
             } label: {
@@ -209,7 +201,6 @@ struct LittleBrowserToolbar: View {
             }
         } label: {
             HStack(spacing: 3.5) {
-                // Ody's own glyph: Arc draws the profile's icon here, and Ody's profiles have none yet.
                 Image(systemName: "person.fill")
                     .font(.system(size: 8))
                     .frame(width: 14, height: 14)
@@ -231,7 +222,6 @@ struct LittleBrowserToolbar: View {
         .padding(.leading, 7.5)
     }
 
-    /// As seen in Arc: only the Space's name takes a colour, its own Space's in a light bar.
     private var destinationInk: Color {
         guard !theme.isDark, let space = model.littleDestinationSpace else { return theme.modalButtonGlyph }
         return model.theme(of: space).primaryColorPalette.shadedDark.color
@@ -292,8 +282,6 @@ struct LittleBrowserToolbar: View {
     }
 }
 
-/// Arc's `PermissionRequestDialogView`, which only its Little window shows: a card under the bar, in the window's
-/// palette, that only its buttons end.
 struct LittlePermissionRequestView: View {
     let model: WindowModel
     let request: PagePermissionRequest
@@ -336,8 +324,6 @@ struct LittlePermissionRequestView: View {
         .onDisappear { model.permissionPromptClosed() }
     }
 
-    /// As seen in Arc: each button stands on a line a point below it, and the pointer dims Allow in a dark card
-    /// and pales it in a light one.
     private struct CardButton: View {
         let title: String
         let fill: Color
@@ -367,7 +353,6 @@ struct LittlePermissionRequestView: View {
     }
 }
 
-/// Arc's `LittleBrowserNUXView`, in its `BrandBlue` whatever the appearance.
 struct LittleBrowserTip: View {
     let dismiss: () -> Void
     @State private var isCloseHovered = false
@@ -410,7 +395,6 @@ struct LittleBrowserTip: View {
     }
 }
 
-/// As an AppKit label with a preferred maximum width: as wide as its longest line once wrapped there.
 private struct WrappedLabel: Layout {
     let maxWidth: CGFloat
 

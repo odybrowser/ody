@@ -271,7 +271,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let fullscreenPage {
             fullscreenPage.showHint(for: origin)
         } else {
-            fullscreenPage = FullscreenPage(page: page, in: content, origin: origin)
+            fullscreenPage = FullscreenPage(
+                page: page, in: content, origin: origin, window: model.windowID, ledger: model.pageHosts.ledger)
             if fullscreenPage == nil { page.exitFullscreen() }
         }
     }

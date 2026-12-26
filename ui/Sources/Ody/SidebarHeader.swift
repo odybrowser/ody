@@ -1,10 +1,6 @@
 import ODK
 import SwiftUI
 
-/// Arc's header: the window buttons 13 pt in, centred in a 40 pt row 4 pt below the window's top, then the sidebar
-/// toggle at x 77 and back, forward and reload ending 6 pt from the sidebar's edge, 32 pt buttons on the same line,
-/// over the URL field. With the toolbar shown the last three are on the page, and the header ends 36 pt down. Ody's
-/// own: a sidebar too narrow for all of them drops those three; what Arc's header drops is unknown.
 struct SidebarHeader: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -38,8 +34,6 @@ struct SidebarHeader: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .frame(height: showsToolbar ? 36 : 46, alignment: .top)
             .background(WindowDragRegion(onDragStart: layout.holdFloatingSidebarForWindowDrag))
-            // As Arc: the Create a Space panel takes the URL field's place. While the panel comes or goes the field
-            // goes with the Space's page, taking no room, so neither the page nor the panel moves.
             let shift = layout.addressFieldShift
             if !showsToolbar, model.spaceCreation == nil || shift != nil {
                 let fade = layout.spaceCreationFade
@@ -65,9 +59,6 @@ struct SidebarHeader: View {
     }
 }
 
-/// Arc's URL field as measured: 36 pt tall, 8 pt in from the sidebar's edges, showing the page's host; pinned
-/// extensions that fit beside the host, copy link and Site Controls at its end while the pointer is in the sidebar,
-/// or while Site Controls or a permission prompt hangs from it.
 struct SidebarAddressField: View {
     static let height: CGFloat = 36
 
@@ -92,13 +83,9 @@ struct SidebarAddressField: View {
                 model.pinnedExtensionActions, sidebarWidth: layout.sidebarWidth,
                 hasFavorites: model.sidebarContext == .global && !model.favorites.isEmpty, staticButtons: 2)
             : []
-        // As Arc: the URL opens the command bar over it to edit it, rather than being edited in place. As seen in
-        // Arc: under the prompt of a split's empty pane it is a new tab's bar.
         Button {
             model.openCommandBar(model.emptySplitViewPaneIndex == nil ? .currentTab : .newTab, over: frame)
         } label: {
-            // While the Create a Space panel is in, the field shows its Space's, whose page it goes with. As seen
-            // in Arc: the prompt while a split's empty pane waits for the command bar.
             AddressFieldLabel(
                 label: model.emptySplitViewPaneIndex == nil ? model.addressLabel(in: model.selectedSpaceID) : nil
             )
@@ -142,7 +129,6 @@ struct SidebarAddressField: View {
         }
         .overlay(alignment: .trailing) {
             if hasPage {
-                // As Arc's `CommandBarPlaceholderButtonsView`: 28 pt buttons, radius 9.
                 HStack(spacing: 0) {
                     ForEach(pinned) { action in
                         PinnedExtensionButton(
@@ -150,9 +136,6 @@ struct SidebarAddressField: View {
                     }
                     CopyLinkButton(model: model, size: 28)
                     if model.presentedTabIDs.count > 1 {
-                        // As seen in Arc: in a split, Share Split View… takes Site Controls' place, which the
-                        // focused pane's bar has. Ody has no sharing, so it is off; the permission prompt still
-                        // hangs from here, as Arc's does.
                         Button {
                         } label: {
                             Image(systemName: "square.and.arrow.up")
@@ -196,12 +179,9 @@ struct SidebarAddressField: View {
     }
 }
 
-/// The host or the search prompt. Ody's own, by the author's decision, after open-arch: any change, a tab's or a
-/// Space's, cross-fades in place, the new text sliding in from where the old one started.
 struct AddressFieldLabel: View {
     static let swap = Animation.easeOut(duration: 0.1)
 
-    /// How far the prompt's text sits right of the host's: the magnifier's 6 pt inset, 24 pt and 3 pt gap, less 12.
     private static let promptShift: CGFloat = 21
 
     let label: String?
@@ -242,8 +222,6 @@ struct NavigationButtons: View {
     let spacing: CGFloat
     var showsReload = true
     var showsHover = false
-    /// As Arc on a Developer Mode page: reload does what its menu's tick names, kept for the app under Arc's key, and
-    /// a chevron beside it opens the menu.
     var developerReload = false
     @AppStorage("devModeReloadState") private var reloadState = "reload"
 
@@ -256,7 +234,6 @@ struct NavigationButtons: View {
             }
             if showsReload {
                 HStack(spacing: 0) {
-                    // Ody's own: while loading, the tooltip names the stop the button does.
                     button(
                         isLoading ? "xmark" : "arrow.clockwise", 16, "Reload this page", "reloadPage",
                         toolTip: isLoading ? ("Stop loading", "stopLoading") : nil, enabled: page != nil,
@@ -307,7 +284,6 @@ struct NavigationButtons: View {
         return menu
     }
 
-    /// The tooltip goes outside `disabled`, which would stop its hover: Arc's greyed Back still shows its own.
     private func button(
         _ symbol: String, _ points: CGFloat, _ label: String, _ shortcut: String,
         toolTip: (title: String, shortcut: String)? = nil, enabled: Bool, width: CGFloat? = nil,
@@ -329,8 +305,6 @@ struct NavigationButtons: View {
     }
 }
 
-/// The theme's icon colours. With `showsHover`, as the author's recording of Arc's sidebar header shows: GrayA4 over
-/// the whole button while it is enabled and under the pointer. The pressed fill is Ody's own.
 struct ChromeButtonStyle: ButtonStyle {
     var showsHover = false
 
