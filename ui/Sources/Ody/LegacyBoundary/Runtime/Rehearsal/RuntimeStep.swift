@@ -21,7 +21,7 @@
         case bindPage(window: UUID, tab: UUID, peek: Bool?, as: String)
         case requestWindowClose(window: UUID)
         case quit
-        case scriptQuit(downloads: [Bool]?, failures: [String]?, unlocking: Bool?)
+        case scriptQuit(downloads: [Bool]?, failures: [String]?, unlocking: Bool?, holding: Int?)
         case answerDialog(window: UUID, accept: Bool)
         case answerPermission(window: UUID, allow: Bool)
         case engine(name: String, arguments: [String: String]?)

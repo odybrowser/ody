@@ -9,7 +9,8 @@
         var close: (UUID) -> Void
         var requestClose: (UUID) -> Void
         var quit: () -> Void
-        var scriptQuit: (_ downloads: [Bool], _ failures: [QuitRecovery], _ before: @escaping () -> Void) -> Void
+        var scriptQuit:
+            (_ downloads: [Bool], _ failures: [QuitRecovery], _ delay: Duration, _ before: @escaping () -> Void) -> Void
         var quitCoordinator: () -> QuitCoordinator
     }
 #endif

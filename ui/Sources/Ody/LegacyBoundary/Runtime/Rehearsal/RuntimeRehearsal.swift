@@ -87,8 +87,9 @@
                 bind(label, to: page.id, of: window, into: &outcome)
             case .requestWindowClose(let window): shell.requestClose(window)
             case .quit: shell.quit()
-            case .scriptQuit(let downloads, let failures, let unlocking):
-                shell.scriptQuit(downloads ?? [], (failures ?? []).map { $0 == "retry" ? .retry : .stay }) {
+            case .scriptQuit(let downloads, let failures, let unlocking, let holding):
+                let recoveries: [QuitRecovery] = (failures ?? []).map { $0 == "retry" ? .retry : .stay }
+                shell.scriptQuit(downloads ?? [], recoveries, .milliseconds(holding ?? 0)) {
                     if unlocking == true { try? Self.lockDirectory(false) }
                 }
             case .answerDialog(let window, let accept):
