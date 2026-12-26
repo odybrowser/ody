@@ -54,6 +54,7 @@ class WindowBrowser : public TabStripModelObserver {
   // as Chrome's BrowserCloseManager does.
   static void AskToLeave(const std::vector<std::string>& window_ids,
                          std::function<void(bool leave)> completion);
+  static void CancelLeave(const std::vector<std::string>& window_ids);
   static void CloseAll();
   // As ArcCore's quit: every page with a beforeunload or unload handler runs
   // its unload handler and closes, one at a time in each Browser.

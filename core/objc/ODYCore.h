@@ -906,6 +906,7 @@ ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYEngine : NSObject
 // Asks the windows' beforeunload handlers, window by window; every page stays.
 - (void)askToLeaveWindowsWithIdentifiers:(NSArray<NSString*>*)identifiers
                               completion:(void (^)(BOOL leave))completion;
+- (void)cancelLeaveWindowsWithIdentifiers:(NSArray<NSString*>*)identifiers;
 // Whether a profile's first Browser restores its last session, as ArcCore's
 // feature for Arc's restore switch. Off until set.
 - (void)setRestoresLastSession:(BOOL)restores;
