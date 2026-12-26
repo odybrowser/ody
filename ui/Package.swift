@@ -36,8 +36,9 @@ let sharedFeatureSources: [String: [String]] = [
     "Sidebar": [
         "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift", "OutlineFolding.swift",
         "SidebarCommand.swift", "SidebarDropPlan.swift", "SidebarGrab.swift", "SidebarOutline.swift",
-        "SidebarPager.swift", "SidebarQueries.swift", "SpaceDestination.swift", "SplitRowState.swift",
-        "StoreSidebarCommands.swift", "StoreSidebarQueries.swift", "TabRowState.swift", "WindowSidebar.swift",
+        "SidebarPager.swift", "SidebarQueries.swift", "SidebarReversals.swift", "SpaceDestination.swift",
+        "SplitRowState.swift", "StoreSidebarCommands.swift", "StoreSidebarQueries.swift", "TabRowState.swift",
+        "WindowSidebar.swift",
     ],
     "Spaces": [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",

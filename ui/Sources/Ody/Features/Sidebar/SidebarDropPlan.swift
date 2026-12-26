@@ -51,16 +51,7 @@ package struct SidebarDropPlan {
         }
     }
 
-    private func parting(_ tab: TabID) -> [TabEdit] {
-        guard let record = store.tab(tab), let content = record.contents.first?.id,
-            let parent = store.records.parent(of: .tab(tab)),
-            let index = store.items(in: parent).firstIndex(of: .tab(tab))
-        else { return [] }
-        return [
-            .separate(content, into: tab), .restoreItems([ItemPlace(item: .tab(tab), parent: parent, index: index)]),
-        ] + (record.customTitle.map { [.renameTab(tab, to: $0)] } ?? [])
-            + (record.icon.map { [.setTabIcon(tab, to: $0)] } ?? [])
-    }
+    private var reversals: SidebarReversals { SidebarReversals(store: store) }
 
     private func isOpen(_ parent: ParentID) -> Bool {
         parent.folder.flatMap(store.folder)?.isManaged != true && store.records.root(of: parent) != nil
@@ -86,7 +77,8 @@ package struct SidebarDropPlan {
             return Steps(
                 edits: tabs.enumerated().map { offset, tab in
                     .join(tab, into: target, at: last ? nil : offset, orientation: nil)
-                }, reversal: tabs.reversed().flatMap(parting), shows: store.tab(first)?.contents.first?.id)
+                }, reversal: reversals.parting(tabs) + reversals.layout(of: target),
+                shows: store.tab(first)?.contents.first?.id)
         case .panes(let proposal):
             return panes(grab, proposal)
         }
@@ -107,14 +99,18 @@ package struct SidebarDropPlan {
         case .insert(let index):
             return Steps(
                 edits: [.join(lead, into: shown, at: index, orientation: proposal.orientation)],
-                reversal: parting(lead), shows: content)
+                reversal: reversals.parting([lead]) + reversals.layout(of: shown), shows: content)
         case .replace(let index) where host.isSplit:
             guard host.contents.indices.contains(index) else { return nil }
+            let parted = TabID(UUID())
+            let orientation = host.layout?.orientation
+            let back = TabEdit.join(parted, into: shown, at: index, orientation: orientation)
             return Steps(
                 edits: [
-                    .separate(host.contents[index].id, into: TabID(UUID())),
-                    .join(lead, into: shown, at: index, orientation: nil),
-                ], shows: content)
+                    .separate(host.contents[index].id, into: parted),
+                    .join(lead, into: shown, at: index, orientation: orientation),
+                ], reversal: reversals.parting([lead], rejoining: [back]) + reversals.layout(of: shown),
+                shows: content)
         case .replace:
             return Steps(shows: content)
         }

@@ -42,6 +42,7 @@ package final class StoreSidebarCommands: SidebarCommands {
 
     package func perform(_ command: SidebarCommand) {
         guard let store = shownSpace().flatMap(stores.store(owning:)) else { return fallback(command) }
+        let reversals = SidebarReversals(store: store)
         switch command {
         case .undo:
             guard let step = done.popLast(), replay(step.reversal, in: step.context) else { return }
@@ -49,15 +50,20 @@ package final class StoreSidebarCommands: SidebarCommands {
         case .redo:
             guard let step = undone.popLast(), replay(step.edits, in: step.context) else { return }
             done.append(step)
-        case .renameFolder(let folder, let title): commit([.renameFolder(folder, to: title)], in: store)
+        case .renameFolder(let folder, let title):
+            commit([.renameFolder(folder, to: title)], in: store, reversal: reversals.renaming(folder))
         case .setFolderIcon(let folder, let icon): commit([.setFolderIcon(folder, to: icon)], in: store)
-        case .deleteFolders(let folders): commit([.removeItems(folders.map(ItemID.folder))], in: store)
+        case .deleteFolders(let folders):
+            guard let reversal = reversals.planting(folders) else { return fallback(command) }
+            commit([.removeItems(folders.map(ItemID.folder))], in: store, reversal: reversal)
         case .newNestedFolder(let folder):
             commit([.insertFolder(Folder(id: FolderID(UUID())), into: .folder(folder), at: 0)], in: store)
         case .wrapInFolder(let items): wrap(items, in: store)
         case .renameSplit(let tab, let title): commit([.renameTab(tab, to: title)], in: store)
         case .setSplitIcon(let tab, let icon): commit([.setTabIcon(tab, to: icon)], in: store)
-        case .separate(let content): commit([.separate(content, into: TabID(UUID()))], in: store)
+        case .separate(let content):
+            let tab = TabID(UUID())
+            commit([.separate(content, into: tab)], in: store, reversal: reversals.rejoining(content, from: tab))
         default: fallback(command)
         }
     }
@@ -75,8 +81,8 @@ package final class StoreSidebarCommands: SidebarCommands {
 
     @discardableResult
     private func commit(_ edits: [TabEdit], in store: TabStore, reversal: [TabEdit]? = nil) -> Bool {
-        guard !edits.isEmpty else { return true }
         guard let change = try? store.commit(edits) else { return false }
+        guard !change.changes.isEmpty else { return true }
         if let reversal = change.inverse ?? reversal {
             done.append(Step(context: store.context, edits: edits, reversal: reversal))
         }
