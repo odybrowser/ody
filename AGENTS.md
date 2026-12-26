@@ -33,3 +33,10 @@ Present the plan and wait for an explicit yes before writing code. Format with
 `.local/chromium/depot_tools` before committing. Verify on the stub and on the
 live engine with a renamed copy of the bundle, never by driving the author's
 own running Ody.
+
+When assigning an approved implementation phase to Fable, include these
+instructions in the handoff. After verification, push the phase branch and
+open one pull request for review without waiting for a separate prompt.
+Push follow-up fixes to the same PR. Report the PR link, checks and any
+verification gaps to the orchestrator. Leave merging to the author.
+Research and review-only threads do not open PRs.
