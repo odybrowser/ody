@@ -81,6 +81,7 @@
             let isKey: Bool
             let holder: String
             let page: PageID?
+            let focusedElsewhere: Int
         }
 
         struct Host: Encodable {

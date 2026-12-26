@@ -41,20 +41,22 @@
         private func keyboard(of model: WindowModel, hidden: Bool) -> PresentationReport.Keyboard {
             let window = model.window
             let responder = window?.firstResponder
+            let pages = Array(model.pages.values) + Array(model.peeks.values)
             var holder = responder.map { String(describing: type(of: $0)) } ?? "none"
-            var held: PageID?
+            var held: UUID?
             if let view = responder as? NSView {
-                let pages = Array(model.pages.values) + Array(model.peeks.values)
                 if let page = pages.first(where: { view.isDescendant(of: $0.view) }) {
                     holder = "page"
-                    held = hidden ? nil : PageID(page.id)
+                    held = page.id
                 } else if (view as? NSText)?.isFieldEditor == true {
                     holder = "field"
                 }
             } else if responder === window {
                 holder = "window"
             }
-            return PresentationReport.Keyboard(isKey: window?.isKeyWindow ?? false, holder: holder, page: held)
+            return PresentationReport.Keyboard(
+                isKey: window?.isKeyWindow ?? false, holder: holder, page: hidden ? nil : held.map { PageID($0) },
+                focusedElsewhere: pages.filter { $0.hasFocus && $0.id != held }.count)
         }
 
         private func checks(_ privacy: RuntimePrivacy) -> [String] {
@@ -64,6 +66,15 @@
                 let keyboard = keyboard(of: window, hidden: true)
                 if window.commandBar != nil, keyboard.isKey, keyboard.holder == "page" {
                     found.append("window \(window.id) has the command bar open and a page holds the keyboard")
+                }
+                if keyboard.isKey, keyboard.focusedElsewhere > 0 {
+                    found.append("window \(window.id) has a page that reports focus and does not hold the keyboard")
+                }
+                let surface = window.focus.arbiter.surface()
+                if keyboard.isKey, keyboard.holder == "window", surface.blockers.isEmpty,
+                    let target = surface.target, window.focus.arbiter.isHosted(target)
+                {
+                    found.append("window \(window.id) is key with no blocker and its page does not hold the keyboard")
                 }
                 guard let shown = window.presentation.snapshot else { continue }
                 for page in shown.panes.filter(\.availability.hostsPage).compactMap(\.availability.page) {
