@@ -81,11 +81,6 @@ final class WindowModel: WindowHost {
     }
     private(set) var sidebarMode: SidebarMode
     private(set) var sidebarWidth: CGFloat
-    private(set) var dialogs: [UUID: [PageDialog]] = [:]
-    private(set) var permissionRequests: [UUID: [PagePermissionRequest]] = [:]
-    private var answeredPermissionRequest: (pageID: UUID, request: PagePermissionRequest)?
-    private(set) var extensionRequests: [UUID: [PageExtensionRequest]] = [:]
-    private var openSaveDeclines: [ObjectIdentifier: () -> Void] = [:]
     private(set) var webDialog: WebDialog?
     private(set) var browsers: [UUID: any Browser] = [:]
     @ObservationIgnored var afterClose: (() -> Void)?
@@ -117,6 +112,7 @@ final class WindowModel: WindowHost {
     @ObservationIgnored let sidebar: WindowSidebar
     @ObservationIgnored private let assembly: LegacyWindowAssembly
     var features: WindowFeatures { assembly.features }
+    var requests: PageRequestCenter { store.features.requests }
     @ObservationIgnored private(set) lazy var rowChrome = LegacyRowChrome(model: self)
     @ObservationIgnored private(set) lazy var sidebarDrag = SidebarDrag(
         sidebar: sidebar, presentation: presentation
@@ -384,14 +380,6 @@ final class WindowModel: WindowHost {
     func goBack(_ page: (any Page)?) {
         features.navigation.goBack(page.map(PageNavigationTarget.init))
     }
-    var dialog: PageDialog? { [peek, page].lazy.compactMap { $0.flatMap { self.dialogs[$0.id]?.last } }.first }
-    var permissionRequest: PagePermissionRequest? {
-        guard let page = frontPage, answeredPermissionRequest?.pageID != page.id else { return nil }
-        return permissionRequests[page.id]?.first
-    }
-    var extensionRequest: PageExtensionRequest? {
-        [peek, page].lazy.compactMap { $0.flatMap { self.extensionRequests[$0.id]?.first } }.first
-    }
     var coversWindow: Bool {
         dialog != nil || extensionRequest != nil || features.commandBar.bar != nil || (peek != nil && showingArchive)
     }
@@ -490,7 +478,6 @@ final class WindowModel: WindowHost {
         return actions.filter { $0.pinnedPosition != nil }.sorted { $0.pinnedPosition! < $1.pinnedPosition! }
     }
     var extensionPopup: ExtensionPopup? { browsers.values.lazy.compactMap(\.extensionPopup).first }
-    var promptedPermissionRequest: PagePermissionRequest? { permissionRequest ?? answeredPermissionRequest?.request }
     var peekOwnerID: UUID? { showingArchive ? archivePeekID : selectedTabID }
     var address: URL? { frontPage?.url ?? selectedTab?.url }
     var favorites: [SidebarTab] { state.favorites(for: selectedSpaceID) }
@@ -728,18 +715,6 @@ final class WindowModel: WindowHost {
 
     func closeExtensionPopup() {
         for browser in browsers.values { browser.closeExtensionPopup() }
-    }
-
-    func respond(to request: PageExtensionRequest, accepted: Bool) {
-        forget(request)
-        request.respond(accepted)
-    }
-
-    private func forget(_ request: PageExtensionRequest) {
-        for (pageID, requests) in extensionRequests where requests.contains(where: { $0 === request }) {
-            extensionRequests[pageID] = requests.filter { $0 !== request }
-            if extensionRequests[pageID]?.isEmpty == true { extensionRequests[pageID] = nil }
-        }
     }
 
     func ensureBrowsersCreated() {
@@ -1967,8 +1942,7 @@ final class WindowModel: WindowHost {
     private func dropPages(of tabIDs: [UUID]) {
         for tabID in tabIDs {
             if let peek = peeks[tabID] {
-                dialogs[peek.id] = nil
-                permissionRequests[peek.id] = nil
+                requests.pageEnded(PageID(peek.id))
                 discard(peek)
             }
             placeholders[tabID] = nil
@@ -1982,8 +1956,7 @@ final class WindowModel: WindowHost {
         for window in store.windows {
             for tabID in tabIDs {
                 guard let peek = window.peeks[tabID] else { continue }
-                window.dialogs[peek.id] = nil
-                window.permissionRequests[peek.id] = nil
+                requests.pageEnded(PageID(peek.id))
                 window.discard(peek)
             }
         }
@@ -2188,9 +2161,7 @@ final class WindowModel: WindowHost {
     }
 
     private func discardPeekPage(_ page: any Page) {
-        dialogs[page.id] = nil
-        permissionRequests[page.id] = nil
-        extensionRequests[page.id] = nil
+        requests.pageEnded(PageID(page.id))
         discard(page)
     }
 
@@ -2635,34 +2606,6 @@ final class WindowModel: WindowHost {
         }
     }
 
-    func respond(to request: PagePermissionRequest, with response: PermissionResponse) {
-        guard let pageID = permissionRequests.first(where: { $0.value.contains { $0 === request } })?.key else {
-            return
-        }
-        answeredPermissionRequest = (pageID, request)
-        request.respond(response)
-    }
-
-    func permissionPromptClosed() {
-        guard let answered = answeredPermissionRequest else { return }
-        answeredPermissionRequest = nil
-        permissionRequests[answered.pageID]?.first { $0 !== answered.request }?.respond(.dismiss)
-    }
-
-    private func forget(_ request: PagePermissionRequest) {
-        for (pageID, requests) in permissionRequests where requests.contains(where: { $0 === request }) {
-            permissionRequests[pageID] = requests.filter { $0 !== request }
-            if permissionRequests[pageID]?.isEmpty == true { permissionRequests[pageID] = nil }
-        }
-    }
-
-    func forget(_ dialog: PageDialog) {
-        for (pageID, shown) in dialogs where shown.contains(where: { $0 === dialog }) {
-            dialogs[pageID] = shown.filter { $0 !== dialog }
-            if dialogs[pageID]?.isEmpty == true { dialogs[pageID] = nil }
-        }
-    }
-
     func beginClose() {
         runtime.beginClose(windowID)
     }
@@ -2680,11 +2623,7 @@ final class WindowModel: WindowHost {
         runtime.beginClose(windowID)
         focus.windowClosed()
         if sidebarContext == .global { archivePeeks() }
-        dialogs = [:]
-        permissionRequests = [:]
-        extensionRequests = [:]
-        openSaveDeclines.values.forEach { $0() }
-        openSaveDeclines = [:]
+        features.savePrompts.windowClosed()
         closeExtensionPopup()
         littleDownloads?.end()
         libraryModel.end()
@@ -2963,12 +2902,6 @@ final class WindowModel: WindowHost {
         runtime.ensure(key, for: windowID, keepingFrame: false)
     }
 
-    private func takeRequests(of page: any Page, from holder: WindowModel) {
-        if let moved = holder.dialogs.removeValue(forKey: page.id) { dialogs[page.id] = moved }
-        if let moved = holder.permissionRequests.removeValue(forKey: page.id) { permissionRequests[page.id] = moved }
-        if let moved = holder.extensionRequests.removeValue(forKey: page.id) { extensionRequests[page.id] = moved }
-    }
-
     private func keepFrame(of page: any Page, for tabID: UUID) {
         guard presentedTabIDs.contains(tabID) else { return }
         page.snapshot { [weak self] image in
@@ -3085,7 +3018,6 @@ final class WindowModel: WindowHost {
 
     func took(_ page: EnginePage, as role: PageRole, from source: WindowID) {
         let holder = store.windows.first { $0.windowID == source }
-        if let holder { takeRequests(of: page.page, from: holder) }
         guard let tabID = role.content?.rawValue else { return }
         holder?.forget(tabID)
         placeholders[tabID] = nil
@@ -3111,39 +3043,6 @@ final class WindowModel: WindowHost {
 
     func canNavigateBack(from pageID: UUID) -> Bool {
         tabID(of: pageID).map(canNavigateBackToReferrer) == true
-    }
-
-    private func showSavePasswordPrompt(_ request: PagePasswordSaveRequest, url: URL?) {
-        guard let window else { return request.respond(.cancel) }
-        let key = ObjectIdentifier(request)
-        openSaveDeclines[key] = { request.respond(.cancel) }
-        DialogSheet.present(on: window) { [weak self] dismiss in
-            SavePasswordDialog(host: url?.host(), offersNever: !request.isUpdate) { response in
-                self?.openSaveDeclines[key] = nil
-                request.respond(response)
-                dismiss()
-            }
-        }
-    }
-
-    private func showSavePrompt(_ request: PageAutofillSaveRequest, address: Bool) {
-        guard let window else { return request.respond(save: false) }
-        let key = ObjectIdentifier(request)
-        openSaveDeclines[key] = { request.respond(save: false) }
-        DialogSheet.present(on: window) { [weak self] dismiss in
-            SaveDialog(
-                symbol: address ? "house.fill" : "creditcard.fill", symbolLabel: address ? "Home" : "Card",
-                title: address ? "Save Address?" : "Save this card?",
-                message: address
-                    ? "Saved addresses will appear in auto-fill next time you order something."
-                    : "That way, it can be auto-filled next time",
-                cancelTitle: address ? "No Thanks" : "Not Now"
-            ) { save in
-                self?.openSaveDeclines[key] = nil
-                request.respond(save: save)
-                dismiss()
-            }
-        }
     }
 
     private func tabID(of pageID: UUID) -> UUID? {
@@ -3173,7 +3072,7 @@ final class WindowModel: WindowHost {
             if case .beforeUnload = dialog.kind, page?.id != pageID, peek?.id != pageID {
                 return dialog.accept()
             }
-            dialogs[pageID, default: []].append(dialog)
+            requests.dialogs.ask(dialog, on: PageID(pageID))
             peekTransition.restore(pageID)
             if let ownerID = peekOwner(of: pageID), state.tree.tab(ownerID) == nil, archivePeekID != ownerID {
                 library = .archive
@@ -3181,24 +3080,26 @@ final class WindowModel: WindowHost {
             }
             return
         case .dialogDismissed(let dialog):
-            return forget(dialog)
+            requests.dialogs.take(dialog)
+            return
         case .permissionRequest(let request):
-            permissionRequests[pageID, default: []].append(request)
+            requests.permissions.ask(request, on: PageID(pageID))
             return
         case .permissionRequestClosed(let request):
-            for window in store.windows { window.forget(request) }
+            requests.permissions.take(request)
             return
         case .extensionRequest(let request):
-            extensionRequests[pageID, default: []].append(request)
+            requests.extensions.ask(request, on: PageID(pageID))
             return
         case .extensionRequestClosed(let request):
-            return forget(request)
+            requests.extensions.take(request)
+            return
         case .passwordSaveRequest(let request):
-            return showSavePasswordPrompt(request, url: page(id: pageID)?.url)
+            return features.savePrompts.ask(request, for: page(id: pageID)?.url, on: window)
         case .creditCardInfoSaveRequest(let request):
-            return showSavePrompt(request, address: false)
+            return features.savePrompts.ask(request, address: false, on: window)
         case .addressEntrySaveRequest(let request):
-            return showSavePrompt(request, address: true)
+            return features.savePrompts.ask(request, address: true, on: window)
         case .webDialog(let dialog):
             if webDialog == nil { webDialog = dialog }
             return
@@ -3280,9 +3181,7 @@ final class WindowModel: WindowHost {
     private func peekEnded(_ ownerID: UUID, sessionID: PageSessionID?) {
         guard let page = peeks[ownerID] else { return }
         runtime.unbind(PageID(page.id))
-        dialogs[page.id] = nil
-        permissionRequests[page.id] = nil
-        extensionRequests[page.id] = nil
+        requests.pageEnded(PageID(page.id))
         if let request = store.closing.removeValue(forKey: page.id), state.tree.tab(ownerID) != nil {
             archivePeek(page, of: ownerID, saving: true)
             store.windows.first { $0.id == request.windowID }?.remember(
@@ -3534,9 +3433,7 @@ final class WindowModel: WindowHost {
 
     private func pageEnded(_ tabID: UUID, sessionID: PageSessionID?) {
         guard let page = pages[tabID] else { return }
-        dialogs[page.id] = nil
-        permissionRequests[page.id] = nil
-        extensionRequests[page.id] = nil
+        requests.pageEnded(PageID(page.id))
         let request = store.closing.removeValue(forKey: page.id)
         if state.isFavorite(tabID) {
             release(tabID)

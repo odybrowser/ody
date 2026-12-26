@@ -1,3 +1,4 @@
+import ODK
 import OdyApplication
 
 @MainActor
@@ -14,12 +15,15 @@ final class WindowFeatures {
     let switcher = SwitcherController()
     let peek: PeekController
     let little: LittleController
+    let permissionPrompt: PermissionPrompt<PagePermissionRequest>
+    let savePrompts = SavePrompts()
     let switcherCards: any SwitcherCards
 
     init(
         undo: DeferredUndo, layout: WindowLayoutActions, commands: WindowCommands, profiles: any ProfileQueries,
         spaces: SpaceEditorController, commandBar: CommandBarController, navigation: NavigationController,
-        find: FindController, switcherCards: any SwitcherCards, peek: PeekController, little: LittleController
+        find: FindController, switcherCards: any SwitcherCards, peek: PeekController, little: LittleController,
+        permissionPrompt: PermissionPrompt<PagePermissionRequest>
     ) {
         self.undo = undo
         self.layout = layout
@@ -32,5 +36,6 @@ final class WindowFeatures {
         self.switcherCards = switcherCards
         self.peek = peek
         self.little = little
+        self.permissionPrompt = permissionPrompt
     }
 }

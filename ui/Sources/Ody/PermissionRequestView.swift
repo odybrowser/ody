@@ -1,9 +1,6 @@
 import ODK
 import SwiftUI
 
-/// Arc's permission prompt as seen live: a popover 262 pt wide with the first kind's badge, the question and two buttons,
-/// "Not Now" storing Block and "Allow" granting for good. A click outside or leaving the app dismisses it; Esc does
-/// nothing.
 struct PermissionRequestView: View {
     let model: WindowModel
     let request: PagePermissionRequest
@@ -34,7 +31,6 @@ struct PermissionRequestView: View {
         .onDisappear { model.permissionPromptClosed() }
     }
 
-    /// `site` is "this website" on a Little window's card, as seen in Arc.
     static func question(for request: PagePermissionRequest, site: String? = nil) -> String {
         let site = site ?? request.nameOrOrigin
         if request.kinds.count == 1 {
@@ -65,8 +61,6 @@ private struct PromptButtonStyle: ButtonStyle {
 }
 
 extension WindowModel {
-    /// For a popover on the page's own bar; a click outside or leaving the app sets it false, which dismisses. As
-    /// Arc: a Peek's hangs from its toolbar, and from the sidebar's URL field while the toolbar is hidden.
     func permissionPromptBinding(inPeekToolbar: Bool) -> Binding<Bool> {
         Binding(
             get: { self.permissionRequest != nil && (self.peek != nil && PageToolbar.isShown) == inPeekToolbar },
@@ -77,8 +71,6 @@ extension WindowModel {
 }
 
 extension PermissionKind {
-    /// As Arc's prompt words them: seen live for location, clipboard, camera and microphone; the rest follow the
-    /// comments on Arc's strings.
     var promptName: String {
         switch self {
         case .ambientLogin: "ambient login"

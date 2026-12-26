@@ -81,6 +81,8 @@ public enum StubControls {
         state["deliveredRestores"] = "\(StubRestores.delivered)"
         state["moves"] = "\(StubPage.moves.accepted)"
         state["refusedMoves"] = "\(StubPage.moves.refused)"
+        state["dialogReplies"] = "\(StubPage.replies.dialogs)"
+        state["permissionReplies"] = "\(StubPage.replies.permissions)"
         state["leaving"] = StubPage.leavingWindowIDs.map(\.uuidString).sorted().joined(separator: ",")
         for (window, checks) in StubPage.leaveChecks { state["leaveChecks \(window.uuidString)"] = "\(checks)" }
         for (id, page) in StubPage.open {

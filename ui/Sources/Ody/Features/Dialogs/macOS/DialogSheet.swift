@@ -1,8 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// Arc's dialogs: a sheet on a window, drawn by the dialog's own view. Escape and Return reach the cancel and
-/// primary buttons.
 @MainActor
 enum DialogSheet {
     static func present(
@@ -22,9 +20,7 @@ enum DialogSheet {
     }
 }
 
-/// Arc's dialog colours as measured in light; the dark ones are Ody's own, Arc's dark dialogs weren't captured.
 enum DialogColor {
-    /// Arc's `PopoverBackground`: dark as its asset catalog has it.
     static let sheet = dynamic(0xFBFCFF, NSColor(hex: 0x151C30))
     static let title = dynamic(0x212429, .labelColor)
     static let body = dynamic(0x565C72, .secondaryLabelColor)
@@ -39,7 +35,6 @@ enum DialogColor {
     static let secondaryBorder = dynamic(0xDCDCDC, .separatorColor)
     static let hint = dynamic(0xEAEAEA, .quaternaryLabelColor)
     static let hintText = dynamic(0x858585, .secondaryLabelColor)
-    /// Arc's `ProfilePicker` chip: measured in light, and in dark the values of its asset catalog.
     static let picker = dynamic(0xEBEDFE, NSColor(srgbRed: 0.192, green: 0.224, blue: 0.984, alpha: 0.898))
     static let pickerText = dynamic(0x505872, NSColor(srgbRed: 0.892, green: 0.885, blue: 0.933, alpha: 1))
 

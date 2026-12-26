@@ -1,9 +1,6 @@
 import ODK
 import SwiftUI
 
-/// Arc's consent panels as measured (arc-extensions.md §8b): 450 pt wide, centred over the dimmed window; Ody's icon
-/// with the extension's and what it can do for an install, a puzzle piece for a removal; Return accepts, Esc cancels.
-/// Drawn in the window as Ody's dialogs are, where Arc uses a child window.
 struct ExtensionRequestView: View {
     let model: WindowModel
     let request: PageExtensionRequest
@@ -13,7 +10,6 @@ struct ExtensionRequestView: View {
         ZStack {
             Backdrop(onClick: {}, color: DialogView.scrim(dark: colorScheme == .dark))
             KeyTrap(onReturn: { answer(true) }, onEscape: { answer(false) })
-            // As Arc's Dialogs sheet, which its install prompt is.
             panel
                 .padding(38)
                 .frame(width: 450, alignment: .leading)
@@ -104,7 +100,6 @@ struct ExtensionRequestView: View {
     }
 }
 
-/// Arc's panel button: its title, then the key that presses it.
 private struct PanelButton: View {
     let title: String
     let key: String

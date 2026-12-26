@@ -1,8 +1,6 @@
 import ODK
 import SwiftUI
 
-/// Arc's dialog as measured: a 260 pt panel centred on the window, 448 for long text, over a scrim that covers the
-/// sidebar too; Chrome's title line, message and buttons. Enter accepts, Esc cancels and does nothing to an alert.
 struct DialogView: View {
     let model: WindowModel
     let dialog: PageDialog
@@ -11,14 +9,11 @@ struct DialogView: View {
     @FocusState private var fieldFocused: Bool
     @Environment(\.colorScheme) private var colorScheme
 
-    /// As measured in Arc behind its dialogs and its Dialogs sheets: a flat grey by the window's appearance, the
-    /// system's dim for a sheet.
     static func scrim(dark: Bool) -> NSColor {
         dark ? NSColor(white: 0.094, alpha: 0.61) : NSColor(white: 0.667, alpha: 0.6)
     }
 
     var body: some View {
-        // As measured in Arc: the panel in the system's sheet glass with no shadow.
         let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         ZStack {
             Backdrop(onClick: {}, color: Self.scrim(dark: colorScheme == .dark))
@@ -82,18 +77,14 @@ struct DialogView: View {
     private var wide: Bool { dialog.message.count > 90 || dialog.message.contains("\n") }
 
     private func accept() {
-        model.forget(dialog)
-        dialog.accept(text: text, suppress: suppress)
+        model.requests.answer(dialog, accepting: true, text: text, suppress: suppress)
     }
 
     private func cancel() {
-        model.forget(dialog)
-        dialog.cancel(suppress: suppress)
+        model.requests.answer(dialog, accepting: false, suppress: suppress)
     }
 }
 
-/// Takes the keyboard from the engine's view, which would otherwise swallow Enter and Esc while its renderer waits
-/// on the dialog.
 struct KeyTrap: NSViewRepresentable {
     let onReturn: () -> Void
     let onEscape: () -> Void

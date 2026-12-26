@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Arc's `Dialogs.DialogButtonView` with its key hint: "ESC" on cancel, the return symbol on the primary button.
-/// The auxiliary button is the cancel button with no key.
 struct DialogButtonView: View {
     enum Kind { case cancel, auxiliary, primary, destructive }
 
@@ -51,7 +49,6 @@ struct DialogButtonView: View {
         }
     }
 
-    /// Arc's disabled buttons keep their hue: a pale fill, and on the primary one text in its own tint.
     private var fill: Color {
         switch kind {
         case .cancel, .auxiliary: DialogColor.secondary
@@ -71,7 +68,6 @@ struct DialogButtonView: View {
     private func shape(_ radius: CGFloat) -> RoundedRectangle { RoundedRectangle(cornerRadius: radius) }
 }
 
-/// The dialogs' text as Arc sets it: a 17 pt bold title over 14 pt body text.
 struct DialogText: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
@@ -88,7 +84,6 @@ struct DialogText: View {
     }
 }
 
-/// The dialogs' one-line field in a rounded box.
 struct DialogTextField: View {
     let placeholder: String
     @Binding var text: String
@@ -106,7 +101,6 @@ struct DialogTextField: View {
     }
 }
 
-/// Where Arc's dialogs show their mascot, 62 pt square. The symbols are Ody's own: the art is Arc's.
 struct DialogIcon: View {
     let systemName: String
 

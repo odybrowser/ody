@@ -48,7 +48,8 @@ final class LegacyWindowAssembly {
         features = WindowFeatures(
             undo: undo, layout: layout, commands: commands,
             profiles: LegacyProfileQueries(store: store, engine: engine), spaces: spaces, commandBar: commandBar,
-            navigation: navigation, find: find, switcherCards: switcherHost, peek: peek, little: little)
+            navigation: navigation, find: find, switcherCards: switcherHost, peek: peek, little: little,
+            permissionPrompt: PermissionPrompt(requests: store.features.requests.permissions))
     }
 
     private let situation: LegacyWindowSituation
