@@ -58,6 +58,8 @@
             case .little(let window, let action, let space):
                 try little(action, space: space.map(SpaceID.init), in: try model(window))
             case .littleRules: outcome.notes = littleRules()
+            case .profiles(let action, let profile, let value):
+                outcome.notes = try profiles(action, profile.map(ProfileID.init), value)
             case .extensions(let window, let action, let id):
                 let extensions = try model(window).features.extensions
                 try self.extensions(action, id: id, in: extensions)
@@ -124,6 +126,62 @@
             case "openPicker": extensions.openPicker()
             case "pickerNext": extensions.movePickerFocus(by: 1)
             default: throw Failure("unknown extensions action \(action)")
+            }
+        }
+
+        private func profiles(_ action: String, _ profile: ProfileID?, _ value: String?) throws -> [String: String] {
+            guard let engine = legacy.windows.first?.engine else { throw Failure("no window") }
+            let controller = legacy.features.profiles
+            func named() throws -> ProfileID {
+                guard let profile else { throw Failure("the step needs a profile") }
+                return profile
+            }
+            switch action {
+            case "facts":
+                guard let facts = controller.facts(of: try named()) else { throw Failure("no profiles host") }
+                return [
+                    "block": facts.block?.rawValue ?? "none", "spaces": "\(facts.spaces)",
+                    "importing": "\(facts.isImporting)", "pendingMove": "\(facts.hasPendingMove)",
+                ]
+            case "delete":
+                let block = controller.delete(try named())
+                return ["deleted": "\(block == nil)", "block": block?.rawValue ?? "none"]
+            case "setSearch":
+                let preferences = engine.browserContext(id: try named().rawValue).preferences
+                guard
+                    let choice = SearchChoices.choice(
+                        for: value, among: preferences.searchEngines, keyword: { $0.keyword })
+                else { throw Failure("no search engine \(value ?? "")") }
+                preferences.setDefaultSearchEngine(choice)
+                return [:]
+            case "setSuggestions":
+                engine.browserContext(id: try named().rawValue).preferences.includesSearchSuggestions = value == "true"
+                return [:]
+            case "settings":
+                var notes: [String: String] = [:]
+                for entry in legacy.visibleProfiles(in: engine) {
+                    let preferences = engine.browserContext(id: entry.id).preferences
+                    let offered = SearchChoices.offered(
+                        from: preferences.searchEngines, default: preferences.defaultSearchEngine,
+                        isPrepopulated: { $0.isPrepopulated })
+                    notes[entry.name] =
+                        "search=\(preferences.defaultSearchEngine?.keyword ?? "-") "
+                        + "suggestions=\(preferences.includesSearchSuggestions) offered=\(offered.count)"
+                }
+                return notes
+            case "rules":
+                var notes: [String: String] = [:]
+                for (isDefault, spaces, importing, pending) in [
+                    (true, 0, false, false), (false, 1, false, false), (false, 0, true, false),
+                    (false, 0, false, true), (false, 0, false, false), (false, 1, true, true),
+                ] {
+                    let facts = ProfileDeletionFacts(
+                        isDefault: isDefault, spaces: spaces, isImporting: importing, hasPendingMove: pending)
+                    notes["default=\(isDefault) spaces=\(spaces) importing=\(importing) pendingMove=\(pending)"] =
+                        facts.block?.rawValue ?? "none"
+                }
+                return notes
+            default: throw Failure("unknown profiles action \(action)")
             }
         }
 
