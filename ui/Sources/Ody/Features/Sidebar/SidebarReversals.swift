@@ -34,11 +34,6 @@ package struct SidebarReversals {
         return [.join(tab, into: owner, at: index, orientation: record.layout?.orientation)] + layout(of: owner)
     }
 
-    package func renaming(_ folder: FolderID) -> [TabEdit]? {
-        guard let title = store.folder(folder)?.title, !title.isEmpty else { return nil }
-        return [.renameFolder(folder, to: title)]
-    }
-
     package func planting(_ folders: [FolderID]) -> [TabEdit]? {
         let places = store.records.topLevel(folders.map(ItemID.folder)).compactMap(place)
         var edits: [TabEdit] = []
