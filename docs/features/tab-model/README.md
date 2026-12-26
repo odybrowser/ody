@@ -39,15 +39,16 @@ Favorites, a Space's pinned items, and one ordinary list for each Space and
 window.
 
 A Space is shared, or belongs to one window: a Blank Window's, a Little
-window's or an incognito window's. A window with a Space of its own holds that
-Space's list and no other, Ody's own rule: the legacy model gives such a window
-no view of shared Spaces either.
+window's or an incognito window's. A window has at most one Space of its own,
+and then holds that Space's list and no other, Ody's own rule: the legacy model
+gives such a window no view of shared Spaces either.
 
 What a load or a commit refuses:
 
 - an item with two parents, or one that no container reaches;
 - a root whose Space is missing, whose window isn't recognized, or that names
   another window's Space;
+- a window with two Spaces of its own;
 - a folder outside pinned items, inside a managed folder, or deeper than seven
   levels, the legacy limit;
 - a tab with a live link outside a managed folder, or one without inside it;
@@ -92,9 +93,17 @@ Choices worth knowing:
   title only while the page is at the saved address.
 - **An incognito context records no Archive entry.**
 - **Inverses.** A change carries the edits that take it back when they are
-  known: inserting, moving, renaming, icons, layout and archiving. A move's
-  inverse puts every moved item back in one `restoreItems` edit, because
-  single moves in turn misplace items that were taken from one list.
+  known: inserting, moving, reordering panes, renaming, icons, layout and
+  archiving. A move's inverse puts every moved item back in one `restoreItems`
+  edit, because single moves in turn misplace items that were taken from one
+  list.
+- **An inverse is guarded, not a snapshot.** It starts with an `expect` edit
+  that names what the change left: the members of an inserted folder, the
+  contents of an inserted or reordered tab, the parent of each moved item, the
+  value a rename, icon or layout set. If any of that has changed since, from
+  any window, the inverse is rejected as `changedSince`, with the revision and
+  every newer edit untouched. An edit elsewhere doesn't stand in its way. A
+  rejection names the kind and identity it checked, never a title.
 
 Every commit validates all records and compares them with the previous ones,
 so its cost grows with the context. That is accepted for the candidate and has
@@ -106,8 +115,24 @@ to be measured before it runs a real profile.
 context, and its incognito context while an incognito window is open. The
 `SpaceDirectory` is the ordered list of shared Spaces with the context of
 each. It holds references only, never a Space's name or contents, and never an
-incognito context. `directoryViolations` reports a reference that is repeated,
-private or unknown, and a shared Space that is not listed.
+incognito context.
+
+A Space has one owning context and, when shared, one directory entry that
+names that context. The stores and the directory are checked together:
+
+- at load, which throws on a context given twice, a reference that is
+  repeated, private or names a Space its context doesn't hold, a shared Space
+  that isn't listed under its own context, a Space ID held by two contexts,
+  and a window with a Space of its own in two contexts;
+- on every commit. Each store asks `ContextStores` to admit the records it is
+  about to publish, so a commit that would break one of those rules is
+  rejected as `directory` like any other invalid edit.
+
+Adding or removing a shared Space therefore goes through
+`ContextStores.addSpace` and `removeSpace`, which change the directory and the
+store together and undo the directory change when the commit is rejected. The
+same edits sent straight to a store are rejected, since the directory would
+no longer match.
 
 An incognito store is made when its first window opens and ended when its last
 window closes. Nothing of it is written anywhere.
@@ -120,11 +145,19 @@ tabs in one commit and keeps a group with each tab whole: its contents in
 order, its layout, its parent, its index and the siblings it had. A closed pane
 keeps its content, its place in the split and the split's layout.
 
+A window closes only what it shows: a tab in a shared Space's Favorites or
+pinned items, or in its own ordinary list, and for a window with a Space of
+its own only that Space. Anything else is rejected as `scope`, so one window
+can't file another window's tab under its own closes.
+
 ⌘Z and ⇧⌘T use that one record, as described under
 [Undo](../undo/README.md). Undo takes the whole group; reopen takes the newest
 item, and the press that takes a group's last item removes the undo step.
 Whichever comes first consumes the record, so the other finds nothing and
-nothing comes back twice. A redo closes the same tabs again.
+nothing comes back twice.
+
+The eleventh close drops the oldest group. Its undo step stays and that press
+does nothing, as the Undo page records for Arc.
 
 A tab comes back by an edit that checks today's records, not by restoring old
 ones, so edits made meanwhile from any window stay:
@@ -140,10 +173,27 @@ A reopened tab leaves the Archive. The reopen handles given at the close, the
 engine's closed-page sessions, are handed back once with the tabs they belong
 to. They never leave memory.
 
+`Reopened` is read from the commit that restored, not from the group:
+
+- `restored` names the tabs that hold what came back, so a pane whose split is
+  gone or full names the new tab it landed in, not the split;
+- `contents` lists the contents that came back, and handles and focus are
+  given for those only;
+- `alreadyOpen` names the tabs that hold contents which were open again;
+- `kept` names what could not come back yet, for example a close in a context
+  that has no Space left. Those items stay in the group, with their undo step,
+  and come back on a later press.
+
+A redo closes exactly what its undo restored: the same tabs, or the one pane.
+It expects each of those tabs to hold the contents the undo left, so a tab
+that gained a pane from another window meanwhile is left open and the redo
+does nothing. Ody's own: a redo that does nothing leaves no step, where AppKit
+would keep an empty one under the close's name.
+
 `WindowUndoRegistrar` registers each step in its own undo group and removes a
 consumed one with `removeAllActions(withTarget:)`, both as `ArcUndoManager`
-does. As there, a removed step leaves an empty group, so Edit ▸ Undo stays
-enabled for one press that does nothing.
+does. AppKit ends a group when the application handles an event, so steps are
+separate presses only when an event lies between them.
 
 ### The Archive and the Library
 
@@ -162,8 +212,11 @@ Ody's own, and open:
 
 - A removed Favorite is filed under its Space. The legacy Archive files it
   under no Space, and converted entries keep that.
-- Restore doesn't apply link routing, and Peek on an archived row still reads
-  the legacy Archive. Both belong to the Peek and routing briefs.
+- Restore doesn't apply link routing. Peek on an archived row is off while
+  the Library shows the candidate's Archive: the legacy Peek would read and
+  edit the legacy Archive, which those rows are not from. Both belong to the
+  Peek and routing briefs, and how the Archive is finally presented to its
+  own.
 
 ## Converting the legacy state
 
@@ -184,10 +237,11 @@ still to be validated by brief 15:
 | A window's own sidebar | A Space scoped to that window. |
 | The Archive | The context of the entry's Space, else the default profile's. |
 
-A split's panes have no name or icon of their own in the candidate; a pane
-that has one is reported. Space themes, a live folder's hidden pull requests
-and filters, and per-window selection stay with the legacy model until their
-briefs.
+A split's panes have no name or icon of their own in the candidate. A pane
+that has one is reported as `paneNameDropped` with its ID, so the value is
+never lost silently, and where it goes is brief 15's to decide. Space themes,
+a live folder's hidden pull requests and filters, and per-window selection
+stay with the legacy model until their briefs.
 
 `LegacyConversionAudit` counts the source tabs, splits, folders and Archive
 entries against what was kept, copied and left unresolved, and compares each
@@ -195,10 +249,19 @@ kept record field by field and each list's order.
 
 ## The disposable configuration
 
+Debug builds only. `CandidateConfiguration`, the activation and everything
+under `Rehearsal/` compile under `#if DEBUG`; a release build has none of it,
+ignores both variables and never builds the candidate.
+
 | Variable | Effect |
 | --- | --- |
-| `ODY_MODEL=candidate` | Builds the candidate at launch. Honoured only with an explicit `ODY_DATA_DIRECTORY` outside Application Support; otherwise the launch is a standard one. |
-| `ODY_MODEL_REHEARSAL=<file>` | With the candidate active, runs the file's steps after the windows are back and writes `<file>.report.json` beside it. |
+| `ODY_MODEL=candidate` | Builds the candidate at launch. Honoured only with an explicit `ODY_DATA_DIRECTORY` that resolves outside Application Support; otherwise the launch is a standard one. |
+| `ODY_MODEL_REHEARSAL=<file>` | With the candidate active, runs the file's steps after the windows are back and writes `<file>.report.json` beside it. The file is absolute or relative to the data directory and has to resolve inside it. |
+
+Paths are compared after links are resolved, the last component included.
+Application Support is the process's and the account's. A rehearsal file that
+resolves outside the data directory, or can't be resolved, isn't run and the
+log says so; a report path that resolves outside isn't written.
 
 With the candidate active:
 
@@ -213,18 +276,29 @@ With the candidate active:
 
 Nothing in the legacy UI edits the candidate yet, so the rehearsal file is how
 edits reach it. It is a JSON array of steps, each an object with one key:
-`commit` and `revert` (typed edits and the last change's inverse), `close`,
-`closeContent`, `reopenLast`, `undo` and `redo` (through the window's own
-`ClosedTabs` and undo manager), `restoreArchived` and `deleteArchived` (through
-the Library's reader), `addSpace`, `removeSpace`, `moveSpace`, `openWindow`,
-`closeWindow` and `snapshot`. Edits are written as `TabEdit` encodes. After
-`openWindow` the strings `$window0`, `$space0` and `$profile0` stand for the
-new window, counting from zero.
+`commit` and `revert` (typed edits and a change's inverse; `"as"` names a
+commit and `"of"` picks the commit to revert), `close`, `closeContent`,
+`reopenLast`, `undo` and `redo` (through the window's own `ClosedTabs` and
+undo manager), `restoreArchived` and `deleteArchived` (through the Library's
+reader), `addSpace`, `removeSpace`, `moveSpace`, `openWindow`, `closeWindow`
+and `snapshot`. Edits are written as `TabEdit` encodes. After `openWindow` the
+strings `$window0`, `$space0` and `$profile0` stand for the new window,
+counting from zero. The driver posts an application-defined event after each
+step, so AppKit ends the step's undo group as it does after a key press.
 
 The report lists the conversion's issues and audit, each step's revision,
 rejection or result, the changes an observer received, and for a snapshot the
-directory, every store's records and outlines, and each window's Library rows
-and undo state.
+directory, every regular store's records and outlines, and each window's
+Library rows and undo state. An incognito context is reported by counts only:
+how many Spaces, tabs, contents and windows it holds, how many records a
+change touched and how many tabs a reopen brought back. Its names, addresses
+and reopen handles are never written.
+
+The legacy model's auto-archive sweep first runs at launch, after the
+candidate was converted, and then every fifteen minutes. The candidate doesn't
+follow the legacy model, so a tab the sweep archives stays open in the
+candidate for that run. Use recent `viewedAt` dates in rehearsal data; the
+launch order is not changed for the rehearsal.
 
 Run it on a renamed copy of the bundle with its own data directory, never on
 an Ody in use.
