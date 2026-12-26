@@ -1,0 +1,39 @@
+import OdyDomain
+
+package enum SidebarCommand: Equatable, Sendable {
+    case select(ContentID)
+    case selectSplit(TabID)
+    case show(ContentID)
+    case close(ContentID)
+    case archivePinned(ContentID)
+    case closeSplit(TabID)
+    case closeSplitPages(TabID)
+    case toggleMute(ContentID)
+    case share(ContentID)
+    case renameTab(ContentID, to: String)
+    case setTabIcon(ContentID, to: String?)
+    case renameSplit(TabID, to: String)
+    case setSplitIcon(TabID, to: String?)
+    case resetSplitNameAndIcon(TabID)
+    case separate(ContentID)
+    case separateAll(TabID)
+    case addPane(TabID)
+    case flipOrientation(TabID)
+    case duplicateSplit(TabID)
+    case moveSplit(TabID, to: SpaceID)
+    case moveSplitToNewSpace(TabID)
+    case toggleFolder(FolderID)
+    case renameFolder(FolderID, to: String)
+    case setFolderIcon(FolderID, to: String?)
+    case endFolderEditing(FolderID)
+    case openFolderWarning(FolderID, in: SpaceID)
+    case toggleSelection(ItemID)
+    case extendSelection(to: ItemID)
+    case clearSelection
+    case tookRename(ItemID)
+}
+
+@MainActor
+package protocol SidebarCommands: AnyObject {
+    func perform(_ command: SidebarCommand)
+}

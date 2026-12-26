@@ -11,6 +11,7 @@
         let shell: RehearsalShell
         private let runtime: RuntimeRehearsal
         private let presentation: PresentationRehearsal
+        private let sidebar: SidebarRehearsal
         let observer = RehearsalObserver()
         private var report = RehearsalReport()
         var bindings = RehearsalBindings()
@@ -23,6 +24,7 @@
             self.shell = shell
             runtime = RuntimeRehearsal(legacy: legacy, shell: shell)
             presentation = PresentationRehearsal(model: model, legacy: legacy)
+            sidebar = SidebarRehearsal(model: model, legacy: legacy)
         }
 
         func run() async {
@@ -49,6 +51,11 @@
                     } else if PresentationStep.handles(entry.step) {
                         entry.presentation = try presentation.perform(
                             try JSONDecoder().decode(PresentationStep.self, from: bound))
+                    } else if SidebarStep.handles(entry.step) {
+                        let outcome = try sidebar.perform(try JSONDecoder().decode(SidebarStep.self, from: bound))
+                        bindings.set(outcome.bound)
+                        entry.bound = outcome.bound.isEmpty ? nil : outcome.bound
+                        entry.sidebar = outcome.report
                     } else if StorageStep.handles(entry.step) {
                         let storage = StorageRehearsal(model: model, legacy: legacy, shell: shell)
                         take(

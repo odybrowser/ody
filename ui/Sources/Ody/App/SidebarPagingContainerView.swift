@@ -1,5 +1,7 @@
 import AppKit
 import ODK
+import OdyApplication
+import OdyDomain
 import SwiftUI
 
 struct SidebarPagingContainerView: View {
@@ -116,13 +118,13 @@ private struct SidebarSpacePage: View {
         static let dividerID = UUID()
         static let newTabID = UUID()
 
-        case row(SidebarRow)
+        case row(SidebarOutline.Row)
         case divider
         case newTab
 
         var id: UUID {
             switch self {
-            case .row(let row): row.id
+            case .row(let row): LegacySidebarCommands.id(of: row.item)
             case .divider: Self.dividerID
             case .newTab: Self.newTabID
             }
@@ -139,9 +141,13 @@ private struct SidebarSpacePage: View {
     @Environment(\.sidebarRevealsControls) private var revealed
 
     var body: some View {
-        let unpinned = model.state.unpinnedRows(in: space.id).map(Item.row)
-        let collapsed = model.collapsedPinnedSpaces.contains(space.id)
-        let pinned = model.visiblePinnedRows(in: space.id).map(Item.row)
+        let sidebar = model.sidebar
+        let chrome = model.rowChrome
+        let shown = SpaceID(space.id)
+        let outline = sidebar.outline(of: shown)
+        let unpinned = (outline?.ordinary ?? []).map(Item.row)
+        let collapsed = outline?.isPinnedCollapsed == true
+        let pinned = (outline?.pinned ?? []).map(Item.row)
         let pinnedIDs = Set(pinned.map(\.id))
         let global = model.sidebarContext == .global
         let items = pinned + (unpinned.isEmpty || !global ? [] : [.divider]) + [.newTab] + unpinned
@@ -157,29 +163,34 @@ private struct SidebarSpacePage: View {
                     ForEach(items) { item in
                         switch item {
                         case .row(let row):
-                            switch row.entry {
-                            case .tab(let tab):
-                                TabRow(model: model, layout: layout, tab: tab, spaceID: space.id, depth: row.depth)
-                                    .transition(
-                                        pinnedIDs.contains(tab.id)
-                                            ? .asymmetric(
-                                                insertion: .opacity.animation(.easeOut(duration: 0.08)),
-                                                removal: .identity)
-                                            : .opacity)
-                            case .folder(let folder):
+                            switch (row.kind, row.item) {
+                            case (.tab(let content), _):
+                                TabRow(
+                                    sidebar: sidebar, chrome: chrome, layout: layout, content: content, space: shown,
+                                    depth: row.depth
+                                )
+                                .transition(
+                                    pinnedIDs.contains(content.rawValue)
+                                        ? .asymmetric(
+                                            insertion: .opacity.animation(.easeOut(duration: 0.08)),
+                                            removal: .identity)
+                                        : .opacity)
+                            case (.folder(let isExpanded, let isPeeked), .folder(let folder)):
                                 FolderRowView(
-                                    model: model, layout: layout, folder: folder, spaceID: space.id, depth: row.depth,
-                                    isExpanded: row.isExpanded, isPeeked: row.isPeeked
+                                    sidebar: sidebar, chrome: chrome, layout: layout, folder: folder, space: shown,
+                                    depth: row.depth, isExpanded: isExpanded, isPeeked: isPeeked
                                 )
                                 .transition(
                                     .asymmetric(
                                         insertion: .opacity.animation(.easeOut(duration: 0.08)), removal: .identity))
-                            case .splitView(let id, let tabs):
-                                SplitViewCellView(
-                                    model: model, layout: layout, splitID: id, tabs: tabs, spaceID: space.id,
+                            case (.split, .tab(let tab)):
+                                SplitRowView(
+                                    sidebar: sidebar, chrome: chrome, layout: layout, tab: tab, space: shown,
                                     depth: row.depth
                                 )
                                 .transition(.opacity)
+                            default:
+                                EmptyView()
                             }
                         case .divider:
                             ClearDivider(model: model, spaceID: space.id, showsClear: revealed)
@@ -552,7 +563,7 @@ private struct PagedHover: ViewModifier {
     @State private var inside = false
     @State private var lit = false
 
-    func body(content: Content) -> some View {
+    func body(content: Self.Content) -> some View {
         content
             .onHover { inside = $0 }
             .onChange(of: holdsHover ? lit : inside) {

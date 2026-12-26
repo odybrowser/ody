@@ -53,6 +53,7 @@
             var runtime: RuntimeReport?
             var storage: StorageReport?
             var presentation: PresentationReport?
+            var sidebar: SidebarReport?
             var notes: [String: String]?
             var engine: [String: String]?
             var rejection: EditRejection?
