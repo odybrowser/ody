@@ -20,13 +20,14 @@ final class WindowFeatures {
     let extensions: WindowExtensions
     let developer: DeveloperController
     let switcherCards: any SwitcherCards
+    let previews: SidebarPreviewsController
 
     init(
         undo: DeferredUndo, layout: WindowLayoutActions, commands: WindowCommands, profiles: any ProfileQueries,
         spaces: SpaceEditorController, commandBar: CommandBarController, navigation: NavigationController,
         find: FindController, switcherCards: any SwitcherCards, peek: PeekController, little: LittleController,
         permissionPrompt: PermissionPrompt<PagePermissionRequest>, extensions: WindowExtensions,
-        developer: DeveloperController
+        developer: DeveloperController, previews: SidebarPreviewsController
     ) {
         self.undo = undo
         self.layout = layout
@@ -42,5 +43,6 @@ final class WindowFeatures {
         self.permissionPrompt = permissionPrompt
         self.extensions = extensions
         self.developer = developer
+        self.previews = previews
     }
 }

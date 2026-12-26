@@ -1,9 +1,9 @@
 import SwiftUI
 
 struct CalendarPreviewView: View {
-    let model: WindowModel
     let layout: WindowLayoutController
     let tabID: UUID
+    let isFavorite: Bool
     let anchor: CGRect
     let isOutlook: Bool
     let hasAccounts: Bool
@@ -26,7 +26,7 @@ struct CalendarPreviewView: View {
         let width = min(240, max(0, layout.size.width - 8))
         let height = min(hasAccounts ? 256 : 144, max(0, layout.size.height - 8))
         let frame = layout.tabPreviewFrame(
-            anchor: anchor, width: width, height: height, favorite: model.state.isFavorite(tabID), centered: true)
+            anchor: anchor, width: width, height: height, favorite: isFavorite, centered: true)
         Group {
             if hasAccounts {
                 VStack(spacing: 0) {
@@ -146,19 +146,20 @@ struct CalendarPreviewView: View {
 
 extension CalendarPreviewView {
     init(
-        model: WindowModel, layout: WindowLayoutController, tabID: UUID, schedule: GoogleCalendarSchedule,
+        previews: SidebarPreviewsController, layout: WindowLayoutController, tabID: UUID,
+        schedule: GoogleCalendarSchedule,
         site: CalendarPreviewSite, anchor: CGRect
     ) {
         let email = schedule.accounts.first(where: schedule.needsConnection.contains)
         self.init(
-            model: model, layout: layout, tabID: tabID, anchor: anchor,
+            layout: layout, tabID: tabID, isFavorite: previews.isFavorite(tabID), anchor: anchor,
             isOutlook: false, hasAccounts: !schedule.accounts.isEmpty, loading: schedule.loading,
             message: schedule.message,
             events: schedule.orderedEvents,
-            reconnect: email.map { email in (email, { model.connectCalendar(from: tabID, email: email) }) },
+            reconnect: email.map { email in (email, { previews.connectCalendar(from: tabID, email: email) }) },
             connecting: schedule.connecting,
             connect: {
-                if schedule.connecting { schedule.cancelConnection() } else { model.connectCalendar(from: tabID) }
+                if schedule.connecting { schedule.cancelConnection() } else { previews.connectCalendar(from: tabID) }
             },
             menu: {
                 let menu = NSMenu()
@@ -170,15 +171,18 @@ extension CalendarPreviewView {
                 }
                 menu.addItem(
                     MenuActionItem("Add Another Account", enabled: !schedule.connecting) {
-                        model.connectCalendar(from: tabID)
+                        previews.connectCalendar(from: tabID)
                     })
                 return menu
             }, editor: site.editor,
-            navigate: { model.openCalendar($0, from: tabID, schedule: schedule, join: $1) },
+            navigate: { previews.openCalendar($0, from: tabID, schedule: schedule, join: $1) },
             scheduleID: ObjectIdentifier(schedule), refresh: { await schedule.refresh() })
     }
 
-    init(model: WindowModel, layout: WindowLayoutController, tabID: UUID, schedule: OutlookCalendar, anchor: CGRect) {
+    init(
+        previews: SidebarPreviewsController, layout: WindowLayoutController, tabID: UUID, schedule: OutlookCalendar,
+        anchor: CGRect
+    ) {
         var events = [CalendarPreviewEvent]()
         var message: String?
         var loading = false
@@ -189,9 +193,9 @@ extension CalendarPreviewView {
         case .loading: loading = true
         }
         self.init(
-            model: model, layout: layout, tabID: tabID, anchor: anchor,
+            layout: layout, tabID: tabID, isFavorite: previews.isFavorite(tabID), anchor: anchor,
             isOutlook: true, hasAccounts: schedule.connected, loading: loading, message: message, events: events,
-            reconnect: nil, connecting: false, connect: { model.signInToOutlook(from: tabID, target: schedule) },
+            reconnect: nil, connecting: false, connect: { previews.signInToOutlook(from: tabID, target: schedule) },
             menu: {
                 let menu = NSMenu()
                 menu.autoenablesItems = false
@@ -202,7 +206,7 @@ extension CalendarPreviewView {
                 menu.addItem(MenuActionItem("Sign Out") { schedule.disconnect() })
                 return menu
             }, editor: OutlookCalendarAPI.editor,
-            navigate: { model.openCalendar($0, from: tabID, schedule: schedule, join: $1) },
+            navigate: { previews.openCalendar($0, from: tabID, schedule: schedule, join: $1) },
             scheduleID: ObjectIdentifier(schedule), refresh: { await schedule.refresh() })
     }
 }

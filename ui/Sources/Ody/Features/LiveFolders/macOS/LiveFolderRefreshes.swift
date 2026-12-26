@@ -1,0 +1,80 @@
+import Foundation
+import ODK
+import OdyApplication
+
+@MainActor
+protocol LiveFolderHost: AnyObject {
+    var isQuitting: Bool { get }
+    func liveFolder(_ id: UUID) -> GitHubLiveFolder?
+    func hasRows(_ id: UUID) -> Bool
+    func apply(_ result: Result<[GitHubPullRequest], GitHubFolderError>, to id: UUID, at now: Date)
+}
+
+@MainActor
+final class LiveFolderRefreshes {
+    private struct Job {
+        let profileID: UUID
+        let task: Task<Void, Never>
+        var waitingToRetry = false
+    }
+
+    private var jobs: [UUID: Job] = [:]
+    private let engine: any BrowserApplication
+    weak var host: (any LiveFolderHost)?
+
+    init(engine: any BrowserApplication) { self.engine = engine }
+
+    var running: [UUID: UUID] { jobs.mapValues(\.profileID) }
+
+    func cancelRemovedFolders() {
+        for (id, job) in jobs where host?.liveFolder(id)?.profileID != job.profileID {
+            job.task.cancel()
+            jobs[id] = nil
+        }
+    }
+
+    func refresh(_ id: UUID, manual: Bool) {
+        guard let host, let live = host.liveFolder(id) else { return }
+        if let job = jobs[id] {
+            guard
+                LiveFolderRefreshPolicy.replaces(
+                    running: job.profileID, waitingToRetry: job.waitingToRetry, with: live.profileID, manual: manual)
+            else { return }
+            job.task.cancel()
+        }
+        let engine = engine
+        let task = Task { [weak self, weak host] in
+            let delay = LiveFolderRefreshPolicy.delay(since: live.lastFetch, manual: manual, now: .now)
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            for attempt in 0...1 {
+                guard let host, !Task.isCancelled, !host.isQuitting,
+                    !LiveFolderRefreshPolicy.isStale(started: live.profileID, filters: nil, now: host.liveFolder(id))
+                else { break }
+                self?.jobs[id]?.waitingToRetry = false
+                let result: Result<[GitHubPullRequest], GitHubFolderError>
+                do {
+                    result = .success(
+                        try await GitHubPullRequests.fetch(
+                            live.enabledFilters, initial: !host.hasRows(id),
+                            in: engine.browserContext(id: live.profileID)))
+                } catch {
+                    result = .failure(error as? GitHubFolderError ?? .unavailable)
+                }
+                guard !Task.isCancelled, !host.isQuitting,
+                    !LiveFolderRefreshPolicy.isStale(
+                        started: live.profileID, filters: live.enabledFilters, now: host.liveFolder(id))
+                else { break }
+                host.apply(result, to: id, at: .now)
+                guard case .failure(let error) = result,
+                    LiveFolderRefreshPolicy.retries(
+                        after: error, attempt: attempt,
+                        persistentFailure: host.liveFolder(id)?.hasPersistentFailure != false)
+                else { break }
+                self?.jobs[id]?.waitingToRetry = true
+                try? await Task.sleep(for: .seconds(LiveFolderRefreshPolicy.retryDelay))
+            }
+            if !Task.isCancelled { self?.jobs[id] = nil }
+        }
+        jobs[id] = Job(profileID: live.profileID, task: task)
+    }
+}

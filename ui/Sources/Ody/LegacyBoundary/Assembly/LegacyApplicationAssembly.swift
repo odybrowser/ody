@@ -5,6 +5,7 @@ import ODK
 final class LegacyApplicationAssembly {
     private let profilesHost: LegacyProfilesHost
     private let importHost: LegacyImportHost
+    private let liveFolderHost: LegacyLiveFolderHost
 
     init(store: SidebarStore, engine: any BrowserApplication, frontProfile: @escaping () -> UUID?) {
         profilesHost = LegacyProfilesHost(store: store, engine: engine)
@@ -12,5 +13,7 @@ final class LegacyApplicationAssembly {
         store.features.profiles.host = profilesHost
         importHost = LegacyImportHost(store: store)
         store.features.imports.host = importHost
+        liveFolderHost = LegacyLiveFolderHost(store: store)
+        store.features.liveFolders.host = liveFolderHost
     }
 }

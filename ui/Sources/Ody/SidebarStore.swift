@@ -17,7 +17,6 @@ final class SidebarStore {
     var peekFromPinnedTabs = UserDefaults.standard.object(forKey: "modalEnabled") as? Bool ?? true {
         didSet { UserDefaults.standard.set(peekFromPinnedTabs, forKey: "modalEnabled") }
     }
-    @ObservationIgnored let liveFolderRefreshes = LiveFolderRefreshes()
     @ObservationIgnored let savedWindows: [WindowRecord]
     @ObservationIgnored var sidebarViewPreferences: SidebarViewPreferences {
         didSet { scheduleSave() }
@@ -46,46 +45,6 @@ final class SidebarStore {
     @ObservationIgnored let captureLibrary: CaptureLibrary
     @ObservationIgnored let home: StorableHome
     @ObservationIgnored let keyBindings: KeyBindingsClient
-    @ObservationIgnored private var gmailInboxes: [UUID: [GmailAccount: GmailInbox]] = [:]
-
-    @ObservationIgnored private var outlookInboxes: [UUID: [OutlookMailbox: OutlookInbox]] = [:]
-    @ObservationIgnored private var outlookCalendars: [UUID: [OutlookMailbox: OutlookCalendar]] = [:]
-    @ObservationIgnored var outlookSignIns: [UUID: (target: any OutlookSignInTarget, request: OutlookAuthorization)] =
-        [:]
-    private let outlookCredentials: OutlookCredentials
-
-    func outlookInbox(for mailbox: OutlookMailbox, profile: UUID) -> OutlookInbox {
-        if let inbox = outlookInboxes[profile]?[mailbox] { return inbox }
-        let inbox = OutlookInbox(mailbox: mailbox, profile: profile, credentials: outlookCredentials)
-        outlookInboxes[profile, default: [:]][mailbox] = inbox
-        return inbox
-    }
-
-    func outlookCalendar(for mailbox: OutlookMailbox, profile: UUID) -> OutlookCalendar {
-        if let schedule = outlookCalendars[profile]?[mailbox] { return schedule }
-        let schedule = OutlookCalendar(mailbox: mailbox, profile: profile, credentials: outlookCredentials)
-        outlookCalendars[profile, default: [:]][mailbox] = schedule
-        return schedule
-    }
-
-    private let calendarDirectory: URL
-    @ObservationIgnored private var calendars: [UUID: GoogleCalendarSchedule] = [:]
-
-    func calendar(for profile: UUID) -> GoogleCalendarSchedule {
-        if let existing = calendars[profile] { return existing }
-        let schedule = GoogleCalendarSchedule(directory: calendarDirectory, profile: profile)
-        calendars[profile] = schedule
-        return schedule
-    }
-
-    func gmailInbox(for account: GmailAccount, profile: UUID) -> GmailInbox {
-        if let inbox = gmailInboxes[profile]?[account] { return inbox }
-        let inbox = GmailInbox(account: account)
-        gmailInboxes[profile, default: [:]][account] = inbox
-        return inbox
-    }
-
-    @ObservationIgnored let previewPreferences = PreviewPreferences()
     @ObservationIgnored let adBlocker: AdBlocker
     @ObservationIgnored let developerMode: DeveloperModeClient
     @ObservationIgnored let linkRouting: LinkRoutingClient
@@ -98,8 +57,6 @@ final class SidebarStore {
 
     init(directory: URL, engine: any BrowserApplication, recovery: ImportRecoveryFiles, runtime: PageRuntime) {
         self.runtime = runtime
-        outlookCredentials = OutlookCredentials(directory: directory)
-        calendarDirectory = directory
         persistence = SidebarPersistence(directory: directory)
         features = ApplicationFeatures(
             imports: ImportController(
@@ -108,7 +65,8 @@ final class SidebarStore {
                     otherFile: directory.appendingPathComponent(recovery.otherEngineProfiles), engine: engine,
                     defaultProfile: SidebarProfile.defaultID),
                 history: ImportHistory(file: directory.appendingPathComponent(recovery.history)), engine: engine,
-                defaultProfile: SidebarProfile.defaultID))
+                defaultProfile: SidebarProfile.defaultID), liveFolders: LiveFolderRefreshes(engine: engine),
+            accounts: AccountPreviews(directory: directory))
         favicons = FaviconCache(directory: directory)
         commandBarPicks = CommandBarPicks(directory: directory)
         captureLibrary = CaptureLibrary(directory: directory)
@@ -130,10 +88,10 @@ final class SidebarStore {
     func edit(_ change: (inout SidebarState) -> Void) {
         let profiles = state.profiles.map(\.id)
         change(&state)
-        outlookSignIns = outlookSignIns.filter { state.profile(containing: $0.key)?.id == $0.value.target.profile }
+        features.accounts.tabsChanged { state.profile(containing: $0)?.id }
         state.dissolveSplitViews()
         state.resetMovedLiveFolders()
-        liveFolderRefreshes.cancelRemovedFolders(in: state)
+        features.liveFolders.cancelRemovedFolders()
         if state.profiles.map(\.id) != profiles { commandBarPicks.prune(keeping: state.profiles.map(\.id)) }
         for window in windows { window.reconcile() }
         scheduleSave()
@@ -164,14 +122,7 @@ final class SidebarStore {
     func removeProfile(_ id: UUID, from engine: any BrowserApplication) -> Bool {
         for window in windows { window.forgetProfile(id) }
         guard engine.deleteBrowserContext(id: id) else { return false }
-        outlookInboxes.removeValue(forKey: id)?.values.forEach { $0.cancel() }
-        outlookCalendars.removeValue(forKey: id)?.values.forEach { $0.cancel() }
-        outlookCredentials.removeProfile(id)
-        calendars.removeValue(forKey: id)?.forget()
-        do { try GoogleCalendarCredentials(directory: calendarDirectory, profile: id).remove() } catch {
-            NSLog("Ody could not remove the deleted profile’s Google Calendar credentials.")
-        }
-        gmailInboxes[id] = nil
+        features.accounts.profileRemoved(id)
         edit { $0.removeProfile(id) }
         return true
     }

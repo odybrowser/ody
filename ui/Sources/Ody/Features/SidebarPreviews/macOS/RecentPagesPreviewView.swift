@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RecentPagesPreviewView: View {
-    let model: WindowModel
+    let previews: SidebarPreviewsController
     let layout: WindowLayoutController
     let tabID: UUID
     let site: RecentPagesSite
@@ -21,7 +21,7 @@ struct RecentPagesPreviewView: View {
         let height = listHeight + chrome
         let frame = layout.tabPreviewFrame(
             anchor: anchor, width: width, height: height,
-            favorite: model.state.isFavorite(tabID), centered: isLinear)
+            favorite: previews.isFavorite(tabID), centered: isLinear)
         VStack(alignment: .leading, spacing: 0) {
             if !isLinear {
                 Text("Recent pages in \(site.name)")
@@ -69,9 +69,9 @@ struct RecentPagesPreviewView: View {
         .offset(x: frame.minX, y: frame.minY)
         .onChange(of: frame, initial: true) { layout.sidebarPreviewFrame = frame }
         .onDisappear { if layout.sidebarPreview?.id == tabID { layout.dismissSidebarPreview() } }
-        .task(id: model.shownProfileID) {
+        .task(id: previews.host?.shownProfile) {
             pages = nil
-            let results = await model.recentPages(for: site, tabID: tabID)
+            let results = await previews.recentPages(for: site, tab: tabID)
             if !Task.isCancelled { pages = results }
         }
     }
@@ -103,6 +103,6 @@ struct RecentPagesPreviewView: View {
 
     private func open(_ url: URL) {
         layout.dismissSidebarPreview()
-        model.openRecentPage(url, from: tabID)
+        previews.openRecentPage(url, from: tabID)
     }
 }

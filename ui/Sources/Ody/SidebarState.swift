@@ -1,23 +1,20 @@
 import Foundation
 import ODK
+import OdyApplication
 import OdyDomain
 
-/// Arc's `SidebarContainerType` for a window's own sidebar, by window ID.
 enum SidebarContainerType: Hashable, Codable {
     case standalone(UUID)
-    /// Never saved, as Arc's.
     case incognito(UUID)
     case littleBrowser(UUID)
 }
 
-/// Arc's `StandardWindowState.SidebarContext`: the sidebar a window shows.
 enum SidebarContext: Codable {
     case global
     case standalone
     case incognito
 }
 
-/// Arc's `WindowStyle`, coded as Arc's: the case's name over its state.
 enum WindowStyle: Codable {
     case standard(sidebarContext: SidebarContext)
     case little(LittleBrowserState)
@@ -59,16 +56,12 @@ enum WindowStyle: Codable {
     }
 }
 
-/// What the sidebar keeps for a profile: its Favorites, as Arc's `topAppsContainerIDs`. The engine owns the list of
-/// profiles and their names.
 struct SidebarProfile: Identifiable, Hashable, Codable {
     static let defaultID = BrowserProfile.initialID
     let id: UUID
     let favoritesRootID: UUID
-    /// A name the engine hasn't taken yet: an older sidebar.json's, or a new install's "Personal".
     var pendingName: String?
 
-    /// Ody remembers dismissal for the profile that owns these Favorites.
     var dismissedFavoritesHint: Bool?
 
     private enum CodingKeys: String, CodingKey {
@@ -80,19 +73,16 @@ struct SidebarSpace: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
     var profileID: UUID
-    /// None in a window's own sidebar, as Arc's, whose Space there has only an unpinned container.
     var pinnedRootID: UUID?
     let unpinnedRootID: UUID
     var customInfo: CustomInfo?
     var importedFrom: String?
 
-    /// As Arc's `customInfo`, which also holds the Space's icon.
     struct CustomInfo: Hashable, Codable {
         var windowTheme: WindowTheme?
         var icon: String?
     }
 
-    /// As Arc: a Space without a theme shows the default.
     var theme: WindowTheme { customInfo?.windowTheme ?? .default }
     var icon: String? { customInfo?.icon }
 
@@ -100,7 +90,6 @@ struct SidebarSpace: Identifiable, Hashable, Codable {
 }
 
 struct SidebarTab: Identifiable, Hashable {
-    /// Arc's `MuteStatus`, written once the tab was muted or unmuted.
     enum MuteStatus: String, Codable {
         case mute
         case allowAudio
@@ -110,17 +99,10 @@ struct SidebarTab: Identifiable, Hashable {
     var title = ""
     var url: URL?
     var viewedAt: Date?
-    /// Kept after the opener is gone, as Arc keeps its grouping.
     var openerID: UUID?
-    /// As Arc's: the opener, else the tab shown when this one was made.
     var activeTabBeforeCreationID: UUID?
-    /// Arc's item `title`: the user's name for the tab, which wins over the page's, `title` here being Arc's
-    /// `savedTitle`.
     var customTitle: String?
-    /// Arc's `customInfo.iconType`, drawn in place of the favicon and kept as a Space's icon is: an SF Symbol's name
-    /// or an emoji.
     var icon: String?
-    /// Arc's `savedMuteStatus`, given to the tab's next page.
     var muteStatus: MuteStatus?
     var liveURL: URL?
 
@@ -129,7 +111,6 @@ struct SidebarTab: Identifiable, Hashable {
             ?? (title.isEmpty ? url?.host() ?? "Untitled" : title)
     }
 
-    /// Whether `other` is this tab's saved address, ignoring a trailing slash on a bare host.
     func isAt(_ other: URL?) -> Bool {
         guard let url, let other else { return false }
         return normalized(url) == normalized(other)
@@ -144,14 +125,11 @@ struct SidebarTab: Identifiable, Hashable {
 struct SidebarArchivedTab: Identifiable, Hashable, Codable {
     enum Reason: String, Codable { case manual, auto }
 
-    /// Arc's `ArchivedItemSource`, stored as Arc's is: the Space the item was in, or a Blank Window's own sidebar or
-    /// a Little window, which are gone with their windows.
     enum Source: Hashable, Codable { case space(UUID), standaloneSidebar, littleArc }
 
     let id: UUID
     var title: String
     var url: URL?
-    /// Nil for a Favorite's, which belongs to the profile: Arc files them under no Space.
     let source: Source?
     let archivedAt: Date
     let reason: Reason
@@ -171,7 +149,6 @@ struct SidebarArchivedTab: Identifiable, Hashable, Codable {
 extension SidebarArchivedTab {
     private enum EarlierKey: String, CodingKey { case spaceID }
 
-    /// A file from before `source` has the Space's ID alone.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
@@ -187,7 +164,6 @@ extension SidebarArchivedTab {
 struct SidebarFolder: Identifiable, Hashable {
     let id: UUID
     var title: String
-    /// Arc's `customInfo.iconType`, rendered as a monochrome mask on the folder's front flap.
     var icon: String?
 
     var gitHub: GitHubLiveFolder?
@@ -195,7 +171,6 @@ struct SidebarFolder: Identifiable, Hashable {
     var displayTitle: String { title.isEmpty ? "Untitled" : title }
 }
 
-/// A node of the sidebar tree. A tab entry takes its tab's ID, so moves keep identity.
 struct SidebarItem: Identifiable, Hashable {
     enum Container: String, Codable { case favorites, pinned, unpinned }
     enum Kind: Hashable {
@@ -258,7 +233,6 @@ struct SidebarTree {
         return item.id
     }
 
-    /// Items under `id` in display order, depth first.
     func descendants(of id: UUID) -> [SidebarItem] {
         (items[id]?.childIDs ?? []).flatMap { childID in
             items[childID].map { [$0] + descendants(of: childID) } ?? []
@@ -288,7 +262,6 @@ struct SidebarTree {
         insert(item, into: parentID, at: items[parentID]?.childIDs.count ?? 0)
     }
 
-    /// Two windows can bring back one Archive entry; Arc's sidebar also takes an ID once.
     mutating func insert(_ item: SidebarItem, into parentID: UUID, at index: Int) {
         guard let parent = items[parentID], items[item.id] == nil else { return }
         var item = item
@@ -297,7 +270,6 @@ struct SidebarTree {
         items[parentID]?.childIDs.insert(item.id, at: min(max(index, 0), parent.childIDs.count))
     }
 
-    /// Removes the item and everything under it. Returns its position in its parent.
     @discardableResult
     mutating func remove(_ id: UUID) -> Int? {
         let index = detach(id)
@@ -305,7 +277,6 @@ struct SidebarTree {
         return index
     }
 
-    /// Appends when `index` is nil.
     mutating func move(_ id: UUID, into parentID: UUID, at index: Int? = nil) {
         guard id != parentID, !isDescendant(parentID, of: id), let oldParentID = items[id]?.parentID,
             items[parentID] != nil
@@ -343,15 +314,11 @@ struct SidebarTree {
     }
 }
 
-/// The app's source of truth for the sidebar. Windows hold selection only.
 struct SidebarState {
     var profiles: [SidebarProfile] = []
     var spaces: [SidebarSpace] = []
     var tree = SidebarTree()
-    /// Oldest first.
     var archive: [SidebarArchivedTab] = []
-    /// Arc's containers past the global sidebar, which is the rest of the state: a window's own sidebar, one Space
-    /// with only its unpinned tabs. Their roots are in `tree` with the global ones.
     var containers: [SidebarContainerType: SidebarSpace] = [:]
 
     static func initial() -> SidebarState {
@@ -364,19 +331,16 @@ struct SidebarState {
 
     func profile(_ id: UUID) -> SidebarProfile? { profiles.first { $0.id == id } }
 
-    /// Arc's `hasMultipleProfilesInUse`.
     var hasMultipleProfilesInUse: Bool { Set(spaces.map(\.profileID)).count > 1 }
 
     var tabCount: Int { tree.items.values.filter { $0.tab != nil }.count }
 
     func space(_ id: UUID) -> SidebarSpace? { allSpaces.first { $0.id == id } }
 
-    /// The global sidebar's Spaces and the windows' own.
     var allSpaces: [SidebarSpace] { spaces + containers.values }
 
     func isGlobal(_ spaceID: UUID) -> Bool { spaces.contains { $0.id == spaceID } }
 
-    /// Arc's `canMoveItems` enforces `depth(target) + childrenDepth(item) < 8` (up to 7 folder levels).
     static let maxFolderDepth = 7
 
     func space(containingItem id: UUID) -> SidebarSpace? {
@@ -399,7 +363,6 @@ struct SidebarState {
         return !(tree[pinnedRootID]?.childIDs.isEmpty ?? true)
     }
 
-    /// Ancestor folder IDs of `id`, from its nearest enclosing folder up to the outermost.
     func folderAncestors(of id: UUID) -> [UUID] {
         var ancestors: [UUID] = []
         var current = tree[id]?.parentID
@@ -410,7 +373,6 @@ struct SidebarState {
         return ancestors
     }
 
-    /// 0 for a global Space's pinned root, 1…7 for folders inside it, nil for non-pinned containers.
     func containerDepth(of containerID: UUID) -> Int? {
         guard let item = tree[containerID] else { return nil }
         if item.container == .pinned { return 0 }
@@ -418,7 +380,6 @@ struct SidebarState {
         return folderAncestors(of: containerID).count + 1
     }
 
-    /// 0 for a tab or split view; 1 for a leaf folder; 1 + max child depth for nested folders.
     func subtreeFolderDepth(of itemID: UUID) -> Int {
         guard tree.folder(itemID) != nil else { return 0 }
         let children = tree[itemID]?.childIDs ?? []
@@ -430,8 +391,6 @@ struct SidebarState {
         return containerDepth(of: parentID).map { $0 < Self.maxFolderDepth } ?? false
     }
 
-    /// As Arc's `SidebarData.item(_:canHaveContext:)` and `canMoveItems`: folders live only in pinned sections at
-    /// depth `< 8`, and never inside themselves.
     func canMoveItem(_ itemID: UUID, into parentID: UUID) -> Bool {
         guard let item = tree[itemID], let parent = tree[parentID], itemID != parentID,
             !tree.isDescendant(parentID, of: itemID)
@@ -444,14 +403,11 @@ struct SidebarState {
         return parent.container != nil || (parent.folder != nil && containerDepth(of: parentID) != nil)
     }
 
-    /// Drops items whose ancestor is also in `ids`, keeping the original order.
     func topLevelItemIDs(in ids: [UUID]) -> [UUID] {
         let set = Set(ids)
         return ids.filter { id in !folderAncestors(of: id).contains(where: set.contains) }
     }
 
-    /// As Arc's: an untitled Space on `profileID` with only an unpinned container, and no theme or Arc's incognito
-    /// one.
     @discardableResult
     mutating func addContainer(_ type: SidebarContainerType, profileID: UUID) -> SidebarSpace {
         var space = SidebarSpace(id: UUID(), name: "", profileID: profileID, unpinnedRootID: UUID())
@@ -461,13 +417,11 @@ struct SidebarState {
         return space
     }
 
-    /// As seen in Arc: its tabs go with it, not to the Archive.
     mutating func removeContainer(_ type: SidebarContainerType) {
         guard let space = containers.removeValue(forKey: type) else { return }
         tree.removeRoot(space.unpinnedRootID)
     }
 
-    /// As seen in Arc: a Blank Window's last tab, and any incognito tab, closes without an Archive entry.
     mutating func removeTab(_ id: UUID) {
         guard tree.tab(id) != nil else { return }
         tree.remove(id)
@@ -482,11 +436,8 @@ struct SidebarState {
         return profiles.contains { $0.favoritesRootID == rootID }
     }
 
-    /// Pinned tabs and Favorites keep their saved address, as in Arc.
     func keepsAddress(_ tabID: UUID) -> Bool { isPinned(tabID) || isFavorite(tabID) }
 
-    /// As Arc: a tab that keeps its address takes a favicon only from its own site, and once it has one and the page
-    /// can go back, only from the saved address itself.
     func takesFavicon(_ tabID: UUID, at url: URL?, canGoBack: Bool, hasSaved: Bool) -> Bool {
         guard keepsAddress(tabID), let tab = tree.tab(tabID), let saved = tab.url, let url else { return true }
         return hasSaved && canGoBack ? tab.isAt(url) : saved.host() == url.host()
@@ -498,13 +449,11 @@ struct SidebarState {
             ?? space(containing: tabID).flatMap { profile($0.profileID) }
     }
 
-    /// The Space's profile's Favorites, shown in every Space of the profile as Arc does.
     func favorites(for spaceID: UUID) -> [SidebarTab] {
         guard isGlobal(spaceID), let space = space(spaceID), let profile = profile(space.profileID) else { return [] }
         return tree.tabs(under: profile.favoritesRootID)
     }
 
-    /// A window on `spaceID` can select the Space's own tabs and its profile's Favorites.
     func isSelectable(_ tabID: UUID, in spaceID: UUID) -> Bool {
         space(containing: tabID)?.id == spaceID || favorites(for: spaceID).contains { $0.id == tabID }
     }
@@ -514,12 +463,10 @@ struct SidebarState {
         return tree.tabs(under: rootID)
     }
 
-    /// The Space's own tabs, pinned then unpinned.
     func tabs(in spaceID: UUID) -> [SidebarTab] {
         tabs(in: spaceID, pinned: true) + tabs(in: spaceID, pinned: false)
     }
 
-    /// Favorites, pinned, then unpinned: the order of the sidebar and of ⌘1–⌘9, as in Arc.
     func selectableTabs(in spaceID: UUID) -> [SidebarTab] {
         favorites(for: spaceID) + tabs(in: spaceID)
     }
@@ -536,7 +483,6 @@ struct SidebarState {
         return profile
     }
 
-    /// As Arc: the profile's Favorites go with it, not to the Archive. A profile with a Space stays.
     mutating func removeProfile(_ id: UUID) {
         guard !allSpaces.contains(where: { $0.profileID == id }),
             let index = profiles.firstIndex(where: { $0.id == id })
@@ -592,7 +538,6 @@ struct SidebarState {
         spaces[index].customInfo = info.icon == nil && info.windowTheme == nil ? nil : info
     }
 
-    /// The last Space stays.
     mutating func removeSpace(_ id: UUID, at date: Date = .now) {
         guard spaces.count > 1, let index = spaces.firstIndex(where: { $0.id == id }) else { return }
         for tab in tabs(in: id) { archiveTab(tab.id, reason: .manual, at: date) }
@@ -601,9 +546,6 @@ struct SidebarState {
         tree.removeRoot(space.unpinnedRootID)
     }
 
-    /// As Arc's `turnSpaceIntoFolder` reads: a folder with the Space's name at the top of the destination's pinned
-    /// list takes the Space's pinned items, a "Today" folder last in it takes its Today tabs if it has any, and the
-    /// Space goes, with nothing archived.
     mutating func turnSpaceIntoFolder(_ id: UUID, in destinationID: UUID) -> SpaceTurnedIntoFolder? {
         guard id != destinationID, let index = spaces.firstIndex(where: { $0.id == id }),
             let pinnedRootID = spaces[index].pinnedRootID, let destinationRootID = space(destinationID)?.pinnedRootID
@@ -625,8 +567,6 @@ struct SidebarState {
             space: space, index: index, destinationID: destinationID, folderID: folder.id, todayFolderID: today?.id)
     }
 
-    /// As Arc's `undoTurnSpaceIntoFolder(undoInfo:)` reads: the Space made again with its ID where it was, and what
-    /// the two folders hold now back in its lists.
     mutating func undoTurnSpaceIntoFolder(_ turned: SpaceTurnedIntoFolder) {
         guard tree.folder(turned.folderID) != nil, space(turned.space.id) == nil,
             profile(turned.space.profileID) != nil, let pinnedRootID = turned.space.pinnedRootID
@@ -651,8 +591,6 @@ struct SidebarState {
         return ClosedSpace(space: space, index: index, items: items, wasFocused: wasFocused)
     }
 
-    /// The snapshot is in sidebar order, so every parent is back before its children. As Arc: a Space with the ID
-    /// takes the record in place, and the Archive rows the delete made stay.
     mutating func restoreSpace(_ closed: ClosedSpace) {
         if let index = spaces.firstIndex(where: { $0.id == closed.space.id }) {
             spaces[index] = closed.space
@@ -674,8 +612,6 @@ struct SidebarState {
         tree.append(SidebarItem(id: tab.id, kind: .tab(tab)), to: space.unpinnedRootID)
     }
 
-    /// As Arc: after the opener's last descendant; a pinned opener's group sits at the top of the unpinned section,
-    /// a Favorite's at the top of the shown Space's, and a split pane's after its split, as seen in Arc.
     mutating func openTab(_ tab: SidebarTab, from openerID: UUID, in shownSpaceID: UUID) {
         guard let space = space(containing: openerID) ?? space(shownSpaceID) else { return }
         let siblings = tree[space.unpinnedRootID]?.childIDs ?? []
@@ -689,13 +625,11 @@ struct SidebarState {
         tree.insert(SidebarItem(id: tab.id, kind: .tab(tab)), into: space.unpinnedRootID, at: index)
     }
 
-    /// Where an Archive Peek's Expand lands, as in Arc.
     mutating func insertTab(_ tab: SidebarTab, atTopOf spaceID: UUID) {
         guard let space = space(spaceID) else { return }
         tree.insert(SidebarItem(id: tab.id, kind: .tab(tab)), into: space.unpinnedRootID, at: 0)
     }
 
-    /// As Arc: the next tab below with the same opener, else the nearest above, else the opener.
     mutating func archiveTab(_ id: UUID, reason: SidebarArchivedTab.Reason, at date: Date = .now) {
         guard let tab = tree.tab(id) else { return }
         if let url = tab.liveURL, let parent = tree[id]?.parentID { updateLiveFolder(parent) { $0.hidden.insert(url) } }
@@ -707,22 +641,17 @@ struct SidebarState {
                 reason: reason))
     }
 
-    /// A page without a row, a Peek's.
     mutating func archivePage(id: UUID, title: String, url: URL?, in spaceID: UUID?, at date: Date = .now) {
         replaceArchiveRow(
             SidebarArchivedTab(
                 id: id, title: title, url: url, source: archiveSource(spaceID), archivedAt: date, reason: .manual))
     }
 
-    /// Arc keys its Archive by the item's ID: a tab an undone Delete Space brought back, archived again, replaces its
-    /// row, which moves to the newest end as the list keeps archive order.
     private mutating func replaceArchiveRow(_ entry: SidebarArchivedTab) {
         archive.removeAll { $0.id == entry.id }
         archive.append(entry)
     }
 
-    /// As Arc picks it by the window's style: a Blank Window's items are filed under its sidebar and a Little
-    /// window's under Little Arc, not their Space.
     private func archiveSource(_ spaceID: UUID?) -> SidebarArchivedTab.Source? {
         guard let spaceID else { return nil }
         if isGlobal(spaceID) { return .space(spaceID) }
@@ -730,9 +659,6 @@ struct SidebarState {
         return .standaloneSidebar
     }
 
-    /// To the top of the Space's unpinned tabs, as Arc's Restore. A tab an undone Delete Space brought back still
-    /// has its row, and moves there as it is; one in a split takes its split whole, as Ody's other moves do, Arc's
-    /// not seen here.
     mutating func restoreArchived(_ id: UUID, in spaceID: UUID) {
         guard let index = archive.firstIndex(where: { $0.id == id }) else { return }
         let entry = archive.remove(at: index)
@@ -744,8 +670,6 @@ struct SidebarState {
         tree.insert(SidebarItem(id: tab.id, kind: .tab(tab)), into: space.unpinnedRootID, at: 0)
     }
 
-    /// As Arc's ⇧⌘T: back where it was, or at the top of `fallbackSpaceID` when that place is gone, and out of the
-    /// Archive if it is still there.
     mutating func reopenTab(_ tab: SidebarTab, in parentID: UUID, at index: Int, else fallbackSpaceID: UUID) {
         archive.removeAll { $0.id == tab.id }
         var tab = tab
@@ -782,10 +706,7 @@ struct SidebarState {
         }
     }
 
-    /// Tabs in `shown`, and tabs without a stamp yet, are stamped instead of archived.
     @discardableResult
-    /// The unpinned tabs idle for their profile's `age` and not shown anywhere; shown and new tabs count as viewed
-    /// now. Arc has no off.
     mutating func tabsDueForArchive(shown: Set<UUID>, at now: Date = .now, age: (UUID) -> TimeInterval) -> [UUID] {
         var due: [UUID] = []
         for space in spaces {
@@ -801,8 +722,6 @@ struct SidebarState {
         return due
     }
 
-    /// A move to the end of the other section. As seen in Arc, a split's tab takes its split whole, and an unpinned
-    /// split goes to the top of the list.
     mutating func togglePin(_ tabID: UUID) {
         guard let space = space(containing: tabID), let pinnedRootID = space.pinnedRootID else { return }
         if let splitID = splitViewID(containing: tabID) {
@@ -812,27 +731,22 @@ struct SidebarState {
         tree.move(tabID, into: isPinned(tabID) ? space.unpinnedRootID : pinnedRootID)
     }
 
-    /// Into the profile's grid at `index`, where a drop lands in Arc; appended when nil, as Arc's Favorite Tab does.
-    /// As seen in Arc, a split's tab takes its split whole.
     mutating func favoriteTab(_ tabID: UUID, at index: Int? = nil, in profileID: UUID? = nil) {
         guard tree.tab(tabID) != nil, let profile = profileID.flatMap({ profile($0) }) ?? profile(containing: tabID)
         else { return }
         tree.move(splitViewID(containing: tabID) ?? tabID, into: profile.favoritesRootID, at: index)
     }
 
-    /// As seen in Arc: last in the other profile's grid, with its ID.
     mutating func moveFavorite(_ tabID: UUID, toProfile profileID: UUID) {
         guard isFavorite(tabID), let profile = profile(profileID) else { return }
         tree.move(tabID, into: profile.favoritesRootID)
     }
 
-    /// To the top of the Space's unpinned section. Arc moves it to that section; the position is Ody's own.
     mutating func unfavoriteTab(_ tabID: UUID, in spaceID: UUID) {
         guard isFavorite(tabID), let space = space(spaceID) else { return }
         tree.move(splitViewID(containing: tabID) ?? tabID, into: space.unpinnedRootID, at: 0)
     }
 
-    /// The profile's Favorites as its grid shows them: a split is one tile.
     func favoriteEntries(for spaceID: UUID) -> [SidebarEntry] {
         guard isGlobal(spaceID), let space = space(spaceID), let profile = profile(space.profileID) else { return [] }
         return (tree[profile.favoritesRootID]?.childIDs ?? []).compactMap { id in
@@ -842,7 +756,6 @@ struct SidebarState {
         }
     }
 
-    /// As seen in Arc: an empty name gives the tab back its page's title.
     mutating func renameTab(_ tabID: UUID, to title: String) {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         tree.update(tabID) { item in
@@ -852,8 +765,6 @@ struct SidebarState {
         }
     }
 
-    /// As seen in Arc: the copy right below, with the tab's name and icon, or at the top of the shown Space's Today
-    /// for a Favorite's. A pin that left its address gives a pin at the page's, without the name.
     mutating func duplicateTab(_ tabID: UUID, in shownSpaceID: UUID, leftAddress: (url: URL, title: String)?) -> UUID? {
         guard let tab = tree.tab(tabID) else { return nil }
         var copy = SidebarTab(
@@ -871,7 +782,6 @@ struct SidebarState {
         return copy.id
     }
 
-    /// Arc's `updateSavedTabURL`: the address a pinned tab or Favorite opens at, whatever its page shows.
     mutating func setPinnedURL(_ tabID: UUID, to url: URL, title: String) {
         tree.update(tabID) { item in
             guard var tab = item.tab else { return }
@@ -897,7 +807,6 @@ struct SidebarState {
         }
     }
 
-    /// Write-back from a live page. A tab that keeps its address takes the title only while the page is at it.
     mutating func setSavedPage(_ tabID: UUID, title: String?, url: URL?) {
         let keeps = keepsAddress(tabID)
         tree.update(tabID) { item in
@@ -908,9 +817,6 @@ struct SidebarState {
         }
     }
 
-    // MARK: - Folders
-
-    /// Appends to the end of `parentID` when `index` is nil, as Arc's `SidebarContainer.insertItems` resolves `-1`.
     @discardableResult
     mutating func createFolder(
         title: String = "", icon: String? = nil, gitHub: GitHubLiveFolder? = nil, in parentID: UUID,
@@ -924,8 +830,6 @@ struct SidebarState {
         return folder
     }
 
-    /// As Arc's `duplicateItem` reads: a copy right below with the folder's name and icon, holding copies of
-    /// everything in it, nested folders and splits too.
     mutating func duplicateFolder(_ id: UUID) {
         guard tree.folder(id) != nil, let place = tree.location(of: id) else { return }
         copyItem(id, into: place.parentID, at: place.index + 1)
@@ -956,8 +860,6 @@ struct SidebarState {
         return copyID
     }
 
-    /// As Arc's `createFolderFromItems`: wraps `itemIDs` in a new folder in `spaceID`'s pinned section (or their
-    /// shared parent folder when all live in one), appending at the end.
     @discardableResult
     mutating func createFolder(wrapping itemIDs: [UUID], in spaceID: UUID, title: String = "") -> SidebarFolder? {
         guard let pinnedRootID = space(spaceID)?.pinnedRootID else { return nil }
@@ -979,8 +881,6 @@ struct SidebarState {
         return folder
     }
 
-    /// As Arc's `WindowData.updateCustomTitle` / `SidebarList.readableTitle`: an empty rename keeps the folder's
-    /// previous non-empty title, or falls back to "Untitled" when it had none yet.
     mutating func renameFolder(_ id: UUID, to title: String) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         tree.update(id) { item in
@@ -1022,8 +922,6 @@ struct SidebarState {
         tree.remove(id)
     }
 
-    /// As Arc's `newSpaceFromFolder(itemID:)` reads: a Space with the folder's name, in its profile and last in the
-    /// dock, takes what the folder held as its pinned items, and the folder goes.
     mutating func newSpaceFromFolder(_ id: UUID) -> SidebarSpace? {
         guard let folder = tree.folder(id), folder.gitHub == nil, let profileID = space(containingItem: id)?.profileID
         else { return nil }
@@ -1034,7 +932,6 @@ struct SidebarState {
         return space
     }
 
-    /// Captures a folder's hierarchy for Undo before its tabs are closed or removed.
     func closedFolder(_ id: UUID) -> ClosedFolder? {
         guard let root = tree[id], root.folder != nil, let place = tree.location(of: id),
             let spaceID = space(containingItem: id)?.id
@@ -1044,7 +941,6 @@ struct SidebarState {
             depth: subtreeFolderDepth(of: id))
     }
 
-    /// The snapshot is in sidebar order, so every parent is back before its children.
     mutating func restoreFolder(_ closed: ClosedFolder, tabs: [SidebarTab], fallbackSpaceID: UUID) {
         guard tree[closed.id] == nil else { return }
         let destination: UUID?
@@ -1073,8 +969,6 @@ struct SidebarState {
         archive.removeAll { restored[$0.id] != nil && tree.tab($0.id) != nil }
     }
 
-    /// Pinned rows visible in `spaceID`, expanding folders in `expanded` and peeking collapsed folders that contain a
-    /// target in `peekedTargets` (selected tab or active Peek).
     func visiblePinnedRows(
         in spaceID: UUID, expanded: Set<UUID>, peekedTargets: Set<UUID>, sectionCollapsed: Bool
     ) -> [SidebarRow] {

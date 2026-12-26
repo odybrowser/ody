@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OdyApplication
 
 @MainActor
 @Observable
@@ -14,7 +15,7 @@ final class GoogleCalendarSchedule {
     private let credentials: GoogleCalendarCredentials
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var connectTask: Task<Void, Never>?
-    @ObservationIgnored private var refreshed: Date?
+    @ObservationIgnored private var gate = PreviewRefreshGate()
     @ObservationIgnored private var removed = false
 
     init(directory: URL, profile: UUID) {
@@ -32,7 +33,7 @@ final class GoogleCalendarSchedule {
     func refresh(force: Bool = false) async {
         if let refreshTask { return await refreshTask.value }
         guard !removed, let api else { loading = false; return }
-        guard force || refreshed.map({ Date.now.timeIntervalSince($0) >= 60 }) ?? true else { return }
+        guard gate.isDue(at: .now, force: force) else { return }
         let task = Task {
             do {
                 try Task.checkCancellation()
@@ -61,7 +62,7 @@ final class GoogleCalendarSchedule {
                 guard !Task.isCancelled else { return }
                 message = "Couldn’t load calendar accounts."
             }
-            refreshed = .now
+            gate.finished(at: .now)
             loading = false
             refreshTask = nil
         }
@@ -159,6 +160,6 @@ final class GoogleCalendarSchedule {
     private func cancelRefresh() {
         refreshTask?.cancel()
         refreshTask = nil
-        refreshed = nil
+        gate.reset()
     }
 }

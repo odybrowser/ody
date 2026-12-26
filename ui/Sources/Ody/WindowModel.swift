@@ -131,7 +131,6 @@ final class WindowModel: WindowHost {
     @ObservationIgnored let pictureInPicture: PictureInPicture
     @ObservationIgnored private var shownPages: [any Page] = []
     @ObservationIgnored let engine: any BrowserApplication
-    @ObservationIgnored private var calendarSignIns: [UUID: (schedule: GoogleCalendarSchedule, previous: UUID?)] = [:]
     @ObservationIgnored private let store: SidebarStore
     @ObservationIgnored private var previousTabID: UUID? {
         didSet {
@@ -178,163 +177,39 @@ final class WindowModel: WindowHost {
         guard let container = style.container(of: id) else { return state.spaces }
         return state.containers[container].map { [$0] } ?? []
     }
-    var previewPreferences: PreviewPreferences { store.previewPreferences }
+    var previewPreferences: PreviewPreferences { store.features.accounts.preferences }
 
-    func calendarPreview(for tabID: UUID) -> (site: CalendarPreviewSite, schedule: GoogleCalendarSchedule)? {
-        guard sidebarContext == .global,
-            state.keepsAddress(tabID), state.isSelectable(tabID, in: selectedSpaceID),
-            let site = CalendarPreviewSite(url: state.tree.tab(tabID)?.url),
-            site == .google ? previewPreferences.calendarEnabled : previewPreferences.notionCalendar,
-            let profile = shownProfileID
-        else { return nil }
-        let schedule = store.calendar(for: profile)
-        return schedule.api == nil ? nil : (site, schedule)
+    var isOpen: Bool { store.windows.contains { $0 === self } }
+
+    func openSaved(_ url: URL, in tabID: UUID) {
+        select(tabID)
+        load(url, in: tabID)
     }
 
-    func connectCalendar(from tabID: UUID, email: String? = nil) {
-        guard let schedule = calendarPreview(for: tabID)?.schedule else { return }
-        let spaceID = selectedSpaceID
-        var signInID: UUID?
-        schedule.connect(email: email) { [weak self] url in
-            guard let self, store.windows.contains(where: { $0 === self }),
-                selectedSpaceID == spaceID, calendarPreview(for: tabID)?.schedule === schedule
-            else { return false }
-            let previous = selectedTabID
-            newTab(url)
-            guard let created = selectedTabID else { return false }
-            signInID = created
-            calendarSignIns[created] = (schedule, previous)
-            return true
-        } finished: { [weak self] in
-            if let signInID { self?.finishCalendarSignIn(signInID) }
-        }
+    func openSignInTab(holding url: URL, from openerID: UUID) -> UUID {
+        let tab = makeTab(
+            url: URL(string: "https://login.microsoftonline.com/")!, title: "Microsoft sign-in", opener: openerID)
+        store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
+        createdDates[tab.id] = .now
+        features.navigation.waiting.hold(url, for: ContentID(tab.id), until: .creation)
+        select(tab.id)
+        return tab.id
     }
 
-    private func finishCalendarSignIn(_ tabID: UUID) {
-        guard let signIn = calendarSignIns.removeValue(forKey: tabID),
-            let spaceID = state.space(containing: tabID)?.id
-        else { return }
+    func closeSignInTab(_ tabID: UUID, returningTo previous: UUID?) {
+        guard let spaceID = state.space(containing: tabID)?.id else { return }
         let restore = selectedTabIDs[spaceID] == tabID
         store.edit { $0.removeTab(tabID) }
         if restore {
-            let previous = signIn.previous.flatMap { state.isSelectable($0, in: spaceID) ? $0 : nil }
-            show(previous, after: nil, in: spaceID)
+            show(previous.flatMap { state.isSelectable($0, in: spaceID) ? $0 : nil }, after: nil, in: spaceID)
         }
     }
 
-    func openCalendar(_ url: URL, from tabID: UUID, schedule: GoogleCalendarSchedule, join: Bool = false) {
-        guard let preview = calendarPreview(for: tabID), preview.schedule === schedule else { return }
-        if join {
-            guard schedule.orderedEvents.contains(where: { $0.call == url && $0.canAttend }) else { return }
-            newTab(url)
-        } else if url == preview.site.editor || schedule.orderedEvents.contains(where: { $0.permalink == url }) {
-            select(tabID)
-            load(url == preview.site.editor ? url : preview.site.eventURL(for: url), in: tabID)
-        }
-    }
-
-    func gmailInbox(for tabID: UUID) -> GmailInbox? {
-        guard sidebarContext == .global, previewPreferences.gmailEnabled,
-            state.keepsAddress(tabID), state.isSelectable(tabID, in: selectedSpaceID),
-            let account = GmailAccount(url: state.tree.tab(tabID)?.url), let profile = shownProfileID
-        else { return nil }
-        return store.gmailInbox(for: account, profile: profile)
-    }
-
-    func refreshGmail(_ inbox: GmailInbox, from tabID: UUID) async {
-        guard gmailInbox(for: tabID) === inbox, let profile = shownProfileID else { return }
-        await inbox.refresh(in: context(for: profile))
-    }
-
-    func openGmail(_ url: URL, from tabID: UUID, inbox: GmailInbox) {
-        guard gmailInbox(for: tabID) === inbox, inbox.account.messageURL(url.absoluteString) != nil else { return }
-        select(tabID)
-        load(url, in: tabID)
-    }
-
-    private func outlookMailbox(for tabID: UUID, service: OutlookService) -> OutlookMailbox? {
-        let enabled = service == .mail ? previewPreferences.outlookMail : previewPreferences.outlookCalendar
-        guard sidebarContext == .global, enabled, state.keepsAddress(tabID),
-            state.isSelectable(tabID, in: selectedSpaceID)
-        else { return nil }
-        return OutlookMailbox(url: state.tree.tab(tabID)?.url, service: service)
-    }
-
-    func outlookInbox(for tabID: UUID) -> OutlookInbox? {
-        guard let mailbox = outlookMailbox(for: tabID, service: .mail), let profile = shownProfileID else { return nil }
-        return store.outlookInbox(for: mailbox, profile: profile)
-    }
-
-    func outlookCalendar(for tabID: UUID) -> OutlookCalendar? {
-        guard let mailbox = outlookMailbox(for: tabID, service: .calendar), let profile = shownProfileID else {
-            return nil
-        }
-        return store.outlookCalendar(for: mailbox, profile: profile)
-    }
-
-    func openCalendar(_ url: URL, from tabID: UUID, schedule: OutlookCalendar, join: Bool = false) {
-        guard outlookCalendar(for: tabID) === schedule else { return }
-        if join {
-            guard case .loaded(let events) = schedule.state, events.contains(where: { $0.canAttend && $0.call == url })
-            else { return }
-            newTab(url)
-        } else if schedule.mailbox.allows(url) {
-            select(tabID)
-            load(url, in: tabID)
-        }
-    }
-
-    func signInToOutlook(from tabID: UUID, target: any OutlookSignInTarget) {
-        guard outlookMailbox(for: tabID, service: target.service) == target.mailbox, shownProfileID == target.profile,
-            let window
-        else { return }
-        if let existing = store.outlookSignIns.first(where: { $0.value.target === target }) {
-            show(existing.key)
-            return
-        }
-        guard let request = OutlookAuthorization(mailbox: target.mailbox, service: target.service) else {
-            let alert = NSAlert()
-            alert.messageText = "Outlook sign-in is unavailable"
-            alert.informativeText = "This copy of Ody needs a Microsoft application ID to connect to Outlook."
-            alert.beginSheetModal(for: window, completionHandler: nil)
-            return
-        }
-        let tab = makeTab(
-            url: URL(string: "https://login.microsoftonline.com/")!,
-            title: "Microsoft sign-in", opener: tabID)
-        store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
-        store.outlookSignIns[tab.id] = (target, request)
-        createdDates[tab.id] = .now
-        features.navigation.waiting.hold(request.url, for: ContentID(tab.id), until: .creation)
-        select(tab.id)
-    }
-
-    func openOutlook(_ url: URL, from tabID: UUID, inbox: OutlookInbox) {
-        guard outlookInbox(for: tabID) === inbox, inbox.mailbox.allows(url) else { return }
-        select(tabID)
-        load(url, in: tabID)
-    }
-
-    func recentPagesSite(for tabID: UUID) -> RecentPagesSite? {
-        guard sidebarContext == .global, state.keepsAddress(tabID), state.isSelectable(tabID, in: selectedSpaceID),
-            let site = RecentPagesSite(url: state.tree.tab(tabID)?.url), previewPreferences.isEnabled(site)
-        else { return nil }
-        return site
-    }
-
-    func recentPages(for site: RecentPagesSite, tabID: UUID) async -> [RecentPage] {
-        guard recentPagesSite(for: tabID) == site, let profileID = shownProfileID else { return [] }
-        let entries = await context(for: profileID).history(
-            matching: site == .linear ? "linear.app/" : site.rawValue, maxResults: 100)
-        guard !Task.isCancelled, shownProfileID == profileID, recentPagesSite(for: tabID) == site else { return [] }
-        return site.documents(in: entries)
-    }
-
-    func openRecentPage(_ url: URL, from tabID: UUID) {
-        guard let site = recentPagesSite(for: tabID), RecentPagesSite(url: url) == site else { return }
-        guard site == .linear else { return newTab(url) }
-        select(tabID)
-        load(url, in: tabID)
+    func closeSignInTab(_ tabID: UUID) {
+        let opener = state.tree.tab(tabID)?.openerID
+        let wasSelected = selectedTabID == tabID
+        store.edit { $0.removeTab(tabID) }
+        if wasSelected, let opener, state.isSelectable(opener, in: selectedSpaceID) { select(opener) }
     }
 
     var adBlocker: AdBlocker { store.adBlocker }
@@ -1717,8 +1592,8 @@ final class WindowModel: WindowHost {
     }
 
     func refreshLiveFolder(_ id: UUID, manual: Bool) {
-        guard sidebarContext == .global, let folder = state.tree.folder(id) else { return }
-        store.liveFolderRefreshes.refresh(folder, in: store, using: engine, manual: manual)
+        guard sidebarContext == .global else { return }
+        store.features.liveFolders.refresh(id, manual: manual)
     }
 
     func toggleLiveFolderFilter(_ filter: GitHubPullRequestFilter, in id: UUID) {
@@ -2350,10 +2225,7 @@ final class WindowModel: WindowHost {
     }
 
     func close(_ tabID: UUID, reason: SidebarArchivedTab.Reason = .manual, group: ClosedGroup? = nil) {
-        if let owner = store.windows.first(where: { $0.calendarSignIns[tabID] != nil }) {
-            owner.calendarSignIns[tabID]?.schedule.cancelConnection()
-            return owner.finishCalendarSignIn(tabID)
-        }
+        if store.windows.contains(where: { $0.features.previews.cancelCalendarSignIn(in: tabID) }) { return }
         if state.isFavorite(tabID) {
             if let tab = state.tree.tab(tabID), let url = tab.url, let page = pages[tabID], !tab.isAt(page.url) {
                 page.load(url)
@@ -2567,10 +2439,7 @@ final class WindowModel: WindowHost {
     }
 
     func dropAll() {
-        for (tabID, signIn) in calendarSignIns {
-            signIn.schedule.cancelConnection()
-            finishCalendarSignIn(tabID)
-        }
+        features.previews.windowClosing()
         runtime.beginClose(windowID)
         focus.windowClosed()
         if sidebarContext == .global { archivePeeks() }
@@ -2615,10 +2484,7 @@ final class WindowModel: WindowHost {
     }
 
     func reconcile() {
-        for (tabID, signIn) in calendarSignIns where state.tree.tab(tabID) == nil {
-            calendarSignIns.removeValue(forKey: tabID)
-            signIn.schedule.cancelConnection()
-        }
+        features.previews.reconcile { state.profile(containing: $0)?.id }
         if space == nil, let first = spaces.first { selectedSpaceID = first.id }
         for (spaceID, tabID) in selectedTabIDs where !state.isSelectable(tabID, in: spaceID) {
             selectedTabIDs.removeValue(forKey: spaceID)
@@ -3358,15 +3224,7 @@ final class WindowModel: WindowHost {
 
     private func save(_ page: any Page, for tabID: UUID) {
         updateURLLock(of: page, for: tabID)
-        if let flow = store.outlookSignIns[tabID] {
-            guard let url = page.url, OutlookAuthorization.isCallback(url) else { return }
-            let opener = state.tree.tab(tabID)?.openerID
-            let wasSelected = selectedTabID == tabID
-            flow.target.finishSignIn(flow.request, callback: url)
-            store.edit { $0.removeTab(tabID) }
-            if wasSelected, let opener, state.isSelectable(opener, in: selectedSpaceID) { select(opener) }
-            return
-        }
+        if features.previews.signInPageSettled(tabID, at: page.url) { return }
         let title = settledTitle(of: page)
         store.setSavedPage(tabID, title: title, url: page.url)
         if let tab = state.tree.tab(tabID), leftAddress(tab, page: page) != nil {

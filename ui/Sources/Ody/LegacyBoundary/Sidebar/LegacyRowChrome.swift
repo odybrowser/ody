@@ -54,7 +54,9 @@ final class LegacyRowChrome: SidebarRowChrome {
             return false
         }
         let preferences = model.previewPreferences
-        if CalendarPreviewSite(url: tab.url) != nil { return eligible && model.calendarPreview(for: tab.id) != nil }
+        if CalendarPreviewSite(url: tab.url) != nil {
+            return eligible && model.features.previews.calendarPreview(for: tab.id) != nil
+        }
         if OutlookMailbox(url: tab.url, service: .calendar) != nil { return preferences.outlookCalendar }
         if OutlookMailbox(url: tab.url) != nil { return preferences.outlookMail }
         if GmailAccount(url: tab.url) != nil { return preferences.gmailEnabled }
