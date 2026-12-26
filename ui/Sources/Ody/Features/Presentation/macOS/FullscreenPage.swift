@@ -23,7 +23,7 @@ final class FullscreenPage {
         self.page = page
         self.ledger = ledger
         self.focus = focus
-        claim = ledger.claim(PageHostRequest(page: PageID(page.id), window: window))
+        claim = ledger.claim(PageHostRequest(page: PageID(page.id), window: window, covers: true))
         surface.frame = content.bounds
         surface.autoresizingMask = [.width, .height]
         content.addSubview(surface)
