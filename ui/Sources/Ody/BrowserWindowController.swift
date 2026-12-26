@@ -5,12 +5,9 @@ import SwiftUI
 
 @MainActor
 final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
-    /// Arc's name, less the `Optional(…)` its key has around the bundle ID: the frame the last window closed at,
-    /// which a window opened with none open cascades from.
     private static let frameName = "\(Bundle.main.bundleIdentifier ?? "Ody").mainWindowAutosaveFrame"
 
     let model: WindowModel
-    /// None in a Little window, which has no sidebar to lay out.
     private let layout: WindowLayoutController?
     private let engine: any BrowserApplication
     private let store: SidebarStore
@@ -24,8 +21,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     private var webDialog: WebDialogWindowController?
     private var viewTimer: Task<Void, Never>?
     private var isPlacingLittleWindow = false
-    /// As Arc's `BrowserWindow.windowButtons`: the title bar's own, taken before the sidebar's header makes its set,
-    /// which the window would hand out in their place. They show only in full screen.
     private let windowButtons: [NSButton]
     private var littleLayout: ModalWindowLayoutController?
     private let littleMoveMenu = LittleBrowserMoveMenuWindowController()
@@ -43,7 +38,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             id: id, style: style, engine: engine, store: store, downloads: downloads,
             downloadEvents: downloadEvents, pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate,
             spaceID: spaceID, archive: archive)
-        // As Arc's: a window that comes back is on its Space from its first frame, so before the layout reads it.
         if let record { model.restore(record) }
         let isLittle = model.isLittle
         layout = isLittle ? nil : WindowLayoutController(model: model)
@@ -61,10 +55,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         if !isLittle { window.contentMinSize = NSSize(width: 640, height: 320) }
-        // As Arc's browser windows: AppKit keeps them across a quit and hands them back by the window's ID.
         window.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
         window.restorationClass = ApplicationDelegate.self
-        // As Arc's: an incognito window is never handed back. A Little one is, and is refused there.
         window.isRestorable = model.sidebarContext != .incognito
         windowButtons = [.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
         windowButtons.forEach { $0.isHidden = true }
@@ -103,8 +95,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         engine.attachWindow(window, id: model.id)
         store.addWindow(model)
         model.ensureBrowsersCreated()
-        // As Arc's: a link's window opens covering its screen, its card growing out of the pointer, and takes its
-        // frame once the card has settled. One from the menu or the hot key is at its frame at once.
         var presentation: (source: NSPoint, frame: NSRect)?
         if let littleFrame {
             if case .center(let source) = model.little?.session.preferredFrame.anchor, let littleLayout {
@@ -116,7 +106,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             }
             observeLittlePresentation()
         } else if let from = previous?.frame ?? (window.setFrameUsingName(Self.frameName) ? window.frame : nil) {
-            // As seen in Arc: a step on from the saved frame too.
             window.setFrameTopLeftPoint(window.cascadeTopLeft(from: NSPoint(x: from.minX, y: from.maxY)))
         } else {
             window.center()
@@ -126,7 +115,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         } else {
             window.makeKeyAndOrderFront(nil)
         }
-        // As Arc's `WindowViewController`: from the run loop, when the window has the frame it came back with.
         if case .shimmer = initialAnimation { DispatchQueue.main.async { window.shimmer() } }
         if let presentation, let littleLayout {
             littleLayout.apply(.screen(contentRect: presentation.frame))
@@ -143,7 +131,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         observeModalItemSwitcher()
         observeWebDialog()
         observeFullscreenPage()
-        // As Arc's per-window timer: each minute the shown tab counts as viewed, unless the window is fully hidden.
         viewTimer = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -159,8 +146,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         isPlacingLittleWindow = false
     }
 
-    /// As seen in Arc: the bar's window becomes the page's in one step, about the bar's centre, and takes its
-    /// smallest size from then on.
     private func observeLittlePresentation() {
         let presented = withObservationTracking {
             model.little?.isPresented == true
@@ -178,8 +163,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    /// As Arc's close: the window floats if it is key, and a link's puts its card back towards the point it came
-    /// from; one from the menu or the hot key just goes.
     private func dismissLittleWindow(_ finish: @escaping () -> Void) {
         guard let window, let littleLayout, window.isVisible, !window.isMiniaturized,
             !window.styleMask.contains(.fullScreen)
@@ -194,7 +177,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         littleLayout.dismiss(to: source, completion: finish)
     }
 
-    /// As Arc's Peek layout controller: the frame is kept when a page window is moved or its resize ends.
     private func saveLittleFrame() {
         guard let window, model.little?.isPresented == true, !isPlacingLittleWindow,
             !window.styleMask.contains(.fullScreen)
@@ -202,9 +184,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         LittleBrowserFrame.save(window.frame)
     }
 
-    /// Arc's `WindowConstants.isLittleArc`, which its restore reads to refuse a Little window.
     static let isLittleArcKey = "isLittleArc"
-    /// Arc's `WindowConstants.isMiniaturized` and `isFullscreen`, which its restore reads to pick a window's entrance.
     static let isMiniaturizedKey = "isMiniaturized"
     static let isFullscreenKey = "isFullscreen"
 
@@ -255,7 +235,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         extensionPopup.show(popup, over: window) { [weak self] in self?.model.closeExtensionPopup() }
     }
 
-    /// As Arc's `WindowViewController`: the switcher's window controller lives as long as the window's switcher.
     private func observeModalItemSwitcher() {
         let switcher = withObservationTracking {
             model.modalItemSwitcher
@@ -320,7 +299,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             Task { @MainActor in self?.observeTitle() }
         }
         if let window, model.isLittle {
-            // As Arc's: the Window menu item alone has the prefix.
             window.title = title.isEmpty ? "Little Ody" : title
             if !title.isEmpty { NSApp.changeWindowsItem(window, title: "Little Ody — \(title)", filename: false) }
         } else {
@@ -328,7 +306,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    /// AppKit doesn't encode the window's state again once it is full screen or back out of it.
     func windowDidEnterFullScreen(_ notification: Notification) {
         windowButtons.forEach { $0.isHidden = false }
         window?.invalidateRestorableState()
@@ -342,23 +319,18 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         model.updateLittleDestination()
         model.showSelected()
         if model.regionCapture.hasResult { return }
-        // As Arc's: DevTools that had the keyboard keep it.
         let devTools = model.page?.devTools.view
         if let devTools, (window?.firstResponder as? NSView)?.isDescendant(of: devTools) == true { return }
-        // As Arc's: the find bar's field keeps the keyboard. Ody's own: so does an inline sidebar rename.
         let field = ((window?.firstResponder as? NSText)?.delegate as AnyObject?) as? NSTextField
         if field is FindInPageTextField || field is InlineRenameTextField { return }
         if model.dialog == nil { model.page?.activate() }
     }
 
-    /// As Arc's: a Little window that is still its bar alone closes when it stops being key, whatever took the key.
     func windowDidResignKey(_ notification: Notification) {
         model.regionCapture.windowResignedKey()
         if model.little?.isPresented == false, !isClosing { window?.close() }
     }
 
-    /// As Arc's `beginClose`, whose gate tests neither the window's kind nor how many there are: the pages that can
-    /// go to another window go first, then the window asks those it still holds.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !asking else { return false }
         asking = true
@@ -426,19 +398,14 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func inspectElements(_ sender: Any?) { model.frontPage?.devTools.inspect() }
     @objc func javaScriptConsole(_ sender: Any?) { model.frontPage?.devTools.toggleConsole() }
     @objc func networkInspector(_ sender: Any?) { model.frontPage?.devTools.toggleNetwork() }
-    /// As Arc's `MainMenuAction.exit` over a Peek: it closes, asked for a second Escape or not.
     @objc func exit(_ sender: Any?) { model.closePeek() }
 
-    /// Ody's own, as Arc's validation wasn't read: only where the key is the Peek's to take, so a field that is
-    /// editing, the command bar and a page in full screen keep their Escape. With a field of the Peek's page active
-    /// the key is left to the page's own report of it, which asks for a second one.
     private var canExit: Bool {
         model.peek != nil && model.commandBar == nil && model.dialog == nil && model.extensionRequest == nil
             && model.frontPage?.fullscreenOrigin == nil && !(window?.firstResponder is NSText)
             && window?.attachedSheet == nil && model.peek?.isTextFieldActive != true
     }
 
-    /// Arc's `openInCurrentSpace:`, which a Little window answers too.
     @objc func expandPeek(_ sender: Any?) {
         if model.isLittle { model.openInLittleDestination() } else { model.expandPeek() }
     }
@@ -446,7 +413,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func openLocation(_ sender: Any?) { model.openCommandBar(.currentTab) }
     @objc func newTab(_ sender: Any?) { model.openCommandBar(.newTab) }
     @objc func addSplitView(_ sender: Any?) { model.addSplitViewPane() }
-    /// As seen in Arc: the same as closing the focused pane's tab.
     @objc func closeFocusedSplitViewPanel(_ sender: Any?) { model.selectedTabID.map { model.close($0) } }
     @objc func separateTabFromSplitView(_ sender: Any?) { model.selectedTabID.map(model.separateFromSplitView) }
     @objc func maximizeCurrentSplitViewPane(_ sender: Any?) { model.expandFocusedSplitViewPane() }
@@ -462,9 +428,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         model.revealSelectedRow()
         layout?.revealCurrentTab()
     }
-    /// As seen in Arc: the row scrolls into view where the sidebar shows, and a hidden sidebar stays away.
     @objc func revealCurrentTabInSidebar(_ sender: Any?) { model.revealSelectedRow() }
-    /// As seen in Arc: the row's own field, in a hidden sidebar brought out for it.
     @objc func rename(_ sender: Any?) {
         model.renameSelectedRow()
         layout?.revealCurrentTab()
@@ -476,7 +440,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func expandAllFolders(_ sender: Any?) { model.setAllFoldersExpanded(true) }
     @objc func toggleFavorite(_ sender: Any?) { model.toggleFavorite() }
 
-    /// As Arc's Tabs ▸ New Folder… (`0x102bb03c0`): modal sheet with Create disabled while empty.
     @objc func newFolder(_ sender: Any?) {
         guard let window, model.sidebarContext == .global else { return }
         let items = model.multiSelectedItemIDs
@@ -498,7 +461,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    /// As Arc's File ▸ New Profile: the create sheet with the window's Space ticked.
     @objc func newProfile(_ sender: Any?) {
         ProfileDialogUtils.createProfile(checking: [model.selectedSpaceID], in: model)
     }
@@ -544,9 +506,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if model.showingDownloads { model.exitLibrary() } else { model.viewLibrary(.downloads) }
     }
     @objc func viewMedia(_ sender: Any?) { model.viewLibrary(.media) }
-    /// Not `toggleSidebar:`, which AppKit's own responders answer first, as Arc's `toggleArcSidebar:` isn't.
     @objc func toggleSidebarMode(_ sender: Any?) {
-        // Ody's own: Spaces takes over the sidebar's spot, so dismiss it to reveal the result of the toggle.
         if model.library == .spaces { model.exitLibrary() }
         layout?.toggleSidebar()
     }
@@ -558,7 +518,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func revealData(_ sender: Any?) { NSWorkspace.shared.activateFileViewerSelecting([AppEngine.dataDirectory]) }
     @objc func copyInfo(_ sender: Any?) { model.copyInfo(profileCount: engine.allProfiles().count) }
 
-    /// As seen in Arc: the system's share menu for the page, hanging from the middle of the window's top edge.
     @objc func share(_ sender: Any?) {
         guard let url = model.frontPage?.url, let view = window?.contentView else { return }
         let top = view.isFlipped ? view.bounds.minY : view.bounds.maxY - 1
@@ -566,7 +525,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             relativeTo: NSRect(x: view.bounds.midX, y: top, width: 1, height: 1), of: view, preferredEdge: .minY)
     }
 
-    /// As seen in Arc: this window alone floats over the others, and its row is ticked.
     @objc func toggleStayOnTop(_ sender: Any?) {
         window.map { $0.level = $0.level == .floating ? .normal : .floating }
     }
@@ -574,8 +532,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     @objc func copyCurrentURLAsMarkdown(_ sender: Any?) { model.copyCurrentURLs(asMarkdown: true) }
     @objc func copyCurrentURLAsQuote(_ sender: Any?) { model.copyCurrentURLAsQuote() }
 
-    /// Arc's one action for the Find items, told apart by their `NSTextFinder.Action` tags; Find and Replace and Jump
-    /// to Selection do nothing, as in Arc.
     @objc(arc_performFindPanelAction:) func arcPerformFindPanelAction(_ sender: Any?) {
         switch (sender as? NSMenuItem).flatMap({ NSTextFinder.Action(rawValue: $0.tag) }) {
         case .showFindInterface?: model.beginFindInPage()
@@ -586,7 +542,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    /// Arc's `canConsumeArrowEvents`, negated: the first responder is in AppKit text that can be edited.
     private var firstResponderEditsText: Bool {
         var view = window?.firstResponder as? NSView
         while let current = view {
@@ -613,26 +568,21 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if alert.runModal() == .alertFirstButtonReturn { model.clearArchive() }
     }
 
-    /// The Peek when one is shown, else the multi-selection, else the selected tab, else the window.
     @objc func closeTab(_ sender: Any?) {
         let rows = model.multiSelectedTabIDs
         if model.peek != nil {
             model.closePeek()
         } else if !rows.isEmpty {
-            // As seen in Arc: the rows go whatever is shown; a Favorite stays, and a split goes whole with them. Ody's
-            // own: a pinned split is unloaded, as by ⌘W alone.
             let splitID = model.selectedTabID.flatMap {
                 rows.contains($0) || model.state.isFavorite($0) ? nil : model.state.splitViewID(containing: $0)
             }
             let pinned = model.selectedTabID.map(model.state.isPinned) ?? false
-            // The split first: a loaded row's close finishes later, and the split's would pick it to show.
             if let splitID { pinned ? model.closeSplitViewPages(splitID) : model.closeSplitView(splitID) }
             model.archiveTabs(rows)
         } else if let tabID = model.selectedTabID {
             if model.state.splitViewID(containing: tabID) != nil, model.state.isFavorite(tabID) {
                 model.deselectSplitView()
             } else if model.state.isPinned(tabID), let splitID = model.state.splitViewID(containing: tabID) {
-                // As seen in Arc: ⌘W on a pinned split's pane unloads the whole split.
                 model.closeSplitViewPages(splitID)
             } else {
                 model.close(tabID)
@@ -652,7 +602,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         return index >= 0 && index < count ? index : nil
     }
 
-    /// The window's commands wait while a dialog is up, as Arc swallows them; other windows and quit stay usable.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(showLittleMoveMenu(_:)) { return model.littleDestinationSpace != nil }
         if item.action == #selector(toggleStayOnTop(_:)) {
@@ -660,7 +609,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             return true
         }
         if item.action == #selector(expandPeek(_:)), model.isLittle {
-            // As seen in Arc: the Tabs menu names the Space the button does.
             item.title = "Open in \(model.littleDestinationSpace?.name ?? "")"
             item.isHidden = false
             return model.littleDestinationSpace != nil && model.frontPage != nil
@@ -668,38 +616,30 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if item.action == #selector(openTaskManager(_:)), !engine.supportsTaskManager { return false }
         if item.action == #selector(exit(_:)) { return canExit }
         if item.action == #selector(expandPeek(_:)) {
-            // As seen in Arc: the shown Space's name, wherever Air Traffic Control sends it, and no item without a Peek.
             item.title = model.peek != nil ? "Open in \(model.space?.name ?? "")" : "Expand Peek"
             item.isHidden = model.peek == nil
             return model.peek != nil
         }
-        // Arc takes Archive Tab out of the menu while a download's preview shows.
         if item.action == #selector(closeTab(_:)) {
             item.isHidden = model.libraryModel.isPreviewing
             if item.isHidden { return false }
         }
-        // As Arc: gone from the menu, not greyed, while the window shows no page.
         if item.action == #selector(clearCacheAndRefresh(_:)) || item.action == #selector(clearCookiesAndRefresh(_:)) {
             item.isHidden = model.frontPage == nil
             if item.isHidden { return false }
         }
         if model.dialog != nil || model.extensionRequest != nil { return false }
-        // Ody's own, as Arc's isn't traced: ⌘← and ⌘→ stay with a text field that is editing.
         let arrows = ["goBack_Alternate", "goForward_Alternate"]
         if let id = (item as? KeyBindableMenuItem)?.arcKeyBindingID, arrows.contains(id),
             window?.firstResponder is NSText
         {
             return false
         }
-        // As Arc: the Create a Space panel holds back creating and editing a Space, not moving between them.
         let editsSpace = [
             #selector(newSpace(_:)), #selector(renameSpace(_:)), #selector(editTheme(_:)), #selector(changeProfile(_:)),
             #selector(newFolder(_:)),
         ]
         if model.spaceCreation != nil, let action = item.action, editsSpace.contains(action) { return false }
-        // As seen in Arc: a window with a sidebar of its own has no Spaces to edit or move between and no pins, and
-        // no Change Profile or New Profile at all. Favorite Tab, which Arc has in no menu, is off as Arc's command
-        // bar offers none there.
         if model.sidebarContext != .global, let action = item.action {
             let hidden = [#selector(changeProfile(_:)), #selector(newProfile(_:))]
             if hidden.contains(action) {
@@ -713,8 +653,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
                 #selector(togglePinnedSection(_:)), #selector(newFolder(_:)), #selector(resetVisiblePinnedTabs(_:)),
             ]
             if spaces.contains(action) { return false }
-            // As seen in Arc: a Little window has no sidebar, Library, Archive or closed pages to bring back. Its
-            // Library, Downloads and Media items are off as Ody's own: Arc's weren't read.
             let little = [
                 #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)), #selector(focusSidebar(_:)),
                 #selector(clearTabs(_:)), #selector(toggleSidebarMode(_:)), #selector(toggleArchive(_:)),
@@ -723,8 +661,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
                 #selector(rename(_:)), #selector(duplicate(_:)), #selector(openExtensionsPicker(_:)),
             ]
             if model.isLittle, little.contains(action) { return false }
-            // As seen in Arc: an incognito window's menus have Extensions, Library, Downloads, Archive and Clear
-            // Today off; its Library still opens from the sidebar. Ody's own: Media goes with the Library item.
             let incognito = [
                 #selector(addExtension(_:)), #selector(manageExtensions(_:)), #selector(toggleLibrary(_:)),
                 #selector(toggleDownloads(_:)), #selector(toggleArchive(_:)), #selector(clearArchive(_:)),
@@ -772,7 +708,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             return true
         }
         if item.action == #selector(focusSpace(_:)) {
-            // As seen in Arc: the window's Space is ticked.
             let spaces = model.state.spaces
             item.state =
                 spaces.indices.contains(item.tag - 1) && spaces[item.tag - 1].id == model.selectedSpaceID ? .on : .off
@@ -832,24 +767,17 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             model.presentedTabIDs.count > 1 && item.tag <= model.presentedTabIDs.count
         case #selector(selectNextTab(_:)), #selector(selectPreviousTab(_:)): !model.selectableTabs.isEmpty
         case #selector(selectTab(_:)): tabIndex(for: item) != nil
-        // As seen in Arc: off while a Peek shows.
         case #selector(revealCurrentTabInSidebar(_:)): model.selectedTabID != nil && model.peek == nil
-        // As Arc's: only among several Spaces.
         case #selector(toggleSpaceManager(_:)): model.spaces.count > 1
-        // Ody's own: off on a Favorite, which has no row; Arc's wasn't read there.
         case #selector(rename(_:)): model.selectedTabID.map { !model.state.isFavorite($0) } ?? false
-        // As Arc's: off while the selection holds a folder.
         case #selector(duplicate(_:)):
             model.selectedTabID != nil && model.multiSelectedItemIDs.count == model.multiSelectedTabIDs.count
         case #selector(resetTab(_:)): model.canResetSelectedTab
-        // Ody's own, as its Site Controls button; Arc's wasn't read.
         case #selector(openExtensionsPicker(_:)): model.canShowSiteControls
         case #selector(restoreLastClosed(_:)): model.canRestoreLastClosed
         case #selector(clearTabs(_:)): model.canClearTabs
         case #selector(resetVisiblePinnedTabs(_:)): model.canResetPinnedTabs
-        // Ody's own: with no tab Arc's stays on and offers to share the Space.
         case #selector(copyCurrentURL(_:)), #selector(copyCurrentURLAsMarkdown(_:)): model.address != nil
-        // As Arc: on the engine's cached selection alone, which outlives a navigation.
         case #selector(copyCurrentURLAsQuote(_:)):
             model.address != nil && model.frontPage?.selectedText.isEmpty == false
         case #selector(clearArchive(_:)): !model.state.archive.isEmpty

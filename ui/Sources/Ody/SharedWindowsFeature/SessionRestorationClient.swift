@@ -1,8 +1,5 @@
 import Foundation
 
-/// Arc's `SessionRestorationClient`: the engine tab each sidebar item had in each window and profile, so the pages the
-/// engine restores from the last session find their items. Kept in Arc's `StorableSessionRestorationData.json`,
-/// with Ody's profile ID where Arc's context ID is.
 @MainActor
 final class SessionRestorationClient {
     struct Key: Codable, Hashable {
@@ -15,7 +12,6 @@ final class SessionRestorationClient {
         let browser: Browser
     }
 
-    /// As read at launch: the last session's tabs.
     let lastSession: [Key: Int32]
     private let url: URL
     private var written: [Key: Int32]
@@ -28,8 +24,6 @@ final class SessionRestorationClient {
         written = lastSession
     }
 
-    /// Arc's `getTabOwnerId`: the item whose tab had `sessionID` in the last session, in the window's own browser
-    /// first.
     func owner(ofTab sessionID: Int32, contextID: UUID, windowID: UUID) -> Key? {
         let owners = lastSession.filter { $0.value == sessionID && $0.key.browser.contextID == contextID }.keys
         return owners.first { $0.browser.windowID == windowID } ?? owners.first
@@ -59,7 +53,6 @@ final class SessionRestorationClient {
         let mapping: Mapping
     }
 
-    /// Arc's dictionary encoding: keys and values one after another in `keysToValues`.
     private struct Mapping: Codable {
         let values: [Key: Int32]
 

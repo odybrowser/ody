@@ -4,8 +4,6 @@ import ODK
 import Observation
 import OdyDomain
 
-/// Holds the sidebar state and the open windows. Every edit goes through it, so windows reconcile and a save
-/// follows 2.8 s later. Title and URL write-backs ride on the next save.
 @MainActor
 @Observable
 final class SidebarStore {
@@ -23,7 +21,6 @@ final class SidebarStore {
     @ObservationIgnored var sidebarViewPreferences: SidebarViewPreferences {
         didSet { scheduleSave() }
     }
-    /// As Arc's: the Space of the last key global window, kept with none open for the next window to open on.
     @ObservationIgnored var lastFocusedSpaceID: UUID? {
         didSet { if lastFocusedSpaceID != oldValue { scheduleSave() } }
     }
@@ -36,18 +33,13 @@ final class SidebarStore {
     @ObservationIgnored private var frozen = false
     @ObservationIgnored let importProfiles: ImportProfiles
     @ObservationIgnored let importHistory: ImportHistory
-    /// Set once quitting is certain.
     @ObservationIgnored var quitting = false
-    /// Pages asked to close, by page ID, until the page reports closed or kept.
     @ObservationIgnored var closing: [UUID: CloseRequest] = [:]
-    /// As Arc's `WebContentState`, by page ID: the address a page was last seen at and its lock.
     @ObservationIgnored var urlLocks: [UUID: (url: URL?, state: URLLockState)] = [:]
     @ObservationIgnored var archivingPins: Set<UUID> = []
-    /// By Space ID: each Space being deleted waits for its own pages.
     @ObservationIgnored var deletingSpaces: [UUID: ClosingSpace] = [:]
     @ObservationIgnored let commandBarPicks: CommandBarPicks
     @ObservationIgnored let commandBarProfileStates = CommandBarProfileStates()
-    /// One for the app, as Arc's.
     @ObservationIgnored let topBarColors = TopBarColorClient()
     @ObservationIgnored let contentSnapshots = ContentSnapshotClient()
     @ObservationIgnored let captureLibrary: CaptureLibrary
@@ -98,7 +90,6 @@ final class SidebarStore {
     @ObservationIgnored let linkRouting: LinkRoutingClient
     @ObservationIgnored let sessionRestoration: SessionRestorationClient
     @ObservationIgnored var didCreateProfile: (UUID) -> Void = { _ in }
-    /// Settings ▸ Shortcuts on a binding.
     @ObservationIgnored var showShortcut: (String) -> Void = { _ in }
 
     init(directory: URL, engine: any BrowserApplication, recovery: ImportRecoveryFiles, runtime: PageRuntime) {
@@ -141,9 +132,6 @@ final class SidebarStore {
         scheduleSave()
     }
 
-    /// Arc's launch check: a Space whose profile the engine no longer has goes to the default profile, and nothing
-    /// else changes. The default profile is never missing, as Arc takes it for granted, nor is one whose name is
-    /// still to be handed over: the engine lists that one only once it has loaded it. Returns the Spaces' names.
     func resetMissingProfiles(in engine: any BrowserApplication) -> [String] {
         guard engine.listsEveryProfile else { return [] }
         let known = Set(
@@ -155,8 +143,6 @@ final class SidebarStore {
         return missing.filter { state.isGlobal($0.id) }.map(\.name)
     }
 
-    /// The engine owns profile names, as Arc's does. Once, it takes those an older sidebar.json kept and a new
-    /// install's "Personal", as Arc names its default profile once.
     func handProfileNames(to engine: any BrowserApplication) {
         guard state.profiles.contains(where: { $0.pendingName != nil }) else { return }
         edit { state in
@@ -168,8 +154,6 @@ final class SidebarStore {
         }
     }
 
-    /// As Arc: never the default profile, and the UI offers it only for a profile without a Space. Every window lets
-    /// go of the profile first, as ADK does, so the engine can delete its data at once.
     func deleteProfile(_ id: UUID, from engine: any BrowserApplication) -> Bool {
         guard id != SidebarProfile.defaultID, !state.allSpaces.contains(where: { $0.profileID == id }),
             !importHistory.running.contains(id)
@@ -190,8 +174,6 @@ final class SidebarStore {
         return true
     }
 
-    /// As seen in Arc: a route to Little Arc sends a link from another app there, and a link with no route goes
-    /// there while "Links from other apps open in Little Arc" is on, else where the default says.
     func routesToLittleWindow(_ url: URL) -> Bool {
         let rule = linkRouting.state.rule(for: url)
         if rule == nil, LittleBrowserPreferences.opensExternalLinks { return true }
@@ -199,16 +181,12 @@ final class SidebarStore {
         return false
     }
 
-    /// Where Air Traffic Control sends a link from another app: the first matching route's Space, else the Default's.
-    /// As seen in Arc, a route or Default whose Space is gone goes to `recent`, the Most Recent Space.
     func routedSpace(for url: URL?, recent: UUID) -> UUID {
         let destination = linkRouting.state.rule(for: url)?.destination ?? linkRouting.state.defaultDestination
         guard case .space(let id) = destination.target, state.space(id) != nil else { return recent }
         return id
     }
 
-    /// As Arc's lookup for a page already in the app, which never reads the Default: only a matching route moves it,
-    /// and one to Most Recent Space, to a Space that is gone or to the Space it is in moves nothing.
     func routedSpace(for url: URL?, from spaceID: UUID) -> UUID? {
         guard case .space(let id)? = linkRouting.state.rule(for: url)?.destination.target, id != spaceID,
             state.space(id) != nil
@@ -216,7 +194,6 @@ final class SidebarStore {
         return id
     }
 
-    /// As Arc's lookup for a page already in the app: a matching route to Little Arc, whatever its inner destination.
     func routesInAppLinkToLittleWindow(_ url: URL?) -> Bool {
         if case .littleArc = linkRouting.state.rule(for: url)?.destination { true } else { false }
     }
@@ -225,13 +202,11 @@ final class SidebarStore {
         state.setSavedPage(tabID, title: title, url: url)
     }
 
-    /// The last favicon a tab's page showed, for a tab or Archive entry without a page.
     func savedFavicon(_ id: UUID) -> NSImage? {
         _ = removedFavicons
         return favicons.image(for: id)
     }
 
-    /// The cache isn't observed, and a row showing a removed favicon has nothing else to redraw for.
     func setSavedFavicon(_ tabID: UUID, _ favicon: NSImage?) {
         if let favicon {
             favicons.set(favicon, for: tabID)
@@ -244,7 +219,6 @@ final class SidebarStore {
         state.markViewed(tabID)
     }
 
-    /// From a reconcile or a window closing, where an edit can't be nested; the save rides on the enclosing one.
     func archivePage(_ page: any Page, in spaceID: UUID?) {
         state.archivePage(id: page.id, title: page.title, url: page.url, in: spaceID)
     }
@@ -258,7 +232,6 @@ final class SidebarStore {
         }
     }
 
-    /// As Arc's sweep of its Little windows, a second after launch and every 300 s.
     func startLittleAutoArchive() {
         littleSweep = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
@@ -269,8 +242,6 @@ final class SidebarStore {
         }
     }
 
-    /// As Arc's, by container: one whose window didn't come back after the last quit is swept too, by the dates its
-    /// record kept. Ody's own: its rows are filed under Little Arc, where Arc's source for them is unknown.
     private func archiveIdleLittlePages() {
         let before = Date.now.addingTimeInterval(-LittleBrowserPreferences.autoArchiveThreshold.seconds)
         for window in windows where window.isLittleIdle(since: before) { window.archiveLittlePages() }
@@ -284,8 +255,6 @@ final class SidebarStore {
         }
     }
 
-    /// A tab with a live page is closed as the user would, so a `beforeunload` handler can keep it, as Arc's idle
-    /// unload lets a page stay; the rest are archived outright.
     private func autoArchive() {
         let due = state.tabsDueForArchive(shown: Set(windows.flatMap(\.presentedTabIDs))) {
             AutoArchiveThresholds.threshold(for: $0).seconds
@@ -311,9 +280,6 @@ final class SidebarStore {
         scheduleSave()
     }
 
-    /// As seen in Arc: a Little window's pages are archived as it closes. Then, as Arc's `WindowsData.clean`, the
-    /// containers with no window go, their tabs unarchived: this window's own, and one a window left at the last
-    /// quit without coming back. Nothing is closed at a quit, so nothing goes then.
     func removeWindow(_ window: WindowModel) {
         windows.removeAll { $0 === window }
         guard !quitting else { return }
@@ -337,7 +303,6 @@ final class SidebarStore {
 
     func visibleProfiles(in engine: any BrowserApplication) -> [ProfileState] {
         engine.allProfiles().compactMap { id in
-            // Chromium lists a Profile before creation returns. Keep it out of Settings and menus until commit.
             if importProfiles.pending.contains(id), state.profile(id) == nil { return nil }
             return ProfileState(id: id, name: engine.userVisibleName(of: id) ?? "")
         }
@@ -374,8 +339,6 @@ final class SidebarStore {
 
     func read(_ backup: SidebarBackup) throws -> SidebarState { try persistence.read(backup) }
 
-    /// The file as last saved is kept as a copy, as Arc's is, so edits still waiting for their save are not; then
-    /// the backup's bytes replace the file and nothing is saved after, so the relaunch starts from them.
     func restore(_ backup: SidebarBackup) throws {
         try importProfiles.prepareForRestore(replacing: persistence.canSaveSidebar ? state : nil)
         try persistence.restore(backup)
@@ -433,7 +396,6 @@ final class SidebarStore {
     }
 }
 
-/// Who asked a page to close: the user, from a window and maybe with other tabs at once, or the auto-archive sweep.
 enum CloseRequest: Equatable {
     case window(UUID, group: ClosedGroup? = nil)
     case auto
@@ -447,7 +409,6 @@ enum CloseRequest: Equatable {
     }
 }
 
-/// The Space's pages still closing, by page ID; one that stayed keeps the Space.
 struct ClosingSpace {
     let id: UUID
     let window: WindowModel
