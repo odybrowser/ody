@@ -441,7 +441,7 @@ final class StubPage: Page, MediaSession {
         Self.arrivals.removeAll { $0.page == nil || $0.page === self }
     }
 
-    func open(_ disposition: OpenDisposition, byPage: Bool = true) {
+    func open(_ disposition: OpenDisposition, byPage: Bool = true, asking: Bool = false) {
         guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         StubPage.openedCount += 1
         components.path = "/opened-\(StubPage.openedCount)"
@@ -453,6 +453,7 @@ final class StubPage: Page, MediaSession {
         default: break
         }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
+        opened.asksBeforeClosing = asking
         opened.load(target)
         continuation?.yield(.opened(opened, url: target, disposition: .withModifiers(disposition), byPage: byPage))
     }

@@ -35,7 +35,9 @@ public enum StubControls {
             page.download()
         case "openLink":
             guard let page else { return nil }
-            page.open(arguments["disposition"] == "background" ? .backgroundTab : .foregroundTab)
+            page.open(
+                arguments["disposition"] == "background" ? .backgroundTab : .foregroundTab,
+                asking: arguments["asks"] == "true")
         case "askPermission":
             guard let page else { return nil }
             page.askPermission([.notifications])
