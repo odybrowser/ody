@@ -19,6 +19,10 @@ extension ContextRecords {
                 tabs[id].map { .renameTab(id, to: $0.customTitle ?? "") })
         case .setTabIcon(let id, _):
             guarded(after.tabs[id].map { .tabIcon(id, $0.icon) }, tabs[id].map { .setTabIcon(id, to: $0.icon) })
+        case .renameFolder(let id, _), .unnameFolder(let id):
+            guarded(
+                after.folders[id].map { .folderTitle(id, $0.title) },
+                folders[id].map { $0.title.isEmpty ? .unnameFolder(id) : .renameFolder(id, to: $0.title) })
         case .setFolderIcon(let id, _):
             guarded(
                 after.folders[id].map { .folderIcon(id, $0.icon) }, folders[id].map { .setFolderIcon(id, to: $0.icon) })
@@ -45,10 +49,9 @@ extension ContextRecords {
         var places: [ItemPlace] = []
         var expectations: [Expectation] = []
         for item in topLevel(items) {
-            guard let place = try? requirePlace(of: item), item.tab.flatMap({ tabs[$0]?.liveLink }) == nil,
-                let moved = after.parentByItem[item]
-            else { return nil }
-            places.append(ItemPlace(item: item, parent: place.parent, index: place.index))
+            guard let place = try? requirePlace(of: item), let moved = after.parentByItem[item] else { return nil }
+            let link = item.tab.flatMap { tabs[$0]?.liveLink }
+            places.append(ItemPlace(item: item, parent: place.parent, index: place.index, link: link))
             expectations.append(.place(item, in: moved, among: Array(after.items(in: moved))))
         }
         return [.expect(expectations), .restoreItems(places)]

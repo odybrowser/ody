@@ -6,6 +6,7 @@ package enum Expectation: Hashable, Sendable, Codable {
     case layout(TabID, TabLayout?)
     case tabTitle(TabID, String?)
     case tabIcon(TabID, String?)
+    case folderTitle(FolderID, String)
     case folderIcon(FolderID, String?)
     case spaceName(SpaceID, String)
     case spaceIcon(SpaceID, String?)
@@ -19,6 +20,7 @@ package enum Expectation: Hashable, Sendable, Codable {
         case .layout(let tab, _): "layout \(tab)"
         case .tabTitle(let tab, _): "title \(tab)"
         case .tabIcon(let tab, _): "icon \(tab)"
+        case .folderTitle(let folder, _): "title \(folder)"
         case .folderIcon(let folder, _): "icon \(folder)"
         case .spaceName(let space, _): "name \(space)"
         case .spaceIcon(let space, _): "icon \(space)"
@@ -42,6 +44,7 @@ extension ContextRecords {
         case .layout(let tab, let layout): tabs[tab].map { $0.layout == layout } ?? false
         case .tabTitle(let tab, let title): tabs[tab].map { $0.customTitle == title } ?? false
         case .tabIcon(let tab, let icon): tabs[tab].map { $0.icon == icon } ?? false
+        case .folderTitle(let folder, let title): folders[folder]?.title == title
         case .folderIcon(let folder, let icon): folders[folder].map { $0.icon == icon } ?? false
         case .spaceName(let space, let name): spaces[space]?.name == name
         case .spaceIcon(let space, let icon): spaces[space].map { $0.icon == icon } ?? false

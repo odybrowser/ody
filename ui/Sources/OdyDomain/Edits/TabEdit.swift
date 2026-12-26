@@ -31,6 +31,7 @@ package enum TabEdit: Hashable, Sendable, Codable {
     case setTabIcon(TabID, to: String?)
     case markViewed(TabID, at: Date)
     case renameFolder(FolderID, to: String)
+    case unnameFolder(FolderID)
     case setFolderIcon(FolderID, to: String?)
 
     case archive([TabID], ArchiveRecord.Reason, at: Date)

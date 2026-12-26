@@ -1,3 +1,5 @@
+import Foundation
+
 extension ContextRecords {
     mutating func insert(_ tab: Tab, into parent: ParentID, at index: Int?) throws(EditRejection) {
         try checkFresh(tab)
@@ -48,16 +50,23 @@ extension ContextRecords {
                 }
                 try checkPlacement(ofFolderDepth: subtreeDepth(of: place.item), into: place.parent)
             case .tab:
-                try checkPlacement(ofTabWithLiveLink: false, into: place.parent)
+                try checkPlacement(ofTabWithLiveLink: place.link != nil, into: place.parent)
+                if let link = place.link, lists(link, in: place.parent, besides: place.item) {
+                    throw EditRejection(.changedSince, "link \(place.item)")
+                }
             }
         }
         for place in places {
-            if let id = place.item.tab, parentByItem[place.item] != place.parent { tabs[id]?.liveLink = nil }
+            if let id = place.item.tab, parentByItem[place.item] != place.parent { tabs[id]?.liveLink = place.link }
             detach(place.item)
         }
         for place in places.sorted(by: { $0.index < $1.index }) {
             attach([place.item], to: place.parent, at: place.index)
         }
+    }
+
+    private func lists(_ link: URL, in parent: ParentID, besides item: ItemID) -> Bool {
+        items(in: parent).contains { $0 != item && $0.tab.flatMap { tabs[$0]?.liveLink } == link }
     }
 
     mutating func remove(_ items: [ItemID]) throws(EditRejection) {
