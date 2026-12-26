@@ -16,6 +16,11 @@ An entry with "at" belongs to the statement quoted after it inside that member.
 When a member moves into a feature controller, move its entry to that
 feature's notes and delete it here.
 
+Since briefs 09–13 the pages are held by the [window
+runtime](../window-runtime/README.md). `pages`, `peeks` and `browsers` are its
+projections, and the entries for page creation, the event loop, handoff and
+window close moved to that page with their members.
+
 ## Window
 
 - **`lastActiveDates`**: When this window last showed a tab and when a tab was made through it, as Arc's per-window `itemLastActiveDates` and `itemCreatedDates`, which order its empty command bar.
@@ -64,21 +69,13 @@ feature's notes and delete it here.
 - **`toggleMuted`**: As Arc's `toggleMuted` for several: all muted when any page isn't, else all unmuted, each saved.
 - **`release`**: Lets go of the page for `tabID` without ending it. Another window takes it over this way.
 - **`current`**: As Arc, whose page state is locked and on the tab's saved address before the engine has made the page and before the page's first commit.
-- **`hasPage`**: As Arc's ingest, in one step: the last window to select a tab takes its page from the window that holds it, or the page still being made from the window making it. Whether any window holds the tab's page or is making it.
-- **`ensurePage`**, at `if askingToClose, holder != nil || maker != nil { return }`: Ody's own, as Arc's wasn't seen: a closing window that is shown a page to ask about takes none back.
+- **`hasPage`**: Whether any window holds the tab's page or is making it.
 - **`leavePage`**: As seen in Arc: the page of a pinned tab or Favorite deselected here stays with a window that still shows it, and that window keeps it selected. False with no such window.
-- **`takeExtensionRequests`**: The engine's question isn't tied to the window that showed it, so it goes where its page goes.
 - **`keepFrame`**: Asked before the page leaves, while it still draws here, and not waited for, as Arc's ingest does. An engine can answer at once, so the frame is kept a turn later, when the page has left or stayed.
-- **`listen`**: The stream has one consumer, so a page gets one loop for its life, delivering to whichever window holds it.
-- **`listen`**, at `page.canNavigateExternally = { [weak store] direction in`: As Arc's `webContentCanExternallyNavigate`: only back, by the page's tab in the window that holds it.
-- **`listen`**, at `page.navigationPolicy = { [weak store] url, disposition in`: As Arc's `decidePolicyForWebContentFrameNavigation`: by the window that holds the page.
-- **`listen`**, at `if case .pictureInPicture(let event) = event {`: The app's one window for it, whichever window holds the page, or none any more.
-- **`listen`**, at `for window in store.windows where window.webDialog === dialog { window.w…`: The engine closes a page's dialog after the page, when no window holds it any more.
 - **`showSavePasswordPrompt`**: As Arc's `showSavePasswordPrompt`: a sheet on the page's window, named after the page's address, and a cancel when the page has no window. The sheet outlives its tab, as Arc's.
 - **`showSavePrompt`**: As Arc's `showSaveCreditCardPrompt` and `showSaveAddressEntryPrompt`: a sheet on the page's window with Arc's text, naming no site, and a cancel when the page has no window.
 - **`page`**: A tab's page or a Peek's.
 - **`showPage`**: As for a page that asks to be shown: its tab, or the tab its Peek is over.
-- **`handle`**, at `if case .closed = event, store.quitting { return }`: As Arc's quit recording: pages that unload on quit leave the sidebar as it is.
 - **`handle`**, at `if case .beforeUnload = dialog.kind, page?.id != pageID, peek?.id != pag…`: As Arc: a page asks to be shown first, and a "Leave site?" its window still can't show leaves unasked.
 - **`page`**: As Arc's thumbnail listener: every thumbnail is kept as its page's snapshot, then goes to the toolbar's colours, which sample a shown page's. An incognito page's too: as seen in Arc's defaults, its host's hash and colour are cached like any other's.
 - **`handle`**, at `if direction == .back { goBack(page(id: pageID)) }`: As Arc's `onNavigateExternally`: only back has anywhere to go.
@@ -133,7 +130,6 @@ feature's notes and delete it here.
 - **`openWindow`**: Opens another window on this one's Space with the tab selected; the tab's page follows it there.
 - **`openURLInNewWindow`**: A link's new window from a window with a sidebar of its own, which holds none of another window's tabs.
 - **`openerPool`**: Arc's `referrerPool`: the tabs of the opener group being worked through here.
-- **`departures`**: By tab, the page that last left this window for another and when, as the creation date of Arc's placeholder content.
 - **`canNavigateBackToReferrer`**: Arc's `canNavigateSidebarTabBackToReferrer`: a Today tab outside a split view whose opener is still in the window's sidebar, in whichever Space of it.
 - **`canGoBack`**: Arc's `canNavigateWindowContent`, back: the page's own history, else its tab's referrer.
 - **`goBack`**: Arc's `navigateWindowContent`, back: the page's own history first, else its tab closes as ⌘W closes it and the referrer is selected.
@@ -320,7 +316,6 @@ feature's notes and delete it here.
 - **`archivePeeks`**: As Arc: closing the window or quitting archives each Peek's page.
 - **`archivePeek`**: As Arc's `beginCloseWindowContent`, which archives nothing of an incognito window: its Peek leaves no entry. `saving` is for a caller outside an edit and a reconcile, where the entry needs its own save.
 - **`closeArchivePeek`**: The page stays in `peeks`, unshown, until it reports closed.
-- **`adopt`**: The tab's Peek comes along, as Arc's does. Ody's own, where Arc drops `takeOwnership`'s status: a page the engine didn't move stays with its holder, and so does its Peek.
 - **`peekEnded`**: A Peek the user closed leaves an entry under its tab's Space, as Arc does; one that closed itself, or showed an Archive entry, leaves none.
 - **`isInSight`**: As Arc's `visibleWindowContentIDs`: the pages the window shows, its Peek's included.
 - **`inWindow`**: As seen in Arc, in any window: a Shift-click inside a Peek opens no second Peek but a window. A Little window has no Peek, as Arc's: its Shift-click is a window too.
@@ -372,7 +367,6 @@ feature's notes and delete it here.
 
 - **`afterClose`**: Run by the window's controller once the window has closed.
 - **`reopenableTabID`**: Arc's `reopenableItemID`: the pinned tab or Favorite whose close left this window's selection, until the next selection. ⇧⌘T selects it again before it takes anything off the stack.
-- **`askingToClose`**: From the eject before the window asks its pages until it closes or a page keeps it.
 - **`closedGroups`**: As Arc's `ClosedSidebarItemsCache`: what the user closed from this window, a group for each close with a step for each tab, the last ten, in memory and gone with the window.
 - **`promptedPermissionRequest`**: What the prompt draws: the answered request stays until its popover has closed.
 - **`restore`**: As Arc: a restored window comes back on its Space and doesn't build its contents itself: they come with the engine's restored pages. As seen in Arc, the tab it showed is selected from its first frame, over the page's card, when the last session had a page for it. Its dates come back too, as Ody's own: Arc saves them with the window, and what its restore does with them is unknown.
@@ -391,10 +385,8 @@ feature's notes and delete it here.
 - **`closeTogether`**: One close of several tabs from this window, one entry on its stack, the steps going back from the last.
 - **`closeTogether`**, at `if window?.undoManager?.isRedoing == true { push(group) }`: AppKit needs the inverse during redo, even when live pages report their closes later.
 - **`permissionPromptClosed`**: As Arc: the prompt's close dismisses the request its page holds by then, so one queued behind an answered request is never shown (arc-permissions.md §11 L7).
-- **`ejectPagesForClose`**: As Arc's `tryToEjectWindowContentsForClosing`, before the window asks: a closing global window hands each page to the global window whose placeholder for its tab is the newest, else to the first one. A page with no window to go to, or that the engine didn't move, stays to be asked. Ody's own, where Arc's weren't seen: the order of windows without a placeholder, and a page still being made stays. A window with a sidebar of its own neither gives nor takes: as seen in Arc, its pages end with it, a Peek's with no Archive entry.
 - **`cancelClose`**: As Arc's cancelled close: pages that left stay where they went.
 - **`dropAll`**: What the eject left ends with the window: pages that were asked, or still being made, and Peeks.
-- **`dropAll`**, at `if !askingToClose { ejectPagesForClose() }`: A window closed without being asked.
 - **`end`**, at `window.createdDates[tabID] = nil`: As Arc's close: a pinned tab keeps when a window last showed it, not when one made it.
 - **`closesWindow`**: As seen in Arc: a Blank Window's last tab goes unarchived, and the window closes with it; a Little window's last page is archived as its others are, and the window closes too.
 - **`end`**, at `if wasSelected, let referrer, referrer != next { show(referrer) }`: Ody's own: a referrer in another Space is shown there. What Arc's close does with it wasn't traced.

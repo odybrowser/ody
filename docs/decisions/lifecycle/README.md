@@ -88,10 +88,13 @@ once and `terminate()`. Core shuts down session services during the save in
 `core/app/engine.mm`.
 
 **Release blocker.** A final write can fail after leave approval. Retry while
-holding approval. The current `BrowserApplication` protocol has no explicit
-reset after success. Before shipping, demonstrate a safe return to browsing
-or add a reset to ODK, live and stub, and verify a second quit runs fresh
-checks. Do not continue past a failed save or assume cancellation is safe.
+holding approval. To return to browsing instead, call
+`cancelLeave(windowIDs:)`, the reset ODK, the live adapter, the stub and Core
+gained with brief 13, and let the next quit run fresh checks. Do not continue
+past a failed save or assume cancellation is safe. The [runtime
+notes](../../features/window-runtime/README.md#quitting) record what was built.
+The blocker stays open until Core is rebuilt in full with that change and the
+live checks are repeated on that build.
 
 ## Resource policy
 
