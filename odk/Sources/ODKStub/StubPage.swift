@@ -36,7 +36,6 @@ final class StubPage: Page, MediaSession {
     private(set) var isCameraOn = false
     private(set) var isMicrophoneOn = false
     var isRecording: Bool { isCameraOn && isMicrophoneOn }
-    /// What the page says of its devices, as a call's page that handles the toggles.
     private var saysMicrophoneOff = false
     private var saysCameraOff = false
     private(set) var hasFocus = false
@@ -46,7 +45,6 @@ final class StubPage: Page, MediaSession {
     private(set) var isPageScaled = false
     var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)?
     var canNavigateExternally: ((NavigationDirection) -> Bool)?
-    /// A video with sound, playing: what the engine's media session reports as active audio and video.
     var isPlayingVideo = false {
         didSet {
             guard isPlayingVideo != oldValue else { return }
@@ -65,7 +63,6 @@ final class StubPage: Page, MediaSession {
     var mediaSession: any MediaSession { self }
     var devTools: any PageDevTools { stubDevTools }
     @ObservationIgnored private let stubDevTools = StubPageDevTools()
-    /// The windows whose browser is a popup, as the engine knows a browser's type.
     static var popupWindowIDs: Set<UUID> = []
     var state: MediaSessionState? {
         guard hasPlayedVideo || isRecording else { return nil }
@@ -75,9 +72,7 @@ final class StubPage: Page, MediaSession {
             canToggleCamera: isRecording, isMicrophoneOn: isRecording && !saysMicrophoneOff,
             isCameraOn: isRecording && !saysCameraOff)
     }
-    /// A `beforeunload` handler that wants to stay, as a page with unsaved changes.
     var asksBeforeClosing = false
-    /// Stands for a page whose key handler cancels every key: it takes a shortcut the menu would get after it.
     var consumesShortcuts = false
     let events: AsyncStream<PageEvent>
 
@@ -93,7 +88,6 @@ final class StubPage: Page, MediaSession {
     @ObservationIgnored private var shownPermissionRequest: PagePermissionRequest?
     @ObservationIgnored private var hasPlayedVideo = false
     private static let videoDuration: TimeInterval = 60
-    /// Where the looping video was at `videoMoved`: its last start, pause or seek.
     @ObservationIgnored private var videoTime: TimeInterval = 0
     @ObservationIgnored private var videoMoved = Date.now
     @ObservationIgnored private var pictureInPictureController: PictureInPictureController?
@@ -115,7 +109,6 @@ final class StubPage: Page, MediaSession {
         view.focusChanged = { [weak self] in self?.hasFocus = $0 }
         view.consumesKey = { [weak self] event in
             guard let self, consumesShortcuts else { return false }
-            // As the engine: a consumed key down, then its char when the key types something.
             let types: [KeyEventType] = event.characters?.isEmpty == false ? [.rawKeyDown, .char] : [.rawKeyDown]
             for type in types {
                 continuation?.yield(
@@ -141,7 +134,6 @@ final class StubPage: Page, MediaSession {
         Self.arrive(self)
     }
 
-    // The engine's tab strips: a page goes to the end of its window's on creation and on each move.
     private final class Arrival {
         weak var page: StubPage?
         init(_ page: StubPage) { self.page = page }
@@ -161,7 +153,6 @@ final class StubPage: Page, MediaSession {
         page.canShareThisTab = sharedPage != nil
     }
 
-    /// A share as a page's `getDisplayMedia` with `preferCurrentTab` makes it: every page may take it.
     private static weak var sharedPage: StubPage?
 
     private static func share(_ shared: StubPage?) {
@@ -228,8 +219,6 @@ final class StubPage: Page, MediaSession {
     func clearCookiesAndRefreshPage() { reload() }
     func showCertificateDialog() {}
 
-    /// As the engine's find, over what the stub page shows of itself: a new query activates its first match, the
-    /// same one steps through them.
     func find(_ text: String, direction: FindDirection, findMatch: Bool) {
         let query = text.lowercased()
         guard !query.isEmpty else {
@@ -253,10 +242,8 @@ final class StubPage: Page, MediaSession {
 
     func stopFinding() { findQuery = "" }
 
-    /// Stands for the user selecting the page's title.
     func selectTitle() { selectedText = title }
 
-    // As Chromium's host zoom map: a level per host, which every page of the host follows; 100 % is no entry.
     private static var zoomFactors: [String: Float] = [:]
     private var zoomHost: String? { url.map { $0.host() ?? $0.absoluteString } }
 
@@ -277,7 +264,6 @@ final class StubPage: Page, MediaSession {
     let canCast = false
     func cast() {}
 
-    /// A placeholder for the engine's print preview: a sheet-sized view whose Cancel closes it, as the preview's does.
     func print() {
         guard webDialog == nil, crash == nil else { return }
         let view = NSHostingView(
@@ -296,7 +282,6 @@ final class StubPage: Page, MediaSession {
 
     func stopLoading() { finishLoading() }
 
-    /// As Chromium's tab strip: one active page per window, and only it shows its permission request.
     func activate() {
         if let previous = Self.activePages[windowID]?.page, previous !== self { previous.closePermissionRequest() }
         Self.activePages[windowID] = Arrival(self)
@@ -304,7 +289,6 @@ final class StubPage: Page, MediaSession {
         if let window = hostingView.window, window.isKeyWindow { window.makeFirstResponder(hostingView) }
     }
 
-    /// A created browser's pages become the claiming window's, as its tab strip does.
     static func claim(_ browserWindowID: UUID, for windowID: UUID) {
         for page in arrivals.compactMap(\.page) where page.windowID == browserWindowID { page.windowID = windowID }
         activePages[windowID] = activePages.removeValue(forKey: browserWindowID)
@@ -357,8 +341,6 @@ final class StubPage: Page, MediaSession {
         DispatchQueue.main.async { [weak self] in self?.makeThumbnail() }
     }
 
-    /// The page's view as it is drawn, in its display's colours at a pixel a point, as the engine's is; nothing
-    /// while it loads or unobserved. The engine's moments: after a load, as the page leaves its window, on request.
     private func makeThumbnail() {
         guard isObservingThumbnails, navigationResult != nil else { return }
         snapshot { [weak self] image in
@@ -412,8 +394,6 @@ final class StubPage: Page, MediaSession {
         videoMoved = .now
     }
 
-    /// As the engine: one controller for the page's life, shown and hidden as picture-in-picture starts and ends,
-    /// and a paused video may enter too.
     func requestPictureInPicture() -> Bool {
         guard hasPlayedVideo, !isInPictureInPicture else { return false }
         if pictureInPictureController == nil {
@@ -521,7 +501,6 @@ final class StubPage: Page, MediaSession {
         }
     }
 
-    /// A short stand-in for the engine's page menu: the items the app's own parts answer.
     private func contextMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -551,7 +530,6 @@ final class StubPage: Page, MediaSession {
         context.stubDownloads.start(from: self, failing: failing)
     }
 
-    /// As the Chrome Web Store's Add button: the engine asks through the page before it installs.
     func addExtension() {
         guard let entry = extensions.nextToInstall else { return }
         let request = PageExtensionRequest(
@@ -635,7 +613,6 @@ final class StubPage: Page, MediaSession {
 
     func prompt() { ask(.prompt(defaultText: "default text"), message: "What is your name?") { _ in } }
 
-    /// As Chrome and Arc: an alert from a hidden page returns at once and its panel waits for the page to be shown.
     func alertLater() {
         Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
@@ -683,7 +660,6 @@ final class StubPage: Page, MediaSession {
         continuation?.yield(.dialog(dialog))
     }
 
-    // Chromium shows `beforeunload` dialogs app-modally: one at a time across pages, each bringing its tab forward.
     private static var leaveDialogs: [() -> Void] = []
     private static var showingLeaveDialog = false
 
@@ -700,8 +676,6 @@ final class StubPage: Page, MediaSession {
         continuation?.yield(.dialog(dialog))
     }
 
-    // As Chromium's request manager: one request shown per page at a time, the rest queued; a site's answer is kept
-    // in its settings, by host and across profiles.
     private static var activePages: [UUID: Arrival] = [:]
     static var siteSettings: [String: SiteSettingValue] = [:]
 
@@ -735,7 +709,6 @@ final class StubPage: Page, MediaSession {
         continuation?.yield(.permissionRequest(request))
     }
 
-    /// As a page's `getUserMedia`: capture starts once the host may use both.
     func toggleCapture() {
         if isCameraOn || isMicrophoneOn {
             isCameraOn = false
@@ -762,7 +735,6 @@ final class StubPage: Page, MediaSession {
         Task { [weak self] in self?.showPermissionRequest() }
     }
 
-    /// The request stays queued and is asked again when the page is active.
     private func closePermissionRequest() {
         guard let request = shownPermissionRequest else { return }
         shownPermissionRequest = nil
@@ -803,8 +775,6 @@ final class StubPage: Page, MediaSession {
         }
     }
 
-    /// A host ending in `.invalid` fails to load, as a site that can't be reached does; one starting with `orange.`
-    /// paints an orange page.
     private func finishLoading() {
         load?.cancel()
         load = nil
@@ -834,7 +804,6 @@ final class StubPage: Page, MediaSession {
         return url.path().count > 1 ? host + url.path() : host
     }
 
-    /// None for an address without a host, as a page with no icon has in Chromium.
     static func icon(for url: URL) -> NSImage? {
         guard let host = url.host()?.replacingOccurrences(of: "www.", with: "") else { return nil }
         let hue = Double(host.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 360 }) / 360
@@ -898,7 +867,6 @@ private final class StubHostingView: NSHostingView<StubPageView> {
         return super.performKeyEquivalent(with: event)
     }
 
-    /// As the engine, which offers a key its page left alone to the main menu; AppKit offers it only a shortcut.
     override func keyDown(with event: NSEvent) {
         if consumesKey(event) || NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return }
         super.keyDown(with: event)
