@@ -9,8 +9,15 @@
         private var followed: Set<ObjectIdentifier> = []
         private var observed: [RehearsalReport.Observed] = []
         private var reopened: [Reopened] = []
+        private var directoryChanges = 0
 
         func follow(_ model: CandidateModel) {
+            if followed.insert(ObjectIdentifier(model.stores)).inserted {
+                let directory = model.stores.directoryChanges()
+                lifetime.run(ObjectIdentifier(model.stores)) { [weak self] in
+                    for await _ in directory { self?.directoryChanges += 1 }
+                }
+            }
             for store in model.stores.stores.values where followed.insert(ObjectIdentifier(store)).inserted {
                 let changes = store.changes()
                 lifetime.run(ObjectIdentifier(store)) { [weak self] in
@@ -35,8 +42,10 @@
                     restored: $0.restored.count, contents: $0.contents.count, alreadyOpen: $0.alreadyOpen.count,
                     kept: $0.kept.count, handles: $0.handles.count, focused: $0.focused != nil, revision: $0.revision)
             }
+            entry.directoryChanges = directoryChanges
             observed = []
             reopened = []
+            directoryChanges = 0
         }
 
         func end() {
