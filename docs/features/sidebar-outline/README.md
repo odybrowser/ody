@@ -105,24 +105,37 @@ for the whole draft.
 | `LegacySidebarCommands`, `LegacyDrop` | Call the window model's existing operations. Undo and Redo go to the window's undo manager, which records what it did before: a folder's deletion, closes and Space operations. A drag move registers no undo step, as before. |
 | `StoreSidebarCommands` | Commit the plan's edits to the owning store and keep each step with its inverse for `undo` and `redo`. Folder edits, split naming and separation are handled here; anything else goes to a fallback. Deleting a folder that still holds tabs goes there too, since closing tabs belongs to the window's close group. |
 
-The domain derives no inverse for a join, a separation, a folder's name or a
-removal. `SidebarReversals` composes one from the records as they stand
-before the edit.
+The domain derives no inverse for a join, a separation or a removal.
+`SidebarReversals` composes one from the records as they stand before the
+edit.
 
 | Change | Its inverse |
 | --- | --- |
 | A drop that joins a tab or inserts a pane | Separate each content into its old tab, restore every place in one edit, put back names and icons, then set the target's layout. A join rebuilds the layout from its orientation alone, so the sizes come from the one kept here. |
 | A pane replaced in a split | Separate the new content, join the replaced one back at its index, then restore the place and the layout. The replaced pane's tab sits in the list until it is joined back, which is why the place comes after it. The replacement keeps the split's orientation. |
 | Separation from the menu | Join the new tab back at the pane's index and set the layout. |
-| A folder's name | Its previous one. |
 | A deleted folder | The folder and the folders inside it, inserted where they were. |
 
-Two changes still have none: the first name of a folder that never had one,
-and a move that takes a tab out of a live folder. Such a change is no step,
-so Undo after it takes back the step before, as it does today after an
-action the window's undo manager never registered. A derived inverse checks
-the membership it expects and is dropped when that no longer holds. A commit
-that changes nothing is no step either and leaves Redo alone.
+Every other change these commands commit has the domain's own inverse,
+[guarded](../tab-model/README.md#edits) by what the change left. That
+includes the first name of a folder that never had one, which Undo makes
+unnamed again, and a move that takes tabs out of a live folder, which Undo
+puts back in their folder, at their positions and with their live links,
+however many were moved at once.
+
+- **Undo and Redo each keep the inverse of what they just replayed.** Undo
+  commits a step's inverse and files the inverse of that commit as the redo,
+  and Redo does the same the other way. So a redo is guarded like an undo: it
+  moves a tab out of its live folder again and drops the link only while the
+  tab is still where the undo put it. Where the replayed edits have no
+  derived inverse, as the composed ones for a join, the step keeps the edits
+  it had.
+- **A refused replay is one press that does nothing.** The step is dropped,
+  nothing is overwritten and the step before stays reachable. An undo is
+  refused when another window has renamed the folder since, moved the tab
+  again, removed the live folder, or when the folder lists the link again.
+- **A commit that changes nothing is no step** and leaves Redo alone, as an
+  empty name on a named folder does.
 
 ## The legacy boundary
 
@@ -142,7 +155,7 @@ gained sidebar steps.
 | --- | --- |
 | `sidebar` | Reports each window's rows per Space with their titles and flags, legacy and stored, whether the two outlines agree, and whether a Space's order changed since the last report. |
 | `favorites` | Reports each Space's list, the Favorites and extension runs, and what a private window lists. |
-| `rowCommand`, `storedCommand` | Perform a `SidebarCommand` by name through the window's commands, or through the store-backed ones. The stored step reports a command it passed on to its fallback. |
+| `rowCommand`, `storedCommand` | Perform a `SidebarCommand` by name through the window's commands, or through the store-backed ones. The stored step reports a command it passed on to its fallback and how many steps Undo and Redo hold. |
 | `newFolder` | Makes a folder around rows, or an empty one. |
 | `drag`, `release` | Begin or move a drag at a point described against the window's real frames (a row's band and side, an indent, a tile, a page edge, a dock item, the header) and report the target, the line and the proposal. `release` drops. |
 | `drop` | Asks for a placement directly, on the legacy commands or with `stored` on the store's, and reports whether it was accepted and applied. |

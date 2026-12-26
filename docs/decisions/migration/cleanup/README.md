@@ -223,8 +223,9 @@ the stores are the records.
   `StoreSidebarQueries` and `StoreSidebarCommands`, and move the commands
   their fallback still takes. Verify the two outlines agree on an imported
   profile, a drop that the records no longer allow moves nothing, and Undo
-  restores a split pin, a split's sizes after a join, a replaced pane and a
-  deleted folder.
+  restores a split pin, a split's sizes after a join, a replaced pane, a
+  deleted folder, an unnamed folder's first name and a tab taken out of a
+  live folder.
 - [ ] **27, 30, 32, 35, 36 · Move the row chrome.** `SidebarRowChrome` in
   `Features/Sidebar/macOS/` and `LegacyRowChrome`, `LegacyUnreadBadge` and
   `LegacyLiveFolderMenu` in `LegacyBoundary/Sidebar/` supply what the queries
@@ -248,14 +249,14 @@ the stores are the records.
   and the window's kind. Let window assembly own it. Keep the session
   native and free of records.
 - [ ] **39 · Decide where a join's inverse lives.** `TabStore` derives no
-  inverse for `join`, `separate`, `renameFolder` and `removeItems`, so
+  inverse for `join`, `separate` and `removeItems`, so
   `Features/Sidebar/SidebarReversals.swift` composes one for
-  `SidebarDropPlan.Steps.reversal` and for the folder and split commands,
+  `SidebarDropPlan.Steps.reversal`, for separation and for a deleted folder,
   and `StoreSidebarCommands` prefers the store's when there is one. Give the
   domain the inverses or keep the composition as the permanent rule, and
-  record which. Either way give the first name of an unnamed folder and a
-  move out of a live folder an inverse, or record that they have none.
-  Verify with the stored undo steps in the
+  record which. A folder's name and a move out of a live folder are settled:
+  the domain derives both, with `unnameFolder` and a link on the restored
+  place. Verify with the stored undo steps in the
   [sidebar rehearsal](../../../features/sidebar-outline/README.md#exercising-it).
 - [ ] **39 · Remove the presentation and sidebar rehearsals.**
   `LegacyBoundary/Presentation/Rehearsal/` and

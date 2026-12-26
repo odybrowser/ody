@@ -86,7 +86,15 @@ Choices worth knowing:
   tree moved what it could. Its index counts the list after the moved items are
   taken out.
 - **Leaving a managed folder drops the live link**, as the legacy tree does. A
-  plain tab can't enter one.
+  plain tab can't enter one. The move's inverse is the one way back in: its
+  `restoreItems` place carries the link, and the tab returns to the folder,
+  to its position and to its link under the same tab ID. The restore is
+  refused as `changedSince` when the folder lists that link again, and
+  taking the inverse back moves the tab out and drops the link once more.
+- **A folder's first name can be taken back.** `renameFolder` trims its text,
+  keeps a named folder's name when the text is empty and calls an unnamed one
+  "Untitled". No text makes a folder unnamed again, so the inverse of naming
+  an unnamed folder is `unnameFolder`, which only an inverse issues.
 - **Join keeps the receiving tab.** The joined tab's contents keep their IDs,
   the emptied tab is retired and the proportions start equal again.
   **Separate** keeps the content's ID and takes the new tab's ID from the
@@ -98,15 +106,16 @@ Choices worth knowing:
   title only while the page is at the saved address.
 - **An incognito context records no Archive entry.**
 - **Inverses.** A change carries the edits that take it back when they are
-  known: inserting, moving, reordering panes, renaming, icons, layout and
-  archiving. A move's inverse puts every moved item back in one `restoreItems`
-  edit, because single moves in turn misplace items that were taken from one
-  list.
+  known: inserting, moving, reordering panes, renaming a Space, a tab or a
+  folder, icons, layout and archiving. A move's inverse puts every moved item
+  back in one `restoreItems` edit, because single moves in turn misplace
+  items that were taken from one list. Joining, separating and removing
+  carry none.
 - **An inverse is guarded, not a snapshot.** It starts with an `expect` edit
   that names what the change left: the parent of an inserted tab or folder,
   the folder still empty and the tab with the same contents, the contents of a
   reordered tab, the place of each moved item, the value a rename, icon or
-  layout set. If any of that has changed since, from any window, the inverse
+  layout set, a folder's name included. If any of that has changed since, from any window, the inverse
   is rejected as `changedSince`, with the revision and every newer edit
   untouched. A rejection names the kind and identity it checked, never a
   title.
