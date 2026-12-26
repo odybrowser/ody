@@ -30,8 +30,34 @@ the mark. `terminate()` answers AppKit and asks no page.
 
 `StubControls` counts the checks, the cancelled ones and the closes, and can
 hold page creations, arm a page to ask before closing, have a page open one
-that asks too, and refuse moves. It is reached only through the rehearsal's
-`engine` step.
+that asks too, refuse moves, and hold and deliver restore batches. It is
+reached only through the rehearsal's `engine` step.
+
+## Restore batches
+
+A `StubBrowser` sends an empty `restoredPages` batch as it is made: the stub
+keeps no session. With `ODY_STUB_RESTORE=hold`, or after the `holdRestores`
+control, a new browser sends nothing and `StubRestores` keeps it until the
+`deliverRestore` control names its window and profile and the session IDs to
+send. Each ID becomes a page at `https://restored.stub/<id>` with that last
+session ID; an empty list sends the empty batch. A window can be sent a second
+batch. The [session matching rehearsal](../storage/README.md#matching-restored-pages)
+uses this for delayed, empty, repeated and wrong-profile results.
+
+## Stub browser
+
+`odk/Sources/ODKStub/StubBrowser.swift`, moved out of `StubExtensions.swift` on
+December 26, 2026 when the browser gained its restore batches.
+
+- **`init`**, at `continuation.yield(.restoredPages([]))`: The stub keeps no session.
+- **`showExtensionMenu`**: A short stand-in for Chrome's extension menu.
+
+## Stub extensions
+
+`odk/Sources/ODKStub/StubExtensions.swift`
+
+- **`StubExtensions`**: Extensions without an engine: a small catalog the stub page installs from, one of them installed from the start.
+- **`install`**: Pinned, as Arc pins a new install.
 
 ## Stub page
 

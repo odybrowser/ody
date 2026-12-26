@@ -140,6 +140,7 @@ const sidebars = {
           items: [
             page("features/profiles", "Profiles"),
             page("features/saved-state", "Saved state and recovery"),
+            page("features/storage", "Durable storage candidate"),
             page("features/passwords", "Saved passwords"),
             page("features/autofill", "Saved cards and addresses"),
           ],
