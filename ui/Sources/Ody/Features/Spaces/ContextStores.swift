@@ -1,9 +1,11 @@
+import Foundation
 import OdyDomain
 
 @MainActor
 package final class ContextStores {
     package private(set) var stores: [ContextID: TabStore] = [:]
     package private(set) var directory: SpaceDirectory
+    private var followers: [UUID: AsyncStream<SpaceDirectory>.Continuation] = [:]
 
     package init(_ records: [ContextRecords], directory: [SpaceReference]) throws {
         self.directory = SpaceDirectory(directory)
@@ -39,7 +41,19 @@ package final class ContextStores {
     }
 
     package func moveSpace(_ space: SpaceID, to index: Int) {
+        let previous = directory
         directory.move(space, to: index)
+        publish(since: previous)
+    }
+
+    package func directoryChanges() -> AsyncStream<SpaceDirectory> {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<SpaceDirectory>.makeStream()
+        followers[id] = continuation
+        continuation.onTermination = { [weak self] _ in
+            Task { @MainActor in self?.followers[id] = nil }
+        }
+        return stream
     }
 
     package func openPrivate(profile: ProfileID, window: WindowID, space: Space) throws(EditRejection) -> TabStore {
@@ -69,5 +83,11 @@ package final class ContextStores {
             directory = previous
             throw error
         }
+        publish(since: previous)
+    }
+
+    private func publish(since previous: SpaceDirectory) {
+        guard directory != previous else { return }
+        for follower in followers.values { follower.yield(directory) }
     }
 }

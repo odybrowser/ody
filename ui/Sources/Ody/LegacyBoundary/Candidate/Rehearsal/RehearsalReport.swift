@@ -42,6 +42,7 @@
             var failure: String?
             var snapshot: RehearsalSnapshot?
             var observed: [Observed] = []
+            var directoryChanges = 0
         }
 
         var dataDirectory = AppEngine.dataDirectory.path

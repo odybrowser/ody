@@ -19,6 +19,10 @@ package final class WindowArchive: ArchiveReader {
 
     package func start() {
         refresh()
+        let directory = stores.directoryChanges()
+        lifetime.run(ObjectIdentifier(stores)) { [weak self] in
+            for await _ in directory { self?.refresh() }
+        }
         for store in stores.regularStores {
             let changes = store.changes()
             lifetime.run(store.context) { [weak self] in
