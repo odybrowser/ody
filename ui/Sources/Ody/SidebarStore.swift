@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import ODK
 import Observation
+import OdyDomain
 
 /// Holds the sidebar state and the open windows. Every edit goes through it, so windows reconcile and a save
 /// follows 2.8 s later. Title and URL write-backs ride on the next save.
@@ -26,6 +27,7 @@ final class SidebarStore {
     @ObservationIgnored var lastFocusedSpaceID: UUID? {
         didSet { if lastFocusedSpaceID != oldValue { scheduleSave() } }
     }
+    @ObservationIgnored let runtime: PageRuntime
     @ObservationIgnored private let persistence: SidebarPersistence
     @ObservationIgnored private let favicons: FaviconCache
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
@@ -99,7 +101,8 @@ final class SidebarStore {
     /// Settings ▸ Shortcuts on a binding.
     @ObservationIgnored var showShortcut: (String) -> Void = { _ in }
 
-    init(directory: URL, engine: any BrowserApplication, recovery: ImportRecoveryFiles) {
+    init(directory: URL, engine: any BrowserApplication, recovery: ImportRecoveryFiles, runtime: PageRuntime) {
+        self.runtime = runtime
         outlookCredentials = OutlookCredentials(directory: directory)
         calendarDirectory = directory
         persistence = SidebarPersistence(directory: directory)
@@ -289,7 +292,9 @@ final class SidebarStore {
         }
         guard !due.isEmpty else { return }
         for tabID in due {
-            if let holder = windows.first(where: { $0.pages[tabID] != nil }) {
+            if let key = runtime.index.key(of: ContentID(tabID)), runtime.index.contents[key]?.page != nil,
+                let holder = windows.first(where: { $0.windowID == runtime.holder(of: key) })
+            {
                 holder.close(tabID, reason: .auto)
             } else {
                 state.archiveTab(tabID, reason: .auto)
@@ -302,6 +307,7 @@ final class SidebarStore {
 
     func addWindow(_ window: WindowModel) {
         windows.append(window)
+        runtime.register(window.windowID, kind: window.style.kind, host: window)
         scheduleSave()
     }
 

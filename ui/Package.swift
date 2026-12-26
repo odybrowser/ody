@@ -34,7 +34,7 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
     ],
 ]
-let nativeFeatureFolders = ["Archive/macOS", "Downloads/macOS", "Library/macOS"]
+let nativeFeatureFolders = ["Archive/macOS", "Downloads/macOS", "Library/macOS", "Windows/macOS"]
 
 let package = Package(
     name: "Ody",

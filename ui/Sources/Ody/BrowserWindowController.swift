@@ -362,9 +362,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard !asking else { return false }
         asking = true
-        model.ejectPagesForClose()
+        model.beginClose()
         Task {
-            let leaves = await engine.askToLeave(windowIDs: [model.id])
+            let leaves = await store.runtime.askToLeave(model.windowID)
             asking = false
             guard !isClosing else { return }
             if leaves { sender.close() } else { model.cancelClose() }
@@ -390,7 +390,6 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
         model.dropAll()
         store.removeWindow(model)
-        engine.closeWindow(id: model.id)
         didClose(self)
         model.afterClose?()
     }
