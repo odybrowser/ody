@@ -29,11 +29,11 @@
             return PresentationReport(
                 label: label, windows: windows,
                 hosts: shown.map {
-                    PresentationReport.Host(page: $0.page, window: $0.window, pane: $0.pane, generation: $0.generation)
+                    PresentationReport.Host($0)
                 },
                 privateHosts: held.count - shown.count,
                 waitingHosts: ledger.waiting.filter { !privacy.hides(page: $0.page.rawValue) }.map {
-                    PresentationReport.Host(page: $0.page, window: $0.window, pane: $0.pane, generation: $0.generation)
+                    PresentationReport.Host($0)
                 },
                 checks: checks(privacy))
         }
@@ -66,6 +66,12 @@
                     found.append("window \(window.id) has the command bar open and a page holds the keyboard")
                 }
                 guard let shown = window.presentation.snapshot else { continue }
+                for page in shown.panes.filter(\.availability.hostsPage).compactMap(\.availability.page) {
+                    let view = window.pages.values.first { $0.id == page.rawValue }?.view
+                    if view?.window !== window.window {
+                        found.append("\(privacy.name(page: page.rawValue)) is shown and its view is not in the window")
+                    }
+                }
                 if shown.focusedPane == nil { found.append("window \(window.id) shows a tab with no focused pane") }
                 if abs(shown.shares.reduce(0, +) - 1) > 0.001 {
                     found.append("window \(window.id) shows panes whose shares do not add up")
