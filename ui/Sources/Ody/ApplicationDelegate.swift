@@ -228,6 +228,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                 confirmsCancellingDownloads: { [weak self] in await self?.confirmsCancellingDownloads() ?? true },
                 flush: { [store] in store.flush() },
                 askToLeave: { [runtime] in await runtime.askToLeaveForQuit() },
+                leaveCoversEveryPage: { [runtime] in runtime.leaveCoversEveryPage },
                 stayed: { [softwareUpdate] in softwareUpdate.updateRelaunchCancelled() },
                 captureFinalState: { [weak self] in self?.archivePeeksForQuit() },
                 discardFinalState: { [weak self] in self?.takeBackPeeksArchivedForQuit() },
