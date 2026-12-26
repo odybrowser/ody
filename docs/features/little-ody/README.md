@@ -244,3 +244,100 @@ opens its own window. Blink's ⌘⌥-click reaches the app as a background page.
 
 Extensions in the bar, a menu-bar launcher, and back with no history closing a
 page to its opener, which is Arc's rule in every window.
+
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Little Ody views and native code
+
+From `LittleBrowser/GlobalHotkeyManager.swift`, now `Features/LittleOdy/macOS/GlobalHotkeyManager.swift`.
+
+- **`GlobalHotkeyManager`**: Arc's `GlobalHotkeyManager`: the New Little Arc Window shortcut as a Carbon hot key, which fires while another app is in front. Registered while its switch is on, and again whenever the shortcut changes.
+
+From `LittleBrowser/LittleBrowserDownloadsTray.swift`, now `Features/LittleOdy/macOS/LittleBrowserDownloadsTray.swift`.
+
+- **`LittleBrowserDownloadsTray`**: Arc's `LittleBrowserDownloadsTrayViewController`: one row of cards along the bottom of the content, oldest first, with no cap, nothing animated and no scroll to a new card.
+- **`LittleBrowserDownloadsTray.selectedID`**: As seen in Arc: a click opens a finished card's file only when it selects the card, so a second click on the same card does nothing until the row changes or another card is clicked.
+- **`LittleBrowserDownloadsRow`**: The row scrolls sideways under a card, and only a card takes a click or a scroll: the strip around the cards leaves them to the page, as Arc's `PassthroughView` does.
+- **`LittleBrowserDownloadCard`**: Arc's `LittleBrowserDownloadsTrayItemView`.
+- **`LittleBrowserDownloadCard.fill`**: Arc's `DownloadItemBackground` and its hovered one.
+- **`LittleBrowserDownloadIcon`**: Arc's `IconWithProgressIndicatorView`: the file's icon cut to a circle, ringed clockwise from the top while the download runs.
+- **`LittleBrowserDownloadIcon.lightTrack`**: Arc's `DownloadProgressBarBackground` and `LoadingPageBorder`.
+- **`LittleBrowserDownloadIcon.exists`**: As seen in Arc: the icon of a file that isn't there yet, or no longer, is drawn large and off centre.
+
+From `LittleBrowser/LittleBrowserMoveMenuWindowController.swift`, now `Features/LittleOdy/macOS/LittleBrowserMoveMenuWindowController.swift`.
+
+- **`LittleBrowserMoveMenuWindowController`**: Arc's `LittleBrowserMoveMenuWindowController`: the Open in list is a clear window of its own, as big as the Little window and over it, that has the keyboard while it is open and goes when it loses it.
+- **`MoveMenuContent`**: The Little window's palette and appearance, which the list is drawn in as the bar is.
+- **`LittleBrowserMoveMenu`**: Arc's `LittleBrowserMoveMenuView`, expanded: over the button, a little wider above and to its right. As seen in Arc, one row is lit at a time: the button's Space at first, then the last one the pointer or an arrow key reached, and the first match once the search changes.
+- **`LittleBrowserMoveMenu.litID`**, at `.frame(width: max(button.width - 4, 244))`: Ody's own floor: Arc's width was only seen under a long Space name.
+- **`LittleBrowserMoveMenu.body`**, at `.task { searching = true }`: Once the window has the keyboard: a field focused as it appears doesn't take it.
+- **`LittleBrowserMoveMenu.spaces`**: As seen in Arc: the button's Space, then the others in the sidebar's order, of every profile.
+- **`LittleBrowserMoveMenu.Row`**: As seen in Arc: the icon is the Space's colour under a white glyph in a dark list, and a pale wash of it under a glyph in the colour in a light one.
+
+From `LittleBrowser/LittleBrowserWindow.swift`, now `Features/LittleOdy/macOS/LittleBrowserWindow.swift`.
+
+- **`LittleBrowserWindow`**: Arc's `LittleBrowserWindow`, a panel as Arc's is.
+- **`LittleBrowserWindow.dismiss`**: Arc's dismiss, run before the window closes: it calls back once the window may go.
+- **`LittleBrowserWindow.coversScreen`**: While the window covers its screen for a present or a dismiss, menu bar included as Arc's does.
+- **`LittleBrowserWindow.show`**: Arc's show. Over a full-screen window on the session's screen the panel joins that Space and leaves the app as it is; anywhere else it is an ordinary window and the app comes forward on the next turn. Either way it comes to the active Space, which `makeKey` undoes.
+- **`LittleBrowserWindow.makeKey`**: As Arc's: over every app's windows as it becomes key, and back to the normal level on the next turn.
+- **`LittleBrowserWindow.toggleFullScreen`**: As Arc's: full screen is an ordinary window's, whatever the panel was shown as, and leaving it changes nothing back.
+- **`LittleBrowserWindow.cancelOperation`**: A panel's own Escape closes it. Arc's override calls that and then its Escape action; what the two do to a page's window wasn't seen there, so keeping the window is Ody's own.
+- **`LittleWindowViewController`**: Arc's `LittleWindowViewController`.
+
+From `LittleBrowser/ModalWindowLayoutController.swift`, now `Features/LittleOdy/macOS/ModalWindowLayoutController.swift`.
+
+- **`ModalWindowLayoutMode`**: Arc's `ModalWindowLayoutMode`.
+- **`ModalWindowLayoutMode.screen`**: See-through, without a shadow and as big as its screen, the card at `contentRect` on the screen. As seen in Arc, it takes the clicks that miss the card.
+- **`ModalV2HostView`**: Arc's `ModalV2HostView`: the window's card. It takes no click while it moves.
+- **`ModalWindowLayoutController`**: Arc's `ModalWindowLayoutController`, with its host's present and dismiss. A link's Little window covers its screen while its card grows out of the point it was opened from and shrinks back into it, so the card is never cut to the frame it ends in.
+- **`ModalWindowLayoutController.cornerRadius`**: Arc's `fullbleed` host: these stay through a transition.
+- **`ModalWindowLayoutController.sourceWidth`**: Arc's `tweenFromSource`: the card starts as wide as this, at its own proportions.
+- **`ModalWindowLayoutController.init`**, at `card.layer?.shadowRadius = 22`: Ody's own: how far the shadow spreads wasn't read in Arc.
+- **`ModalWindowLayoutController.screen`**: Arc takes the window's screen, which a window not yet shown hasn't.
+- **`ModalWindowLayoutController.present`**: As Arc's present on Peek's expansion spring, from a point on the screen.
+- **`ModalWindowLayoutController.dismiss`**: As Arc's dismiss on Peek's collapse spring, back into the point.
+- **`ModalWindowLayoutController.transition`**, at `CATransaction.setCompletionBlock { [weak self, card, transitions] in`: A dismiss that takes over a present is the one that finishes.
+- **`ModalWindowLayoutController.transition`**, at `if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {`: As Arc's with Reduce Motion: the card fades where it is.
+- **`ModalWindowLayoutController.transition`**, at `if !expanding {`: As seen in Arc: a closing card is gone well before it reaches the point.
+- **`ModalWindowLayoutController.held`**: AppKit owns the layer's own values, so a dismiss holds its last frame until the window is ordered out.
+- **`ModalWindowLayoutController.spring`**: ARCUI's `CASpringAnimation(dampingRatio:frequencyResponse:)` on Peek's expansion and collapse springs.
+- **`ModalWindowLayoutController.endTransition`**: After a present: the held animations go, with the card where they left it.
+
+From `LittleBrowser/LittleBrowser.swift`, which is gone. Its members are in `Features/LittleOdy/macOS/LittlePreferences.swift`, `Features/LittleOdy/LittleEntryPoint.swift`, `Features/LittleOdy/macOS/LittleBrowserFrame.swift`, `LegacyBoundary/LittleOdy/LittleBrowserState.swift`.
+
+- **`LittleBrowserState`**: Arc's `LittleBrowser.State`. What Arc's `PersistedLittleBrowserState` codes is saved with the window, under Arc's keys; the rest is rebuilt.
+- **`LittleBrowserState.ModalState`**: Arc's `ModalContent.PresentationState`: `initial` while the window is its command bar alone.
+- **`LittleBrowserState.profile`**: Ody's profile ID, where Arc writes its own profile value.
+- **`LittleBrowserState.shouldShowProfileIndicators`**: As Arc's: whether more than one profile was in use when the window was made.
+- **`LittleBrowserState.destinationSpaceID`**: Arc's `moveToListDestinationInfo`: the Space "Open in" names.
+- **`LittleBrowserSession`**: Arc's `LittleBrowserSession`, replaced when a link reuses the window.
+- **`LittleBrowserSession.init`**: As Arc's `createLittleBrowserSession`: a link's window is anchored on the pointer, the others at the top right of the pointer's screen.
+- **`LittleBrowserSession.screen`**: As Arc's: the screen that holds the anchor.
+- **`WindowFrame`**: Arc's `WindowFrame`, the anchors Ody has callers for.
+- **`LittleBrowserEntryPoint`**: Arc's `LittleBrowserEntryPoint`, the cases Ody has callers for.
+- **`LittleBrowserEntryPoint.url`**: As Arc's: what a later link is matched against, which a ⌘⌥-click's window never is.
+- **`LittleBrowserEntryPoint.showsTip`**: As seen in Arc: shown for a link from another app and the File menu's item, not the hot key's.
+- **`LittleBrowserEntryPoint.encode`**: As Arc's coding: the hot key is written as a link with no address, which doesn't read back, so its window's style reads as a standard one.
+- **`LittleBrowserPreferences`**: Arc's defaults for Little Arc, under its keys.
+- **`LittleBrowserPreferences.shortcutID`**: Arc's ID for New Little Arc Window, whose shortcut the global hot key follows.
+- **`LittleBrowserPreferences.preferredProfile`**: As Arc's `URL.preferredProfile`: the profile a Little window of the host was last switched to.
+- **`AutoArchiveLittleArcThreshold`**: Arc's setting 71, the three its picker offers and the one it keeps for testing.
+- **`LittleBrowserFrame`**: Where Arc puts a Little window, as its Peek layout controller does.
+- **`LittleBrowserFrame.preferredBarSize`**: Arc's session keeps these for its bar, though the bar is laid out at `barSize` inside `screenMargin`.
+- **`LittleBrowserFrame.savedRectKey`**: Arc's key, which its Peek windows share: the last page window's frame, written when one is moved or its resize ends.
+- **`LittleBrowserFrame.first`**: As Arc's first frame, from the session's anchor: a bar under its top right corner; a link's window down and right of the newest other Little window, at its size, else the saved size about the anchor.
+- **`LittleBrowserFrame.page`**: As seen in Arc: a bar grows into the saved size about its own centre.
+
+### Files outside the feature folders
+
+From `LittleBrowser/WindowModel+LittleBrowser.swift`, which is gone.
+
+- **`WindowModel.updateLittleDestination`**: As Arc's: worked out as the window is made and each time it becomes key, and not when its profile changes.
+- **`WindowModel.moveLittlePage`**: Arc's `moveContentToStandardGlobalWindow`: the shown page goes, live, to the top of the Space in the standard window the app picks for it.
+- **`WindowModel.littleProfiles`**: As seen in Arc's chip: the profiles that have a Space.
+- **`WindowModel.showLittleTipIfDue`**: As seen in Arc: the tip counts each showing, twice at most, and only its ✕ takes it away.

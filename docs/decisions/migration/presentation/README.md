@@ -5,7 +5,7 @@ renderer files in `macOS/`.
 
 Use the [presentation contract](../../presentation/README.md) and existing [sidebar
 motion](../../../features/sidebar-motion/README.md). Start with
-`BrowserWindowView.swift`, `App/WindowLayoutController.swift` and
+`LegacyBoundary/Assembly/BrowserWindowView.swift`, `App/WindowLayoutController.swift` and
 `SidebarDrag.swift`. Verify both keyboard and pointer paths.
 
 ## 19 · Presentation snapshots

@@ -55,6 +55,16 @@ that every online integration still works.
 - [Protected media and codecs](protected-media/README.md)
 - [Saved passwords](passwords/README.md)
 - [Saved cards and addresses](autofill/README.md)
+- [Feature owners](feature-owners/README.md)
+- [Navigation, find and site controls](navigation/README.md)
+- [Dialogs and permission prompts](dialogs/README.md)
+- [Developer tools](developer/README.md)
+- [Import](import/README.md)
+- [Live Folders and sidebar previews](sidebar-previews/README.md)
+- [Captures](capture/README.md)
+- [Software updates](updates/README.md)
+- [Settings window](preferences/README.md)
+- [Native controls, tooltips and toasts](native-controls/README.md)
 
 ## Browse the checklist
 

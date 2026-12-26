@@ -100,8 +100,8 @@ ody/
 │     │  ├─ SidebarStore.swift
 │     │  ├─ SidebarState.swift
 │     │  ├─ WindowModel.swift
-│     │  ├─ SidebarUI/
-│     │  ├─ SpaceCreation/
+│     │  ├─ Features/
+│     │  ├─ LegacyBoundary/
 │     │  └─ …
 │     ├─ OdyLive/main.swift
 │     └─ OdyStub/main.swift

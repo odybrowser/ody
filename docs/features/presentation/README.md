@@ -362,7 +362,7 @@ From `WindowContents/WebContentPlaceholder.swift`, which is gone. `WebContentRea
 
 ### Peek
 
-`PeekView.swift` keeps these members. Brief 28 owns the rest of Peek.
+`Features/Peek/macOS/PeekView.swift` keeps these members. Brief 28 owns the rest of Peek.
 
 - **`PeekView`**: Arc's Peek as measured: 80% of the content area's width by the height minus 23, centered 11 pt from the top; the docked sidebar stays live beside it.
 - **`PeekView.body`**, at `HStack(spacing: 0) {`: As Arc: nothing is dimmed, over a page or over the Library; the opener's card fades instead.
@@ -380,7 +380,7 @@ From `WindowContents/WebContentPlaceholder.swift`, which is gone. `WebContentRea
 
 ### Little Ody
 
-`LittleBrowser/LittleWindowView.swift` keeps these members. Brief 29 owns the rest of Little Ody.
+`Features/LittleOdy/macOS/LittleBrowserToolbar.swift` keeps these members. Brief 29 owns the rest of Little Ody.
 
 - **`LittleWindowView`**: Every Little window draws the default theme, as Arc's, whose hidden Space has none.
 - **`LittleWindowView.content`**, at `PageContentView(page: page, treatment: .little)`: As Arc's: the Little window's page has the docked layout too, which its DevTools' own shortcut reaches.

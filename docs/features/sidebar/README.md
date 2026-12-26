@@ -656,6 +656,106 @@ wrong for a valid layout killed renderers on real pages, and Chromium has
 thousands more like it; `chromium/args.gn` turns them off and keeps the
 dangling-pointer detector on explicitly, since its default follows DCHECKs.
 
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Files outside the feature folders
+
+`SidebarSnapshot.swift` keeps these members.
+
+- **`SidebarSnapshot`**: The on-disk shape of `SidebarState`: items in display order, each with its parent and children.
+- **`SidebarSnapshot.Containers`**: Arc's `sidebar.containers` past the global one, which is the rest of the file: an ordered dictionary written as key, value, key, value, as Arc's is. A value holds its Spaces and its items as the global sidebar does.
+- **`SidebarSnapshot.Item.savedTitle`**: As Arc's: the item's `title` is the user's name and `savedTitle` the page's. A file from before names had only the page's, under `title`.
+- **`SidebarSnapshot.state`**, at `if let pinnedRootID = space.pinnedRootID, state.tree[pinnedRootID]?.childIDs.isEmpty …`: A file from before Arc's shape was matched, when a window's own Space had a pinned root, always empty.
+- **`WindowRecord.expandedItems`**: Arc's per-window `expandedItems`: the folders open in this window.
+- **`WindowRecord.selectedTabID`**: Ody's own key: the tab the window showed, which comes back shown with its page when the last session does.
+- **`WindowRecord.init`**: The dates are by tab ID string, so each is a JSON object; a file from before them has none, and one from before the sidebar's mode and width has a docked sidebar of the default width.
+- **`WindowRecord.init`**, at `style = (try? values.decode(WindowStyle.self, forKey: .style)) ?? .standard(sidebarC …`: As Arc's: a style that doesn't read, as a hot key's Little window's, is a standard window's.
+
+`SidebarState.swift` keeps these members.
+
+- **`SidebarContainerType`**: Arc's `SidebarContainerType` for a window's own sidebar, by window ID.
+- **`SidebarContainerType.incognito`**: Never saved, as Arc's.
+- **`SidebarContext`**: Arc's `StandardWindowState.SidebarContext`: the sidebar a window shows.
+- **`WindowStyle`**: Arc's `WindowStyle`, coded as Arc's: the case's name over its state.
+- **`SidebarProfile`**: What the sidebar keeps for a profile: its Favorites, as Arc's `topAppsContainerIDs`. The engine owns the list of profiles and their names.
+- **`SidebarProfile.pendingName`**: A name the engine hasn't taken yet: an older sidebar.json's, or a new install's "Personal".
+- **`SidebarProfile.dismissedFavoritesHint`**: Ody remembers dismissal for the profile that owns these Favorites.
+- **`SidebarSpace.pinnedRootID`**: None in a window's own sidebar, as Arc's, whose Space there has only an unpinned container.
+- **`SidebarSpace.CustomInfo`**: As Arc's `customInfo`, which also holds the Space's icon.
+- **`SidebarSpace.theme`**: As Arc: a Space without a theme shows the default.
+- **`SidebarTab.MuteStatus`**: Arc's `MuteStatus`, written once the tab was muted or unmuted.
+- **`SidebarTab.openerID`**: Kept after the opener is gone, as Arc keeps its grouping.
+- **`SidebarTab.activeTabBeforeCreationID`**: As Arc's: the opener, else the tab shown when this one was made.
+- **`SidebarTab.customTitle`**: Arc's item `title`: the user's name for the tab, which wins over the page's, `title` here being Arc's `savedTitle`.
+- **`SidebarTab.icon`**: Arc's `customInfo.iconType`, drawn in place of the favicon and kept as a Space's icon is: an SF Symbol's name or an emoji.
+- **`SidebarTab.muteStatus`**: Arc's `savedMuteStatus`, given to the tab's next page.
+- **`SidebarTab.isAt`**: Whether `other` is this tab's saved address, ignoring a trailing slash on a bare host.
+- **`SidebarArchivedTab.Source`**: Arc's `ArchivedItemSource`, stored as Arc's is: the Space the item was in, or a Blank Window's own sidebar or a Little window, which are gone with their windows.
+- **`SidebarArchivedTab.source`**: Nil for a Favorite's, which belongs to the profile: Arc files them under no Space.
+- **`SidebarArchivedTab.init`**: A file from before `source` has the Space's ID alone.
+- **`SidebarFolder.icon`**: Arc's `customInfo.iconType`, rendered as a monochrome mask on the folder's front flap.
+- **`SidebarItem`**: A node of the sidebar tree. A tab entry takes its tab's ID, so moves keep identity.
+- **`SidebarTree.descendants`**: Items under `id` in display order, depth first.
+- **`SidebarTree.insert`**: Two windows can bring back one Archive entry; Arc's sidebar also takes an ID once.
+- **`SidebarTree.remove`**: Removes the item and everything under it. Returns its position in its parent.
+- **`SidebarTree.move`**: Appends when `index` is nil.
+- **`SidebarState`**: The app's source of truth for the sidebar. Windows hold selection only.
+- **`SidebarState.archive`**: Oldest first.
+- **`SidebarState.containers`**: Arc's containers past the global sidebar, which is the rest of the state: a window's own sidebar, one Space with only its unpinned tabs. Their roots are in `tree` with the global ones.
+- **`SidebarState.hasMultipleProfilesInUse`**: Arc's `hasMultipleProfilesInUse`.
+- **`SidebarState.allSpaces`**: The global sidebar's Spaces and the windows' own.
+- **`SidebarState.maxFolderDepth`**: Arc's `canMoveItems` enforces `depth(target) + childrenDepth(item) < 8` (up to 7 folder levels).
+- **`SidebarState.folderAncestors`**: Ancestor folder IDs of `id`, from its nearest enclosing folder up to the outermost.
+- **`SidebarState.containerDepth`**: 0 for a global Space's pinned root, 1…7 for folders inside it, nil for non-pinned containers.
+- **`SidebarState.subtreeFolderDepth`**: 0 for a tab or split view; 1 for a leaf folder; 1 + max child depth for nested folders.
+- **`SidebarState.canMoveItem`**: As Arc's `SidebarData.item(_:canHaveContext:)` and `canMoveItems`: folders live only in pinned sections at depth `< 8`, and never inside themselves.
+- **`SidebarState.topLevelItemIDs`**: Drops items whose ancestor is also in `ids`, keeping the original order.
+- **`SidebarState.addContainer`**: As Arc's: an untitled Space on `profileID` with only an unpinned container, and no theme or Arc's incognito one.
+- **`SidebarState.removeContainer`**: As seen in Arc: its tabs go with it, not to the Archive.
+- **`SidebarState.removeTab`**: As seen in Arc: a Blank Window's last tab, and any incognito tab, closes without an Archive entry.
+- **`SidebarState.keepsAddress`**: Pinned tabs and Favorites keep their saved address, as in Arc.
+- **`SidebarState.takesFavicon`**: As Arc: a tab that keeps its address takes a favicon only from its own site, and once it has one and the page can go back, only from the saved address itself.
+- **`SidebarState.favorites`**: The Space's profile's Favorites, shown in every Space of the profile as Arc does.
+- **`SidebarState.isSelectable`**: A window on `spaceID` can select the Space's own tabs and its profile's Favorites.
+- **`SidebarState.tabs`**: The Space's own tabs, pinned then unpinned.
+- **`SidebarState.selectableTabs`**: Favorites, pinned, then unpinned: the order of the sidebar and of ⌘1–⌘9, as in Arc.
+- **`SidebarState.removeProfile`**: As Arc: the profile's Favorites go with it, not to the Archive. A profile with a Space stays.
+- **`SidebarState.removeSpace`**: The last Space stays.
+- **`SidebarState.turnSpaceIntoFolder`**: As Arc's `turnSpaceIntoFolder` reads: a folder with the Space's name at the top of the destination's pinned list takes the Space's pinned items, a "Today" folder last in it takes its Today tabs if it has any, and the Space goes, with nothing archived.
+- **`SidebarState.undoTurnSpaceIntoFolder`**: As Arc's `undoTurnSpaceIntoFolder(undoInfo:)` reads: the Space made again with its ID where it was, and what the two folders hold now back in its lists.
+- **`SidebarState.restoreSpace`**: The snapshot is in sidebar order, so every parent is back before its children. As Arc: a Space with the ID takes the record in place, and the Archive rows the delete made stay.
+- **`SidebarState.openTab`**: As Arc: after the opener's last descendant; a pinned opener's group sits at the top of the unpinned section, a Favorite's at the top of the shown Space's, and a split pane's after its split, as seen in Arc.
+- **`SidebarState.insertTab`**: Where an Archive Peek's Expand lands, as in Arc.
+- **`SidebarState.archiveTab`**: As Arc: the next tab below with the same opener, else the nearest above, else the opener.
+- **`SidebarState.archivePage`**: A page without a row, a Peek's.
+- **`SidebarState.replaceArchiveRow`**: Arc keys its Archive by the item's ID: a tab an undone Delete Space brought back, archived again, replaces its row, which moves to the newest end as the list keeps archive order.
+- **`SidebarState.archiveSource`**: As Arc picks it by the window's style: a Blank Window's items are filed under its sidebar and a Little window's under Little Arc, not their Space.
+- **`SidebarState.restoreArchived`**: To the top of the Space's unpinned tabs, as Arc's Restore. A tab an undone Delete Space brought back still has its row, and moves there as it is; one in a split takes its split whole, as Ody's other moves do, Arc's not seen here.
+- **`SidebarState.reopenTab`**: As Arc's ⇧⌘T: back where it was, or at the top of `fallbackSpaceID` when that place is gone, and out of the Archive if it is still there.
+- **`SidebarState`**, at `` /// The unpinned tabs idle for their profile's `age` and not shown anywhere; shown a … ``: Tabs in `shown`, and tabs without a stamp yet, are stamped instead of archived.
+- **`SidebarState.tabsDueForArchive`**: The unpinned tabs idle for their profile's `age` and not shown anywhere; shown and new tabs count as viewed now. Arc has no off.
+- **`SidebarState.togglePin`**: A move to the end of the other section. As seen in Arc, a split's tab takes its split whole, and an unpinned split goes to the top of the list.
+- **`SidebarState.favoriteTab`**: Into the profile's grid at `index`, where a drop lands in Arc; appended when nil, as Arc's Favorite Tab does. As seen in Arc, a split's tab takes its split whole.
+- **`SidebarState.moveFavorite`**: As seen in Arc: last in the other profile's grid, with its ID.
+- **`SidebarState.unfavoriteTab`**: To the top of the Space's unpinned section. Arc moves it to that section; the position is Ody's own.
+- **`SidebarState.favoriteEntries`**: The profile's Favorites as its grid shows them: a split is one tile.
+- **`SidebarState.renameTab`**: As seen in Arc: an empty name gives the tab back its page's title.
+- **`SidebarState.duplicateTab`**: As seen in Arc: the copy right below, with the tab's name and icon, or at the top of the shown Space's Today for a Favorite's. A pin that left its address gives a pin at the page's, without the name.
+- **`SidebarState.setPinnedURL`**: Arc's `updateSavedTabURL`: the address a pinned tab or Favorite opens at, whatever its page shows.
+- **`SidebarState.setSavedPage`**: Write-back from a live page. A tab that keeps its address takes the title only while the page is at it.
+- **`SidebarState.createFolder`**: Appends to the end of `parentID` when `index` is nil, as Arc's `SidebarContainer.insertItems` resolves `-1`.
+- **`SidebarState.duplicateFolder`**: As Arc's `duplicateItem` reads: a copy right below with the folder's name and icon, holding copies of everything in it, nested folders and splits too.
+- **`SidebarState.createFolder`**: As Arc's `createFolderFromItems`: wraps `itemIDs` in a new folder in `spaceID`'s pinned section (or their shared parent folder when all live in one), appending at the end.
+- **`SidebarState.renameFolder`**: As Arc's `WindowData.updateCustomTitle` / `SidebarList.readableTitle`: an empty rename keeps the folder's previous non-empty title, or falls back to "Untitled" when it had none yet.
+- **`SidebarState.newSpaceFromFolder`**: As Arc's `newSpaceFromFolder(itemID:)` reads: a Space with the folder's name, in its profile and last in the dock, takes what the folder held as its pinned items, and the folder goes.
+- **`SidebarState.closedFolder`**: Captures a folder's hierarchy for Undo before its tabs are closed or removed.
+- **`SidebarState.restoreFolder`**: The snapshot is in sidebar order, so every parent is back before its children.
+- **`SidebarState.visiblePinnedRows`**: Pinned rows visible in `spaceID`, expanding folders in `expanded` and peeking collapsed folders that contain a target in `peekedTargets` (selected tab or active Peek).
+
 Related: [Two windows, one live page](../../learn/page-ownership/README.mdx) · [Page reference](../../reference/page/README.md) · [Peek](../peek/README.md) · [Sidebar motion](../sidebar-motion/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
 Return to the [feature inventory](../README.md).

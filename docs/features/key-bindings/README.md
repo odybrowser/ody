@@ -131,6 +131,63 @@ Arc's pane at its measures, for the actions Ody has.
 
 | Layer | Holds |
 | --- | --- |
-| UI | `KeyBindings/`: the shortcut and Arc's key table, the binding model, the client with its file, the menu manager, the interception view. `PreferencesFeature/`: the Shortcuts pane and its recorder. `Toasts/`: the toast. The queued menu item and the consumed-key answer in `WindowModel`; the IDs and priorities in `MainMenu` |
+| UI | `Features/Commands/macOS/KeyBindings/`: the shortcut and Arc's key table, the binding model, the client with its file, the menu manager, the interception view. `PreferencesFeature/`: the Shortcuts pane and its recorder. `Features/Toasts/`: the toast. The queued menu item and the consumed-key answer in `WindowModel`; the IDs and priorities in `MainMenu` |
 | ODK | A page's `consumedKey` event; the stub page's "Consume shortcuts" |
 | Core | A page's consumed key events, from its main widget's input acks |
+
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Shortcut files
+
+From `KeyBindings/ARCKeyboardShortcut.swift`, now `Features/Commands/macOS/KeyBindings/ARCKeyboardShortcut.swift`.
+
+- **`ARCKeyboardShortcut`**: Arc's `ARCKeyboardShortcut`, stored under its names: the key as a character and the four modifiers.
+- **`ARCKeyboardShortcut.shortcutsForbiddenForUsers`**: Arc's `shortcutsForbiddenForUsers`: never recorded, never loaded and never kept from a page.
+- **`ARCKeyboardShortcut.init`**: As Arc reads a menu item's: lower case, Shift for an upper-case key, and one spelling for a special key.
+- **`ARCKeyboardShortcut.?`**: As Arc's `NSEvent.keyboardShortcut`. The key is `characters` under Command without Control or Option, whatever Shift does, which a layout that turns Latin under Command gives in Latin; otherwise the key without its modifiers; and the key code's character when the event has none.
+- **`ARCKeyboardShortcut.?`**: As Arc reads a key a page consumed: by the key itself, not by what the layout types with it.
+- **`ARCKeyboardShortcut.menuKeyEquivalent`**: What `NSMenuItem.keyEquivalent` takes for the key.
+- **`ARCKeyboardShortcut.symbols`**: One string per key cap: the modifiers in the system's order, then the key.
+- **`KeyCode`**: Arc's `KeyCode` with its `keyToCharacterMapping`: the US character of each key, a glyph for a special key and AppKit's code point for a function key.
+- **`KeyCode.menuCharacters`**: AppKit's spellings of the special keys, by their glyph.
+- **`KeyCode.character`**: As Arc's `keyCodeToCharacter`: the table, and for a key outside it the current Latin layout's character.
+- **`NSMenuItem.keyboardShortcut`**: As Arc's `NSMenuItem.keyboardShortcut`.
+
+From `KeyBindings/KeyBinding.swift`, now `Features/Commands/macOS/KeyBindings/KeyBinding.swift`.
+
+- **`KeyBindableAction`**: Arc's `KeyBindableAction`: the ID its menu item carries and the item's title when it registered.
+- **`KeyBinding`**: Arc's `KeyBinding`, coded as Arc stores one.
+- **`KeyBinding.Priority`**: Who gets the shortcut while a page has the keyboard.
+- **`KeyBinding.Priority.low`**: The page, and the menu what the page leaves.
+- **`KeyBinding.Priority.promptAfterConsumedByWebView`**: The page; when it consumes the key, a prompt, and the menu on a second press.
+- **`KeyBinding.Priority.overrideWebView`**: The menu, and never the page.
+- **`KeyBinding.DefaultAttributes.typeTravelTriggers`**: Arc's Type Travel phrases, which Ody has none of; kept for the file's shape.
+- **`KeyBindingsState`**: Arc's `KeyBindingsState`. Only a valid binding's shortcut is in the two lookups.
+- **`StorableKeyBindings`**: Arc's `StorableKeyBindings.json`: the bindings the user changed, and nothing for one left at its default.
+
+From `KeyBindings/KeyBindingMenuManager.swift`, now `Features/Commands/macOS/KeyBindings/KeyBindingMenuManager.swift`.
+
+- **`KeyBindableMenuItem`**: A menu item with what Arc's nib gives its own as runtime attributes: the ID of its bindable action and who gets its shortcut over a page.
+- **`NSMenu.firstItem`**: As Arc's `firstItem(with:)`, through the submenus. It goes by the shortcut, so an earlier item with the same key wins even when it is no binding, as Copy does over an action moved to ⌘C.
+- **`KeyBindingMenuManager`**: Arc's `KeyBindingMenuManager`: the main menu's items register as the bindable actions, their keys the defaults, and each item's key then follows its binding.
+- **`KeyBindingMenuManager.init`**, at `Task { @MainActor in`: As Arc's, the bindings come once more through the debounce, after AppKit's launch moved Enter Full Screen's key to fn-F.
+- **`KeyBindingMenuManager.observeBindings`**: Debounced by a tenth of a second, as Arc's.
+- **`KeyBindingMenuManager.applyBindings`**: An item whose binding is unset or in conflict has no key.
+
+From `KeyBindings/KeyBindingsClient.swift`, now `Features/Commands/macOS/KeyBindings/KeyBindingsClient.swift`.
+
+- **`KeyBindingsClient`**: Arc's `KeyBindingsClient`: the bindable actions, their shortcuts and priorities, and the user's overrides.
+- **`KeyBindingsClient.registerAction`**: As Arc's, for a menu item at launch: its key and priority are the action's defaults.
+- **`KeyBindingsClient.unregisterAction`**: For an action that goes while Ody runs, as a Space's place in the Spaces menu does.
+- **`KeyBindingsClient.registerUserOverrides`**: As Arc's load: an entry counts for a registered action and a shortcut a user may set, and conflicts are worked out again, not taken from the file.
+- **`KeyBindingsClient.set`**: As Arc's `set(shortcut:for:source:publishState:)`. A forbidden shortcut is refused to a user, a binding back at its default is no override whoever set it, and every action sharing a shortcut is in conflict.
+- **`KeyBindingsClient.publish`**, at `guard didRegisterUserOverrides, next.userOverrides != overrides else { return }`: Not before the file was read, so an empty state is never written over it.
+
+From `KeyBindings/KeyboardShortcutInterceptionView.swift`, now `Features/Commands/macOS/KeyBindings/KeyboardShortcutInterceptionView.swift`.
+
+- **`KeyboardShortcutInterceptionView`**: Arc's `KeyboardShortcutInterceptionView`, the window's content. A shortcut that overrides the page is refused here without the subviews being asked, so AppKit takes it to the main menu and the page never gets the key. Which shortcuts those are follows the bindings, and is never one a user may not set.
+- **`KeyboardShortcutInterceptionView.hitTest`**, at `if let window, let popover = siteControlsContent?.window,`: Chromium can receive tracking events under the popover and hit-tests this window before forwarding them.

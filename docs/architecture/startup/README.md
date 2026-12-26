@@ -85,9 +85,10 @@ after the engine’s quit callback fires. The stub replies directly.
 
 Both products target macOS. The stub still relies on AppKit, including
 `NSWindow` in the engine interface and `NSView` on a page. A proposed
-Windows UI would need its own startup and page hosts. Even a candidate for
-shared state such as [SpaceCreationState][creation] currently holds a
-[SpaceStyleEditor][style] that imports AppKit.
+Windows UI would need its own startup and page hosts. Feature rules no
+longer import AppKit: the Space creation draft, [SpaceCreation][creation],
+and its [SpaceStyleEditor][style] build into `OdyApplication`, and the
+colour conversion they need sits behind a protocol that `macOS/` answers.
 
 Continue to [UI ownership](../ui/README.mdx) or find a type in the
 [primitives guide](../../primitives/README.md).
@@ -103,5 +104,5 @@ Continue to [UI ownership](../ui/README.mdx) or find a type in the
 [main]: https://github.com/odybrowser/ody/blob/main/core/app/engine.mm
 [delegate]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/ApplicationDelegate.swift
 [store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SidebarStore.swift
-[creation]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SpaceCreation/SpaceCreationState.swift
-[style]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SpaceStyleEditor/SpaceStyleEditor.swift
+[creation]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/SpaceCreation.swift
+[style]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Themes/SpaceStyleEditor.swift

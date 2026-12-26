@@ -480,3 +480,42 @@ asks "Ody will now archive your tabs after ‹value›": "Only this Profile"
 every profile and the value for all. With no question, the value for all is
 written as well, so every profile without an entry of its own follows the
 change. That is Arc's rule, taken as it is.
+
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Profile views and native code
+
+From `ProfilesUI/ChangeProfileDialog.swift`, now `Features/Profiles/macOS/ChangeProfileDialog.swift`.
+
+- **`ChangeProfileDialog`**: Arc's `ChangeProfileDialog`. Change Profile is always on, as Arc's: the Space's own profile is an answer too, and nil is the picker's "New Profile".
+
+From `ProfilesUI/CreateProfileDialog.swift`, now `Features/Profiles/macOS/CreateProfileDialog.swift`.
+
+- **`CreateProfileDialog`**: Arc's `CreateProfileDialog`: `createAndSelect` asks for the name, then the Spaces that move to the new profile, at least one; `createOnly`, for the Create a Space panel, only for the name.
+- **`ProfileNameTextBox`**: Arc's `ProfileNameTextBox`: the message sits inside the box, whose border turns blue with it.
+- **`SpaceCardStyle`**: Arc's Space card, 64 by 155 with its tick and title under the Space's theme.
+
+From `ProfilesUI/DeleteProfileDialog.swift`, now `Features/Profiles/macOS/DeleteProfileDialog.swift`.
+
+- **`DeleteProfileDialog`**: Arc's `DeleteProfileDialog`: Delete stays off until the profile's name is typed, in any case and untrimmed.
+- **`DeleteProfileDialog.delete`**: Returns why the profile can't be deleted now, which the sheet then says.
+
+From `ProfilesUI/ProfileNameInputState.swift`, now `Features/Profiles/macOS/ProfileNameInputState.swift`.
+
+- **`ProfileName.reserved`**: Chromium's own profiles' names, which Arc refuses for a profile.
+- **`ProfileNameInputState`**: Arc's `ProfileNameInputState` for a new profile's name. As it is typed, newlines become spaces and the name is cut at `limit`; no character is refused.
+
+From `ProfilesUI/ProfileDialogUtils.swift`, now `Features/Profiles/macOS/ProfilePrompts.swift`.
+
+- **`ProfileDialogUtils.createProfile`**: Arc's create sheet on the window that asked, with `spaceIDs` ticked. The profile is made, with its Favorites, before the confirm about its Spaces, so cancelling there leaves it unused.
+- **`ProfileDialogUtils.createProfileForSpaceCreation`**: Arc's one-step sheet from the Create a Space panel, which then takes the new profile.
+- **`ProfileDialogUtils.changeProfile`**: Arc's Spaces ▸ Change Profile: the Space's own profile closes it with nothing done, another one asks as every move does, and "New Profile" gives way to the create sheet with the Space ticked.
+- **`ProfileDialogUtils.confirmSwitch`**: Arc's confirm before Spaces change profile, on the window that started it. As Arc, Spaces already on the profile stay as they are, and Spaces without tabs change without asking. False when it didn't ask.
+- **`ProfileDialogUtils.bypassMoveKey`**: Arc's `shouldBypassConfirmInterProfileMoveDialog`. Where Arc keeps it is unknown; this key is Ody's own.
+- **`ProfileDialogUtils.confirmMove`**: Arc's confirm before tabs move to a Space of another profile, named in it, or a Favorite to another profile: the sheet on the window, then `proceed` on "Move it" or at once while "Don't ask again" holds.
+- **`ProfileDialogUtils.confirmLittleSwitch`**: Arc's confirm before a Little window changes profile (`changeProfileInLittleWindow`), with its "Don't ask again", setting 46.
+- **`SpaceProfileMenuItems.body`**, at `ForEach(model.profiles.sorted { $0.name < $1.name }) { profile in`: As Arc, by name here, where Settings and Change Profile keep the engine's order.

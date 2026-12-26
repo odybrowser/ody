@@ -377,6 +377,61 @@ Inside a Little window no route takes a link out of the window, as seen in Arc:
   page.
 - New-tab links and ⌘-clicks there behave as with no route.
 
+## Decisions that moved with their members
+
+Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Link routing rules
+
+From `LinkRouting/LinkExplainedOutcome.swift`, now `Features/LinkRouting/LinkExplainedOutcome.swift`.
+
+- **`LinkExplainedOutcome`**: Arc's `LinkRouting.LinkExplainedOutcome`: what a click on a link does with the held modifiers, in words.
+- **`LinkExplainedOutcome.makeOnClick`**: As Arc's tables: each row asks that its modifiers are held, not that no others are, top to bottom.
+
+From `LinkRouting/LinkRouting.swift`, now `Features/LinkRouting/LinkRouting.swift`.
+
+- **`LinkSourceComponent.parsed`**: As seen in Arc: host and path, ignoring case, scheme, port, query, fragment and a trailing slash. A pattern without a scheme is read as https, so "host:port" parses as a scheme and never matches.
+- **`LinkDestination.ProfileDestination.profile`**: Ody's profile ID where Arc stores its `Profile`. Arc's menu offers no profile, so neither does Ody's.
+- **`LinkDestination.target`**: A link from another app or from a page routed to `littleArc` opens a Little window; Peek Expand and Archive Restore, Ody's own, go where the inner destination would.
+- **`StorableLinkRoutingState`**: As Arc's `StorableLinkRouting.json`, in its nesting.
+- **`StorableLinkRoutingState.rule`**: As seen in Arc: the first matching route in list order.
+
+### Link routing views and native code
+
+From `LinkRouting/LinkRoutingClient.swift`, now `Features/LinkRouting/macOS/LinkRoutingClient.swift`.
+
+- **`LinkRoutingClient`**: Arc's `LinkRoutingClient`: one for the app, kept in its own file as Arc's.
+
+### Peek views and native code
+
+From `PeekDismissSwipe.swift`, now `Features/Peek/macOS/PeekDismissSwipe.swift`.
+
+- **`PeekDismissSwipe.dy`**, at `if dx == 0, dy == 0, phase.contains(.began) {`: A trackpad can begin with zero deltas. Give the page its original begin if it owns the first movement.
+- **`PeekDismissSwipe.movingRight`**: Arc's modal uses 75 pt with rightward velocity, 152 pt without, and displays 6% of the translation.
+
+From `ModalContent/PeekTransition.swift`, now `Features/Peek/macOS/PeekTransition.swift`.
+
+- **`PeekSource`**: Arc's `ModalV2TransitionConfiguration`: what a Peek's card grows out of and goes back to.
+- **`PeekSource.rect`**: In `view`'s points from its top left.
+- **`PeekSource.init`**: Arc's source when it has no element: 80 × 40 on a point.
+- **`PeekSource.frameInWindow`**: From the window's top left; nil once the view has left its window.
+- **`PeekTransition`**: A Peek's card between its source and its place, as Arc's `ModalV2HostViewController` presents and dismisses one. A card that isn't collapsed is open, so a Peek shown again with its tab never grows a second time.
+- **`PeekTransition.expansion`**: Arc's expansion and collapse springs.
+- **`PeekTransition.snapshotOut`**: Arc's fades of the source's picture: half the expansion's response, and 65% of the collapse's after 35%.
+- **`PeekTransition.crossFade`**: Arc's crossfade under Reduce Motion.
+- **`PeekTransition.collapsed`**: A new card stays out of sight here until its source is known, as Arc's host view is hidden until then.
+- **`PeekTransition.placed`**: The card's view is up at its source, which SwiftUI needs drawn once before it can spring from there.
+- **`PeekTransition.dismiss`**: The page closes once the card is back at its source, so the card has it to show on the way.
+- **`PeekTransition.restore`**: A page that asked before closing, or stayed, has its card back.
+- **`PeekTransition.keep`**: Peeks that are gone leave nothing behind.
+- **`NSView.windowFrame`**: A rect of the view, from its top left, in its window's points from the window's top left.
+- **`NSView.pointerLocation`**: Where the pointer is over the view, from its top left; nil outside it.
+- **`WindowModel.peekSource`**: As Arc's transition configuration provider: the element under the pointer in the page that opened the Peek, with its picture, or Arc's 80 × 40 on the pointer. Which of its sources Arc picks for which Peek wasn't traced; the element is the one its recordings show for a link.
+- **`WindowModel.peekDismissalSource`**: Arc's source for a dismissal without one: the middle of the opener's content.
+- **`NSImage.cropped`**: The part of a picture of a view that shows `rect`, in the view's points from its top left.
+
 Related: [UI architecture](../../architecture/ui/README.mdx) · [Sidebar state](../sidebar/README.md) · [Little Ody](../little-ody/README.md) · [Split View](../split-view/README.md) · [Favorites](../favorites/README.md) · [Saved state and recovery](../saved-state/README.md).
 
 Return to the [feature inventory](../README.md).
