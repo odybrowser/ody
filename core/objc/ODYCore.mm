@@ -2812,6 +2812,14 @@ class BrowserObserverBridge : public ody::Browser::Observer {
   ody::AskToLeaveWindows(window_ids, [handler](bool leave) { handler(leave); });
 }
 
+- (void)cancelLeaveWindowsWithIdentifiers:(NSArray<NSString*>*)identifiers {
+  std::vector<std::string> window_ids;
+  for (NSString* identifier in identifiers) {
+    window_ids.push_back(identifier.UTF8String ?: "");
+  }
+  ody::CancelLeaveWindows(window_ids);
+}
+
 - (void)setRestoresLastSession:(BOOL)restores {
   ody::SetRestoresLastSession(restores);
 }

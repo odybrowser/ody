@@ -320,6 +320,19 @@ void WindowBrowser::AskToLeave(const std::vector<std::string>& window_ids,
   LeaveAsk::Start(std::move(browsers), std::move(completion));
 }
 
+void WindowBrowser::CancelLeave(const std::vector<std::string>& window_ids) {
+  for (const std::string& window_id : window_ids) {
+    for (base::WeakPtr<WindowBrowser>& window_browser :
+         OpenWindowBrowsers(&window_id)) {
+      if (window_browser && window_browser->leaving_) {
+        window_browser->leaving_ = false;
+        UnloadController::From(window_browser->browser_)
+            ->ResetBeforeUnloadForShutdown();
+      }
+    }
+  }
+}
+
 // static
 void WindowBrowser::CloseAll() {
   for (base::WeakPtr<WindowBrowser>& window_browser :

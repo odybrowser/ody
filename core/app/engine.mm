@@ -459,6 +459,10 @@ void AskToLeaveWindows(const std::vector<std::string>& window_ids,
   WindowBrowser::AskToLeave(window_ids, std::move(completion));
 }
 
+void CancelLeaveWindows(const std::vector<std::string>& window_ids) {
+  WindowBrowser::CancelLeave(window_ids);
+}
+
 void SetRestoresLastSession(bool restores) {
   SessionService::SetLastSessionRestoreForEmbedder(restores);
 }

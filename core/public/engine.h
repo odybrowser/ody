@@ -42,6 +42,7 @@ void CloseWindow(const std::string& window_id);
 // page stays. On true, the windows hold their pages until they close.
 void AskToLeaveWindows(const std::vector<std::string>& window_ids,
                        std::function<void(bool leave)> completion);
+void CancelLeaveWindows(const std::vector<std::string>& window_ids);
 
 // As ADK's engine feature for Arc's restore switch: whether a profile's first
 // Browser restores its last session. Off until set.
