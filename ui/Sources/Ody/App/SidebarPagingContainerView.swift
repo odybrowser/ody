@@ -2,11 +2,6 @@ import AppKit
 import ODK
 import SwiftUI
 
-/// Arc's paging container in the sidebar: a page per Space side by side, each the sidebar's width, scrolled by the
-/// window's pager and cut at the sidebar's edges. The header above it and the dock below stay where they are. A
-/// profile's Favorites sit over the pages of its Spaces: they stay put while the swipe is between two of them and
-/// slide with the page when it leaves them, as Arc's app tray does. As in Arc's layout, a profile's Spaces count as
-/// one run only where they are neighbours.
 struct SidebarPagingContainerView: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -19,13 +14,10 @@ struct SidebarPagingContainerView: View {
         let offset = layout.sidebarScrollOffset
         let fade = layout.spaceCreationFade
         let hidesScrollIndicators = layout.isPaging || layout.libraryProgress > 0
-        // The URL field takes no room while the panel comes or goes, so the Space's page keeps its place below it.
         let below: CGFloat = layout.addressFieldShift != nil && !showsToolbar ? SidebarAddressField.height : 0
-        // The Create a Space page has no Space, and breaks a profile's run of Spaces as another profile's would.
         let pages = layout.sidebarPages.map { page -> SidebarSpace? in
             if case .space(let id) = page { model.state.space(id) } else { nil }
         }
-        // A window with a sidebar of its own has no Favorites, as Arc's.
         let global = model.sidebarContext == .global
         let runs = pages.indices.compactMap { first -> (space: SidebarSpace, pages: ClosedRange<Int>)? in
             guard global, let space = pages[first], first == 0 || pages[first - 1]?.profileID != space.profileID else {
@@ -100,7 +92,6 @@ struct SidebarPagingContainerView: View {
         .offset(y: below)
         .opacity(fade.map { $0.panel == nil ? 1 - $0.pages : $0.pages } ?? 1)
         .overlay(alignment: .topLeading) {
-            // While it fades in, the panel is over the window's Space's page rather than at its own.
             if let creation = model.spaceCreation, let index = model.spaceCreationIndex {
                 SpaceCreationView(model: model, creation: creation)
                     .frame(width: width)
@@ -120,8 +111,6 @@ struct SidebarPagingContainerView: View {
     }
 }
 
-/// A Space's page: its name, its pinned tabs and folders, the divider, New Tab and its Today tabs, with its own scroll
-/// position.
 private struct SidebarSpacePage: View {
     private enum Item: Identifiable {
         static let dividerID = UUID()
@@ -154,12 +143,10 @@ private struct SidebarSpacePage: View {
         let collapsed = model.collapsedPinnedSpaces.contains(space.id)
         let pinned = model.visiblePinnedRows(in: space.id).map(Item.row)
         let pinnedIDs = Set(pinned.map(\.id))
-        // As seen in Arc: a window's own sidebar has no pinned section, so no divider.
         let global = model.sidebarContext == .global
         let items = pinned + (unpinned.isEmpty || !global ? [] : [.divider]) + [.newTab] + unpinned
         ScrollViewReader { proxy in
             ScrollView {
-                // Not lazy: a drag reads every row's frame and the section boundary, scrolled out of view or not.
                 VStack(spacing: 1) {
                     if global {
                         SpaceNameRow(model: model, layout: layout, space: space)
@@ -172,8 +159,6 @@ private struct SidebarSpacePage: View {
                         case .row(let row):
                             switch row.entry {
                             case .tab(let tab):
-                                // As measured on Arc: collapsing takes the pinned rows away at once, and expanding
-                                // fades them in where they go.
                                 TabRow(model: model, layout: layout, tab: tab, spaceID: space.id, depth: row.depth)
                                     .transition(
                                         pinnedIDs.contains(tab.id)
@@ -214,23 +199,19 @@ private struct SidebarSpacePage: View {
                 } action: {
                     canScrollDown = $0
                 }
-                // As measured on Arc: the rows below a collapsing pinned section spring up, and down as it expands.
                 .animation(
                     collapsed
                         ? .spring(response: 0.125, dampingFraction: 0.94)
                         : .spring(response: 0.135, dampingFraction: 0.9),
                     value: collapsed
                 )
-                // As measured on Arc: an archived row fades where it is while the rows below close up.
                 .animation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.12), value: items.map(\.id))
-                // Ody's own: hide the scrollbar while paging between Spaces or into the Library.
                 .background { SpaceScroller(hidesWhilePaging: hidesScrollIndicators) }
             }
             .onChange(of: model.editingFolderID) { _, id in
                 guard let id, space.id == model.selectedSpaceID else { return }
                 withAnimation(.easeOut(duration: 0.16)) { proxy.scrollTo(id, anchor: .center) }
             }
-            // As seen in Arc: only as far as the row's edge, and not at all for a row in view.
             .onChange(of: model.sidebarReveals) {
                 guard let id = model.selectedRowID, space.id == model.selectedSpaceID else { return }
                 withAnimation(.easeOut(duration: 0.16)) { proxy.scrollTo(id) }
@@ -244,7 +225,6 @@ private struct SidebarSpacePage: View {
                 }
             }
         }
-        // As Arc's: the list's empty space and its rows without a menu of their own give the Space's.
         .spaceContextMenu(
             isEnabled: global && space.id == model.selectedSpaceID && model.library == nil && !model.coversWindow
         ) {
@@ -269,7 +249,6 @@ private struct ScrollToBottomButton: View {
                 .frame(width: 28, height: 28)
                 .background(.white.opacity(0.94), in: Circle())
                 .shadow(color: .black.opacity(0.14), radius: 3, y: 1)
-                // Arc's 28 pt button briefly reaches 31 pt before settling at 30 pt.
                 .scaleEffect(hovering ? 30.0 / 28 : 1)
                 .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.36), value: hovering)
                 .contentShape(Rectangle())
@@ -281,9 +260,6 @@ private struct ScrollToBottomButton: View {
     }
 }
 
-/// Arc's `SidebarSectionHeaderView`: the Space's name, a hover card after a moment and the "⋯" with the Space's
-/// menu. As Arc's, a click folds the Space's pinned tabs away or back, with a chevron in the icon's place on hover and
-/// while folded; a Space with no pinned tabs has no chevron, and a click renames it there.
 private struct SpaceNameRow: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -310,7 +286,6 @@ private struct SpaceNameRow: View {
                             .rotationEffect(.degrees(collapsed ? -90 : 0))
                             .animation(.easeOut(duration: 0.1), value: collapsed)
                     } else if let icon = space.icon {
-                        // As measured on Arc: in the Space's `maxContrastColor`, the name starting where titles do.
                         SpaceIconGlyph(icon: icon)
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(theme.maxContrast)
@@ -372,7 +347,6 @@ private struct SpaceNameRow: View {
                 renaming = true
             }
         }
-        // As Arc's, which hangs it from the header's icon view.
         .popover(
             isPresented: pickingIcon, attachmentAnchor: .rect(.rect(CGRect(x: 5, y: 5, width: 26, height: 26))),
             arrowEdge: .bottom
@@ -384,7 +358,6 @@ private struct SpaceNameRow: View {
         }
         .onChange(of: pickingIcon.wrappedValue) { layout.setHold(.popover, $1) }
         .onPagedHover { over = $0 }
-        // As measured on Arc: the hover shows ≈ 135 ms after the pointer arrives, and goes at once.
         .task(id: [over, holdsHover]) {
             guard over else { return hovering = false }
             guard hovering || !holdsHover else { return }
@@ -409,9 +382,6 @@ private struct SpaceNameRow: View {
     }
 }
 
-/// Arc's profile indicator, where a window with a sidebar of its own has its Space's name: the profile's icon and
-/// name in a pill, or in an incognito window "Incognito" with Clear beside it while it has tabs. Ody has no profile
-/// icons yet, so the icon is the one the Spaces cards give a profile.
 struct ProfileIndicatorView: View {
     let model: WindowModel
     let space: SidebarSpace
@@ -449,7 +419,6 @@ struct ProfileIndicatorView: View {
                 .buttonStyle(.plain)
                 .onPagedHover { hoveringClear = $0 }
             } else if model.sidebarContext == .standalone, hovering, !model.state.tabs(in: space.id).isEmpty {
-                // Arc's `moveToMainWindow` accessory, in Clear's slot while there are tabs; shown on hover, as seen.
                 MoveToMainWindowButton(model: model)
             }
         }
@@ -462,7 +431,6 @@ struct ProfileIndicatorView: View {
     }
 }
 
-/// Arc's `presentMoveAllTabsMenu:`: the global Spaces, with no New Space…, at the pointer.
 private struct MoveToMainWindowButton: View {
     let model: WindowModel
     @State private var hovering = false
@@ -493,7 +461,6 @@ private struct MoveToMainWindowButton: View {
     }
 }
 
-/// Arc's `UnpinnedSectionDividerCellView`: its arrow and tooltip say whether Clear takes the selected tab too.
 struct ClearDivider: View {
     let model: WindowModel
     let spaceID: UUID
@@ -503,7 +470,6 @@ struct ClearDivider: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        // As Arc's: a card's arrow always shows, though its Clear keeps the window's selected row too.
         let clearsAll = inCard || model.clearsAllTabs(in: spaceID)
         HStack(spacing: 8) {
             Rectangle()
@@ -534,7 +500,6 @@ struct ClearDivider: View {
     }
 }
 
-/// Arc's `NewTabCellView`: a row above the Today tabs, drawn as the selected card while the bar makes a new tab.
 private struct NewTabRow: View {
     let model: WindowModel
     let isCurrent: Bool

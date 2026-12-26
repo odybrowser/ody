@@ -1,8 +1,6 @@
 import ODK
 import SwiftUI
 
-/// Arc's Peek as measured: 80% of the content area's width by the height minus 23, centered 11 pt from the top; the
-/// docked sidebar stays live beside it.
 struct PeekView: View {
     let model: WindowModel
     let page: any Page
@@ -25,15 +23,11 @@ struct PeekView: View {
             let sourceFrame = source?.frameInWindow?.offsetBy(dx: -origin.x, dy: -origin.y)
             let swiped = swipe.dismissing == page.id
             ZStack(alignment: .topLeading) {
-                // As Arc: nothing is dimmed, over a page or over the Library; the opener's card fades instead.
                 HStack(spacing: 0) {
                     Backdrop(onClick: nil, color: .clear).frame(width: sidebarWidth)
                     Backdrop(onClick: model.closePeek, color: .clear)
                 }
                 AnimatedProgress(progress: open ? 1 : 0) { progress in
-                    // As Arc's `performExpandedAnimation`: the top of the card, cut to the source's shape, sits on
-                    // the source and springs to the card's place, the page keeping its size all the way. Reduce
-                    // Motion and a card with nowhere to come from fade in place.
                     let from = reduceMotion ? nil : sourceFrame
                     let slice = from.map { min($0.height / max($0.width, 1) * card.width, card.height) } ?? card.height
                     let height = max(slice + (card.height - slice) * progress, 1)
@@ -42,11 +36,8 @@ struct PeekView: View {
                         x: (from?.midX ?? card.midX) * (1 - progress) + card.midX * progress,
                         y: (from?.midY ?? card.minY + slice / 2) * (1 - progress) + card.midY * progress)
                     let shown = min(max(progress, 0), 1)
-                    // As Arc: opaque from its first frame on the way in; on the way out the card fades unless the
-                    // source's picture takes its place.
                     let fades = from == nil || (transition.dismissing.contains(page.id) && source?.snapshot == nil)
                     ZStack(alignment: .topLeading) {
-                        // As Arc's controls, which slide out from under the card's edge to 13 pt off it.
                         controls
                             .opacity(swiped ? 0 : 1)
                             .offset(x: card.width + 13 - 133 * (1 - progress), y: 7.5)
@@ -80,7 +71,6 @@ struct PeekView: View {
                     .opacity(fades ? shown : 1)
                 }
             }
-            // As Arc's host view, which takes no clicks on its way in or out.
             .allowsHitTesting(open)
         }
         .onAppear { placed(page) }
@@ -96,7 +86,6 @@ struct PeekView: View {
         model.peekTransition.placed(page.id)
     }
 
-    /// Arc's `ModalV2HostView` card. Its toolbar needs View ▸ Show Toolbar.
     private var panel: some View {
         VStack(spacing: 0) {
             if showsToolbar {
@@ -105,7 +94,7 @@ struct PeekView: View {
                     .id(page.id)
                     .transition(.identity)
             }
-            PageContentView(model: model, page: page, treatment: .peek, movedToWindow: page.activate)
+            PageContentView(page: page, treatment: model.isLittle ? .little : .peek, attached: page.activate)
         }
         .findInPage(of: model, on: page, hasTopBar: showsToolbar)
         .pageRootBackground(page)
@@ -113,14 +102,11 @@ struct PeekView: View {
         .background(ARCUIColor.gray1)
     }
 
-    /// As measured in Arc: 13 pt right of the panel at a 43.5 pt pitch.
     private var controls: some View {
         VStack(spacing: 10) {
             ModalButton(symbol: "xmark", size: 12, help: "Close Peek", action: model.closePeek)
             ModalButton(
                 symbol: "arrow.up.left.and.arrow.down.right", size: 14.5, help: "Expand Peek", action: model.expandPeek)
-            // Arc's third control, by its `ModalParentSplitState`: Create Split View on a lone tab, Add to Split View
-            // on a split with room.
             if model.canAddPeekToSplitView {
                 let inSplit = model.presentedTabIDs.count > 1
                 ModalButton(
@@ -131,7 +117,6 @@ struct PeekView: View {
     }
 }
 
-/// Hands its content each frame's value of an animated number.
 private struct AnimatedProgress<Content: View>: View, Animatable {
     private let content: (CGFloat) -> Content
     var animatableData: CGFloat
@@ -144,9 +129,6 @@ private struct AnimatedProgress<Content: View>: View, Animatable {
     var body: some View { content(animatableData) }
 }
 
-/// The Peek's toolbar. In Arc a Peek's page sits in an ordinary window content controller, whose top bar is the
-/// window's own `TopBarPanelContainerView`, so it takes its page's colour, starts and fades as the window's toolbar
-/// does.
 private struct PeekToolbar: View {
     let model: WindowModel
     let page: any Page
@@ -198,7 +180,6 @@ private struct PeekToolbar: View {
     }
 }
 
-/// Arc's `ModalButtonStyle`.
 private struct ModalButton: View {
     let symbol: String
     let size: CGFloat
@@ -229,7 +210,6 @@ private struct ModalButton: View {
     }
 }
 
-/// An NSView, so it dims the engine's view too, which draws above SwiftUI's own layers.
 struct Backdrop: NSViewRepresentable {
     let onClick: (() -> Void)?
     var color = NSColor.black.withAlphaComponent(0.2)

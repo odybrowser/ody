@@ -33,8 +33,6 @@ enum FolderDeletion {
     }
 }
 
-/// Arc's `ListHeaderCellView`: a 40 pt row with a 36 pt card indented 16 pt per nesting level, `FolderIcon` in the 24 pt
-/// icon slot, 14 pt semibold title, and `maxContrast @ 0.5` drop-on feedback.
 struct FolderRowView: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -203,7 +201,6 @@ struct FolderRowView: View {
         }
     }
 
-    /// Arc's `ListHeaderCellView` icon-state rule (`0x1003f3eb8`).
     private static func iconState(
         isExpanded: Bool, isPeeked: Bool, isDropTarget: Bool, leadingHovered: Bool, isDragActive: Bool
     ) -> FolderIconState {
@@ -258,7 +255,6 @@ struct FolderRowView: View {
         guard renaming else { return }
         renaming = false
         if model.editingFolderID == folder.id { model.editingFolderID = nil }
-        // A newly created inline folder with no title yet falls back to "Untitled" on cancel, as Arc's `readableTitle`.
         if folder.title.isEmpty { model.renameFolder(folder.id, to: "") }
     }
 }

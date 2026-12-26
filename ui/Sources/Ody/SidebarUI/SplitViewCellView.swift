@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// Arc's `SplitViewCellView` as measured: a tab row's card with a 28 pt card for each of the split's tabs, 4 pt in
-/// and 8.5 pt apart, a hairline between them while the split isn't selected. Under the pointer the cell has one ✕,
-/// its tabs making room for it, or on the selected split a ✕ on each tab's card, none of them lit. A split with a title shows a 16 pt
-/// badge with its count where a row's favicon is and the title where a row's is, in place of its tabs. A press selects
-/// the split with the pane the window focused in it last, and on the selected split the tab pressed.
 struct SplitViewCellView: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -30,8 +25,6 @@ struct SplitViewCellView: View {
         let name = title ?? "\(tabs.count) Tabs"
         let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
         HStack(spacing: 0) {
-            // As seen in Arc: a split with a title or an icon is drawn as a row, the icon or a count badge where a
-            // row's favicon is and the title, "N Tabs" without one, where a row's is.
             if renaming || title != nil || icon != nil {
                 Group {
                     if let icon {
@@ -45,7 +38,6 @@ struct SplitViewCellView: View {
                 .frame(width: 24, height: 24)
                 Group {
                     if renaming {
-                        // As seen in Arc: the field starts with the split's count, all selected.
                         InlineRenameField(layout: layout, text: name) { value in
                             model.renameSplitView(splitID, to: value)
                             renaming = false
@@ -64,7 +56,6 @@ struct SplitViewCellView: View {
             } else {
                 ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
                     if index > 0 {
-                        // Arc's `ChildItem.separatorHeight`.
                         theme.separator.frame(width: 0.5, height: 16).frame(width: 8.5).opacity(selected ? 0 : 1)
                     }
                     ChildItem(
@@ -78,7 +69,6 @@ struct SplitViewCellView: View {
         .padding(.trailing, hovering && (!selected || pinned) ? 34 : 4)
         .frame(height: 36)
         .background {
-            // As seen in Arc: a tab held on the cell to join the split lights it.
             card.fill(
                 selected
                     ? theme.selectedCard
@@ -87,12 +77,8 @@ struct SplitViewCellView: View {
             .shadow(color: selected ? theme.selectedShadow : .clear, radius: 1, y: 1)
         }
         .contentShape(card)
-        // As measured on Arc: the split's card is 1.5 pt narrower at each side than a tab's.
         .padding(.horizontal, 1.5)
         .padding(.leading, indent)
-        // As seen in Arc: a press anywhere on the cell drags the split whole. It selects a split that isn't
-        // selected, and on the selected one focuses the tab pressed. The split stays selected through the drag, so
-        // it never drops on its own page.
         .gesture(
             DragGesture(minimumDistance: 0, coordinateSpace: .named(SidebarDrag.space))
                 .onChanged { value in
@@ -116,8 +102,6 @@ struct SplitViewCellView: View {
             including: renaming ? .subviews : .all
         )
         .overlay(alignment: .trailing) {
-            // As seen in Arc: the ✕ of a split that isn't selected closes all its tabs, and a selected pinned split
-            // has one "—" that unloads its pages, as a pinned tab's.
             if hovering, !selected || pinned {
                 SidebarCellButton(glyph: selected ? .minus : .close) {
                     if selected { model.closeSplitViewPages(splitID) } else { model.closeSplitView(splitID) }
@@ -136,8 +120,6 @@ struct SplitViewCellView: View {
             isPresented: $pickingIcon,
             attachmentAnchor: .rect(.rect(CGRect(x: 16 + indent, y: 2, width: 20, height: 36))), arrowEdge: .bottom
         ) {
-            // Ody's own: the Space icon picker. Arc's has its Ionicons and every emoji; a pick applies at once and the
-            // picker stays, as Arc's does.
             SpaceIconPicker(selection: icon) { model.setSplitViewIcon(splitID, to: $0) }
         }
         .frame(height: 40)
@@ -176,7 +158,6 @@ struct SplitViewCellView: View {
             if title != nil || icon != nil {
                 Button("Reset Name and Icon") { model.resetSplitViewNameAndIcon(splitID) }
             }
-            // As seen in Arc: the picker hangs below the cell, its arrow at the first tab's favicon.
             Button("Change Icon…") { Task { pickingIcon = true } }
             Button("Rename…") { renaming = true }
             Divider()
@@ -187,9 +168,6 @@ struct SplitViewCellView: View {
         }
     }
 
-    /// Arc's `SplitViewItem.ChildItem`: 28 pt high, its title gone under Arc's 20 pt of room for it, and with the ✕
-    /// of the selected split under the pointer, beside the title while there is room, as two panes' have and three
-    /// panes' don't. Its tooltip is its tab's title.
     fileprivate struct ChildItem: View {
         let model: WindowModel
         let tab: SidebarTab
@@ -226,7 +204,6 @@ struct SplitViewCellView: View {
             } action: {
                 width = $0
             }
-            // As measured on Arc: white 7 % over the selected card in dark, black 8 % in light.
             .background { if isSelected { card.fill(theme.isDark ? .white.opacity(0.07) : .black.opacity(0.08)) } }
             .contentShape(card)
             .odyToolTip(model.title(for: tab), delay: OdyToolTipConfiguration.rowDelay, priority: 0)
@@ -234,10 +211,6 @@ struct SplitViewCellView: View {
     }
 }
 
-/// As seen in Arc: the row a tab is held on, drawn as the split the drop would make, with one ✕: the row's tab keeps
-/// its card, and the held tabs' places are lit and empty, before it from the row's left half and after it from its
-/// right half. The held copy stays over them. The lit cards' fill is LIKELY the selected card's: Arc's lay under the
-/// copy in every capture.
 struct SplitViewCombinePreview: View {
     let model: WindowModel
     let tab: SidebarTab
@@ -265,7 +238,6 @@ struct SplitViewCombinePreview: View {
     }
 }
 
-/// Arc's Move to ▸ on a split: every Space in the dock's order, then New Space….
 struct SplitViewMoveMenu: View {
     let model: WindowModel
     let splitID: UUID
@@ -282,8 +254,6 @@ struct SplitViewMoveMenu: View {
     }
 }
 
-/// A titled split's count where a row's favicon is, LIKELY in the focus outline's colour: #2932E5 and #2229DD were
-/// measured on the default theme.
 struct SplitViewCountBadge: View {
     let model: WindowModel
     let count: Int

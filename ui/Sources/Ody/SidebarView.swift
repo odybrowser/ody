@@ -49,8 +49,6 @@ struct SidebarView: View {
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: flyoutVisible)
-            // As seen in Arc: the list gives the banner its height at once, and the card grows over what it gave up.
-            // The banner is 6 pt in from the sidebar's sides and 6 pt above the dock.
             let showsBanner = model.softwareUpdate.sidebarBanner != nil
             if showsBanner { Color.clear.frame(height: bannerHeight) }
             VStack(spacing: 0) {
@@ -74,7 +72,6 @@ struct SidebarView: View {
         .overlay(alignment: .trailing) {
             EdgeFeedbackView(progress: layout.spaceCreationPull.progress, reveal: layout.spaceCreationPull.reveal)
         }
-        // As Arc's hover regions: the button or the flyout keeps it up, and it outlasts the gap between them.
         .task(id: overLibraryButton || overFlyout) {
             if overLibraryButton || overFlyout {
                 showingFlyout = true
@@ -83,7 +80,6 @@ struct SidebarView: View {
                 if !Task.isCancelled { showingFlyout = false }
             }
         }
-        // The sidebar stays mounted under the Library, where the pointer's leaving isn't reported.
         .onChange(of: model.library == nil) {
             overLibraryButton = false
             overFlyout = false
@@ -92,17 +88,12 @@ struct SidebarView: View {
         }
         .frame(width: layout.sidebarWidth, alignment: .leading)
         .onHover { pointerInside = $0 }
-        // As Arc: the floating panel brings them in with it.
         .environment(\.sidebarRevealsControls, pointerInside || layout.sidebarPresentation == .floating)
         .animation(.easeInOut(duration: 0.19), value: pointerInside)
     }
 
-    /// Arc's dock as measured: 8 pt in from the sidebar's edges, a 32 pt Library button and plus with the Space items
-    /// 2 pt from them, centred 25 pt above the bottom. On the Create a Space page the Library button and the plus go.
-    /// Ody's own, by the author's decision: they fade in place as the Create a Space slot comes in, as open-arch's.
     private var spaces: some View {
         let creation = layout.dockSpaceCreationProgress
-        // As measured in open-arch's recording: its disabled buttons sit at 0.86 of their fade while the panel is in.
         let fade = (1 - creation) * (model.spaceCreation == nil ? 1 : 0.86)
         return HStack(spacing: 2) {
             LibraryButton(
@@ -127,7 +118,6 @@ struct SidebarView: View {
     }
 }
 
-/// As Arc's: the Library button and the plus take the Space items' hover fill.
 private struct DockHoverFill: ViewModifier {
     @State private var hovered = false
     @Environment(\.theme) private var theme
@@ -145,13 +135,11 @@ private struct DockHoverFill: ViewModifier {
 }
 
 extension EnvironmentValues {
-    /// Arc's one "pointer is in the sidebar" state, which shows the URL field's buttons and Clear together.
     @Entry var sidebarRevealsControls = false
 }
 
 @MainActor
 enum SpaceDeletion {
-    /// As Arc's `beginDeleteSpace`: a Space with tabs asks in Arc's dialog on the window first.
     static func confirm(_ space: SidebarSpace, in model: WindowModel) {
         guard !model.state.tabs(in: space.id).isEmpty, let window = model.window else {
             return model.deleteSpace(space.id)
@@ -202,27 +190,18 @@ private struct DeleteSpaceDialog: View {
     }
 }
 
-/// Arc's `SidebarDockView`: one item per sidebar page, so the Create a Space panel's too at its slot. Each slot is
-/// clamp(width / items, 8, 34) wide and 32 tall, and the row is centred. Below 22 the dock is compact: the current and
-/// the hovered item take 22 and the others share the rest, at least 8 each, scrolling once they don't fit.
-/// Ody's own, by the author's choice: the current item keeps its icon and slot while another is hovered, where Arc's
-/// becomes a 4 pt dot and gives the hovered one its slot.
 private struct SidebarDock: View {
     let model: WindowModel
     let layout: WindowLayoutController
     @State private var hovered: WindowLayoutPage?
     @Environment(\.sidebarDrag) private var drag
 
-    /// Where the Create a Space slot last was, so it collapses there.
     @State private var creationIndex = 0
 
     var body: some View {
         let pages = layout.sidebarPages
         let page = layout.sidebarPage
         let creation = layout.dockSpaceCreationProgress
-        // Ody's own, by the author's decision, as open-arch: the Create a Space slot stays, at no width while the panel
-        // is closed, and grows with the dock's progress, the Spaces re-centring around it, where Arc's comes and goes
-        // with the page.
         let items = self.items
         let transition = layout.dockSelectionTransition(in: pages)
         let current =
@@ -238,8 +217,6 @@ private struct SidebarDock: View {
                     let isHovered = hovered == item
                     let isCreation = item == .spaceCreation
                     let isWide = item == current || isHovered
-                    // As Arc: in the compact dock the hovered item is drawn as the current one. As open-arch, the
-                    // Spaces dim as the Create a Space slot comes in, and its dot is the current one.
                     let paged =
                         transition.map { $0.selection[item, default: 0] }
                         ?? pages.firstIndex(of: item).map { max(0, 1 - abs(page - CGFloat($0))) } ?? 0
@@ -263,8 +240,6 @@ private struct SidebarDock: View {
             if normal.total + (open.total - normal.total) * creation <= geometry.size.width {
                 row.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                // As Arc's: a Space change centres the current item over 0.16 s. Ody's own, by the author's choice:
-                // it is centred at once as the dock appears or resizes too, where Arc's stays at the start.
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) { row }
                         .onAppear { proxy.scrollTo(WindowLayoutPage.space(model.selectedSpaceID), anchor: .center) }
@@ -310,8 +285,6 @@ private struct SidebarDock: View {
     }
 }
 
-/// Arc's `SidebarDockItemView`. A Space's icon cross-fades between a grey resting copy and an active one in the
-/// Space's own theme colour; a Space without an icon is a dot. `selection` is how far the item is the current one.
 private struct SidebarDockItem: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -344,7 +317,6 @@ private struct SidebarDockItem: View {
         }
     }
 
-    /// As Arc's `LayoutTraits`.
     private func content(icon: String?, tint: Color) -> some View {
         let rest = theme.dockRestAlpha
         let highlight = isHovered ? 0.7 : rest
@@ -372,8 +344,6 @@ private struct SidebarDockItem: View {
         .animation(.easeInOut(duration: 0.25), value: isHovered)
     }
 
-    /// As measured on Arc, the hovered or current icon takes its own Space's `maxContrastColor`, not the window's.
-    /// Ody's own: a Space without a theme stays grey, as Arc's icon colour is optional and its source isn't traced.
     private func tint(_ space: SidebarSpace) -> Color {
         guard let windowTheme = model.customTheme(of: space) else { return theme.dockInk }
         return windowTheme.semanticColorPalette[theme.isDark ? .dark : .light].maxContrastColor.color
@@ -387,7 +357,6 @@ private struct SidebarDockItem: View {
         }
     }
 
-    /// Arc draws a resting emoji through `CIColorMonochrome` in grey 0.5 (light) or 0.8 (dark).
     private struct RestingEmoji: ViewModifier {
         let isEmoji: Bool
         let isDark: Bool
@@ -402,8 +371,6 @@ private struct SidebarDockItem: View {
     }
 }
 
-/// Arc's `AppTrayCollectionViewLayout` section 0 for pinned extensions that overflow the URL pill: 28 pt tiles with
-/// 8 pt gaps and 9 pt corners, filling the row evenly with no 4-column cap.
 struct PinnedExtensionsGrid: View {
     struct Layout {
         let rows: Int
@@ -481,10 +448,6 @@ private struct PinnedExtensionTile: View {
     }
 }
 
-/// Arc's grid (`AppTrayCollectionViewLayout`): tiles 47 pt tall with 8 pt gaps filling the row, at most four and
-/// never narrower than 47 pt; columns from the count as `rows = ⌈n / most⌉`, `cols = ⌈n / rows⌉`, the last row
-/// left-aligned. While a drag is over it, the grid makes the slot it would land in and the tiles slide to their new
-/// places as Arc's do.
 struct FavoritesGrid: View {
     struct Layout {
         let rows: Int
@@ -510,7 +473,6 @@ struct FavoritesGrid: View {
         let id: UUID
         let tab: SidebarTab?
         var splitTabs: [SidebarTab]?
-        /// The dragged tile: out of the layout but mounted, so its drag goes on.
         var isLifted = false
 
         init(id: UUID, tab: SidebarTab?, splitTabs: [SidebarTab]? = nil, isLifted: Bool = false) {
@@ -547,7 +509,6 @@ struct FavoritesGrid: View {
         Layout(count: slots.filter { !$0.isLifted }.count, width: layout.sidebarWidth)
     }
 
-    /// The tiles as the drag leaves them: a dragged tile has left its place, and the slot opens where it would land.
     static func slots(_ favorites: [SidebarEntry], drag: SidebarDrag?) -> [Slot] {
         guard let drag, let dragged = drag.entry else { return favorites.map(Slot.init) }
         var slots = favorites.filter { $0.id != dragged.id }.map(Slot.init)
@@ -562,8 +523,6 @@ struct FavoritesGrid: View {
         return slots
     }
 
-    /// What the grid takes of the sidebar's height, so a Space's page starts under its profile's grid. It changes at
-    /// once, so the list jumps as Arc's does.
     var height: CGFloat {
         if showsHint { return 105.5 }
         return favorites.isEmpty ? 0 : grid.height + 16
@@ -651,8 +610,6 @@ private struct FavoritesHint: View {
     }
 }
 
-/// Arc's `AppTrayItemViewAppKit`, back to front: the selected white card and its shadow, the favicon's tint, the
-/// body's fill (none when selected), the selection ring and the favicon. A tile has no button and no tooltip.
 private struct FavoriteTile: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -665,7 +622,6 @@ private struct FavoriteTile: View {
     @Environment(\.theme) private var theme
     @Environment(\.sidebarDrag) private var drag
 
-    /// As Arc's `onDidSelectAppTraySidebarCell`: a single press with ⌘ alone separates the page, any other selects.
     private func press() {
         let event = NSApp.currentEvent
         let down = event?.type == .leftMouseDown
@@ -681,7 +637,6 @@ private struct FavoriteTile: View {
         let selected = model.selectedTabID == tab.id
         let gmail = isShown ? model.gmailInbox(for: tab.id) : nil
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        // As seen in Arc: the icon takes the favicon's place, and the selected tile's tint and ring follow its colour.
         let favicon = tab.icon.map(TabIconImage.image(for:)) ?? model.favicon(for: tab)
         ZStack {
             shape.fill(selected ? theme.selectedTile : .clear)
@@ -735,7 +690,6 @@ private struct FavoriteTile: View {
                 try? await Task.sleep(for: .seconds(60))
             }
         }
-        // Arc's tiles carry the recording dot too (AppTray's `recordingIndicatorView`); the corner is Ody's own.
         .overlay(alignment: .topLeading) {
             if model.isRecording(tab) { RecordingDot().padding(6) }
         }
@@ -771,10 +725,6 @@ private struct FavoriteTile: View {
     }
 }
 
-/// A split Favorite as seen in Arc: one tile with a 12 pt favicon centred on each pane's part, two parts side by side
-/// and three or four in a 2 × 2 grid. Selected, one card with the panes' favicons' tint and ring, the ring also
-/// between the parts; not selected, the tile's card cut into its parts, 2 pt apart.
-/// A press selects the split with the pane the window focused in it last, and drags it whole as a tile's does.
 private struct FavoriteSplitTile: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -794,8 +744,6 @@ private struct FavoriteSplitTile: View {
         let data = model.state.splitView(splitID)
         let size = CGSize(width: width, height: 47)
         ZStack {
-            // As seen in Arc: a split Favorite with an icon is one tile with only the icon. Its look selected, with
-            // no favicon to tint by, is Ody's own.
             if let icon = data?.icon {
                 shape.fill(selected ? theme.selectedTile : hovering ? theme.itemHoveredFill : theme.itemFill)
                     .shadow(color: .black.opacity(selected ? 0.1 : 0), radius: 2, y: 1)
@@ -808,7 +756,6 @@ private struct FavoriteSplitTile: View {
                     .opacity(theme.isDark ? (hovering ? 0.3 : 0.2) : (hovering ? 0.1 : 0))
                 SplitAppTrayRing(favicons: favicons, tileWidth: width)
             } else {
-                // As seen in Arc: the parts light together under the pointer, never one alone.
                 shape.fill(hovering ? theme.itemHoveredFill : theme.itemFill)
                     .mask {
                         ZStack(alignment: .topLeading) {
@@ -861,7 +808,6 @@ private struct FavoriteSplitTile: View {
         .onPagedHover { hovering = $0 }
         .sidebarDragFrame { drag?.tiles[splitID] = $0 }
         .contextMenu {
-            // As seen in Arc's tile menu: no Rename… and no Remove Favorite; Archive Item archives its tabs.
             Button("Share Split View…") {}.disabled(true)
             Divider()
             Button("Separate All Tabs") { model.separateAllSplitViewChildren(splitID) }
@@ -883,7 +829,6 @@ private struct FavoriteSplitTile: View {
             }
             Button("Change Icon…") { Task { pickingIcon = true } }
             Divider()
-            // LIKELY as the cell's: the copy right after it, among the Favorites.
             Button("Duplicate") { model.duplicateSplitView(splitID) }
             SplitViewMoveMenu(model: model, splitID: splitID)
             Divider()
@@ -892,7 +837,6 @@ private struct FavoriteSplitTile: View {
     }
 }
 
-/// Arc's `ModalV2SidebarBadgeView`; with no favicon, the grey square measured in Arc.
 private struct PeekBadge: View {
     private static let emptyFavicon = Color(
         nsColor: NSColor(name: nil) { appearance in
@@ -922,7 +866,6 @@ private struct PeekBadge: View {
     }
 }
 
-/// Arc's recording dot, before the favicon while the tab's page uses the camera or microphone.
 private struct RecordingDot: View {
     var body: some View {
         Circle()
@@ -933,8 +876,6 @@ private struct RecordingDot: View {
     }
 }
 
-/// A row's favicon as Arc's: 16 pt with 4 pt corners, or its `EmptyFavicon`, a 14 pt square in the palette's
-/// `maxContrastColor` at the image's 0.28.
 struct TabFavicon: View {
     let model: WindowModel
     let tab: SidebarTab
@@ -959,8 +900,6 @@ struct TabFavicon: View {
     }
 }
 
-/// Arc's `sidebarTabCellMuteButton`: 26 pt after the favicon while the page plays sound, the speaker struck through
-/// while muted.
 private struct TabMuteButton: View {
     let isMuted: Bool
     let toggle: () -> Void
@@ -979,7 +918,6 @@ private struct TabMuteButton: View {
     }
 }
 
-/// Arc's `shareTabButton`, before the close button while a tab share could switch to the tab.
 private struct ShareThisTabButton: View {
     let action: () -> Void
     @Environment(\.theme) private var theme
@@ -996,8 +934,6 @@ private struct ShareThisTabButton: View {
     }
 }
 
-/// Arc's `TabHighlightView`: two 2 pt rings on the card inset by 1, the second dashed and at 0.8 opacity, yellow
-/// under black for Developer Mode and yellow under yellow for a shared tab.
 private struct TabHighlightRing: View {
     enum State {
         case developerTab
@@ -1010,7 +946,6 @@ private struct TabHighlightRing: View {
         GeometryReader { proxy in
             let rect = CGRect(origin: .zero, size: proxy.size).insetBy(dx: 1, dy: 1)
             let path = Path(roundedRect: rect, cornerRadius: 11)
-            // As Arc: equal dash and gap, the rounded rect's perimeter over 60, 80 or 100 by its width.
             let count: CGFloat = rect.width < 210 ? 60 : rect.width < 346 ? 80 : 100
             let dash = (2 * rect.width + 2 * rect.height - 88 + 22 * .pi) / count
             ZStack {
@@ -1026,11 +961,7 @@ private struct TabHighlightRing: View {
     }
 }
 
-/// Arc's tab cell: a 40 pt row with a 36 pt card, selected on mouse-down, its button only under the pointer.
-/// Reads the model itself, so a change to its tab's page, Peek or selection re-renders the row alone.
 struct TabRow: View {
-    /// As Arc's Spaces cards: the same cell, with no selection drawn, always ✕, the saved title, and a click that
-    /// leaves the Library for the tab on mouse-up.
     enum Place {
         case sidebar
         case card
@@ -1048,15 +979,10 @@ struct TabRow: View {
     @State private var previousTabID: UUID?
     @State private var bounces = 0
     @State private var renaming = false
-    /// The press that closed the field, so it doesn't open it again as a second click on the tab.
     @State private var renameEndingClick: TimeInterval?
-    /// A plain press on the current tab, which opens the field on mouse-up unless it drags.
     @State private var clickRenames = false
     @State private var pickingIcon = false
-    /// A ⌘- or ⇧-click, which changes the multi-selection and drags nothing.
     @State private var picking = false
-    /// As AppKit's outline view: a press on a multi-selected row, which drags the selection or, let go, selects the
-    /// row alone.
     @State private var heldMembers: [UUID] = []
     @Environment(\.theme) private var theme
     @Environment(\.sidebarDrag) private var drag
@@ -1068,18 +994,14 @@ struct TabRow: View {
         let pinned = model.state.isPinned(tab.id)
         let url = inCard ? nil : model.liveURL(of: tab.id)
         let developer = model.developerMode.isEnabled(for: url)
-        // As Arc's row: Developer Mode's host wins over a PR's author and state.
         let subtitle =
             developer
             ? url?.host(percentEncoded: true).map { $0 + (url?.port.map { ":\($0)" } ?? "") }
             : model.liveSubtitle(of: tab, at: url)
         let current = !inCard && model.selectedTabIDs[spaceID] == tab.id
-        // As Arc: the New Tab row takes the selected look while the bar makes a tab.
         let selected = current && (spaceID != model.selectedSpaceID || model.commandBar?.destination != .newTab)
-        // As seen in Arc: the selected tab keeps its card, and under the ⌘T bar it is drawn as the others.
         let multiSelected =
             !inCard && !selected && spaceID == model.selectedSpaceID && model.multiSelectedItemIDs.contains(tab.id)
-        // As Arc's `closeButtonAction`: a pinned tab that is shown, or has left its address, keeps its pin.
         let glyph: SidebarCellButton.Glyph =
             pinned && !inCard && (current || model.leftAddress(tab) != nil) ? .minus : .close
         let peek = model.peeks[tab.id]
@@ -1087,8 +1009,6 @@ struct TabRow: View {
         let combining = !inCard && drag?.target?.combine == tab.id
         let showsButton = hovering && !dragged && !combining
         let showsShareButton = showsButton && peek == nil && !inCard && model.canShareThisTab(tab)
-        // As Arc's `tabHighlightState`: a shared tab's ring, selected or not, wins over Developer Mode's, which shows
-        // only on the current row or one the window shows.
         let highlight: TabHighlightRing.State? =
             if inCard {
                 nil
@@ -1160,7 +1080,6 @@ struct TabRow: View {
                     if !pressed {
                         pressed = true
                         previousTabID = model.selectedTabIDs[spaceID]
-                        // As the author has seen in Arc: a click on the current tab renames it.
                         clickRenames =
                             !inCard && selected && model.multiSelectedItemIDs.isEmpty
                             && NSApp.currentEvent?.timestamp != renameEndingClick
@@ -1195,7 +1114,6 @@ struct TabRow: View {
                 },
             including: renaming ? .subviews : .all
         )
-        // As Arc's: the first click selects, the second opens the field.
         .simultaneousGesture(TapGesture(count: 2).onEnded { if !inCard { beginRename() } })
         .odyToolTip(
             inCard || renaming || dragged || combining
@@ -1239,16 +1157,13 @@ struct TabRow: View {
         }
         .scaleEffect(pressed ? 0.99 : 1)
         .animation(.easeOut(duration: 0.1), value: pressed)
-        // As Arc's drop: the row is in its new place at once, under the copy settling onto it.
         .opacity(!inCard && drag?.settling == true && (drag?.stack.first?.id ?? drag?.entry?.id) == tab.id ? 0 : 1)
-        // As measured on Arc's −: the row drops to 0.89 and springs back.
         .keyframeAnimator(initialValue: 1.0, trigger: bounces) { content, scale in
             content.scaleEffect(scale)
         } keyframes: { _ in
             MoveKeyframe(0.89)
             SpringKeyframe(1, duration: 0.24, spring: Spring(response: 0.24, dampingRatio: 1))
         }
-        // As seen in Arc: the picker hangs below the row, its arrow at the favicon.
         .popover(
             isPresented: $pickingIcon,
             attachmentAnchor: .rect(.rect(CGRect(x: 6 + indent, y: 2, width: 24, height: 36))), arrowEdge: .bottom
@@ -1278,8 +1193,6 @@ struct TabRow: View {
         }
     }
 
-    /// As Arc's outline view: ⌘ toggles the row in the multi-selection and ⇧ selects the range to it. Ody's own: with
-    /// ⌥ held it is a plain press, which selects the row alone.
     private func press() {
         let event = NSApp.currentEvent
         let flags = event?.type == .leftMouseDown ? event?.modifierFlags ?? [] : NSEvent.modifierFlags
@@ -1300,8 +1213,6 @@ struct TabRow: View {
         renaming = true
     }
 
-    /// As Arc's: Return keeps the name, and Escape or, as the author has seen, a click away gives the old one back.
-    /// Ody's own: a name left as it was isn't stored as the tab's.
     private var renameField: some View {
         InlineRenameField(layout: layout, text: tab.displayTitle, onCommit: commitRename) { event in
             renameEndingClick = event?.timestamp
