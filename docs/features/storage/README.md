@@ -62,13 +62,15 @@ revision's mutations and is written in one transaction.
 | Order | One queue per database, drained from the head. A failed batch stays at the head. |
 | Coalescing | Only a batch that replaces whole values merges with the one before it: a tab's own fields in a context, a window's saved selection and the last Space in the application database. It waits 500 ms, at most 2 s. A structural batch is written at once. |
 | Failure | The transaction rolls back, the durable revision does not move, and the batch is retried after 1 s, doubling to 30 s. `flush()` retries at once and answers whether everything is on disk. |
-| Backpressure | At 256 waiting batches a commit that would change records is rejected with `storageBacklog`. Nothing is dropped. |
+| Backpressure | At 256 waiting batches a commit that would change records is rejected with `storageBacklog`. Nothing is dropped. A Space order the application queue cannot take stays in memory and is recorded when the queue drains or at the next `flush()`; until then the storage is not saved. |
 | Acknowledgement | `durableRevision` advances after the commit returns, to the last revision of the batch. |
 
 `StorageCoordinator.freeze()` stops writes for a quit that has saved. After a
 Restore the coordinator is superseded: this launch's records belong to the
 generation that was replaced, so every further commit is rejected with
-`storageSuperseded` until the relaunch.
+`storageSuperseded` until the relaunch. The application store refuses every
+edit as well, also one that only replaces a value, so a closed window is not
+reopened into a store that would drop the write.
 
 ## Launch
 
@@ -79,10 +81,11 @@ generation that was replaced, so every further commit is rejected with
    nothing is written, no import replaces it, and the legacy app runs as usual.
 3. Each context database is opened only when its profile exists. A profile the
    engine does not list, a newer schema, a failed `quick_check`, a file of
-   another kind or of another profile puts that one context in quarantine:
-   the file is not opened for writing, its Space references are kept in the
-   directory's stored order, and `openContext` refuses to create a database in
-   its place. The other contexts load.
+   another kind or of another profile, or any error while its records are
+   read (a row that does not decode, a missing table) puts that one context in
+   quarantine: the file is not opened for writing, its Space references are
+   kept in the directory's stored order, and `openContext` refuses to create a
+   database in its place. The other contexts load.
 4. Transfers are [recovered](#moving-a-tab-to-another-profile) before any
    window opens, and the session generation is advanced.
 
@@ -112,8 +115,11 @@ carried, dropped and unplaced ones for profiles, Spaces, window Spaces,
 Favorites, pinned and ordinary tabs, window tabs, splits, folders, Archive
 entries, windows, selections and session links. An imbalance, a field that
 differs after writing or a source file that changed during the import discards
-the staged generation and reports `importRefused`; so does a sidebar file the
-legacy reader cannot decode.
+the staged generation and reports `importRefused`. So does a `sidebar.json` or
+`windows.json` that exists and cannot be read or decoded: only a file that is
+absent counts as first launch, and the next launch tries again. A session
+mapping that exists and cannot be read is imported around and reported as
+`sessionsUnreadable`.
 
 Choices made here, Ody's own:
 
@@ -161,26 +167,29 @@ live link or page.
 | Step | Writes | Interrupted here |
 | --- | --- | --- |
 | `prepare` | Nothing. Checks both contexts, the destination list and reserves the tab in memory. | Nothing to undo. |
-| `approve` | Nothing. Closes the tab's pages through the runtime; a refusal cancels. | Nothing to undo. |
+| `approve` | Nothing. Closes the tab's pages through the runtime; a refusal cancels. The plan is then taken again from the source under the IDs chosen at `prepare`, so what changed while the pages closed moves with the tab. | Nothing to undo. |
 | `stage` | A hidden `staged` record in the destination, flushed. | Recovery discards the stage: the source never decided. |
-| `decide` | In one source transaction, the tab is removed if it is unchanged since `prepare` and a `decided` record is kept with the original. Flushed. This is the commit point. | Recovery finishes the move. |
+| `decide` | In one source transaction, the tab is removed if it is unchanged since `approve` and a `decided` record is kept with the original. Flushed. This is the commit point. | Recovery finishes the move. |
 | `publish` | In one destination transaction, the record becomes `published` and the tab is inserted: at the requested place, else in a window's ordinary list, else pinned. | Recovery publishes once, by the move ID. |
 | `acknowledge`, `retire`, `release` | The source record becomes `finished`, the destination record goes, then the source record. | Each is repeatable. |
 
 A cancel before `decide` clears the stage; after it the move is `committed` and
-only finishes. A source tab that changed after `prepare` is rejected with
-`changedSince`. While a record is unresolved its Space cannot be removed
+only finishes. A source tab whose place, contents or any carried field changed
+after `approve` is rejected with `changedSince`, so the destination never
+receives an older tab than the one the source gives up. While a record is
+unresolved its Space cannot be removed
 (`transferPending`), its profiles cannot be deleted, and no backup is taken.
 A context that is unavailable at recovery leaves the records in place
 (`deferred`). Moving a whole Space is left to activation.
 
 ## Backups and Restore Data
 
-`CandidateStorage.backup` recovers transfers, captures the windows, flushes
-every queue and refuses if anything is unsaved. `BackupStore` then copies each
-database with `VACUUM INTO` into a staging folder, writes the manifest,
-verifies the set and only then renames it into place and rotates older ones.
-A quarantined context is copied byte for byte with its journal. Retention is
+`CandidateStorage.backup` recovers transfers, captures and flushes as a
+[quit](#quitting) does and refuses if anything is unsaved. `BackupStore` then
+copies each database with `VACUUM INTO` into a staging folder, writes the
+manifest, verifies the set and only then renames it into place and rotates
+older ones. A quarantined context is copied byte for byte with its journal.
+Retention is
 Arc's documented tiers, as for the legacy copies: the newest 10 of today, one
 a day for the 10 days before, one a week for the month before that, one a
 month for the year before that.
@@ -221,13 +230,18 @@ selection whose tab is gone and returns the window under its original ID. The
 pages are made on demand from the saved addresses; an engine browser session
 for a reopened window is left to activation. The eleventh closed window evicts
 the oldest: its ordinary tabs are archived as automatic entries and the window
-is retired. The eviction is Ody's own, as Arc's limit was not traced.
+is retired in each profile, and only then is the record dropped. A profile that
+refuses the archive leaves the record in place, one over the limit, and the
+next close tries again. The eviction is Ody's own, as Arc's limit was not
+traced.
 
 ## Quitting
 
 The [quit](../window-runtime/README.md#quitting) flushes the legacy store and
 then the storage: a capture of live session links, window selections and the
-last Space, then every queue. Either failing shows the same prompt. Try Again
+last Space, then every queue. A capture that a blocked profile refuses is taken
+again once the queues have drained, and the flush succeeds only with it
+recorded. Either failing shows the same prompt. Try Again
 flushes again; Keep Browsing ends the attempt with nothing frozen, the pages
 alive and the failed batches still queued for the next retry. The storage is
 frozen only when the quit commits, after the final write succeeded.
