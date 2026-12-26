@@ -66,21 +66,20 @@ struct FavoriteSplitTile: View {
                         pressed = true
                         sidebar.perform(.selectSplit(tab))
                     }
-                    chrome.grab(
-                        SidebarRowGrab(
-                            item: .tab(tab), isFavorite: true, location: value.location, start: value.startLocation),
-                        with: drag, layout: layout)
+                    drag?.update(
+                        SidebarGrab(lead: .tab(tab), origin: .favorites), at: value.location,
+                        start: value.startLocation, layout: layout)
                 }
                 .onEnded { _ in
                     pressed = false
-                    chrome.drop(with: drag, layout: layout)
+                    drag?.finish(layout: layout)
                 }
         )
         .popover(isPresented: $pickingIcon, arrowEdge: .bottom) {
             SpaceIconPicker(selection: row.icon) { sidebar.perform(.setSplitIcon(tab, to: $0)) }
         }
         .onPagedHover { hovering = $0 }
-        .sidebarDragFrame { drag?.tiles[tab.rawValue] = $0 }
+        .sidebarDragFrame { drag?.tiles[tab] = $0 }
         .contextMenu { FavoriteSplitMenu(sidebar: sidebar, row: row) { Task { pickingIcon = true } } }
     }
 }

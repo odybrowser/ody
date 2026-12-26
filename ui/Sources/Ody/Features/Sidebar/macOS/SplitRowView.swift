@@ -23,7 +23,7 @@ struct SplitRowView: View {
 
     @ViewBuilder
     private func body(of row: SplitRowState) -> some View {
-        let id = tab.rawValue
+        let item = ItemID.tab(tab)
         let indent = CGFloat(depth) * 16
         let selected = row.isSelected
         let pinned = row.isPinned
@@ -78,7 +78,8 @@ struct SplitRowView: View {
             card.fill(
                 selected
                     ? theme.selectedCard
-                    : drag?.target?.combine == id ? theme.itemHoveredFill : hovering ? theme.itemFill : .clear
+                    : drag?.target?.placement.joined == item
+                        ? theme.itemHoveredFill : hovering ? theme.itemFill : .clear
             )
             .shadow(color: selected ? theme.selectedShadow : .clear, radius: 1, y: 1)
         }
@@ -96,15 +97,14 @@ struct SplitRowView: View {
                             sidebar.perform(.select(pane))
                         }
                     }
-                    chrome.grab(
-                        SidebarRowGrab(
-                            item: .tab(tab), isPinned: pinned, glyph: selected && pinned ? .minus : .close,
-                            location: value.location, start: value.startLocation),
-                        with: drag, layout: layout)
+                    drag?.update(
+                        SidebarGrab(lead: item, origin: pinned ? .pinned : .ordinary),
+                        glyph: selected && pinned ? .minus : .close, at: value.location, start: value.startLocation,
+                        layout: layout)
                 }
                 .onEnded { _ in
                     pressed = false
-                    chrome.drop(with: drag, layout: layout)
+                    drag?.finish(layout: layout)
                 },
             including: renaming ? .subviews : .all
         )
@@ -122,7 +122,7 @@ struct SplitRowView: View {
                 .padding(.trailing, 7.5)
             }
         }
-        .opacity(drag?.entry?.id == id && drag?.settling == true ? 0 : 1)
+        .opacity(drag?.grab?.lead == item && drag?.settling == true ? 0 : 1)
         .popover(
             isPresented: $pickingIcon,
             attachmentAnchor: .rect(.rect(CGRect(x: 16 + indent, y: 2, width: 20, height: 36))), arrowEdge: .bottom
@@ -131,8 +131,8 @@ struct SplitRowView: View {
         }
         .frame(height: 40)
         .onPagedHover { hovering = $0 }
-        .sidebarDragFrame { drag?.rows[id] = SidebarDrag.RowFrame(rect: $0, spaceID: space.rawValue) }
-        .onDisappear { drag?.rows[id] = nil }
+        .sidebarDragFrame { drag?.rows[item] = SidebarDrag.RowFrame(rect: $0, space: space) }
+        .onDisappear { drag?.rows[item] = nil }
         .onChange(of: row.wantsRename, initial: true) { _, wants in
             guard wants else { return }
             sidebar.perform(.tookRename(.tab(tab)))

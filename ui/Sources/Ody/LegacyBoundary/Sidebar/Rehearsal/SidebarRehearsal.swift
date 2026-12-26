@@ -8,6 +8,9 @@
         private let model: CandidateModel
         let legacy: SidebarStore
         private var orders: [String: [ItemID]] = [:]
+        var commands: [UUID: StoreSidebarCommands] = [:]
+
+        var stores: ContextStores { model.stores }
 
         init(model: CandidateModel, legacy: SidebarStore) {
             self.model = model
@@ -17,10 +20,11 @@
         struct Outcome {
             var report: SidebarReport?
             var favorites: FavoritesReport?
+            var drag: DragReport?
             var bound: [String: String] = [:]
         }
 
-        func perform(_ step: SidebarStep) throws -> Outcome {
+        func perform(_ step: SidebarStep) async throws -> Outcome {
             switch step {
             case .sidebar(let label): return Outcome(report: report(label))
             case .favorites(let label, let probes):
@@ -32,11 +36,32 @@
                 }
                 open.sidebar.perform(command)
             case .newFolder(let window, let items, let title, let name):
-                guard
-                    let folder = try self.window(window).createFolder(
-                        wrapping: items, title: title ?? "", startEditing: false)
-                else { throw RuntimeRehearsal.Failure("no folder made") }
+                let open = try self.window(window)
+                let made =
+                    items.isEmpty
+                    ? open.createFolder(in: open.selectedSpaceID, title: title ?? "")
+                    : open.createFolder(wrapping: items, title: title ?? "", startEditing: false)
+                guard let folder = made else { throw RuntimeRehearsal.Failure("no folder made") }
                 return Outcome(bound: ["$\(name)": folder.uuidString])
+            case .drag(let window, let item, let members, let favorite, let spot, let label):
+                return Outcome(
+                    drag: try await drag(
+                        label, in: try self.window(window), item: item, members: members ?? [],
+                        favorite: favorite ?? false, to: spot))
+            case .release(let window, let label):
+                return Outcome(drag: try await release(label, in: try self.window(window)))
+            case .drop(let window, let items, let favorite, let spot, let stored, let label):
+                return Outcome(
+                    drag: try drop(
+                        label, in: try self.window(window), items: items, favorite: favorite ?? false, at: spot,
+                        stored: stored ?? false))
+            case .storedCommand(let window, let name, let label):
+                let open = try self.window(window)
+                guard let command = Self.command(name, id: nil, text: nil, in: open.state) else {
+                    throw RuntimeRehearsal.Failure("no stored command \(name)")
+                }
+                storedCommands(for: open).perform(command)
+                return Outcome(drag: DragReport(label: label, isPrivate: RuntimePrivacy(legacy).hides(window: open.id)))
             }
             return Outcome()
         }
@@ -50,8 +75,15 @@
 
         private static func command(_ name: String, id: UUID?, text: String?, in state: SidebarState) -> SidebarCommand?
         {
-            guard let id else { return name == "clearSelection" ? .clearSelection : nil }
+            guard let id else {
+                return ["clearSelection": SidebarCommand.clearSelection, "undo": .undo, "redo": .redo][name]
+            }
             switch name {
+            case "deleteFolder": return .deleteFolders([FolderID(id)])
+            case "newNestedFolder": return .newNestedFolder(FolderID(id))
+            case "duplicateFolder": return .duplicateFolder(FolderID(id))
+            case "archivePinned": return .archivePinned(ContentID(id))
+            case "separateAll": return .separateAll(TabID(id))
             case "select": return .select(ContentID(id))
             case "selectSplit": return .selectSplit(TabID(id))
             case "close": return .close(ContentID(id))

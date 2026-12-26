@@ -44,9 +44,9 @@ final class LegacyRowChrome: SidebarRowChrome {
         return TabContextMenu(model: model, tab: tab, changeIcon: changeIcon, rename: rename).make()
     }
 
-    func folderMenu(for folder: FolderID, changeIcon: @escaping () -> Void, rename: @escaping () -> Void) -> NSMenu {
-        guard let model, let record = model.state.tree.folder(folder.rawValue) else { return NSMenu() }
-        return FolderContextMenu(model: model, folder: record, changeIcon: changeIcon, rename: rename).make()
+    func managedFolderOptions(for folder: FolderID) -> NSMenu? {
+        guard let model, let record = model.state.tree.folder(folder.rawValue) else { return nil }
+        return LegacyLiveFolderMenu(model: model, folder: record).make()
     }
 
     func previews(_ content: ContentID, eligible: Bool) -> Bool {
@@ -59,37 +59,5 @@ final class LegacyRowChrome: SidebarRowChrome {
         if OutlookMailbox(url: tab.url) != nil { return preferences.outlookMail }
         if GmailAccount(url: tab.url) != nil { return preferences.gmailEnabled }
         return RecentPagesSite(url: tab.url).map(preferences.isEnabled) ?? false
-    }
-
-    func combinedCount(_ members: [UUID], onto content: ContentID) -> Int {
-        model?.combinedTabIDs(members, onto: content.rawValue).count ?? 0
-    }
-
-    func grab(_ grab: SidebarRowGrab, with drag: SidebarDrag?, layout: WindowLayoutController) {
-        guard let model, let entry = entry(of: grab.item) else { return }
-        let section: SidebarDrag.Section =
-            grab.isFavorite ? .favorites : grab.item.folder != nil || grab.isPinned ? .pinned : .today
-        drag?.update(
-            entry, from: section, glyph: grab.glyph, at: grab.location, start: grab.start,
-            previous: grab.previous?.rawValue, members: grab.members.map(LegacySidebarCommands.id), model: model,
-            layout: layout)
-    }
-
-    func drop(with drag: SidebarDrag?, layout: WindowLayoutController) {
-        guard let model else { return }
-        drag?.finish(model: model, layout: layout)
-    }
-
-    private func entry(of item: ItemID) -> SidebarEntry? {
-        guard let state = model?.state else { return nil }
-        switch item {
-        case .folder(let folder): return state.tree.folder(folder.rawValue).map(SidebarEntry.folder)
-        case .tab(let tab):
-            guard state.splitView(tab.rawValue) != nil else {
-                return state.tree.tab(tab.rawValue).map(SidebarEntry.tab)
-            }
-            let tabs = (state.tree[tab.rawValue]?.childIDs ?? []).compactMap(state.tree.tab)
-            return .splitView(id: tab.rawValue, tabs: tabs)
-        }
     }
 }

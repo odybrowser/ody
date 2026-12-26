@@ -48,7 +48,29 @@ final class LegacySidebarCommands: SidebarCommands {
         case .tookRename(let item):
             if model.renamingItemID == Self.id(of: item) { model.renamingItemID = nil }
         case .dismissFavoritesInvitation(let profile): model.dismissFavoritesHint(for: profile.rawValue)
+        case .showSpace(let space): model.selectSpace(space.rawValue)
+        case .pageSpace(let offset): model.selectAdjacentSpace(offset, canWrapAround: false)
+        case .newNestedFolder(let folder): model.createNestedFolder(in: folder.rawValue)
+        case .wrapInFolder(let items): model.createFolder(wrapping: items.map(Self.id))
+        case .turnFolderIntoSpace(let folder): model.newSpaceFromFolder(folder.rawValue)
+        case .copyLinks(let folder, let asMarkdown): model.copyAllLinks(in: folder.rawValue, asMarkdown: asMarkdown)
+        case .duplicateFolder(let folder): model.duplicateFolder(folder.rawValue)
+        case .deleteFolders(let folders):
+            FolderDeletion.confirm(model.state.topLevelItemIDs(in: folders.map(\.rawValue))[...], in: model)
+        case .moveItems(let items, let space): model.moveItems(items.map(Self.id), toSpace: space.rawValue)
+        case .moveItemsToNewSpace(let items):
+            model.beginSpaceCreation(after: model.selectedSpaceID, moving: items.map(Self.id))
+        case .undo: model.window?.undoManager?.undo()
+        case .redo: model.window?.undoManager?.redo()
         }
+    }
+
+    func drop(_ grab: SidebarGrab, at placement: DropPlacement) -> Bool {
+        model.map { LegacyDrop(model: $0, payload: .items(grab), placement: placement).commit() } ?? false
+    }
+
+    func open(_ link: URL, at placement: DropPlacement) -> Bool {
+        model.map { LegacyDrop(model: $0, payload: .link, placement: placement).open(link) } ?? false
     }
 
     nonisolated static func id(of item: ItemID) -> UUID {

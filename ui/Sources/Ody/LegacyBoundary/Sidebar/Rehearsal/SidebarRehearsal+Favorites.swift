@@ -76,5 +76,7 @@
     final class NoSidebarCommands: SidebarCommands {
         static let shared = NoSidebarCommands()
         func perform(_ command: SidebarCommand) {}
+        func drop(_ grab: SidebarGrab, at placement: DropPlacement) -> Bool { false }
+        func open(_ link: URL, at placement: DropPlacement) -> Bool { false }
     }
 #endif

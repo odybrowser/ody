@@ -12,22 +12,8 @@ protocol SidebarRowChrome: AnyObject {
     func unreadBadge(of content: ContentID, shown: Bool) -> AnyView
     func splitBadge(count: Int) -> AnyView
     func tabMenu(for content: ContentID, changeIcon: @escaping () -> Void, rename: @escaping () -> Void) -> NSMenu
-    func folderMenu(for folder: FolderID, changeIcon: @escaping () -> Void, rename: @escaping () -> Void) -> NSMenu
+    func managedFolderOptions(for folder: FolderID) -> NSMenu?
     func previews(_ content: ContentID, eligible: Bool) -> Bool
-    func combinedCount(_ members: [UUID], onto content: ContentID) -> Int
-    func grab(_ grab: SidebarRowGrab, with drag: SidebarDrag?, layout: WindowLayoutController)
-    func drop(with drag: SidebarDrag?, layout: WindowLayoutController)
-}
-
-struct SidebarRowGrab {
-    let item: ItemID
-    var isPinned = false
-    var isFavorite = false
-    var glyph = SidebarCellButton.Glyph.close
-    let location: CGPoint
-    let start: CGPoint
-    var previous: ContentID?
-    var members: [ItemID] = []
 }
 
 enum SidebarRowPlace {

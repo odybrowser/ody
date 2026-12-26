@@ -1,4 +1,5 @@
 import ODK
+import OdyDomain
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -44,8 +45,8 @@ struct SidebarDock: View {
                     .scaleEffect(isCreation ? 0.5 + 0.5 * creation : 1)
                     .opacity(isCreation ? creation : 1)
                     .frame(width: width, height: 32)
-                    .sidebarDragFrame { if case .space(let id) = item { drag?.dockItems[id] = $0 } }
-                    .onDisappear { if case .space(let id) = item { drag?.dockItems[id] = nil } }
+                    .sidebarDragFrame { if case .space(let id) = item { drag?.dockItems[SpaceID(id)] = $0 } }
+                    .onDisappear { if case .space(let id) = item { drag?.dockItems[SpaceID(id)] = nil } }
                     .onHover { inside in hovered = inside ? item : hovered == item ? nil : hovered }
                 }
             }
@@ -173,7 +174,7 @@ private struct SidebarDockItem: View {
         let isEmoji: Bool
         let isDark: Bool
 
-        func body(content: Content) -> some View {
+        func body(content: Self.Content) -> some View {
             if isEmoji {
                 content.grayscale(1).colorMultiply(Color(white: isDark ? 0.8 : 0.5))
             } else {

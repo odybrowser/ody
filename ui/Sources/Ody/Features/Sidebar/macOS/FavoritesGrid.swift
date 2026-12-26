@@ -37,7 +37,7 @@ struct FavoritesGrid: View {
     let drag: SidebarDrag?
 
     private var showsHint: Bool {
-        list.tiles.isEmpty && (list.invitesFirst || drag?.revealedFavoritesProfile == list.profile.rawValue)
+        list.tiles.isEmpty && (list.invitesFirst || drag?.revealedFavorites == list.profile)
     }
 
     private var slots: [Slot] { Self.slots(list.tiles, drag: drag) }
@@ -48,12 +48,13 @@ struct FavoritesGrid: View {
 
     static func slots(_ tiles: [FavoritesList.Tile], drag: SidebarDrag?) -> [Slot] {
         let all = tiles.map { Slot(id: $0.tab.rawValue, tile: $0) }
-        guard let drag, let dragged = drag.entry else { return all }
-        var slots = all.filter { $0.id != dragged.id }
-        if let target = drag.target, target.section == .favorites {
-            slots.insert(Slot(id: Slot.gapID), at: min(target.index, slots.count))
+        guard let drag, let grab = drag.grab else { return all }
+        let dragged = grab.lead.tab
+        var slots = all.filter { $0.tile?.tab != dragged }
+        if case .favorites(_, let index) = drag.target?.placement {
+            slots.insert(Slot(id: Slot.gapID), at: min(index, slots.count))
         }
-        if var lifted = all.first(where: { $0.id == dragged.id }) {
+        if var lifted = all.first(where: { $0.tile?.tab == dragged }) {
             lifted.isLifted = true
             slots.append(lifted)
         }
@@ -71,7 +72,7 @@ struct FavoritesGrid: View {
         return ZStack(alignment: .topLeading) {
             if showsHint {
                 FavoritesHint(
-                    isTargeted: drag?.target?.section == .favorites,
+                    isTargeted: drag?.target?.placement.isFavorites == true,
                     dismiss: list.invitesFirst
                         ? { sidebar.perform(.dismissFavoritesInvitation(list.profile)) } : nil)
             }
@@ -82,9 +83,10 @@ struct FavoritesGrid: View {
                         FavoriteSplitTile(
                             sidebar: sidebar, chrome: chrome, layout: layout, tab: tile.tab, space: space,
                             width: grid.tileWidth, isShown: drag != nil)
-                    } else if let content = slot.tile?.contents.first {
+                    } else if let tile = slot.tile, let content = tile.contents.first {
                         FavoriteTile(
-                            sidebar: sidebar, chrome: chrome, layout: layout, content: content, space: space,
+                            sidebar: sidebar, chrome: chrome, layout: layout, tab: tile.tab, content: content,
+                            space: space,
                             width: grid.tileWidth, isShown: drag != nil)
                     } else {
                         Color.clear.sidebarDragFrame { drag?.gap = $0 }

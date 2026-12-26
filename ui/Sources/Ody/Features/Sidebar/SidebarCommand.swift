@@ -1,3 +1,4 @@
+import Foundation
 import OdyDomain
 
 package enum SidebarCommand: Equatable, Sendable {
@@ -33,9 +34,23 @@ package enum SidebarCommand: Equatable, Sendable {
     case clearSelection
     case tookRename(ItemID)
     case dismissFavoritesInvitation(ProfileID)
+    case showSpace(SpaceID)
+    case pageSpace(by: Int)
+    case newNestedFolder(FolderID)
+    case wrapInFolder([ItemID])
+    case turnFolderIntoSpace(FolderID)
+    case copyLinks(FolderID, asMarkdown: Bool)
+    case duplicateFolder(FolderID)
+    case deleteFolders([FolderID])
+    case moveItems([ItemID], to: SpaceID)
+    case moveItemsToNewSpace([ItemID])
+    case undo
+    case redo
 }
 
 @MainActor
 package protocol SidebarCommands: AnyObject {
     func perform(_ command: SidebarCommand)
+    func drop(_ grab: SidebarGrab, at placement: DropPlacement) -> Bool
+    func open(_ link: URL, at placement: DropPlacement) -> Bool
 }

@@ -36,9 +36,9 @@ struct FolderRowView: View {
         let id = folder.rawValue
         let inCard = place == .card
         let indent = CGFloat(depth) * 16
-        let dragged = !inCard && drag?.entry?.id == id
-        let isDropTarget = !inCard && drag?.target?.dropFolderID == id
-        let isDragActive = !inCard && (drag?.entry != nil || drag?.isLinkDrag == true)
+        let dragged = !inCard && drag?.grab?.lead == item
+        let isDropTarget = !inCard && drag?.target?.placement.entered == folder
+        let isDragActive = !inCard && (drag?.grab != nil || drag?.isLinkDrag == true)
         let previewed = !inCard && layout.sidebarPreview?.id == id
         let canShowHoverContent =
             !inCard && !isDragActive && !pressed && !renaming && !pickingIcon && row.allowsHover
@@ -93,11 +93,9 @@ struct FolderRowView: View {
                         if !inCard { press() }
                     }
                     guard !inCard, !picking else { return }
-                    chrome.grab(
-                        SidebarRowGrab(
-                            item: item, isPinned: true, location: value.location, start: value.startLocation,
-                            members: heldMembers),
-                        with: drag, layout: layout)
+                    drag?.update(
+                        SidebarGrab(lead: item, members: heldMembers, origin: .pinned), at: value.location,
+                        start: value.startLocation, layout: layout)
                 }
                 .onEnded { _ in
                     pressed = false
@@ -107,8 +105,8 @@ struct FolderRowView: View {
                         return
                     }
                     guard inCard else {
-                        let dragging = drag?.entry?.id == id
-                        chrome.drop(with: drag, layout: layout)
+                        let dragging = drag?.grab?.lead == item
+                        drag?.finish(layout: layout)
                         if !dragging {
                             toggledDuringHover = pointerInside
                             sidebar.perform(.clearSelection)
@@ -140,7 +138,7 @@ struct FolderRowView: View {
         }
         .scaleEffect(pressed ? 0.99 : 1)
         .animation(.easeOut(duration: 0.1), value: pressed)
-        .opacity(!inCard && drag?.settling == true && drag?.entry?.id == id ? 0 : 1)
+        .opacity(!inCard && drag?.settling == true && drag?.grab?.lead == item ? 0 : 1)
         .popover(
             isPresented: $pickingIcon,
             attachmentAnchor: .rect(.rect(CGRect(x: 6 + indent, y: 2, width: 24, height: 36))), arrowEdge: .bottom
@@ -156,14 +154,17 @@ struct FolderRowView: View {
         }
         .modifier(SidebarPreviewAnchor(layout: layout, id: id, hovering: hovering, enabled: canPreview))
         .sidebarDragFrame { rect in
-            if !inCard { drag?.rows[id] = SidebarDrag.RowFrame(rect: rect, spaceID: space.rawValue) }
+            if !inCard { drag?.rows[item] = SidebarDrag.RowFrame(rect: rect, space: space) }
         }
-        .onDisappear { if !inCard { drag?.rows[id] = nil } }
+        .onDisappear { if !inCard { drag?.rows[item] = nil } }
         .onChange(of: row.isEditing, initial: true) { _, editing in
             if !inCard, editing { renaming = true }
         }
         .platformContextMenu(isEnabled: inCard ? row.allowsCardMenu : row.allowsMenu) {
-            chrome.folderMenu(for: folder, changeIcon: { Task { pickingIcon = true } }, rename: { renaming = true })
+            FolderRowMenu(
+                sidebar: sidebar, chrome: chrome, row: row, changeIcon: { Task { pickingIcon = true } },
+                rename: { renaming = true }
+            ).make()
         }
     }
 

@@ -10,4 +10,6 @@ package protocol SidebarQueries: AnyObject {
     func folder(_ folder: FolderID, in space: SpaceID) -> FolderRowState?
     func split(_ tab: TabID, in space: SpaceID) -> SplitRowState?
     func favorites(of space: SpaceID) -> FavoritesList?
+    func accepts(_ payload: DropPayload, at placement: DropPlacement) -> Bool
+    func joinCount(_ grab: SidebarGrab, onto row: ItemID) -> Int
 }

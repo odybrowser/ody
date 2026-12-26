@@ -15,10 +15,23 @@ final class LegacySidebarQueries: SidebarQueries {
 
     func outline(of space: SpaceID) -> SidebarOutline? {
         guard let model, model.state.space(space.rawValue) != nil else { return nil }
+        let state = model.state
+        let row: (SidebarRow) -> SidebarOutline.Row = { Self.row($0, in: space, of: state) }
         return SidebarOutline(
-            space: space, pinned: model.visiblePinnedRows(in: space.rawValue).map(Self.row),
-            ordinary: model.state.unpinnedRows(in: space.rawValue).map(Self.row),
-            isPinnedCollapsed: model.collapsedPinnedSpaces.contains(space.rawValue))
+            space: space, pinned: model.visiblePinnedRows(in: space.rawValue).map(row),
+            ordinary: state.unpinnedRows(in: space.rawValue).map(row),
+            isPinnedCollapsed: model.collapsedPinnedSpaces.contains(space.rawValue),
+            holdsPinned: state.hasPinnedItems(in: space.rawValue), allowsPinning: model.sidebarContext == .global)
+    }
+
+    func accepts(_ payload: DropPayload, at placement: DropPlacement) -> Bool {
+        model.map { LegacyDrop(model: $0, payload: payload, placement: placement).isAccepted } ?? false
+    }
+
+    func joinCount(_ grab: SidebarGrab, onto row: ItemID) -> Int {
+        guard let model else { return 0 }
+        return LegacyDrop(model: model, payload: .items(grab), placement: .join(row, last: false))
+            .joinCount(onto: LegacySidebarCommands.id(of: row))
     }
 
     func current(in space: SpaceID) -> ContentID? {
@@ -46,6 +59,11 @@ final class LegacySidebarQueries: SidebarQueries {
         state.revealStart = model.liveFolderReveal.flatMap { $0.id == record.id ? $0.start : nil }
         state.allowsMenu = shown && model.library == nil && !model.coversWindow
         state.allowsCardMenu = model.library != nil
+        state.canNest = model.state.canCreateFolder(in: record.id)
+        state.holdsItems = !(model.state.tree[record.id]?.childIDs.isEmpty ?? true)
+        state.allowsGrouping = model.sidebarContext == .global
+        state.home = model.state.space(containingItem: record.id).map { SpaceID($0.id) }
+        state.destinations = model.state.spaces.map { SpaceDestination(space: SpaceID($0.id), name: $0.name) }
         return state
     }
 
@@ -88,16 +106,27 @@ final class LegacySidebarQueries: SidebarQueries {
         state.tree.folder(id) == nil ? .tab(TabID(id)) : .folder(FolderID(id))
     }
 
-    private static func row(_ row: SidebarRow) -> SidebarOutline.Row {
-        switch row.entry {
-        case .tab(let tab):
-            .init(item: .tab(TabID(tab.id)), kind: .tab(ContentID(tab.id)), depth: row.depth)
-        case .folder(let folder):
-            .init(
-                item: .folder(FolderID(folder.id)),
-                kind: .folder(isExpanded: row.isExpanded, isPeeked: row.isPeeked), depth: row.depth)
-        case .splitView(let id, let tabs):
-            .init(item: .tab(TabID(id)), kind: .split(tabs.map { ContentID($0.id) }), depth: row.depth)
-        }
+    private static func row(_ row: SidebarRow, in space: SpaceID, of state: SidebarState) -> SidebarOutline.Row {
+        let record = state.space(space.rawValue)
+        let parent: DropPlacement.List =
+            if row.parentID == record?.pinnedRootID {
+                .pinned(space)
+            } else if row.parentID == record?.unpinnedRootID {
+                .ordinary(space)
+            } else {
+                .folder(FolderID(row.parentID))
+            }
+        let top = state.folderAncestors(of: row.id).last ?? row.id
+        let index = state.tree.location(of: row.id)?.index ?? 0
+        let rootIndex = state.tree.location(of: top)?.index ?? index
+        let (item, kind): (ItemID, SidebarOutline.Row.Kind) =
+            switch row.entry {
+            case .tab(let tab): (.tab(TabID(tab.id)), .tab(ContentID(tab.id)))
+            case .folder(let folder):
+                (.folder(FolderID(folder.id)), .folder(isExpanded: row.isExpanded, isPeeked: row.isPeeked))
+            case .splitView(let id, let tabs): (.tab(TabID(id)), .split(tabs.map { ContentID($0.id) }))
+            }
+        return SidebarOutline.Row(
+            item: item, kind: kind, depth: row.depth, parent: parent, index: index, rootIndex: rootIndex)
     }
 }
