@@ -70,10 +70,13 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowPresentation+Layout.swift", "WindowPresentation.swift",
     ],
     "Profiles": [
-        "ProfileEntry.swift"
+        "ProfileDeletion.swift", "ProfileEntry.swift", "ProfilesController.swift",
     ],
     "Sessions": [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
+    ],
+    "Settings": [
+        "SearchChoices.swift"
     ],
     "Sidebar": [
         "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift", "OutlineCommand.swift",

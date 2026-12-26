@@ -4,4 +4,5 @@ import OdyApplication
 final class ApplicationFeatures {
     let waitingNavigations = WaitingNavigations()
     let requests = PageRequestCenter()
+    let profiles = ProfilesController()
 }

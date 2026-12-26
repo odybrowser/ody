@@ -74,7 +74,8 @@
             case .setProfile(let window, let profile, let spaces):
                 try model(window).setProfile(profile, forSpaces: spaces)
             case .deleteProfile(let window, let profile):
-                guard legacy.deleteProfile(profile, from: try model(window).engine) else {
+                _ = try model(window)
+                guard legacy.features.profiles.delete(ProfileID(profile)) == nil else {
                     throw Failure("profile \(profile) was not deleted")
                 }
             case .closeTab(let window, let tab): try model(window).close(tab)

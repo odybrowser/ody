@@ -1,8 +1,9 @@
 import AppKit
 import ODK
+import OdyApplication
+import OdyDomain
 import SwiftUI
 
-/// As Arc's Settings: toolbar tabs, one fixed size for every pane, and the title is the pane's name.
 @MainActor
 final class SettingsWindowController: NSWindowController {
     private let tabs = NSTabViewController()
@@ -57,7 +58,6 @@ final class SettingsWindowController: NSWindowController {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Arc's opens on its first pane and on the default profile each time; Ody's first pane is General.
     override func showWindow(_ sender: Any?) {
         if window?.isVisible != true {
             tabs.selectedTabViewItemIndex = 0
@@ -68,8 +68,6 @@ final class SettingsWindowController: NSWindowController {
         super.showWindow(sender)
     }
 
-    /// As Arc's `showPreferences(pane:initiallySelectedKeyBindableActionIdentifier:)`: the Shortcuts pane with the
-    /// binding on its detail side, and the list left where it is.
     func showShortcuts(selecting identifier: String) {
         showWindow(nil)
         tabs.selectedTabViewItemIndex = SettingsPane.shortcuts.rawValue
@@ -82,32 +80,26 @@ final class SettingsWindowController: NSWindowController {
         if showAirTrafficControl { state.showsAirTrafficControl = true }
     }
 
-    /// As Arc: an open Settings comes back in front, key, once a create sheet ends with no question about Spaces
-    /// after it, wherever the sheet was opened from. Arc makes no call for it; making one is Ody's own.
     static func bringForwardIfOpen() {
         NSApplication.shared.windows.first { $0.windowController is SettingsWindowController && $0.isVisible }?
             .makeKeyAndOrderFront(nil)
     }
 
-    /// As Arc: the list is read again and shows the new profile.
     func profileCreated(_ id: UUID) {
         state.reload()
         state.currentProfileID = id
     }
 
-    /// As Arc: a sheet on Settings; then the pane shows the profile of the frontmost browser window's Space.
     private func delete(_ profile: ProfileState) {
         guard let window else { return }
         DialogSheet.present(on: window) { dismiss in
-            DeleteProfileDialog(profileName: profile.name) { [engine, store, state, frontProfile] in
-                // Ody's own: the sheet stays and says why while the engine imports history into the profile.
-                guard !store.importHistory.running.contains(profile.id) else {
-                    return "Ody is importing into this Profile. Delete it once the import is done."
-                }
+            DeleteProfileDialog(profileName: profile.name) { [profiles = store.features.profiles, state] in
+                let block = profiles.delete(ProfileID(profile.id))
+                if let block, block.keepsTheQuestionOpen { return block.explanation }
                 dismiss()
-                guard store.deleteProfile(profile.id, from: engine) else { return nil }
+                guard block == nil else { return nil }
                 state.reload()
-                state.currentProfileID = frontProfile() ?? SidebarProfile.defaultID
+                state.currentProfileID = profiles.shownAfterDeletion?.rawValue ?? SidebarProfile.defaultID
                 return nil
             } cancel: {
                 dismiss()
@@ -115,7 +107,6 @@ final class SettingsWindowController: NSWindowController {
         }
     }
 
-    /// Arc's question once profiles archive at different intervals: the profile's own value is already written.
     private func askAboutArchive(_ threshold: AutoArchiveInactiveThreshold, for profileID: UUID) {
         guard let window else { return }
         let profiles = state.profiles.map(\.id)
@@ -129,7 +120,6 @@ final class SettingsWindowController: NSWindowController {
         }
     }
 
-    /// As Arc: a sheet on Settings, and the engine takes the name with no word back.
     private func rename(_ profile: ProfileState) {
         guard let window else { return }
         let others = Set(state.profiles.filter { $0.id != profile.id }.map(\.name))
@@ -154,21 +144,16 @@ final class SettingsWindowController: NSWindowController {
     }
 }
 
-/// As Arc's `ProfilePreferences.State`: a profile as the pane lists it.
 struct ProfileState: Identifiable, Equatable {
     let id: UUID
     let name: String
 }
 
-/// As Arc's `PreferencesFeature.State`: the profile the Profiles pane shows, and the engine's profiles in its
-/// order, read when Settings opens and after a profile is made, renamed or deleted.
 @MainActor
 @Observable
 final class PreferencesState {
     var currentProfileID = SidebarProfile.defaultID
-    /// Arc's `initiallySelectedKeyBindableActionIdentifier`, and the Shortcuts pane's selection after.
     var selectedKeyBindableActionIdentifier: String?
-    /// Arc's `isLinkRoutingPresented` when Air Traffic Control is opened from the command bar.
     var showsAirTrafficControl = false
     private(set) var profiles: [ProfileState] = []
     @ObservationIgnored private let engine: any BrowserApplication

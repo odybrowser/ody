@@ -160,12 +160,7 @@ final class SidebarStore {
         }
     }
 
-    func deleteProfile(_ id: UUID, from engine: any BrowserApplication) -> Bool {
-        guard id != SidebarProfile.defaultID, !state.allSpaces.contains(where: { $0.profileID == id }),
-            !importHistory.running.contains(id), !blocksProfileDeletion(id)
-        else {
-            return false
-        }
+    func removeProfile(_ id: UUID, from engine: any BrowserApplication) -> Bool {
         for window in windows { window.forgetProfile(id) }
         guard engine.deleteBrowserContext(id: id) else { return false }
         outlookInboxes.removeValue(forKey: id)?.values.forEach { $0.cancel() }

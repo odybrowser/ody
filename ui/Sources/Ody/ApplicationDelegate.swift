@@ -10,6 +10,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private let incognitoDisabled: Bool
     private let runtime: PageRuntime
     private let store: SidebarStore
+    private var assembly: LegacyApplicationAssembly?
     private let candidate: CandidateModel?
     private let downloads: DownloadsController
     private let downloadEvents: EngineDownloadEvents
@@ -69,6 +70,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         pictureInPicture = PictureInPicture(store: store)
         super.init()
         LegacyPageRouting.install(on: runtime, store: store, pictureInPicture: pictureInPicture)
+        assembly = LegacyApplicationAssembly(store: store, engine: engine) { [weak self] in
+            self?.frontWindows.first?.space?.profileID
+        }
         store.didCreateProfile = { [weak self] in self?.settings.profileCreated($0) }
         store.showShortcut = { [weak self] in self?.settings.showShortcuts(selecting: $0) }
         downloads.start()

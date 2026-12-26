@@ -1,15 +1,15 @@
 import ODK
+import OdyApplication
 import SwiftUI
 
-/// Arc's search settings for a profile: the default engine, Search Settings… for Chromium's page, and whether the
-/// engine suggests as you type. They wait for the profile's engines to load.
 struct SearchSettingsSection: View {
     let preferences: any BrowserContextPreferences
     let openSearchSettings: () -> Void
 
-    /// As Arc's popup: Chromium's prepopulated engines, and the default when it is another.
     private var defaultChoices: [SearchEngine] {
-        preferences.searchEngines.filter { $0.isPrepopulated || $0 == preferences.defaultSearchEngine }
+        SearchChoices.offered(
+            from: preferences.searchEngines, default: preferences.defaultSearchEngine,
+            isPrepopulated: { $0.isPrepopulated })
     }
 
     var body: some View {
@@ -52,7 +52,9 @@ struct SearchSettingsSection: View {
         Binding {
             preferences.defaultSearchEngine?.keyword
         } set: { keyword in
-            if let engine = preferences.searchEngines.first(where: { $0.keyword == keyword }) {
+            if let engine = SearchChoices.choice(
+                for: keyword, among: preferences.searchEngines, keyword: { $0.keyword })
+            {
                 preferences.setDefaultSearchEngine(engine)
             }
         }

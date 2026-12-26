@@ -18,6 +18,7 @@
         case little(window: UUID, action: String, space: UUID?)
         case littleRules
         case extensions(window: UUID, action: String, id: String?)
+        case profiles(action: String, profile: UUID?, value: String?)
 
         static func handles(_ name: String) -> Bool { CodingKeys(stringValue: name) != nil }
     }
