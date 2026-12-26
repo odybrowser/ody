@@ -41,7 +41,7 @@ extension WindowCoordinator {
         pages(of: window).isSubset(of: askedForQuit[window] ?? [])
     }
 
-    private func pages(of window: WindowID) -> Set<PageID> {
+    func pages(of window: WindowID) -> Set<PageID> {
         Set(index.pages.filter { $0.value.window == window }.keys)
     }
 }

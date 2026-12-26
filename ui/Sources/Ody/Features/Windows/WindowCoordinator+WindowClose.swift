@@ -18,7 +18,13 @@ extension WindowCoordinator {
         return await leaveChecks.run {
             guard let runtime = runtimes[window], runtime.isClosing, !isShuttingDown else { return false }
             runtime.isAskingToLeave = true
-            let leaves = await ask([window])
+            var asked = pages(of: window)
+            var leaves = await ask([window])
+            while leaves, runtimes[window]?.isClosing == true, !pages(of: window).isSubset(of: asked) {
+                engine.cancelLeave([window])
+                asked = pages(of: window)
+                leaves = await ask([window])
+            }
             runtime.isAskingToLeave = false
             return leaves && runtimes[window]?.isClosing == true
         }
