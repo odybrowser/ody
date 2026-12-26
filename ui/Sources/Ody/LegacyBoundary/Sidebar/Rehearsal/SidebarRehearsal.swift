@@ -62,9 +62,11 @@
                     throw RuntimeRehearsal.Failure("no stored command \(name)")
                 }
                 let before = passedOn
-                storedCommands(for: open).perform(command)
+                let commands = storedCommands(for: open)
+                commands.perform(command)
                 var report = DragReport(label: label, isPrivate: RuntimePrivacy(legacy).hides(window: open.id))
                 report.passedOn = passedOn != before
+                report.history = [commands.history.undo, commands.history.redo]
                 return Outcome(drag: report)
             }
             return Outcome()
