@@ -26,7 +26,7 @@ package enum TabEdit: Hashable, Sendable, Codable {
     case reportPage(ContentID, title: String?, address: URL?)
     case setSavedAddress(ContentID, URL, title: String)
     case setMute(ContentID, MuteSetting?)
-    case linkSession(ContentID, TabSessionID?)
+    case linkSession(ContentID, SessionLink?)
     case renameTab(TabID, to: String)
     case setTabIcon(TabID, to: String?)
     case markViewed(TabID, at: Date)
@@ -41,4 +41,7 @@ package enum TabEdit: Hashable, Sendable, Codable {
     case putArchive(ArchiveRecord)
     case deleteArchived(ArchiveEntryID)
     case clearArchive
+
+    case putTransfer(TransferRecord)
+    case deleteTransfer(MoveID)
 }

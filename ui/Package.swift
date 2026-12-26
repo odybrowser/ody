@@ -6,39 +6,29 @@ let frameworksRunpath: [LinkerSetting] = [
 ]
 
 let sharedFeatureSources: [String: [String]] = [
-    "Application": ["ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift"],
+    "Application": [
+        "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
+    ],
     "Archive": [
-        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift",
-        "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
+        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift", "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
     ],
     "Downloads": [
-        "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",
-        "DownloadText.swift",
-        "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift",
-        "DownloadsQueries.swift",
+        "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift", "DownloadText.swift", "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift", "DownloadsQueries.swift",
     ],
     "Library": [
-        "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
-        "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift",
-        "LibrarySection.swift",
-        "LibraryViewModel.swift", "MediaItem.swift",
+        "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift", "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift", "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
     ],
-    "Spaces": ["ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift"],
-    "Tabs": ["TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift"],
+    "Spaces": [
+        "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
+    ],
+    "Tabs": [
+        "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
+    ],
     "Windows": [
-        "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
-        "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift",
-        "WindowContextController.swift",
-        "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift",
-        "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift",
-        "WindowCoordinator+WindowClose.swift",
-        "WindowCoordinator.swift",
-        "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
+        "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift", "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
     ],
 ]
-let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Windows/macOS",
-]
+let nativeFeatureFolders = ["Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Windows/macOS"]
 
 let package = Package(
     name: "Ody",

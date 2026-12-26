@@ -5,7 +5,9 @@ package enum RecordMutation: Hashable, Sendable, Codable {
     case putTab(Tab)
     case putMembership(ParentID, [ItemID])
     case putArchive(ArchiveRecord)
+    case putTransfer(TransferRecord)
     case deleteArchive(ArchiveEntryID)
+    case deleteTransfer(MoveID)
     case deleteMembership(ParentID)
     case deleteTab(TabID)
     case deleteFolder(FolderID)
@@ -25,6 +27,8 @@ package struct RecordChanges: Equatable, Sendable, Codable {
     package var removedFolders: Set<FolderID> = []
     package var removedSpaces: Set<SpaceID> = []
     package var removedArchive: Set<ArchiveEntryID> = []
+    package var transfers: Set<MoveID> = []
+    package var removedTransfers: Set<MoveID> = []
     package var mutations: [RecordMutation] = []
 
     package var isStructural: Bool {
@@ -54,23 +58,42 @@ extension RecordChanges {
             after.membership[parent].map { .putMembership(parent, Array($0)) }
         }
         parents.formUnion(removedParents)
-        for record in after.archive where before.archive[id: record.id] != record {
+        for record in Self.refiled(from: before, to: after) {
             archive.insert(record.id)
             puts.append(.putArchive(record))
         }
         removedArchive = Set(before.archive.ids).subtracting(after.archive.ids)
+        transfers = Self.changed(before.transfers, after.transfers)
+        removedTransfers = Self.removed(before.transfers, after.transfers)
+        puts += Self.ordered(transfers).compactMap { after.transfers[$0].map(RecordMutation.putTransfer) }
         contents = Set(
             after.tabByContent.keys.filter { id in
                 before.tabByContent[id] != after.tabByContent[id] || before.content(id) != after.content(id)
             })
         removedContents = Self.removed(before.tabByContent, after.tabByContent)
         deletes += Self.ordered(removedArchive).map(RecordMutation.deleteArchive)
+        deletes += Self.ordered(removedTransfers).map(RecordMutation.deleteTransfer)
         deletes += Self.ordered(removedParents).map(RecordMutation.deleteMembership)
         deletes += Self.ordered(removedTabs).map(RecordMutation.deleteTab)
         deletes += Self.ordered(removedFolders).map(RecordMutation.deleteFolder)
         deletes += Self.ordered(before.windows.subtracting(after.windows)).map(RecordMutation.deleteWindow)
         deletes += Self.ordered(removedSpaces).map(RecordMutation.deleteSpace)
         mutations = puts + deletes
+    }
+
+    private static func refiled(from before: ContextRecords, to after: ContextRecords) -> ArraySlice<ArchiveRecord> {
+        let records = after.archive.elements
+        var start = records.firstIndex { before.archive[id: $0.id] != $0 } ?? records.count
+        var last = -1
+        for (index, record) in records[..<start].enumerated() {
+            let place = before.archive.index(id: record.id) ?? last
+            if place < last {
+                start = index
+                break
+            }
+            last = place
+        }
+        return records[start...]
     }
 
     private static func changed<Key: Hashable, Value: Equatable>(

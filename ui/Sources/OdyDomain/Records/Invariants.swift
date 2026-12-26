@@ -32,6 +32,13 @@ extension ContextRecords {
             guard owners.insert(window).inserted else { throw InvariantViolation(.oneOwnSpace, "\(window)") }
         }
         if context.isPrivate, !archive.isEmpty { throw InvariantViolation(.contextMode, "archive") }
+        if context.isPrivate, !transfers.isEmpty { throw InvariantViolation(.contextMode, "transfers") }
+        for transfer in transfers.values where transfer.role == .destination && transfer.phase == .staged {
+            let hidden = transfer.tab
+            guard tabs[hidden.id] == nil, hidden.contents.allSatisfy({ tabByContent[$0.id] == nil }) else {
+                throw InvariantViolation(.transfer, "\(transfer.id)")
+            }
+        }
     }
 
     private func validateRoot(_ key: ContainerKey) throws(InvariantViolation) {
