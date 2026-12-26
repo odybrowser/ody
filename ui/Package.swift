@@ -8,8 +8,8 @@ let frameworksRunpath: [LinkerSetting] = [
 let sharedFeatureSources: [String: [String]] = [
     "Application": ["ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift"],
     "Archive": [
-        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs.swift", "Restoration.swift",
-        "UndoRegistering.swift", "WindowArchive.swift",
+        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift",
+        "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
     ],
     "Downloads": [
         "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",
