@@ -8,7 +8,7 @@ package final class ClosedTabs {
     package let window: WindowID
     package var shownSpace: () -> SpaceID? = { nil }
     package var onReopen: (Reopened) -> Void = { _ in }
-    private let stores: ContextStores
+    let stores: ContextStores
     private let undo: any UndoRegistering
     private var groups: [CloseGroup] = []
 
