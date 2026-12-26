@@ -19,7 +19,7 @@ the same protocol over the [candidate](../tab-model/README.md).
 
 | Folder | Target | Holds |
 | --- | --- | --- |
-| `ui/Sources/Ody/Features/Sidebar` | `OdyApplication` | `WindowSidebar`, `SidebarQueries`, `SidebarOutline` and its folding, the row states, `SidebarCommand`, `FavoritesList`, `SidebarPager`, `SidebarGrab`, `DropPlacement`, `SidebarDropPlan`, and the store-backed queries and commands. |
+| `ui/Sources/Ody/Features/Sidebar` | `OdyApplication` | `WindowSidebar`, `SidebarQueries`, `SidebarOutline` and its folding, the row states, `SidebarCommand`, `FavoritesList`, `SidebarPager`, `SidebarGrab`, `DropPlacement`, `SidebarDropPlan`, `SidebarReversals`, and the store-backed queries and commands. |
 | `ui/Sources/Ody/Features/Sidebar/macOS` | `Ody` | The tab, split and folder rows, the Favorites grid and tiles, the folder and split menus, `SidebarDrag`, its drop line, preview and link drop, and `SidebarRowChrome`. |
 | `ui/Sources/Ody/LegacyBoundary/Sidebar` | `Ody` | The adapters over `WindowModel` and the rehearsal steps and reports. |
 
@@ -103,11 +103,26 @@ for the whole draft.
 | Adapter | Does |
 | --- | --- |
 | `LegacySidebarCommands`, `LegacyDrop` | Call the window model's existing operations. Undo and Redo go to the window's undo manager, which records what it did before: a folder's deletion, closes and Space operations. A drag move registers no undo step, as before. |
-| `StoreSidebarCommands` | Commit the plan's edits to the owning store and keep each step with its inverse for `undo` and `redo`. Folder edits, split naming and separation are handled here; anything else goes to a fallback. |
+| `StoreSidebarCommands` | Commit the plan's edits to the owning store and keep each step with its inverse for `undo` and `redo`. Folder edits, split naming and separation are handled here; anything else goes to a fallback. Deleting a folder that still holds tabs goes there too, since closing tabs belongs to the window's close group. |
 
-The domain derives no inverse for a join or a separation. The plan composes
-one for a drop that joins or inserts a pane: separate the content into its
-old tab, restore its place, and put back its name and icon.
+The domain derives no inverse for a join, a separation, a folder's name or a
+removal. `SidebarReversals` composes one from the records as they stand
+before the edit.
+
+| Change | Its inverse |
+| --- | --- |
+| A drop that joins a tab or inserts a pane | Separate each content into its old tab, restore every place in one edit, put back names and icons, then set the target's layout. A join rebuilds the layout from its orientation alone, so the sizes come from the one kept here. |
+| A pane replaced in a split | Separate the new content, join the replaced one back at its index, then restore the place and the layout. The replaced pane's tab sits in the list until it is joined back, which is why the place comes after it. The replacement keeps the split's orientation. |
+| Separation from the menu | Join the new tab back at the pane's index and set the layout. |
+| A folder's name | Its previous one. |
+| A deleted folder | The folder and the folders inside it, inserted where they were. |
+
+Two changes still have none: the first name of a folder that never had one,
+and a move that takes a tab out of a live folder. Such a change is no step,
+so Undo after it takes back the step before, as it does today after an
+action the window's undo manager never registered. A derived inverse checks
+the membership it expects and is dropped when that no longer holds. A commit
+that changes nothing is no step either and leaves Redo alone.
 
 ## The legacy boundary
 
@@ -127,7 +142,7 @@ gained sidebar steps.
 | --- | --- |
 | `sidebar` | Reports each window's rows per Space with their titles and flags, legacy and stored, whether the two outlines agree, and whether a Space's order changed since the last report. |
 | `favorites` | Reports each Space's list, the Favorites and extension runs, and what a private window lists. |
-| `rowCommand`, `storedCommand` | Perform a `SidebarCommand` by name through the window's commands, or through the store-backed ones. |
+| `rowCommand`, `storedCommand` | Perform a `SidebarCommand` by name through the window's commands, or through the store-backed ones. The stored step reports a command it passed on to its fallback. |
 | `newFolder` | Makes a folder around rows, or an empty one. |
 | `drag`, `release` | Begin or move a drag at a point described against the window's real frames (a row's band and side, an indent, a tile, a page edge, a dock item, the header) and report the target, the line and the proposal. `release` drops. |
 | `drop` | Asks for a placement directly, on the legacy commands or with `stored` on the store's, and reports whether it was accepted and applied. |
@@ -144,6 +159,8 @@ stands in for a page changing them.
   applies are reported.
 - A link dragged from another app was not exercised. The store-backed `open`
   takes no link.
+- `StoreSidebarCommands` keeps its steps on its own stack, and the window's
+  closes are on the window's undo manager. The two are not yet one order.
 - A stored drop into a Space of another profile is refused. That move belongs
   to the [transfer](../storage/README.md#moving-a-tab-to-another-profile).
 - The header's address controls, the tab menu and the extension grid keep
