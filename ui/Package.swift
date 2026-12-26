@@ -46,6 +46,7 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
         .package(url: "https://github.com/apple/swift-collections", exact: "1.7.8"),
         .package(url: "https://github.com/pointfreeco/swift-identified-collections", exact: "1.1.1"),
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
     ],
     targets: [
         .target(
@@ -62,10 +63,15 @@ let package = Package(
             exclude: nativeFeatureFolders
         ),
         .target(
+            name: "OdyPersistence",
+            dependencies: ["OdyApplication", "OdyDomain", .product(name: "GRDB", package: "GRDB.swift")]
+        ),
+        .target(
             name: "Ody",
             dependencies: [
                 "OdyApplication",
                 "OdyDomain",
+                "OdyPersistence",
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
                 .product(name: "Sparkle", package: "Sparkle"),
