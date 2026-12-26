@@ -78,11 +78,18 @@ package final class TabTransfers {
 
     package func approve(_ id: MoveID) async throws {
         let plan = try plan(id)
-        let contents = plan.original.tab.contents.ids.elements
-        guard await dependencies.closePages(contents, plan.request.source) else {
+        let contents = plan.original.tab.contents.ids
+        guard await dependencies.closePages(contents.elements, plan.request.source) else {
             try? cancel(id)
             throw TransferFailure.denied
         }
+        guard plans[id] != nil, stores.store(plan.request.destination)?.records.transfers[id] == nil,
+            let current = stores.store(plan.request.source)?.records.closedTab(plan.request.tab),
+            current.tab.contents.ids == contents
+        else { return }
+        plans[id] = TransferPlan(
+            id: id, request: plan.request, original: current, recreated: current.tab.recreated(as: plan.recreated),
+            startedAt: plan.startedAt)
     }
 
     package func cancel(_ id: MoveID) throws {

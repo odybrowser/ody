@@ -20,6 +20,9 @@ extension TabTransfers {
         try save(plan.request.destination)
         if source.records.transfers[id] == nil {
             let original = plan.original
+            guard source.records.tabs[original.tab.id]?.transferable == original.tab.transferable else {
+                throw TransferFailure.rejected(EditRejection(.changedSince, "tab \(original.tab.id)"))
+            }
             try commit(
                 [
                     .expect([
