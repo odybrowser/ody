@@ -73,7 +73,7 @@ package final class ClosedTabs {
         let group = CloseGroup(
             id: UUID(), context: context, name: name, focused: focused, items: items, handles: handles)
         groups.append(group)
-        if groups.count > Self.limit { undo.remove(id: groups.removeFirst().id) }
+        if groups.count > Self.limit { groups.removeFirst() }
         undo.register(name, id: group.id) { [weak self] in self?.undoClose(group.id) }
         return group.id
     }
