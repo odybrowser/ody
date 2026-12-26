@@ -1,19 +1,24 @@
 import Foundation
 
-enum LinkSourceTextMatchingStyle: Codable, CaseIterable, Hashable {
+package enum LinkSourceTextMatchingStyle: Codable, CaseIterable, Hashable {
     case matches
     case contains
 }
 
-struct LinkSourceComponent: Identifiable, Codable, Hashable {
-    enum ComponentType: Codable, Hashable {
+package struct LinkSourceComponent: Identifiable, Codable, Hashable {
+    package enum ComponentType: Codable, Hashable {
         case urlMatch(LinkSourceTextMatchingStyle, String)
     }
 
-    var id = UUID()
-    var componentType = ComponentType.urlMatch(.contains, "")
+    package var id = UUID()
+    package var componentType = ComponentType.urlMatch(.contains, "")
 
-    func matches(_ url: URL) -> Bool {
+    package init(id: UUID = UUID(), componentType: ComponentType = .urlMatch(.contains, "")) {
+        self.id = id
+        self.componentType = componentType
+    }
+
+    package func matches(_ url: URL) -> Bool {
         guard case .urlMatch(let style, let text) = componentType else { return false }
         let pattern = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pattern.isEmpty else { return false }
@@ -21,8 +26,6 @@ struct LinkSourceComponent: Identifiable, Codable, Hashable {
         case .contains:
             return url.absoluteString.localizedCaseInsensitiveContains(pattern)
         case .matches:
-            // As seen in Arc: host and path, ignoring case, scheme, port, query, fragment and a trailing slash. A
-            // pattern without a scheme is read as https, so "host:port" parses as a scheme and never matches.
             let parsed = URLComponents(string: pattern)
             guard let candidate = parsed?.scheme == nil ? URLComponents(string: "https://" + pattern) : parsed,
                 let host = candidate.host, let actual = URLComponents(url: url, resolvingAgainstBaseURL: true)
@@ -37,9 +40,8 @@ struct LinkSourceComponent: Identifiable, Codable, Hashable {
     }
 }
 
-enum LinkDestination: Codable, Hashable {
-    enum ProfileDestination: Codable, Hashable {
-        /// Ody's profile ID where Arc stores its `Profile`. Arc's menu offers no profile, so neither does Ody's.
+package enum LinkDestination: Codable, Hashable {
+    package enum ProfileDestination: Codable, Hashable {
         case profile(UUID)
         case space(UUID)
         case mostRecent
@@ -48,33 +50,40 @@ enum LinkDestination: Codable, Hashable {
     case space(ProfileDestination)
     case littleArc(ProfileDestination)
 
-    /// A link from another app or from a page routed to `littleArc` opens a Little window; Peek Expand and Archive
-    /// Restore, Ody's own, go where the inner destination would.
-    var target: ProfileDestination {
+    package var target: ProfileDestination {
         switch self {
         case .space(let destination), .littleArc(let destination): destination
         }
     }
 }
 
-struct LinkMatchingRule: Identifiable, Codable, Hashable {
-    var id = UUID()
-    var sourceComponents = [LinkSourceComponent()]
-    var destination = LinkDestination.space(.mostRecent)
+package struct LinkMatchingRule: Identifiable, Codable, Hashable {
+    package var id = UUID()
+    package var sourceComponents = [LinkSourceComponent()]
+    package var destination = LinkDestination.space(.mostRecent)
 
-    func matches(_ url: URL) -> Bool {
+    package init(
+        id: UUID = UUID(), sourceComponents: [LinkSourceComponent] = [LinkSourceComponent()],
+        destination: LinkDestination = .space(.mostRecent)
+    ) {
+        self.id = id
+        self.sourceComponents = sourceComponents
+        self.destination = destination
+    }
+
+    package func matches(_ url: URL) -> Bool {
         sourceComponents.contains { $0.matches(url) }
     }
 }
 
-/// As Arc's `StorableLinkRouting.json`, in its nesting.
-struct StorableLinkRoutingState: Codable, Hashable {
-    var version = 1
-    var rules: [LinkMatchingRule] = []
-    var defaultDestination = LinkDestination.space(.mostRecent)
+package struct StorableLinkRoutingState: Codable, Hashable {
+    package var version = 1
+    package var rules: [LinkMatchingRule] = []
+    package var defaultDestination = LinkDestination.space(.mostRecent)
 
-    /// As seen in Arc: the first matching route in list order.
-    func rule(for url: URL?) -> LinkMatchingRule? {
+    package init() {}
+
+    package func rule(for url: URL?) -> LinkMatchingRule? {
         guard let url, ["http", "https"].contains(url.scheme?.lowercased()) else { return nil }
         return rules.first { $0.matches(url) }
     }

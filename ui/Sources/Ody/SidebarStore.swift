@@ -180,29 +180,22 @@ final class SidebarStore {
         return true
     }
 
-    func routesToLittleWindow(_ url: URL) -> Bool {
-        let rule = linkRouting.state.rule(for: url)
-        if rule == nil, LittleBrowserPreferences.opensExternalLinks { return true }
-        if case .littleArc = rule?.destination ?? linkRouting.state.defaultDestination { return true }
-        return false
+    var linkRouter: LinkRouter {
+        LinkRouter(
+            routing: linkRouting.state, littleTakesExternalLinks: LittleBrowserPreferences.opensExternalLinks)
     }
 
+    func routesToLittleWindow(_ url: URL) -> Bool { linkRouter.opensExternalLinkInLittle(url) }
+
     func routedSpace(for url: URL?, recent: UUID) -> UUID {
-        let destination = linkRouting.state.rule(for: url)?.destination ?? linkRouting.state.defaultDestination
-        guard case .space(let id) = destination.target, state.space(id) != nil else { return recent }
-        return id
+        linkRouter.space(for: url, recent: recent) { state.space($0) != nil }
     }
 
     func routedSpace(for url: URL?, from spaceID: UUID) -> UUID? {
-        guard case .space(let id)? = linkRouting.state.rule(for: url)?.destination.target, id != spaceID,
-            state.space(id) != nil
-        else { return nil }
-        return id
+        linkRouter.otherSpace(for: url, from: spaceID) { state.space($0) != nil }
     }
 
-    func routesInAppLinkToLittleWindow(_ url: URL?) -> Bool {
-        if case .littleArc = linkRouting.state.rule(for: url)?.destination { true } else { false }
-    }
+    func routesInAppLinkToLittleWindow(_ url: URL?) -> Bool { linkRouter.opensPageLinkInLittle(url) }
 
     func setSavedPage(_ tabID: UUID, title: String?, url: URL?) {
         state.setSavedPage(tabID, title: title, url: url)
