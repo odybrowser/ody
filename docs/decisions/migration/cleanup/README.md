@@ -17,15 +17,15 @@ The [candidate](../../../features/tab-model/README.md) reads a copy of the
 old state. Only a disposable debug launch activates it. The new domain,
 context stores, Archive and undo behavior are permanent.
 
-- [ ] **15 · Replace the one-time seed.** In `LegacyBoundary/`,
-  `LegacyContextConverter`, `LegacyContextBuilder`, `LegacyTabConverter` and
-  `LegacyWindowChoice` build records from the sidebar, windows and session
-  links. Move the needed mappings, `DerivedIdentifier`, `LegacyConversionIssue`
-  reporting and `LegacyConversionAudit` checks into the versioned importer.
-  Retire the parallel conversion, `LegacyConversion` and
-  `LegacyConvertedRecords` once two imports of
-  the same fixture give stable IDs, no duplicates and an account of every
-  source record. Keep supported import and recovery readers.
+- [x] **15 · Replace the one-time seed.** `LegacyBoundary/Import/` holds the
+  versioned importer. `LegacyImportPlanner`, `LegacyContextBuilder`,
+  `LegacyTabConverter` and `LegacyWindowChoice` plan the records,
+  `LegacyImportAccounting` and `LegacyImportAudit` account for every source
+  record and `LegacyImporter` writes them to a separate generation. The
+  parallel conversion, `LegacyConversion` and `LegacyConvertedRecords` are
+  gone. Two imports of the same fixture gave identical rows and left the
+  inputs unchanged in the [storage rehearsal](../../../features/storage/README.md#exercising-it).
+  The importer's own removal is tracked under Phase 4.
 - [ ] **22–24, 27, 41 · Consolidate close and undo.** The legacy
   `ClosedGroup` and `ArcUndoManager` still serve window commands.
   `LegacyBoundary/Candidate/Rehearsal/CandidateRehearsal+Steps.swift` is the
@@ -55,20 +55,25 @@ The [coordinator](../../../features/window-runtime/README.md) already owns
 live pages on a normal launch. Keep its ownership index, handoff protocol,
 leave checks, quit recovery and the ODK and Core cancellation support.
 
-- [ ] **16–18 · Replace the legacy save path.** Follow
-  `ApplicationDelegate.makeQuit()` through `SidebarStore.flush()` and
-  `freeze()`, `SidebarPersistence` and `SharedWindowsFeature/SessionRestorationClient`.
-  Move final capture and durable writes to the storage owner. Remove
-  `LegacyBoundary/Runtime/PeekArchiveCapture.swift` and the delegate's
-  Peek rollback once an abandoned quit leaves no new Archive row for an
-  open Peek. Exercise a failed final write, retry, Keep Browsing and
-  relaunch. Keep failure reporting and advance saved state only on success.
-- [ ] **18 · Replace the in-memory closed-window list.** In
-  `Features/Windows/`, `WindowCoordinator.closedWindows`, `heldAtClose`
-  and `ClosedWindowRecord` currently record what a regular window held.
-  Give durable recovery the window's membership and selection. Reconcile
-  pages handed between two closing windows before retiring the temporary
-  list. Reopen both without duplicating a page or restoring private data.
+- [ ] **40–41 · Retire the legacy save path.** `StorageCoordinator` in
+  `Features/Storage/` now captures and writes the candidate's records, and
+  the quit sequence flushes it before the engine stops. The old path still
+  serves a normal launch. Follow `ApplicationDelegate.makeQuit()` through
+  `SidebarStore.flush()` and `freeze()`, `SidebarPersistence` and
+  `SharedWindowsFeature/SessionRestorationClient`. Remove them at
+  activation with `LegacyBoundary/Runtime/PeekArchiveCapture.swift` and the
+  delegate's Peek rollback, once an abandoned quit leaves no new Archive
+  row for an open Peek. Exercise a failed final write, retry, Keep Browsing
+  and relaunch on the storage owner alone. Keep failure reporting and
+  advance saved state only on success.
+- [x] **18 · Replace the in-memory closed-window list.** `ClosedWindows` in
+  `Features/Storage/` records a closing regular window's membership and
+  selection in the application store. `WindowCoordinator.closedWindows` and
+  `heldAtClose` are gone. `ClosedWindowRecord` stays as the value the
+  coordinator hands to its `windowClosed` sink. The
+  [storage rehearsal](../../../features/storage/README.md#closed-windows)
+  reopened two closed windows after a relaunch without a duplicate page and
+  found no private window in storage.
 - [ ] **19–21, 41 · Replace the legacy host.** Move readers of the
   `pages`, `peeks` and `browsers` projections built by
   `WindowModel.runtimeChanged()` to scoped presentation state and native hosts. Move runtime injection,
@@ -98,7 +103,71 @@ leave checks, quit recovery and the ODK and Core cancellation support.
   Preserve synchronous navigation decisions, readiness, URL lock cleanup,
   picture-in-picture and a single reply from the current holder after a move.
 
-## Both phases · Rehearsal code
+## Phase 4 · Storage and migration
+
+The [storage candidate](../../../features/storage/README.md) writes its own
+directory beside the legacy JSON, which stays the production writer until
+brief 40. Keep `OdyPersistence`, the stores and coordinator in
+`Features/Storage/`, session matching in `Features/Sessions/` and transfers
+in `Features/Transfers/`.
+
+- [ ] **39–41 · Give storage its permanent assembly.**
+  `LegacyBoundary/Candidate/Storage/` holds `CandidateStorage`, its launch
+  and Restore Data extensions and `CandidateStorageLaunch`, which open the
+  selected generation, run the first import and write
+  `StorageLaunch.report.json`. `CandidateModel.make` wires them. Replace
+  them with normal application assembly that opens storage before any
+  window and reports a refused store to the user. Verify a normal launch
+  opens one generation, imports once and never falls back to JSON after a
+  selection exists.
+- [ ] **40–41 · Remove the legacy window's storage hooks.** `SidebarStore`
+  carries `restoreMatcher`, `storageCapture` and `blocksProfileDeletion`.
+  `WindowModel.ensureBrowser` registers a window with the matcher,
+  `receive(_:in:)` asks it before the old session mapping and `created`
+  reports an on-demand page through `fallback`. `CandidateModel.make` sets
+  all three. Let the window owner call `SessionReconciler` and the stores
+  directly, then delete the hooks and the old mapping branch. Verify each
+  restored page binds once, a claim on a per-window copy is no longer
+  refused and a profile with an unfinished transfer cannot be deleted.
+- [ ] **40–41 · Give Restore Data one source.** `ApplicationDelegate.restoreData`
+  chooses between `CandidateStorage.restoreData` and
+  `LegacyBoundary/Storage/LegacyRestoreData.swift`, which lists the JSON
+  copies. Remove the legacy source and the choice when storage is the
+  writer. Decide then how long the old JSON copies stay listed for recovery.
+  Verify a verified backup restores, a damaged one cannot be chosen and the
+  restore relaunches into the new generation.
+- [ ] **40–41 · Retire or keep the importer.** `LegacyBoundary/Import/` and
+  `ApplicationDatabase+LegacyImport.swift` in `ui/Sources/OdyPersistence/Application/`
+  read the JSON files and record the mapping. Keep them as the supported
+  upgrade reader for as long as a release can meet legacy data, with a
+  permanent owner outside `LegacyBoundary/`. Drop the readers the importer
+  borrowed from `SidebarPersistence` and `SessionRestorationClient` when
+  those types go. Verify an upgrade from a legacy fixture twice.
+- [ ] **40 · Decide what activation retains.** The candidate keeps every
+  earlier generation, the saved-window rows of Little and standalone
+  windows the import found, the stored session links of a quarantined
+  context and no assets in backups. A reopened closed window recreates its
+  pages on demand and eviction from the closed list archives ordinary tabs
+  as automatic. Whole-Space moves between profiles are not offered. Settle
+  each with the activation plan and record the owner here.
+- [ ] **39 · Remove storage fault injection.** `FaultProbe` and
+  `StorageFault.injected` in `ui/Sources/OdyPersistence/` fail or kill a
+  named database's next write. `CandidateConfiguration.launchFault` and
+  `availableProfiles` read `ODY_STORAGE_FAULT` and `ODY_STORAGE_PROFILES`.
+  Remove both variables, the probe's calls in `ApplicationDatabase` and
+  `ContextDatabase` and the scripted profile list, unless a maintained
+  verification tool takes them over. Verify the variables no longer change
+  a launch.
+- [ ] **39 · Remove the storage rehearsal.** `StorageStep`,
+  `StorageRehearsal*` and `StorageReport*` in
+  `LegacyBoundary/Candidate/Rehearsal/`, the `reopen` entry on
+  `RehearsalShell` and the write-policy override belong to the scripts.
+  In `odk/Sources/ODKStub/`, `StubRestores` holds restore batches for
+  `ODY_STUB_RESTORE=hold` and the `holdRestores` and `deliverRestore`
+  controls. Remove them with the script paths below. Keep the stub's
+  ordinary restore delivery.
+
+## All phases · Rehearsal code
 
 Use these paths until the [full rehearsal](../activation/README.md) has
 equivalent coverage. The scripts are debug-only. Some support code is
@@ -129,8 +198,9 @@ compiled outside the debug guards.
 Search from the repository root for leftover entry points and dependencies.
 
 ```sh
-rg -n 'LegacyBoundary|Candidate(Model|Window|Configuration)|Rehearsal|MODEL_REHEARSAL|StubControls|engineControl' ui odk
-rg -n 'LegacyPageRouting|PeekArchiveCapture|LibraryWindowHost|ArcUndoManager|WindowModel|Sidebar(Store|State)' ui/Sources
+rg -n 'LegacyBoundary|Candidate(Model|Window|Configuration|Storage)|Rehearsal|MODEL_REHEARSAL|StubControls|engineControl' ui odk
+rg -n 'LegacyPageRouting|PeekArchiveCapture|LibraryWindowHost|ArcUndoManager|WindowModel|Sidebar(Store|State|Persistence)' ui/Sources
+rg -n 'FaultProbe|STORAGE_(FAULT|PROFILES)|STUB_RESTORE|StubRestores|restoreMatcher|storageCapture|blocksProfileDeletion|LegacyRestoreData' ui odk
 ```
 
 Review each hit, including package entries and retained readers. Build
