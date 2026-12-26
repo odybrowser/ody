@@ -130,6 +130,8 @@ final class WindowModel: WindowHost {
     @ObservationIgnored private let downloadEvents: EngineDownloadEvents
     @ObservationIgnored let libraryModel: LibraryViewModel
     @ObservationIgnored let presentation: WindowPresentation
+    @ObservationIgnored let focus = FocusRouter()
+    @ObservationIgnored var showsSidebarPreview: () -> Bool = { false }
     @ObservationIgnored let softwareUpdate: SoftwareUpdate
     @ObservationIgnored let pictureInPicture: PictureInPicture
     @ObservationIgnored private var shownPages: [any Page] = []
@@ -547,6 +549,10 @@ final class WindowModel: WindowHost {
         sidebarWidth = store.sidebarViewPreferences.sidebarWidth
         libraryHost.model = self
         presentationSource.model = self
+        focus.page = { [weak self] id in self?.frontPages.first { $0.id == id.rawValue } }
+        focus.arbiter.surface = { [weak self] in
+            self?.focusSurface ?? FocusSurface(isOpen: false, blockers: [], target: nil, generation: 0)
+        }
         loadExtensions()
     }
 
@@ -914,7 +920,7 @@ final class WindowModel: WindowHost {
         bar.autocomplete.stop()
         commandBar = nil
         presentation.endPendingPane()
-        if dialog == nil { frontPage?.activate() }
+        focus.request(.commandBarDismissed)
     }
 
     private func updateCommandBarForSelection() {
@@ -1009,7 +1015,8 @@ final class WindowModel: WindowHost {
             guard destination == .currentTab, let tabID = selectedTabID else { return newTab(url) }
             if let peek {
                 peek.load(url)
-                return peek.activate()
+                focus.request(.navigation, page: PageID(peek.id))
+                return
             }
             if routesToLittleWindow(url, from: tabID) { return openLittleWindow(.internalLink(url), nil) }
             if let route = route(for: url, from: tabID) { return openRoutedLink(url, in: route.spaceID) }
@@ -1023,7 +1030,8 @@ final class WindowModel: WindowHost {
         let ensured = key(for: tabID).map { runtime.ensure($0, for: windowID) }
         if let page = pages[tabID] {
             page.load(url)
-            return page.activate()
+            focus.request(.navigation, page: PageID(page.id))
+            return
         }
         switch ensured {
         case .creating, .joined: queue(url, for: tabID, awaiting: .creation)
@@ -1262,9 +1270,20 @@ final class WindowModel: WindowHost {
     func placeholder(for tabID: UUID) -> NSImage? { pages[tabID] == nil ? placeholders[tabID] : nil }
 
     func activatePresented(_ page: any Page) {
-        if page.id == self.page?.id, peek == nil, commandBar == nil, dialog == nil, extensionRequest == nil {
-            page.activate()
-        }
+        focus.request(.hostAttached, page: PageID(page.id))
+    }
+
+    private var frontPages: [any Page] { Array(pages.values) + Array(peeks.values) }
+
+    private var focusSurface: FocusSurface {
+        var blockers: Set<FocusBlocker> = []
+        if commandBar != nil { blockers.insert(.commandBar) }
+        if dialog != nil { blockers.insert(.dialog) }
+        if extensionRequest != nil { blockers.insert(.extensionRequest) }
+        if showsSidebarPreview() { blockers.insert(.sidebarPreview) }
+        return FocusSurface(
+            isOpen: !runtime.isClosing(windowID), blockers: blockers, target: frontPage.map { PageID($0.id) },
+            generation: presentation.generation)
     }
 
     private func ensurePresentedPages() {
@@ -2913,6 +2932,7 @@ final class WindowModel: WindowHost {
             finishCalendarSignIn(tabID)
         }
         runtime.beginClose(windowID)
+        focus.windowClosed()
         if sidebarContext == .global { archivePeeks() }
         dialogs = [:]
         permissionRequests = [:]
@@ -3525,7 +3545,7 @@ final class WindowModel: WindowHost {
                     sessionID: sessionID), in: request.group ?? ClosedGroup(undoPrompt: UndoStrings.closePeek))
         }
         if ownerID == archivePeekID { archivePeekID = nil }
-        self.page?.activate()
+        if let page = self.page { focus.request(.peekReturn, page: PageID(page.id)) }
         spaceDeletionEnded(page.id, kept: false)
     }
 

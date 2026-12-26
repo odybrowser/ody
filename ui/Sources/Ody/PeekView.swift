@@ -1,4 +1,5 @@
 import ODK
+import OdyDomain
 import SwiftUI
 
 struct PeekView: View {
@@ -82,7 +83,7 @@ struct PeekView: View {
     }
 
     private func placed(_ page: any Page) {
-        page.activate()
+        model.focus.request(.peekPresented, page: PageID(page.id))
         model.peekTransition.placed(page.id)
     }
 
@@ -94,7 +95,9 @@ struct PeekView: View {
                     .id(page.id)
                     .transition(.identity)
             }
-            PageContentView(page: page, treatment: model.isLittle ? .little : .peek, attached: page.activate)
+            PageContentView(
+                page: page, treatment: model.isLittle ? .little : .peek,
+                attached: { model.focus.request(.hostAttached, page: PageID(page.id)) })
         }
         .findInPage(of: model, on: page, hasTopBar: showsToolbar)
         .pageRootBackground(page)
