@@ -57,6 +57,9 @@ let sharedFeatureSources: [String: [String]] = [
         "LittleFrames.swift", "LittleOpening.swift", "LittleRestoring.swift", "LittleReuse.swift",
         "LittleSession.swift",
     ],
+    "LiveFolders": [
+        "GitHubLiveFolder.swift", "GitHubPullRequest.swift", "LiveFolderRefreshPolicy.swift", "LiveFolderRows.swift",
+    ],
     "Navigation": [
         "FindController.swift", "FindSession.swift", "NavigationCommand.swift", "NavigationController.swift",
         "NavigationHost.swift", "NavigationTarget.swift", "WaitingNavigations.swift", "WindowWaitingNavigations.swift",
@@ -88,6 +91,9 @@ let sharedFeatureSources: [String: [String]] = [
         "SidebarOutline.swift", "SidebarPager.swift", "SidebarQueries.swift", "SidebarReversals.swift",
         "SpaceDestination.swift", "SplitRowState.swift", "StoreSidebarCommands.swift", "StoreSidebarQueries.swift",
         "TabRowState.swift", "WindowSidebar.swift",
+    ],
+    "SidebarPreviews": [
+        "PreviewRefreshGate.swift", "ProfileScoped.swift", "SignInFlows.swift",
     ],
     "Spaces": [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceCommand.swift", "SpaceCommandHost.swift",
@@ -128,8 +134,8 @@ let sharedFeatureSources: [String: [String]] = [
 let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Developer/macOS",
     "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS", "LinkRouting/macOS",
-    "LittleOdy/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS",
-    "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
+    "LittleOdy/macOS", "LiveFolders/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS",
+    "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

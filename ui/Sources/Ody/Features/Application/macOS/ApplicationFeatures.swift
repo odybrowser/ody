@@ -6,6 +6,12 @@ final class ApplicationFeatures {
     let requests = PageRequestCenter()
     let profiles = ProfilesController()
     let imports: ImportController
+    let liveFolders: LiveFolderRefreshes
+    let accounts: AccountPreviews
 
-    init(imports: ImportController) { self.imports = imports }
+    init(imports: ImportController, liveFolders: LiveFolderRefreshes, accounts: AccountPreviews) {
+        self.imports = imports
+        self.liveFolders = liveFolders
+        self.accounts = accounts
+    }
 }

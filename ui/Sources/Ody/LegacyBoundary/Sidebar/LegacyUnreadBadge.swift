@@ -6,7 +6,7 @@ struct LegacyUnreadBadge: View {
     let isShown: Bool
 
     var body: some View {
-        let gmail = isShown ? model.gmailInbox(for: tab) : nil
+        let gmail = isShown ? model.features.previews.gmailInbox(for: tab) : nil
         Color.clear
             .overlay(alignment: .bottomTrailing) {
                 if gmail?.hasUnread(since: model.state.tree.tab(tab)?.viewedAt) == true {
@@ -19,7 +19,7 @@ struct LegacyUnreadBadge: View {
             .task(id: gmail.map(ObjectIdentifier.init)) {
                 guard let gmail else { return }
                 while !Task.isCancelled {
-                    await model.refreshGmail(gmail, from: tab)
+                    await model.features.previews.refreshGmail(gmail, from: tab)
                     try? await Task.sleep(for: .seconds(60))
                 }
             }

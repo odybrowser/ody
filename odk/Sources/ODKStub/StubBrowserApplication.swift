@@ -330,6 +330,7 @@ final class StubBrowserContext: BrowserContext {
     }
 
     func loadDocument(at url: URL) async -> ProfileDocument? {
+        await StubControls.admitsDocument()
         if url.host == "mail.google.com", url.pathComponents.starts(with: ["/", "mail", "u"]),
             url.pathComponents.dropFirst(4).starts(with: ["feed", "atom"])
         {

@@ -7,6 +7,13 @@ public enum StubControls {
     private static var holdsCreations = false
     private static var failsCreations = false
     private static var held: [CheckedContinuation<Void, Never>] = []
+    private static var holdsDocuments = false
+    private static var heldDocuments: [CheckedContinuation<Void, Never>] = []
+
+    static func admitsDocument() async {
+        counts["documents", default: 0] += 1
+        if holdsDocuments { await withCheckedContinuation { heldDocuments.append($0) } }
+    }
 
     static func admitsCreation() async -> Bool {
         counts["creations", default: 0] += 1
@@ -27,6 +34,13 @@ public enum StubControls {
             if !isOn { release(held.count) }
         case "releaseCreations": release(arguments["count"].flatMap(Int.init) ?? held.count)
         case "failCreations": failsCreations = isOn
+        case "holdDocuments":
+            holdsDocuments = isOn
+            if !isOn {
+                let waiting = heldDocuments
+                heldDocuments = []
+                waiting.forEach { $0.resume() }
+            }
         case "askBeforeClosing":
             guard let page else { return nil }
             page.asksBeforeClosing = isOn
@@ -77,6 +91,7 @@ public enum StubControls {
     private static var state: [String: String] {
         var state = counts.mapValues(String.init)
         state["heldCreations"] = "\(held.count)"
+        state["heldDocuments"] = "\(heldDocuments.count)"
         state["heldRestores"] = "\(StubRestores.held)"
         state["deliveredRestores"] = "\(StubRestores.delivered)"
         state["moves"] = "\(StubPage.moves.accepted)"

@@ -20,6 +20,10 @@
         var plan = BrowserImport()
         var arcResult: ArcImportResult?
         var sourceResult: SourceImport.Result?
+        var gmail: GmailInbox?
+        var gmailProfile: UUID?
+        var outlook: OutlookInbox?
+        var calendar: GoogleCalendarSchedule?
 
         init(model: CandidateModel, legacy: SidebarStore) {
             self.model = model
@@ -30,6 +34,10 @@
             switch step {
             case .imports(let action, let file, let window, let profile, let index, let name):
                 return try await imports(action, file: file, window: window, profile: profile, index: index, name: name)
+            case .previews(let window, let action, let tab, let url):
+                return try await previews(action, window: window, tab: tab, url: url)
+            case .liveFolders(let window, let action, let folder):
+                return try await liveFolders(action, window: window, folder: folder)
             }
         }
 

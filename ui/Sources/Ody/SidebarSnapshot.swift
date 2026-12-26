@@ -1,4 +1,5 @@
 import Foundation
+import OdyApplication
 
 enum SnapshotError: Error {
     case newerVersion(Int)
@@ -9,7 +10,6 @@ struct Versioned: Decodable {
     let version: Int
 }
 
-/// The on-disk shape of `SidebarState`: items in display order, each with its parent and children.
 struct SidebarSnapshot: Codable {
     static let version = 1
 
@@ -32,8 +32,6 @@ struct SidebarSnapshot: Codable {
         containers = try values.decodeIfPresent(Containers.self, forKey: .containers)
     }
 
-    /// Arc's `sidebar.containers` past the global one, which is the rest of the file: an ordered dictionary written
-    /// as key, value, key, value, as Arc's is. A value holds its Spaces and its items as the global sidebar does.
     struct Containers: Codable {
         struct Value: Codable {
             var spaces: [SidebarSpace]
@@ -96,8 +94,6 @@ struct SidebarSnapshot: Codable {
             switch try values.decode(String.self, forKey: .type) {
             case "container": kind = .container(try values.decode(SidebarItem.Container.self, forKey: .container))
             case "tab":
-                // As Arc's: the item's `title` is the user's name and `savedTitle` the page's. A file from before
-                // names had only the page's, under `title`.
                 let savedTitle = try values.decodeIfPresent(String.self, forKey: .savedTitle)
                 kind = .tab(
                     SidebarTab(
@@ -197,7 +193,6 @@ struct SidebarSnapshot: Codable {
             guard entry.value.spaces.count == 1, var space = entry.value.spaces.first else {
                 throw SnapshotError.invalid("container \(entry.type) hasn't one space")
             }
-            // A file from before Arc's shape was matched, when a window's own Space had a pinned root, always empty.
             if let pinnedRootID = space.pinnedRootID, state.tree[pinnedRootID]?.childIDs.isEmpty == true {
                 state.tree.removeRoot(pinnedRootID)
                 space.pinnedRootID = nil
@@ -255,9 +250,7 @@ struct WindowRecord: Codable {
     var lastActiveDates: [UUID: Date]
     var createdDates: [UUID: Date]
     var collapsedPinnedSpaces: Set<UUID>
-    /// Arc's per-window `expandedItems`: the folders open in this window.
     var expandedItems: Set<UUID>
-    /// Ody's own key: the tab the window showed, which comes back shown with its page when the last session does.
     var selectedTabID: UUID?
     var style: WindowStyle
 
@@ -284,8 +277,6 @@ struct WindowRecord: Codable {
         self.selectedTabID = selectedTabID
     }
 
-    /// The dates are by tab ID string, so each is a JSON object; a file from before them has none, and one from
-    /// before the sidebar's mode and width has a docked sidebar of the default width.
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         id = try values.decode(UUID.self, forKey: .id)
@@ -302,7 +293,6 @@ struct WindowRecord: Codable {
         collapsedPinnedSpaces = try values.decodeIfPresent(Set<UUID>.self, forKey: .collapsedPinnedSpaces) ?? []
         expandedItems = try values.decodeIfPresent(Set<UUID>.self, forKey: .expandedItems) ?? []
         selectedTabID = try values.decodeIfPresent(UUID.self, forKey: .selectedTabID)
-        // As Arc's: a style that doesn't read, as a hot key's Little window's, is a standard window's.
         style = (try? values.decode(WindowStyle.self, forKey: .style)) ?? .standard(sidebarContext: .global)
     }
 

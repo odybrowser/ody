@@ -1,5 +1,6 @@
 import Foundation
 import ODK
+import OdyApplication
 
 struct GmailAccount: Hashable {
     let number: Int
@@ -40,7 +41,7 @@ final class GmailInbox {
     let account: GmailAccount
     private(set) var state = MailPreviewState.loading
     @ObservationIgnored private var pending: Task<Void, Never>?
-    @ObservationIgnored private var refreshed: Date?
+    @ObservationIgnored private var gate = PreviewRefreshGate()
 
     init(account: GmailAccount) { self.account = account }
 
@@ -49,9 +50,11 @@ final class GmailInbox {
         return messages.contains { $0.date > (date ?? .distantPast) }
     }
 
+    func cancel() { pending?.cancel() }
+
     func refresh(in context: any BrowserContext) async {
         if let pending { return await pending.value }
-        guard refreshed.map({ Date.now.timeIntervalSince($0) >= 60 }) ?? true else { return }
+        guard gate.isDue(at: .now) else { return }
         let task = Task { await fetch(in: context) }
         pending = task
         await task.value
@@ -64,7 +67,7 @@ final class GmailInbox {
         let promotions = Task { await entries(in: context, label: "^sq_ig_i_promo") }
         let results = await (inbox.value, social.value, promotions.value)
         guard !Task.isCancelled else { return }
-        refreshed = .now
+        gate.finished(at: .now)
         if let inbox = results.0, let social = results.1, let promotions = results.2 {
             var excluded = Set((social + promotions).map(\.id))
             state = .loaded(inbox.filter { excluded.insert($0.id).inserted })

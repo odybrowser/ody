@@ -22,9 +22,9 @@ extension PreviewLoadState where Item == MailMessage {
 }
 
 struct MailPreviewView: View {
-    let model: WindowModel
     let layout: WindowLayoutController
     let tabID: UUID
+    let isFavorite: Bool
     let state: MailPreviewState
     let compose: URL
     let navigate: (URL) -> Void
@@ -57,7 +57,7 @@ struct MailPreviewView: View {
         let height = min(contentHeight, WindowLayoutController.tabPreviewMaxHeight, max(0, layout.size.height - 8))
         let frame = layout.tabPreviewFrame(
             anchor: anchor, width: width, height: height,
-            favorite: model.state.isFavorite(tabID), centered: true)
+            favorite: isFavorite, centered: true)
         ZStack(alignment: .leading) {
             switch state {
             case .signedOut(let error):

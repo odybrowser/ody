@@ -15,6 +15,7 @@ final class LegacyWindowAssembly {
     private let littleHost = LegacyLittleHost()
     private let extensionsHost: LegacyExtensionsHost
     private let developerHost: LegacyDeveloperHost
+    private let previewsHost = LegacySidebarPreviewsHost()
     private weak var model: WindowModel?
 
     init(store: SidebarStore, engine: any BrowserApplication, window: WindowID) {
@@ -56,7 +57,8 @@ final class LegacyWindowAssembly {
             profiles: LegacyProfileQueries(store: store, engine: engine), spaces: spaces, commandBar: commandBar,
             navigation: navigation, find: find, switcherCards: switcherHost, peek: peek, little: little,
             permissionPrompt: PermissionPrompt(requests: store.features.requests.permissions),
-            extensions: extensions, developer: developer)
+            extensions: extensions, developer: developer,
+            previews: SidebarPreviewsController(accounts: store.features.accounts))
     }
 
     private let situation: LegacyWindowSituation
@@ -75,6 +77,8 @@ final class LegacyWindowAssembly {
         developerHost.model = model
         features.developer.host = developerHost
         features.peek.host = peekHost
+        previewsHost.model = model
+        features.previews.host = previewsHost
         features.siteSettings.attach(model)
         let earlier = model.presentation.changed
         model.presentation.changed = { [waiting = features.navigation.waiting] change in

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OdyApplication
 
 enum OutlookMailbox: Hashable {
     case personal, business
@@ -29,7 +30,6 @@ enum OutlookMailbox: Hashable {
 
     static let compose = URL(string: "https://outlook.live.com/mail/0/deeplink/compose")!
 
-    // Keep the existing default mailbox connections when grouping pins by account type.
     var credentialKey: String {
         self == .personal ? "outlook.live.com/0" : "outlook.office.com/0"
     }
@@ -80,7 +80,7 @@ final class OutlookPreview<Source: OutlookPreviewSource>: OutlookSignInTarget {
         return service == .mail ? prefix : prefix + ".calendar"
     }
     @ObservationIgnored private var pending: Task<Void, Never>?
-    @ObservationIgnored private var refreshed: Date?
+    @ObservationIgnored private var gate = PreviewRefreshGate()
 
     init(mailbox: OutlookMailbox, profile: UUID, credentials: OutlookCredentials) {
         self.mailbox = mailbox
@@ -92,7 +92,7 @@ final class OutlookPreview<Source: OutlookPreviewSource>: OutlookSignInTarget {
     func refresh() async {
         if let pending { return await pending.value }
         guard let clientID else { return }
-        guard refreshed.map({ Date.now.timeIntervalSince($0) >= 60 }) ?? true else { return }
+        guard gate.isDue(at: .now) else { return }
         let task = Task {
             defer { if !Task.isCancelled { pending = nil } }
             do {
@@ -138,7 +138,7 @@ final class OutlookPreview<Source: OutlookPreviewSource>: OutlookSignInTarget {
     func cancel() {
         pending?.cancel()
         pending = nil
-        refreshed = nil
+        gate.reset()
         calendarOwnerAddress = nil
     }
 
@@ -191,7 +191,7 @@ final class OutlookPreview<Source: OutlookPreviewSource>: OutlookSignInTarget {
         let items = try await Source.fetch(mailbox: mailbox, token: access)
         try Task.checkCancellation()
         state = .loaded(items)
-        refreshed = .now
+        gate.finished(at: .now)
         if service == .calendar, calendarOwnerAddress == nil {
             let address = try? await OutlookCalendarAPI.ownerAddress(token: access)
             try Task.checkCancellation()

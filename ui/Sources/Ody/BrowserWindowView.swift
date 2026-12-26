@@ -94,41 +94,9 @@ struct BrowserWindowView: View {
                 if model.previewPreferences.folders, let folder = model.state.tree.folder(preview.id) {
                     FolderPreviewView(model: model, layout: layout, folder: folder, anchor: preview.anchor)
                         .id(folder.id)
-                } else if let calendar = model.calendarPreview(for: preview.id) {
-                    CalendarPreviewView(
-                        model: model, layout: layout, tabID: preview.id, schedule: calendar.schedule,
-                        site: calendar.site, anchor: preview.anchor
-                    )
-                    .id(preview.id)
-                } else if let schedule = model.outlookCalendar(for: preview.id) {
-                    CalendarPreviewView(
-                        model: model, layout: layout, tabID: preview.id, schedule: schedule, anchor: preview.anchor
-                    )
-                    .id(preview.id)
-                } else if let inbox = model.gmailInbox(for: preview.id) {
-                    MailPreviewView(
-                        model: model, layout: layout, tabID: preview.id, state: inbox.state,
-                        compose: inbox.account.compose,
-                        navigate: { model.openGmail($0, from: preview.id, inbox: inbox) },
-                        anchor: preview.anchor
-                    )
-                    .task(id: ObjectIdentifier(inbox)) { await model.refreshGmail(inbox, from: preview.id) }
-                    .id(preview.id)
-                } else if let inbox = model.outlookInbox(for: preview.id) {
-                    MailPreviewView(
-                        model: model, layout: layout, tabID: preview.id, state: inbox.state,
-                        compose: OutlookMailbox.compose,
-                        navigate: { model.openOutlook($0, from: preview.id, inbox: inbox) },
-                        connect: { model.signInToOutlook(from: preview.id, target: inbox) },
-                        disconnect: inbox.connected ? { inbox.disconnect() } : nil, anchor: preview.anchor
-                    )
-                    .task(id: ObjectIdentifier(inbox)) { await inbox.refresh() }
-                    .id(preview.id)
-                } else if let site = model.recentPagesSite(for: preview.id) {
-                    RecentPagesPreviewView(
-                        model: model, layout: layout, tabID: preview.id, site: site, anchor: preview.anchor
-                    )
-                    .id(preview.id)
+                } else {
+                    SidebarPreviewOverlay(
+                        previews: model.features.previews, layout: layout, tab: preview.id, anchor: preview.anchor)
                 }
             }
         }
