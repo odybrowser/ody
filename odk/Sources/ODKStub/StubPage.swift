@@ -102,6 +102,7 @@ final class StubPage: Page, MediaSession {
         view.sizingOptions = []
         view.movedToWindow = { [weak self] in self?.showPendingDialog() }
         view.leavingWindow = { [weak self] in
+            self?.hasFocus = false
             self?.statusText = nil
             self?.makeThumbnail()
         }
