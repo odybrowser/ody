@@ -57,7 +57,9 @@
                 return report
             }
             report.storedAccepted = self.stored(for: window).accepts(.items(grab), at: placement)
-            report.storedDropped = storedCommands(for: window).drop(grab, at: placement)
+            let commands = storedCommands(for: window)
+            report.storedDropped = commands.drop(grab, at: placement)
+            report.history = [commands.history.undo, commands.history.redo]
             return report
         }
 
