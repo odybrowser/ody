@@ -25,6 +25,11 @@ package struct FolderRowState: Equatable, Sendable {
     package var revealStart: Date?
     package var allowsMenu = false
     package var allowsCardMenu = false
+    package var canNest = false
+    package var holdsItems = false
+    package var allowsGrouping = false
+    package var home: SpaceID?
+    package var destinations: [SpaceDestination] = []
 
     package init(folder: FolderID, title: String) {
         self.folder = folder

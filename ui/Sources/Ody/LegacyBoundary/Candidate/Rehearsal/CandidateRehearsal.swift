@@ -52,11 +52,13 @@
                         entry.presentation = try presentation.perform(
                             try JSONDecoder().decode(PresentationStep.self, from: bound))
                     } else if SidebarStep.handles(entry.step) {
-                        let outcome = try sidebar.perform(try JSONDecoder().decode(SidebarStep.self, from: bound))
+                        let outcome = try await sidebar.perform(
+                            try JSONDecoder().decode(SidebarStep.self, from: bound))
                         bindings.set(outcome.bound)
                         entry.bound = outcome.bound.isEmpty ? nil : outcome.bound
                         entry.sidebar = outcome.report
                         entry.favorites = outcome.favorites
+                        entry.drag = outcome.drag
                     } else if StorageStep.handles(entry.step) {
                         let storage = StorageRehearsal(model: model, legacy: legacy, shell: shell)
                         take(

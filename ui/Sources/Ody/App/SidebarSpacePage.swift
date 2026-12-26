@@ -46,7 +46,7 @@ struct SidebarSpacePage: View {
                 VStack(spacing: 1) {
                     if global {
                         SpaceNameRow(model: model, layout: layout, space: space)
-                            .sidebarDragFrame { drag?.lists[space.id, default: .init()].header = $0 }
+                            .sidebarDragFrame { drag?.lists[shown, default: .init()].header = $0 }
                     } else {
                         ProfileIndicatorView(model: model, space: space)
                     }
@@ -56,8 +56,8 @@ struct SidebarSpacePage: View {
                             switch (row.kind, row.item) {
                             case (.tab(let content), _):
                                 TabRow(
-                                    sidebar: sidebar, chrome: chrome, layout: layout, content: content, space: shown,
-                                    depth: row.depth
+                                    sidebar: sidebar, chrome: chrome, layout: layout, item: row.item,
+                                    content: content, space: shown, depth: row.depth
                                 )
                                 .transition(
                                     pinnedIDs.contains(content.rawValue)
@@ -84,11 +84,11 @@ struct SidebarSpacePage: View {
                             }
                         case .divider:
                             ClearDivider(model: model, spaceID: space.id, showsClear: revealed)
-                                .sidebarDragFrame { drag?.lists[space.id, default: .init()].divider = $0 }
-                                .onDisappear { drag?.lists[space.id]?.divider = nil }
+                                .sidebarDragFrame { drag?.lists[shown, default: .init()].divider = $0 }
+                                .onDisappear { drag?.lists[shown]?.divider = nil }
                         case .newTab:
                             NewTabRow(model: model, isCurrent: space.id == model.selectedSpaceID)
-                                .sidebarDragFrame { drag?.lists[space.id, default: .init()].newTab = $0 }
+                                .sidebarDragFrame { drag?.lists[shown, default: .init()].newTab = $0 }
                         }
                     }
                 }
@@ -131,7 +131,7 @@ struct SidebarSpacePage: View {
         ) {
             SpaceMenu(model: model, layout: layout, space: space)
         }
-        .sidebarDragFrame { drag?.lists[space.id, default: .init()].area = $0 }
+        .sidebarDragFrame { drag?.lists[shown, default: .init()].area = $0 }
     }
 }
 

@@ -316,8 +316,8 @@ private struct SpaceManagementCollectionViewItem: View {
 
     private func row(_ tab: SidebarTab, depth: Int = 0) -> some View {
         TabRow(
-            sidebar: model.sidebar, chrome: model.rowChrome, layout: layout, content: ContentID(tab.id),
-            space: SpaceID(space.id), depth: depth, place: .card
+            sidebar: model.sidebar, chrome: model.rowChrome, layout: layout, item: .tab(TabID(tab.id)),
+            content: ContentID(tab.id), space: SpaceID(space.id), depth: depth, place: .card
         )
         .transition(.opacity)
     }

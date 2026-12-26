@@ -1,3 +1,4 @@
+import Foundation
 import OdyDomain
 
 @MainActor
@@ -30,6 +31,12 @@ package final class WindowSidebar {
 
     package func favorites(of space: SpaceID) -> FavoritesList? { queries.favorites(of: space) }
 
+    package func contents(of item: ItemID, in space: SpaceID) -> [ContentID] {
+        guard let tab = item.tab else { return [] }
+        if let row = queries.outline(of: space)?.row(item) { return row.contents }
+        return queries.favorites(of: space)?.tiles.first { $0.tab == tab }?.contents ?? []
+    }
+
     package func pager(_ spaces: [SpaceID?], holdsExtensions: (FavoritesList) -> Bool) -> SidebarPager {
         SidebarPager(
             pages: spaces.map { space in
@@ -41,4 +48,16 @@ package final class WindowSidebar {
     }
 
     package func perform(_ command: SidebarCommand) { commands.perform(command) }
+
+    package func accepts(_ payload: DropPayload, at placement: DropPlacement) -> Bool {
+        queries.accepts(payload, at: placement)
+    }
+
+    package func joinCount(_ grab: SidebarGrab, onto row: ItemID) -> Int { queries.joinCount(grab, onto: row) }
+
+    package func drop(_ grab: SidebarGrab, at placement: DropPlacement) -> Bool {
+        commands.drop(grab, at: placement)
+    }
+
+    package func open(_ link: URL, at placement: DropPlacement) -> Bool { commands.open(link, at: placement) }
 }

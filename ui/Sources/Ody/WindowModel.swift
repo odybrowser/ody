@@ -133,6 +133,15 @@ final class WindowModel: WindowHost {
     @ObservationIgnored let focus = FocusRouter()
     @ObservationIgnored let sidebar: WindowSidebar
     @ObservationIgnored private(set) lazy var rowChrome = LegacyRowChrome(model: self)
+    @ObservationIgnored private(set) lazy var sidebarDrag = SidebarDrag(
+        sidebar: sidebar, presentation: presentation
+    ) { [weak self] in
+        guard let self else { return SidebarDrag.Conditions(allowsPageDrop: false, allowsPaging: false) }
+        let open = library == nil
+        return SidebarDrag.Conditions(
+            allowsPageDrop: open && !coversWindow,
+            allowsPaging: open && sidebarContext == .global && spaceCreation == nil)
+    }
     @ObservationIgnored private let sidebarQueries = LegacySidebarQueries()
     @ObservationIgnored private let sidebarCommands = LegacySidebarCommands()
     @ObservationIgnored var showsSidebarPreview: () -> Bool = { false }

@@ -5,7 +5,8 @@ struct BrowserWindowView: View {
     let model: WindowModel
     let layout: WindowLayoutController
     @Environment(\.colorScheme) private var colorScheme
-    @State private var sidebarDrag = SidebarDrag()
+
+    private var sidebarDrag: SidebarDrag { model.sidebarDrag }
 
     var body: some View {
         let backdrop = layout.backgroundThemes
@@ -82,10 +83,10 @@ struct BrowserWindowView: View {
                     .zIndex(4)
             }
         }
-        .onDrop(of: [.url], delegate: SidebarLinkDrop(model: model, drag: sidebarDrag))
+        .onDrop(of: [.url], delegate: SidebarLinkDrop(drag: sidebarDrag))
         .coordinateSpace(.named(SidebarDrag.space))
         .overlay(alignment: .topLeading) {
-            SidebarDragLayer(model: model, drag: sidebarDrag)
+            SidebarDragLayer(chrome: model.rowChrome, drag: sidebarDrag)
                 .environment(\.colorScheme, appearance.colorScheme)
         }
         .overlay(alignment: .topLeading) {

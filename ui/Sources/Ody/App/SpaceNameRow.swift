@@ -1,4 +1,5 @@
 import AppKit
+import OdyDomain
 import SwiftUI
 
 struct SpaceNameRow: View {
@@ -75,7 +76,7 @@ struct SpaceNameRow: View {
             in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
         .background {
-            if drag?.target?.spaceHeaderID == space.id, drag?.settling == false {
+            if drag?.target?.header == SpaceID(space.id), drag?.settling == false {
                 Rectangle().fill(theme.maxContrast.opacity(0.5)).padding(.horizontal, -8)
             }
         }

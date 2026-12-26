@@ -7,6 +7,7 @@ struct TabRow: View {
     let sidebar: WindowSidebar
     let chrome: any SidebarRowChrome
     let layout: WindowLayoutController
+    let item: ItemID
     let content: ContentID
     let space: SpaceID
     var depth = 0
@@ -25,23 +26,20 @@ struct TabRow: View {
     @Environment(\.theme) private var theme
     @Environment(\.sidebarDrag) private var drag
 
-    private var item: ItemID { .tab(TabID(content.rawValue)) }
-
     var body: some View {
         if let row = sidebar.tab(content, in: space) { body(of: row) }
     }
 
     @ViewBuilder
     private func body(of row: TabRowState) -> some View {
-        let id = content.rawValue
         let inCard = place == .card
         let indent = CGFloat(depth) * 16
         let selected = !inCard && row.isSelected
         let current = !inCard && row.isCurrent
         let multiSelected = !inCard && row.isMultiSelected
         let glyph: SidebarCellButton.Glyph = !inCard && row.closeControl == .keepsPinned ? .minus : .close
-        let dragged = !inCard && drag?.entry?.id == id
-        let combining = !inCard && drag?.target?.combine == id
+        let dragged = !inCard && drag?.grab?.lead == item
+        let combining = !inCard && drag?.target?.placement.joined == item
         let showsButton = hovering && !dragged && !combining
         let showsShareButton = showsButton && !row.hasPeek && !inCard && row.canShare
         let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -67,10 +65,10 @@ struct TabRow: View {
         .opacity(combining ? 0 : 1)
         .overlay {
             if combining, let drag {
-                let held = drag.memberIDs.isEmpty ? 1 : chrome.combinedCount(drag.memberIDs, onto: content)
+                let held = drag.grab.map { $0.members.isEmpty ? 1 : sidebar.joinCount($0, onto: item) } ?? 1
                 SplitCombinePreview(
                     chrome: chrome, content: content, title: row.title, held: held,
-                    last: drag.target?.combinesLast == true)
+                    last: drag.target?.placement.joinsLast == true)
             }
         }
         .contentShape(card)
@@ -86,11 +84,10 @@ struct TabRow: View {
                         if !inCard { press() }
                     }
                     guard !inCard, !picking else { return }
-                    chrome.grab(
-                        SidebarRowGrab(
-                            item: item, isPinned: row.isPinned, glyph: glyph, location: value.location,
-                            start: value.startLocation, previous: previous, members: heldMembers),
-                        with: drag, layout: layout)
+                    drag?.update(
+                        SidebarGrab(lead: item, members: heldMembers, origin: row.isPinned ? .pinned : .ordinary),
+                        glyph: glyph, at: value.location, start: value.startLocation, previous: previous,
+                        layout: layout)
                 }
                 .onEnded { value in
                     pressed = false
@@ -103,8 +100,8 @@ struct TabRow: View {
                         return
                     }
                     guard inCard else {
-                        let dragging = drag?.entry?.id == id
-                        chrome.drop(with: drag, layout: layout)
+                        let dragging = drag?.grab?.lead == item
+                        drag?.finish(layout: layout)
                         if !members.isEmpty, !dragging { sidebar.perform(.select(content)) }
                         if renames, members.isEmpty, !dragging { renaming = true }
                         return
@@ -149,7 +146,7 @@ struct TabRow: View {
         }
         .scaleEffect(pressed ? 0.99 : 1)
         .animation(.easeOut(duration: 0.1), value: pressed)
-        .opacity(!inCard && drag?.settling == true && (drag?.stack.first?.id ?? drag?.entry?.id) == id ? 0 : 1)
+        .opacity(!inCard && drag?.settling == true && (drag?.stack.first ?? drag?.grab?.lead) == item ? 0 : 1)
         .keyframeAnimator(initialValue: 1.0, trigger: bounces) { content, scale in
             content.scaleEffect(scale)
         } keyframes: { _ in
@@ -168,8 +165,8 @@ struct TabRow: View {
             chrome: chrome, layout: layout, content: content, hovering: hovering,
             eligible: row.isPinned && !inCard && row.isInShownSpace && !pressed && !renaming && !pickingIcon
         )
-        .sidebarDragFrame { if !inCard { drag?.rows[id] = SidebarDrag.RowFrame(rect: $0, spaceID: space.rawValue) } }
-        .onDisappear { if !inCard { drag?.rows[id] = nil } }
+        .sidebarDragFrame { if !inCard { drag?.rows[item] = SidebarDrag.RowFrame(rect: $0, space: space) } }
+        .onDisappear { if !inCard { drag?.rows[item] = nil } }
         .onChange(of: row.wantsRename, initial: true) { _, wants in
             guard !inCard, wants else { return }
             sidebar.perform(.tookRename(item))

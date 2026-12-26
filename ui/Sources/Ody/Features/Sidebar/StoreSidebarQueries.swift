@@ -1,3 +1,4 @@
+import Foundation
 import OdyDomain
 
 @MainActor
@@ -24,7 +25,9 @@ package final class StoreSidebarQueries: SidebarQueries {
         let folding = OutlineFolding(
             expanded: expanded, kept: Set([current(in: space).flatMap(store.owner(of:))].compactMap { $0 }),
             isPinnedCollapsed: collapsed.contains(space))
-        return SidebarOutline(outline, folding: folding) { store.tab($0)?.contents.ids.elements ?? [] }
+        return SidebarOutline(outline, folding: folding, allowsPinning: store.space(space)?.isShared == true) {
+            store.tab($0)?.contents.ids.elements ?? []
+        }
     }
 
     package func current(in space: SpaceID) -> ContentID? { membership().selection[space] }
@@ -61,6 +64,16 @@ package final class StoreSidebarQueries: SidebarQueries {
         state.allowsHover = shown
         state.hasTabs = Self.holdsTab(folder, in: store)
         state.allowsMenu = shown
+        let inside = ParentID.folder(folder)
+        state.canNest = store.rejection(of: [.insertFolder(Folder(id: FolderID(UUID())), into: inside, at: 0)]) == nil
+        state.holdsItems = !store.items(in: inside).isEmpty
+        state.allowsGrouping = store.space(space)?.isShared == true
+        state.home = store.records.root(of: inside)?.space
+        state.destinations = stores.directory.references.compactMap { reference in
+            stores.store(reference.context)?.space(reference.space).map {
+                SpaceDestination(space: reference.space, name: $0.name)
+            }
+        }
         return state
     }
 
@@ -95,6 +108,23 @@ package final class StoreSidebarQueries: SidebarQueries {
             tiles: outline.favorites.map { tab in
                 .init(tab: tab, contents: store.tab(tab)?.contents.ids.elements ?? [])
             })
+    }
+
+    package func accepts(_ payload: DropPayload, at placement: DropPlacement) -> Bool {
+        guard let plan else { return false }
+        switch payload {
+        case .items(let grab): return plan.steps(for: grab, at: placement) != nil
+        case .link: return plan.accepts(linkAt: placement)
+        }
+    }
+
+    package func joinCount(_ grab: SidebarGrab, onto row: ItemID) -> Int {
+        row.tab.flatMap { target in plan?.joined(grab, onto: target).count } ?? 0
+    }
+
+    private var plan: SidebarDropPlan? {
+        guard let space = shownSpace, let store = stores.store(owning: space) else { return nil }
+        return SidebarDropPlan(store: store, window: window, shown: current(in: space).flatMap(store.owner(of:)))
     }
 
     private static func title(of content: Content) -> String {

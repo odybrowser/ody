@@ -13,7 +13,7 @@ struct SidebarPreviewAnchor: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let available = enabled && drag?.entry == nil && drag?.isLinkDrag != true
+        let available = enabled && drag?.grab == nil && drag?.isLinkDrag != true
         content
             .sidebarDragFrame { rect in
                 if rect != frame, ownsPreview { layout.dismissSidebarPreview() }

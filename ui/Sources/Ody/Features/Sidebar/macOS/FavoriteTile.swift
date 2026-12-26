@@ -7,6 +7,7 @@ struct FavoriteTile: View {
     let sidebar: WindowSidebar
     let chrome: any SidebarRowChrome
     let layout: WindowLayoutController
+    let tab: TabID
     let content: ContentID
     let space: SpaceID
     let width: CGFloat
@@ -73,15 +74,13 @@ struct FavoriteTile: View {
                         pressed = true
                         press()
                     }
-                    chrome.grab(
-                        SidebarRowGrab(
-                            item: .tab(TabID(content.rawValue)), isFavorite: true, location: value.location,
-                            start: value.startLocation),
-                        with: drag, layout: layout)
+                    drag?.update(
+                        SidebarGrab(lead: .tab(tab), origin: .favorites), at: value.location,
+                        start: value.startLocation, layout: layout)
                 }
                 .onEnded { _ in
                     pressed = false
-                    chrome.drop(with: drag, layout: layout)
+                    drag?.finish(layout: layout)
                 }
         )
         .popover(isPresented: $pickingIcon, arrowEdge: .bottom) {
@@ -92,7 +91,7 @@ struct FavoriteTile: View {
             chrome: chrome, layout: layout, content: content, hovering: hovering,
             eligible: isShown && !pressed && !pickingIcon
         )
-        .sidebarDragFrame { if isShown { drag?.tiles[content.rawValue] = $0 } }
+        .sidebarDragFrame { if isShown { drag?.tiles[tab] = $0 } }
         .platformContextMenu(isEnabled: row.allowsMenu) {
             chrome.tabMenu(for: content, changeIcon: { Task { pickingIcon = true } }, rename: {})
         }

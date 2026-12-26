@@ -13,19 +13,7 @@ package struct SplitRowState: Equatable, Sendable {
         package var id: ContentID { content }
     }
 
-    package struct Destination: Equatable, Sendable, Identifiable {
-        package let space: SpaceID
-        package let name: String
-        package let isAllowed: Bool
-
-        package init(space: SpaceID, name: String, isAllowed: Bool) {
-            self.space = space
-            self.name = name
-            self.isAllowed = isAllowed
-        }
-
-        package var id: SpaceID { space }
-    }
+    package typealias Destination = SpaceDestination
 
     package var tab: TabID
     package var panes: [Pane]
