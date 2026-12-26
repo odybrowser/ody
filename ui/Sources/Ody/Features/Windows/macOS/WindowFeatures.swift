@@ -8,10 +8,16 @@ final class WindowFeatures {
     let profiles: any ProfileQueries
     let spaces: SpaceEditorController
     let commandBar: CommandBarController
+    let navigation: NavigationController
+    let find: FindController
+    let siteSettings = SiteSettingsController()
+    let switcher = SwitcherController()
+    let switcherCards: any SwitcherCards
 
     init(
         undo: DeferredUndo, layout: WindowLayoutActions, commands: WindowCommands, profiles: any ProfileQueries,
-        spaces: SpaceEditorController, commandBar: CommandBarController
+        spaces: SpaceEditorController, commandBar: CommandBarController, navigation: NavigationController,
+        find: FindController, switcherCards: any SwitcherCards
     ) {
         self.undo = undo
         self.layout = layout
@@ -19,5 +25,8 @@ final class WindowFeatures {
         self.profiles = profiles
         self.spaces = spaces
         self.commandBar = commandBar
+        self.navigation = navigation
+        self.find = find
+        self.switcherCards = switcherCards
     }
 }

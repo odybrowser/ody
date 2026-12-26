@@ -1,9 +1,8 @@
+import OdyApplication
+import OdyDomain
 import SwiftUI
 
-/// Arc's switcher panel as measured live (arc-tab-switcher-live.md §4): a 190 pt strip of 181.75 pt cards inside
-/// 16 pt, neutral whatever the Space, with nothing animated.
-struct ModalItemSwitcherView: View {
-    /// The room the window leaves around the panel for its shadow, as Arc's window has it.
+struct SwitcherView: View {
     static let shadowInsets = EdgeInsets(top: 120, leading: 144, bottom: 168, trailing: 144)
     static let height: CGFloat = 190
     private static let padding: CGFloat = 16
@@ -11,21 +10,19 @@ struct ModalItemSwitcherView: View {
 
     static func width(itemCount: Int) -> CGFloat { 2 * padding + itemWidth * CGFloat(itemCount) }
 
-    let model: WindowModel
-    let switcher: ModalItemSwitcher
-    let hover: (UUID) -> Void
+    let controller: SwitcherController
+    let cards: any SwitcherCards
+    let hover: (ContentID) -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         HStack(spacing: 0) {
-            ForEach(switcher.visibleItemIDs, id: \.self) { id in
-                if let tab = model.state.tree.tab(id) {
-                    ModalItemSwitcherItemView(model: model, tab: tab, focused: id == switcher.focusedItemID)
-                        .frame(width: Self.itemWidth)
-                        .onContinuousHover { if case .active = $0 { hover(id) } }
-                        .onTapGesture { model.dismissModalItemSwitcher(selecting: id) }
-                }
+            ForEach(controller.switcher?.shown ?? [], id: \.self) { id in
+                SwitcherCardView(cards: cards, content: id, focused: id == controller.switcher?.focused)
+                    .frame(width: Self.itemWidth)
+                    .onContinuousHover { if case .active = $0 { hover(id) } }
+                    .onTapGesture { controller.dismiss(selecting: id) }
             }
         }
         .padding(Self.padding)
@@ -41,43 +38,42 @@ struct ModalItemSwitcherView: View {
     }
 }
 
-/// Reads the model itself, so a card follows its page's title, icon and picture.
-private struct ModalItemSwitcherItemView: View {
-    let model: WindowModel
-    let tab: SidebarTab
+private struct SwitcherCardView: View {
+    let cards: any SwitcherCards
+    let content: ContentID
     let focused: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let peek = model.peeks[tab.id]
-        // As seen in Arc: a split's card has its panes' pictures in a white frame, as the split lays them out, and
-        // a favicon under each in place of a title.
-        let panes = model.state.presentedTabIDs(with: tab.id).compactMap { model.state.tree.tab($0) }
-        let vertical =
-            model.state.splitViewID(containing: tab.id).flatMap(model.state.splitView)?.layoutOrientation == .vertical
-        VStack(spacing: 12) {
+        if let card = cards.card(for: content) { layout(card) }
+    }
+
+    private func layout(_ card: SwitcherCard) -> some View {
+        let panes = card.panes
+        let peek = card.peek
+        return VStack(spacing: 12) {
             Group {
                 if panes.count > 1 {
-                    let layout = vertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
+                    let layout =
+                        card.isVertical ? AnyLayout(VStackLayout(spacing: 2)) : AnyLayout(HStackLayout(spacing: 2))
                     layout {
                         ForEach(panes) { pane in
-                            picture(model.snapshot(for: pane))
+                            picture(pane.picture)
                                 .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         }
                     }
                     .padding(2)
                     .background(scheme == .dark ? Color(white: 0.11) : .white)
                 } else {
-                    picture(model.snapshot(for: tab))
+                    picture(panes.first?.picture)
                 }
             }
             .overlay { if peek != nil { Color.black.opacity(0.5) } }
             .frame(height: 105)
             .clipShape(RoundedRectangle(cornerRadius: 6))
-            // As Arc's card for a tab with a Peek: the Peek's page over the dimmed tab's.
             .overlay {
                 if peek != nil {
-                    picture(model.peekSnapshot(for: tab))
+                    picture(peek?.picture)
                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .shadow(color: .black.opacity(0.3), radius: 2, y: 0.5)
                         .padding(12)
@@ -87,16 +83,16 @@ private struct ModalItemSwitcherItemView: View {
             .shadow(color: .black.opacity(0.25), radius: 8, y: 2.5)
             HStack(spacing: 8) {
                 if panes.count > 1 {
-                    ForEach(panes) { TabFavicon(model: model, tab: $0).frame(maxWidth: .infinity) }
+                    ForEach(panes) { $0.icon.frame(maxWidth: .infinity) }
                 } else {
-                    TabFavicon(model: model, tab: tab)
-                    Text(model.title(for: tab))
+                    panes.first?.icon
+                    Text(card.title)
                         .font(.system(size: 14, weight: .medium))
                         .lineLimit(1)
                         .foregroundStyle(scheme == .dark ? .white : focused ? .black : Color(white: 0.29))
                     Spacer(minLength: 0)
                 }
-                if let icon = peek?.favicon {
+                if let icon = peek?.icon {
                     Image(nsImage: icon)
                         .resizable()
                         .interpolation(.high)
@@ -113,7 +109,6 @@ private struct ModalItemSwitcherItemView: View {
         .contentShape(Rectangle())
     }
 
-    /// As Arc's card: a picture fills the width from its top, over the grey a page without one has.
     private func picture(_ snapshot: NSImage?) -> some View {
         Color(white: scheme == .dark ? 0.11 : 0.973)
             .overlay(alignment: .top) {
@@ -121,9 +116,8 @@ private struct ModalItemSwitcherItemView: View {
             }
     }
 
-    /// As Arc's focused card: the Space palette's `hover` in dark, and its `focus` at half in light.
     private var selectionFill: Color {
-        let palette = (model.space.map(model.features.spaces.theme(of:)) ?? .default).semanticColorPalette[scheme]
+        let palette = cards.theme.semanticColorPalette[scheme]
         return scheme == .dark ? palette.hover.color : palette.focus.opacity(0.5).color
     }
 }

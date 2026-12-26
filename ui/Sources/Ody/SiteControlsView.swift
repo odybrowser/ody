@@ -1,4 +1,5 @@
 import ODK
+import OdyApplication
 import SwiftUI
 
 /// Arc's Site Controls as open-arch E23 recorded it: the page's actions, the profile's extensions, the site's
@@ -74,7 +75,7 @@ struct SiteControlsView: View {
 
     private func openAllSiteSettings() {
         dismiss()
-        model.openAllSiteSettings()
+        model.features.siteSettings.showDetails()
     }
 }
 
@@ -120,7 +121,7 @@ private struct PageActionsRow: View {
             } label: {
                 Image(systemName: "square.and.arrow.up")
             }
-            .disabled(!WindowModel.canShare(page.url))
+            .disabled(!AddressSharing.allows(page.url))
             PageActionTile(title: "Copy URL", shortcut: shortcuts.shortcut(for: "copyCurrentURL")) {
                 dismiss()
                 model.copyURL(of: page)
@@ -242,7 +243,7 @@ private struct SettingsSection: View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
                 dismiss()
-                model.openAllSiteSettings()
+                model.features.siteSettings.showDetails()
             } label: {
                 HStack {
                     Text("Settings")
@@ -321,12 +322,12 @@ private struct SettingsSection: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
-        .onAppear { settings = model.siteSettings() }
+        .onAppear { settings = model.features.siteSettings.settings }
     }
 
     private func toggle(_ setting: SiteSetting) {
-        model.toggle(setting)
-        settings = model.siteSettings()
+        model.features.siteSettings.toggle(setting)
+        settings = model.features.siteSettings.settings
     }
 }
 

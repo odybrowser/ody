@@ -32,8 +32,7 @@ final class WindowModel: WindowHost {
             features.commandBar.selectionChanged()
             loadExtensions()
             presentationChanged(.space)
-            dropLeftNavigations()
-            dismissModalItemSwitcher()
+            features.switcher.dismiss()
             noteFocusedSpace()
         }
     }
@@ -44,7 +43,6 @@ final class WindowModel: WindowHost {
             for tabID in selectedTabIDs.values { presentation.remember(ContentID(tabID)) }
             features.commandBar.selectionChanged()
             presentationChanged()
-            dropLeftNavigations()
         }
     }
     private(set) var pages: [UUID: any Page] = [:] {
@@ -95,12 +93,9 @@ final class WindowModel: WindowHost {
     @ObservationIgnored var afterClose: (() -> Void)?
     private(set) var lastActiveDates: [UUID: Date] = [:]
     private(set) var createdDates: [UUID: Date] = [:]
-    private(set) var modalItemSwitcher: ModalItemSwitcher?
     let regionCapture = RegionCapture()
     let portraitCapture = PortraitCaptureController()
     private(set) var toast: WindowToast?
-    var findInPage: [UUID: FindInPage.State] = [:]
-    @ObservationIgnored var findInPageQuery: String?
     @ObservationIgnored private weak var queuedHotkey: NSMenuItem?
     @ObservationIgnored private var toastRemoval: Task<Void, Never>?
     @ObservationIgnored var hoversToast = false
@@ -166,7 +161,6 @@ final class WindowModel: WindowHost {
     }
     var emptySplitViewPaneIndex: Int? { presentation.pending?.index }
     @ObservationIgnored private(set) lazy var paneSurfaces = LegacyPaneSurfaces(model: self)
-    @ObservationIgnored private(set) var queuedNavigations: [UUID: QueuedNavigation] = [:]
     @ObservationIgnored private var littleDownloads: EngineDownloadListener?
     @ObservationIgnored private var closedGroups: [ClosedGroup] = []
     @ObservationIgnored var undoManager: ArcUndoManager?
@@ -313,7 +307,7 @@ final class WindowModel: WindowHost {
         store.edit { $0.insertTab(tab, atTopOf: selectedSpaceID) }
         store.outlookSignIns[tab.id] = (target, request)
         createdDates[tab.id] = .now
-        queue(request.url, for: tab.id, awaiting: .creation)
+        features.navigation.waiting.hold(request.url, for: ContentID(tab.id), until: .creation)
         select(tab.id)
     }
 
@@ -372,17 +366,22 @@ final class WindowModel: WindowHost {
         return state.splitViewID(containing: tabID) == nil
     }
 
+    func canReturnToOpener(fromPage pageID: UUID) -> Bool {
+        tabID(of: pageID).map(canNavigateBackToReferrer) == true
+    }
+
+    func returnToOpener(fromPage pageID: UUID) {
+        guard let tabID = tabID(of: pageID), canNavigateBackToReferrer(tabID) else { return }
+        referrerSelections[tabID] = state.tree.tab(tabID)?.openerID
+        close(tabID)
+    }
+
     func canGoBack(_ page: (any Page)?) -> Bool {
-        guard let page else { return false }
-        return page.canGoBack || tabID(of: page.id).map(canNavigateBackToReferrer) == true
+        features.navigation.canGoBack(page.map(PageNavigationTarget.init))
     }
 
     func goBack(_ page: (any Page)?) {
-        guard let page else { return }
-        if page.canGoBack { return page.goBack() }
-        guard let tabID = tabID(of: page.id), canNavigateBackToReferrer(tabID) else { return }
-        referrerSelections[tabID] = state.tree.tab(tabID)?.openerID
-        close(tabID)
+        features.navigation.goBack(page.map(PageNavigationTarget.init))
     }
     var dialog: PageDialog? { [peek, page].lazy.compactMap { $0.flatMap { self.dialogs[$0.id]?.last } }.first }
     var permissionRequest: PagePermissionRequest? {
@@ -470,7 +469,7 @@ final class WindowModel: WindowHost {
         var isHosted = false
     }
     var extensionPicker: ExtensionPicker?
-    var canShowSiteControls: Bool { ["http", "https", "chrome"].contains(frontPage?.url?.scheme) }
+    var canShowSiteControls: Bool { features.siteSettings.isAvailable }
 
     func openExtensionsPicker() {
         guard canShowSiteControls else { return }
@@ -543,7 +542,7 @@ final class WindowModel: WindowHost {
         let presentationSource = LegacyPresentationSource()
         presentation = WindowPresentation(window: WindowID(id), source: presentationSource)
         sidebar = WindowSidebar(window: WindowID(id), queries: sidebarQueries, commands: sidebarCommands)
-        assembly = LegacyWindowAssembly(store: store, engine: engine)
+        assembly = LegacyWindowAssembly(store: store, engine: engine, window: WindowID(id))
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
                 downloads: downloads, captures: store.captureLibrary, archive: libraryHost.reader, host: libraryHost
@@ -629,7 +628,7 @@ final class WindowModel: WindowHost {
         livePage(for: tabID)?.title ?? state.tree.tab(tabID)?.title ?? ""
     }
 
-    private func livePage(for tabID: UUID) -> (any Page)? {
+    func livePage(for tabID: UUID) -> (any Page)? {
         pages[tabID] ?? runtime.index.key(of: ContentID(tabID)).flatMap { runtime.page(of: $0)?.page }
     }
 
@@ -665,20 +664,6 @@ final class WindowModel: WindowHost {
         }
     }
 
-    func siteSettings() -> [SiteSetting] {
-        guard let page = frontPage, page.securityLevel == .secure, let url = page.url, let context = siteContext
-        else { return [] }
-        let changed = context.changedSiteSettings(for: url) ?? []
-        let pictureInPicture = changed.first { $0.type == .automaticPictureInPicture }?.value
-        return changed.filter { $0.type != .automaticPictureInPicture }
-            + [SiteSetting(type: .automaticPictureInPicture, value: pictureInPicture == .block ? .block : .allow)]
-    }
-
-    func toggle(_ setting: SiteSetting) {
-        guard let url = frontPage?.url, let context = siteContext else { return }
-        context.setSiteSetting(setting.type, to: setting.value.isAllowed ? .block : .allow, for: url)
-    }
-
     func openAllSiteSettings() {
         guard let tabID = selectedTabID, let url = frontPage?.url, let profile = profile(containing: tabID),
             var components = URLComponents(string: "chrome://settings/content/siteDetails")
@@ -711,7 +696,7 @@ final class WindowModel: WindowHost {
         joined.forEach { $0.startObservingThumbnails() }
     }
 
-    private var siteContext: (any BrowserContext)? {
+    var siteContext: (any BrowserContext)? {
         selectedTabID.flatMap { profile(containing: $0) }.map { context(for: $0.id) }
     }
 
@@ -860,14 +845,6 @@ final class WindowModel: WindowHost {
         newTab(url)
     }
 
-    func viewSource() {
-        if let url = frontPage?.url, let source = URL(string: "view-source:" + url.absoluteString) { newTab(source) }
-    }
-
-    func viewHistory() {
-        if let url = URL(string: "chrome://history/") { newTab(url) }
-    }
-
     var topBarColors: TopBarColorClient { store.topBarColors }
     var keyBindings: KeyBindingsClient { store.keyBindings }
 
@@ -946,7 +923,8 @@ final class WindowModel: WindowHost {
     }
 
     private func load(_ url: URL, in tabID: UUID) {
-        dequeueNavigation(for: tabID)
+        let waiting = features.navigation.waiting
+        waiting.cancel(ContentID(tabID))
         let ensured = key(for: tabID).map { runtime.ensure($0, for: windowID) }
         if let page = pages[tabID] {
             page.load(url)
@@ -954,26 +932,10 @@ final class WindowModel: WindowHost {
             return
         }
         switch ensured {
-        case .creating, .joined: queue(url, for: tabID, awaiting: .creation)
-        case .deferred: queue(url, for: tabID, awaiting: .handoff)
+        case .creating, .joined: waiting.hold(url, for: ContentID(tabID), until: .creation)
+        case .deferred: waiting.hold(url, for: ContentID(tabID), until: .handoff)
         default: break
         }
-    }
-
-    private func queue(_ url: URL, for tabID: UUID, awaiting wait: QueuedNavigation.Wait) {
-        dequeueNavigation(for: tabID)
-        queuedNavigations[tabID] = QueuedNavigation(url: url, wait: wait)
-    }
-
-    @discardableResult
-    private func dequeueNavigation(for tabID: UUID) -> QueuedNavigation? {
-        store.windows.compactMap { $0.queuedNavigations.removeValue(forKey: tabID) }.first
-    }
-
-    private func dropLeftNavigations() {
-        guard !queuedNavigations.isEmpty else { return }
-        let presented = presentedTabIDs
-        queuedNavigations = queuedNavigations.filter { $0.value.wait == .creation || presented.contains($0.key) }
     }
 
     var allLivePages: [any Page] { store.windows.flatMap { $0.pages.values } }
@@ -1314,7 +1276,9 @@ final class WindowModel: WindowHost {
         }
         for (original, copy) in copies {
             createdDates[copy] = .now
-            if let url = livePage(for: original)?.url { queue(url, for: copy, awaiting: .creation) }
+            if let url = livePage(for: original)?.url {
+                features.navigation.waiting.hold(url, for: ContentID(copy), until: .creation)
+            }
             ensurePage(copy)
         }
     }
@@ -1549,7 +1513,7 @@ final class WindowModel: WindowHost {
         if !showingArchive { presentedTabIDs.forEach(markViewed) }
     }
 
-    private var recentTabIDs: [UUID] {
+    var recentTabIDs: [UUID] {
         let dates = createdDates.merging(lastActiveDates) { $1 }
         var tabIDs = dates.keys.sorted { dates[$0]! > dates[$1]! }
         if let selectedTabID {
@@ -1563,28 +1527,6 @@ final class WindowModel: WindowHost {
                 let card = state.splitViewID(containing: tabID).flatMap(focusedTabID(of:)) ?? tabID
                 return cards.insert(card).inserted ? card : nil
             }
-    }
-
-    func highlightAdjacentRecentTab(_ target: ModalItemSwitcher.Target) {
-        features.commandBar.close()
-        guard modalItemSwitcher == nil,
-            let switcher = ModalItemSwitcher(itemIDs: recentTabIDs, currentID: selectedTabID, target: target)
-        else { return }
-        presentedTabIDs.forEach { pages[$0]?.requestThumbnail() }
-        peek?.requestThumbnail()
-        modalItemSwitcher = switcher
-    }
-
-    func dismissModalItemSwitcher(selecting tabID: UUID? = nil) {
-        guard modalItemSwitcher != nil else { return }
-        modalItemSwitcher = nil
-        if let tabID { show(tabID) }
-    }
-
-    private func updateModalItemSwitcher(closing tabID: UUID) {
-        guard let switcher = modalItemSwitcher else { return }
-        let tabIDs = recentTabIDs.filter { $0 != tabID }
-        if tabIDs.isEmpty { dismissModalItemSwitcher() } else { switcher.update(itemIDs: tabIDs) }
     }
 
     private func webContentDidConsume(
@@ -1657,13 +1599,7 @@ final class WindowModel: WindowHost {
         store.showShortcut(identifier)
     }
 
-    func snapshot(for tab: SidebarTab) -> NSImage? {
-        livePage(for: tab.id).flatMap(store.contentSnapshots.snapshot(of:)) ?? modalItemSwitcher?.keptSnapshots[tab.id]
-    }
-
-    func peekSnapshot(for tab: SidebarTab) -> NSImage? {
-        peeks[tab.id].flatMap(store.contentSnapshots.snapshot(of:))
-    }
+    func contentSnapshot(of page: any Page) -> NSImage? { store.contentSnapshots.snapshot(of: page) }
 
     func selectAdjacentTab(_ offset: Int) {
         let tabs = selectableTabs
@@ -2529,11 +2465,12 @@ final class WindowModel: WindowHost {
         store.closing[page.id] = request
     }
 
-    func closeModalItemSwitcherItem(_ tabID: UUID) {
-        guard state.isPinned(tabID) || state.isFavorite(tabID), state.splitViewID(containing: tabID) == nil else {
-            return close(tabID)
-        }
-        modalItemSwitcher?.keptSnapshots[tabID] = state.tree.tab(tabID).flatMap(snapshot(for:))
+    func keepsRowWhenClosedFromSwitcher(_ tabID: UUID) -> Bool {
+        (state.isPinned(tabID) || state.isFavorite(tabID)) && state.splitViewID(containing: tabID) == nil
+    }
+
+    func closeSwitcherItem(_ tabID: UUID) {
+        guard keepsRowWhenClosedFromSwitcher(tabID) else { return close(tabID) }
         if !leavePage(of: tabID) {
             for window in store.windows {
                 window.placeholders[tabID] = nil
@@ -2766,7 +2703,7 @@ final class WindowModel: WindowHost {
         littleDownloads?.end()
         libraryModel.end()
         archivePeekID = nil
-        queuedNavigations = [:]
+        features.navigation.waiting.windowClosed()
         runtime.finishClose(windowID)
         runtimeChanged()
     }
@@ -2797,7 +2734,7 @@ final class WindowModel: WindowHost {
     }
 
     private func forget(_ tabID: UUID) {
-        queuedNavigations.removeValue(forKey: tabID)
+        features.navigation.waiting.forget(ContentID(tabID))
         settledLiveTitles.removeValue(forKey: tabID)
     }
 
@@ -2906,7 +2843,7 @@ final class WindowModel: WindowHost {
         if deselecting, wasSelected, spaceID == selectedSpaceID { reopenableTabID = tabID }
         if wasSelected { show(next, after: deselecting ? tabID : nil, in: spaceID) }
         if wasSelected, let referrer, referrer != next { show(referrer) }
-        if !deselecting { for window in store.windows { window.updateModalItemSwitcher(closing: tabID) } }
+        if !deselecting { for window in store.windows { window.features.switcher.closed(ContentID(tabID)) } }
     }
 
     private func archive(
@@ -3148,9 +3085,8 @@ final class WindowModel: WindowHost {
         if let context = key(for: tabID)?.context { store.restoreMatcher?.fallback(content, in: context) }
         if tab.muteStatus == .mute { page.page.isMuted = true }
         installed(page.page, for: tabID)
-        let waiting = requesters.compactMap { id in store.windows.first { $0.windowID == id } }
-        let queued = waiting.compactMap { $0.queuedNavigations.removeValue(forKey: tabID) }.first
-        if let url = queued?.url ?? (restored ? nil : tab.url) { page.page.load(url) }
+        let waiting = features.navigation.waiting.created(content, requesters: requesters)
+        if let url = waiting ?? (restored ? nil : tab.url) { page.page.load(url) }
     }
 
     func received(_ event: PageEvent, from page: EnginePage, as role: PageRole) {
@@ -3168,11 +3104,11 @@ final class WindowModel: WindowHost {
         holder?.forget(tabID)
         placeholders[tabID] = nil
         installed(page.page, for: tabID)
-        if let queued = dequeueNavigation(for: tabID), queued.wait == .handoff { page.page.load(queued.url) }
+        if let url = features.navigation.waiting.took(ContentID(tabID)) { page.page.load(url) }
     }
 
     func missed(_ page: EnginePage, for content: ContentID) {
-        queuedNavigations[content.rawValue] = nil
+        features.navigation.waiting.forget(content)
         keepFrameLater(of: page.page, for: content.rawValue)
     }
 
@@ -3245,7 +3181,7 @@ final class WindowModel: WindowHost {
     }
 
     private func handle(_ event: PageEvent, for pageID: UUID) {
-        if case .closed = event { findInPage[pageID] = nil }
+        if case .closed = event { features.find.closed(PageID(pageID)) }
         switch event {
         case .dialog(let dialog):
             if case .beforeUnload = dialog.kind, page?.id != pageID, peek?.id != pageID {
@@ -3283,7 +3219,8 @@ final class WindowModel: WindowHost {
         case .consumedKey(let keyCode, let modifierFlags, let type):
             return webContentDidConsume(keyCode: keyCode, modifierFlags: modifierFlags, type: type, pageID: pageID)
         case .findResult(let result):
-            return found(result, on: pageID)
+            return features.find.found(
+                FindMatches(count: result.numberOfMatches, active: result.activeMatchOrdinal), on: PageID(pageID))
         case .thumbnail(let thumbnail):
             let page = page(id: pageID)
             if let page { store.contentSnapshots.storeSnapshot(thumbnail, of: page) }

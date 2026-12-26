@@ -33,7 +33,9 @@ struct LegacyPaneView: View {
                 enabled: !developer, barHeight: barHeight
             )
         }
-        .findInPage(of: model, on: model.placeholder(for: tabID) == nil ? page : nil, hasTopBar: frame.inSplit)
+        .findInPage(
+            model.features.find, on: model.placeholder(for: tabID) == nil ? page : nil, hasTopBar: frame.inSplit
+        )
         .toast(of: model, on: page)
         .modifier(PaneCardStyle(frame: frame, focusColor: model.splitViewFocusColor(dark: colorScheme == .dark)))
         .onChange(of: developer ? nil : page?.id, initial: true) { _, _ in

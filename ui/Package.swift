@@ -43,7 +43,9 @@ let sharedFeatureSources: [String: [String]] = [
         "LittleCommand.swift"
     ],
     "Navigation": [
-        "NavigationCommand.swift"
+        "FindController.swift", "FindSession.swift", "NavigationCommand.swift", "NavigationController.swift",
+        "NavigationHost.swift", "NavigationTarget.swift", "WaitingNavigations.swift", "WindowWaitingNavigations.swift",
+        "ZoomState.swift",
     ],
     "Peek": [
         "PeekCommand.swift"
@@ -79,6 +81,9 @@ let sharedFeatureSources: [String: [String]] = [
         "RestoreData.swift", "RestoreOutline.swift", "SavedWindow.swift", "StorageCoordinator.swift",
         "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
     ],
+    "Switcher": [
+        "RecentSwitcher.swift", "SwitcherController.swift",
+    ],
     "Tabs": [
         "TabCommand.swift", "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift",
         "WindowOutline.swift",
@@ -103,8 +108,8 @@ let sharedFeatureSources: [String: [String]] = [
 ]
 let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Downloads/macOS",
-    "Library/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS", "Themes/macOS",
-    "Windows/macOS",
+    "Library/macOS", "Navigation/macOS", "Presentation/macOS", "Sidebar/macOS", "Spaces/macOS", "Storage/macOS",
+    "Switcher/macOS", "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

@@ -1,5 +1,6 @@
 import ODK
 import OdyApplication
+import OdyDomain
 
 @MainActor
 final class LegacyWindowAssembly {
@@ -8,9 +9,11 @@ final class LegacyWindowAssembly {
     private let handlers: LegacyCommandHandlers
     private let commandBarSource: LegacyCommandBarSource
     private let commandBarHost = LegacyCommandBarHost()
+    private let navigationHost = LegacyNavigationHost()
+    private let switcherHost = LegacySwitcherHost()
     private weak var model: WindowModel?
 
-    init(store: SidebarStore, engine: any BrowserApplication) {
+    init(store: SidebarStore, engine: any BrowserApplication, window: WindowID) {
         let undo = DeferredUndo()
         let layout = WindowLayoutActions()
         let spaces = SpaceEditorController(
@@ -22,16 +25,24 @@ final class LegacyWindowAssembly {
         let commandBar = CommandBarController(
             source: commandBarSource, picks: store.commandBarPicks, profileStates: store.commandBarProfileStates)
         commandBar.host = commandBarHost
+        let navigation = NavigationController(
+            waiting: WindowWaitingNavigations(window: window, all: store.features.waitingNavigations))
+        navigation.host = navigationHost
+        let find = FindController()
+        find.host = navigationHost
         let handlers = LegacyCommandHandlers(engine: engine, layout: layout)
         self.handlers = handlers
         let situation = LegacyWindowSituation()
-        let commands = WindowCommands(handlers: handlers.all(spaces: spaceCommands, commandBar: commandBar)) {
+        let commands = WindowCommands(
+            handlers: handlers.all(navigation: navigation, find: find, spaces: spaceCommands, commandBar: commandBar)
+        ) {
             situation.current
         }
         self.situation = situation
         features = WindowFeatures(
             undo: undo, layout: layout, commands: commands,
-            profiles: LegacyProfileQueries(store: store, engine: engine), spaces: spaces, commandBar: commandBar)
+            profiles: LegacyProfileQueries(store: store, engine: engine), spaces: spaces, commandBar: commandBar,
+            navigation: navigation, find: find, switcherCards: switcherHost)
     }
 
     private let situation: LegacyWindowSituation
@@ -40,6 +51,15 @@ final class LegacyWindowAssembly {
         spaceHost.model = model
         commandBarSource.model = model
         commandBarHost.model = model
+        navigationHost.model = model
+        switcherHost.model = model
+        features.switcher.host = switcherHost
+        features.siteSettings.attach(model)
+        let earlier = model.presentation.changed
+        model.presentation.changed = { [waiting = features.navigation.waiting] change in
+            earlier(change)
+            waiting.presentationChanged(change)
+        }
         handlers.attach(model)
         situation.model = model
     }
