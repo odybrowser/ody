@@ -165,7 +165,7 @@ When pages have to close first, `record(_:in:named:focused:)` files the result
 of a settled [closing group](../window-runtime/README.md#closing-pages): the
 tabs that closed whole as one close, with the reopen handles the engine gave; a
 pane lost from a split that stayed as a close of its own; and nothing when
-every page stayed.
+every page stayed or was already closing for another request.
 
 ⌘Z and ⇧⌘T use that one record, as described under
 [Undo](../undo/README.md). Undo takes all the group still holds; reopen takes
@@ -352,7 +352,10 @@ store's records and outlines, and each window's Library rows, Space filters
 and undo state. An incognito context is reported by counts only:
 how many Spaces, tabs, contents and windows it holds, how many records a
 change touched and how many tabs a reopen brought back. Its names, addresses
-and reopen handles are never written.
+and reopen handles are never written: a close through the runtime gives the
+number of handles and a rejection's reason, a name bound from an incognito
+window is counted and not listed, and its window is written without the undo
+label.
 
 The legacy model's auto-archive sweep first runs at launch, after the
 candidate was converted, and then every fifteen minutes. The candidate doesn't

@@ -21,7 +21,7 @@ saved state.
 | `ui/Sources/Ody/Features/Application` | `OdyApplication` | `QuitCoordinator`. |
 | `ui/Sources/Ody/Features/Application/macOS` | `Ody` | `QuitDownloadsPrompt` and `QuitFailurePrompt`. |
 | `ui/Sources/Ody/Features/Archive` | `OdyApplication` | `ClosedTabs.record(_:in:named:focused:)`, which files a settled closing group. |
-| `ui/Sources/Ody/LegacyBoundary/Runtime` | `Ody` | `LegacyPageRouting`, `WindowStyle.kind` and the rehearsal's runtime steps. |
+| `ui/Sources/Ody/LegacyBoundary/Runtime` | `Ody` | `LegacyPageRouting`, `WindowStyle.kind`, `PeekArchiveCapture` and the rehearsal's runtime steps. |
 
 The portable files name no ODK, AppKit or SwiftUI type and none of
 `WindowModel`, `SidebarStore` or `SidebarState`. They reach the engine through
@@ -106,9 +106,11 @@ accepted and save prompts are declined.
 `handOff(_:to:)` moves a live page to a window that accepts its context.
 
 1. A page that is closing, or whose window is asking its pages to leave, is not
-   moved. The request is kept and runs when the close or the leave check is
-   cancelled. It is dropped when the page closes, and when the holding window
-   closes the waiting window makes the page anew.
+   moved, and no page is while a quit asks or holds its approval
+   (`isLeavingForQuit`). The request is kept and runs when the close or the
+   leave check is cancelled, or the quit returns to browsing. It is dropped
+   when the page closes, and when the holding window closes the waiting window
+   makes the page anew.
 2. The receiver's browser is opened and the entry is marked as transferring.
    The source may keep a frame for its placeholder.
 3. `Page.move(toWindow:)` answers. On refusal the entry returns to live, the
@@ -136,12 +138,16 @@ every member has an outcome:
 | `closed` | The engine confirmed, with a reopen handle when it gave one. |
 | `kept` | A "Leave site?" kept the page. The content is live again and a waiting handoff runs. |
 | `released` | The page left the index another way while it was closing. |
+| `busy` | The page was already closing for another group. This group neither closed nor kept it, and the group that asked first settles it. |
 
 `close(_:in:finish:)` closes several contents as one group and counts a
-content without a page as closed. `ClosedTabs.record` files the settled result
+content without a page as closed. A content whose page is already closing is
+`busy`, never closed, so nothing is filed for it before its own "Leave site?"
+is answered. `ClosedTabs.record` files the settled result
 with the [candidate](../tab-model/README.md#closing-undo-and-reopen): one close
 group and one undo step for the tabs that closed whole, with their handles, and
-nothing for a group that was cancelled. A split that lost only some panes files
+nothing for a group that was cancelled, which is one where no page closed or
+was released and at least one was kept or busy. A split that lost only some panes files
 each lost pane as its own group, because a close group holds whole tabs or one
 pane.
 
@@ -185,12 +191,20 @@ pages moved to a window that then closed too.
 2. The store is flushed. A failed write shows `QuitFailurePrompt`: Try Again
    repeats the write and Keep Browsing ends the attempt before any page was
    asked.
-3. The engine runs the leave checks of every window. A refusal ends the
-   attempt and waiting handoffs run.
+3. The engine runs the leave checks of every window. From here no page is
+   handed to another window. A refusal ends the attempt and waiting handoffs
+   run.
 4. Peeks are archived and the store is flushed again while every page still
    exists. Try Again repeats this write with the approval held. Keep Browsing
-   calls `cancelLeave(windowIDs:)`, so the windows stop holding their pages for
-   a quit, and the attempt ends with nothing shut down.
+   takes back the Archive rows this attempt wrote for Peeks that are still
+   open, calls `cancelLeave(windowIDs:)`, so the windows stop holding their
+   pages for a quit, runs the handoffs that waited, and the attempt ends with
+   nothing shut down.
+
+   `PeekArchiveCapture` holds what the attempt changed: the rows `archivePeeks`
+   added, and the rows they replaced with their places. Taking back removes an
+   added row only while it is unchanged and its Peek is open, and puts a
+   replaced row back where it was, so an edit made since stays.
 5. Only then the store is frozen, downloads stop, `saveSessionsForQuit()` runs
    once and the engine terminates.
 
@@ -205,7 +219,13 @@ second attempt after the first was refused.
 `cancelLeave(windowIDs:)` is new in ODK. Core's `WindowBrowser::CancelLeave`
 clears the leaving mark and resets Chrome's unload controller for each window;
 the stub clears its own mark. Core has to be rebuilt with this branch: an
-engine built before it does not have the method.
+engine built before it does not have the method. `assemble_live_bundle` in
+`scripts/lib/bundle.sh` reads the selectors `core/objc/ODYCore.h` declares for
+its exported classes, compares them with the method names in the Chromium
+framework, and stops with the missing ones and the rebuild command. So
+`scripts/run.sh` and `scripts/package.sh` assemble no app around such an
+engine, and the live adapter calls the method without asking whether it is
+there.
 
 ## Decisions that moved with their members
 
@@ -265,6 +285,21 @@ for a page that has ended, a duplicate Archive row, and a stub page that ended,
 sits in another window or has no holder. `ending` says whether the steps
 completed or the application terminated first.
 
+An incognito window is written by counts only, as an incognito context is in
+the [candidate's report](../tab-model/README.md#the-disposable-configuration).
+Its projection is its `counts` of presented contents, pages, Peeks,
+placeholders, browsers, dialogs and permission requests, and whether it can
+undo and reopen. Its context gives `contentCount` and `peekCount`; its index
+entries and pages are counted in `privateEntries` and `privatePages`; the
+stub's state leaves out its pages and its active page and counts them in
+`hiddenPages`; a name bound from it is counted in `privateBound` and not
+listed; a close in its context gives `handleCount` and a rejection by its
+reason; and a check or violation about one of its pages says "a private page"
+where an ID would stand. A step that names a page it does not hold fails with
+"holds no such page" and nothing more. `RuntimePrivacy` decides this from the
+window's surface and each index entry's context, and the stub's state also
+leaves out a page whose window is not an open regular one.
+
 `StubControls` gives the stub what a live engine cannot be asked for:
 
 | Control | Effect |
@@ -284,9 +319,6 @@ takes time still delays the live leave check long enough to act during it.
 
 - The legacy undo of a close brings a reopen handle back only for the tab it
   selects again. The other tabs of the group return as rows and load fresh.
-- After a quit that failed its final write and kept browsing, a Peek that was
-  archived for the quit is still open and has its Archive row. A later quit
-  replaces the row.
 - An alert raised by a page in a window the engine does not count as last
   active is held by Chromium until that window is active, in any Ody. A dialog
   already shown moves with its page.
@@ -299,6 +331,7 @@ takes time still delays the live leave check long enough to act during it.
 | `LegacyPageRouting` | Page decisions still live on `WindowModel`. | Briefs 30 and 31, with navigation and dialogs. |
 | `WindowStyle.kind` and `WindowModel.key(for:)` | Legacy windows and tab IDs name the runtime's kinds and contents. | Brief 39, when the assembly selects one model. |
 | `SidebarStore.runtime`, `flush()` and `freeze()` | The legacy store is still the writer a quit waits for. | Brief 18, which gives the final flush to the new storage. |
+| `PeekArchiveCapture` | The legacy model archives open Peeks before the final write, so a quit that returns to browsing has rows to take back. | Brief 18. |
 | `ClosedWindowRecord` in memory | Nothing stores or reopens closed windows yet. | Brief 18. |
 | `ClosedTabs.record` called only by the rehearsal | Legacy closes still file their own steps. | Briefs 22–24 and 27, as closes reach the store. |
 | `RuntimeRehearsal`, `RuntimeReport`, `RehearsalShell`, `AppEngine.engineControl` and `StubControls` | Reach failure paths no UI can. | Brief 39, with the rest of `Rehearsal/`. |
