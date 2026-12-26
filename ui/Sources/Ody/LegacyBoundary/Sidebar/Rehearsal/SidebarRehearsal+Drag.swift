@@ -71,6 +71,7 @@
                 else { return nil }
                 return stores.store(owning: space)?.owner(of: content)
             }
+            made.fallback = { [weak self] _ in self?.passedOn += 1 }
             commands[window.id] = made
             return made
         }
