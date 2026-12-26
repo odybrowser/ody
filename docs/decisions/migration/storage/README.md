@@ -6,7 +6,9 @@ the new store for existing installations.
 Read [persistence and recovery](../../persistence/README.md) alongside [current
 saved state](../../../features/saved-state/README.md). Trace
 `SidebarPersistence.swift`, `SharedWindowsFeature/SessionRestorationClient.swift`
-and `RestoreDataController.swift`. Make each interruption point reproducible.
+and `Features/Storage/macOS/RestoreDataController.swift`. Make each interruption
+point reproducible. The [storage note](../../../features/storage/README.md)
+describes what these briefs built and how to exercise it.
 
 ## 14 · GRDB writer and schema
 

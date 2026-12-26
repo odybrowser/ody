@@ -1,7 +1,8 @@
 # Persistence and recovery
 
 This is the proposed storage design. The [saved state guide](../../features/saved-state/README.md)
-describes today's files. Keep the existing writer authoritative until the
+describes today's files and the [storage note](../../features/storage/README.md)
+what is built so far. Keep the existing writer authoritative until the
 [activation rehearsal](../migration/activation/README.md) succeeds.
 
 ## What survives

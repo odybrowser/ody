@@ -7,8 +7,9 @@ what briefs 05–08 built, the choices made while building it, and how to run it
 
 The candidate is not what Ody runs on. `SidebarState` and `SidebarStore` are
 still the only writers of `sidebar.json` and `windows.json`, and a standard
-launch never builds the candidate. It exists in memory, in a disposable
-configuration, seeded once from the legacy state.
+launch never builds the candidate. It exists in a disposable configuration,
+imported once from the legacy files into [its own storage](../storage/README.md)
+and loaded from there at each later launch.
 
 ## Where it lives
 
@@ -19,7 +20,7 @@ configuration, seeded once from the legacy state.
 | `ui/Sources/Ody/Features/Spaces` | `OdyApplication` | `ContextStores` and the ordered `SpaceDirectory`. |
 | `ui/Sources/Ody/Features/Archive` | `OdyApplication` | Close groups, `ClosedTabs`, the undo interface and `WindowArchive`, the Library's reader. |
 | `ui/Sources/Ody/Features/Archive/macOS` | `Ody` | `WindowUndoRegistrar`, over the window's AppKit undo manager. |
-| `ui/Sources/Ody/LegacyBoundary` | `Ody` | The one-way converter from the legacy state, its audit, and the candidate's assembly and rehearsal port. |
+| `ui/Sources/Ody/LegacyBoundary` | `Ody` | The versioned import of the legacy files with its audit (`Import/`), and the candidate's assembly, storage adapter and rehearsal port. |
 
 `swift-collections` and `swift-identified-collections` are pinned to exact
 versions in `ui/Package.swift`.
@@ -33,8 +34,11 @@ tabs, as `parentByItem` is derived from membership, and both are rebuilt and
 compared on every load and every commit.
 
 `ContextRecords` is everything one browser context holds: its Spaces, the
-windows it recognizes, ordered membership by parent, folders, tabs and the
-Archive. A parent is a container or a folder. The containers are a Space's
+windows it recognizes, ordered membership by parent, folders, tabs, the
+Archive and the records of [moves to or from another profile](../storage/README.md#moving-a-tab-to-another-profile).
+A content's `session` is a `SessionLink`: the engine's tab session ID, the
+window that held the page and the launch generation that wrote it, which the
+[session matching](../storage/README.md#matching-restored-pages) reads. A parent is a container or a folder. The containers are a Space's
 Favorites, a Space's pinned items, and one ordinary list for each Space and
 window.
 
@@ -56,8 +60,9 @@ What a load or a commit refuses:
   on a plain tab, or proportions that name another tab's content, are not
   positive or add up to more than one;
 - an Archive entry whose content is open;
-- an incognito context with a regular Space or an Archive, and a regular one
-  with an incognito Space.
+- an incognito context with a regular Space, an Archive or a transfer record,
+  and a regular one with an incognito Space;
+- a staged transfer whose hidden tab or contents use an ID that is open.
 
 Proportions are sparse, as the legacy width factors are: a content left out
 takes an equal part of what the others leave.
@@ -110,6 +115,14 @@ Choices worth knowing:
   changes it. A tab added to the list since, a sibling removed, siblings
   reordered on one side of it and anything in another list do not, so the
   inverse still applies beside them.
+
+- **A commit can be refused by the storage.** With a journal attached, a
+  commit that would change records is rejected as `storageBacklog` while too
+  many writes wait and as `storageSuperseded` after a Restore. Removing a
+  Space that an unresolved transfer names is rejected as `transferPending`.
+- **A change lists what a writer needs.** The mutations of an Archive change
+  start at the first entry that moved or differs, so the stored order follows
+  a refiled entry.
 
 Every commit validates all records and compares them with the previous ones,
 so its cost grows with the context. That is accepted for the candidate and has
@@ -277,11 +290,13 @@ Ody's own, and open:
 
 ## Converting the legacy state
 
-`LegacyContextConverter` reads `SidebarState`, the saved window records and
-the last session's tab associations, and returns the records of each context,
-the directory, and a list of issues. It writes nothing. The policy is the
+`LegacyImportPlanner` reads `SidebarState`, the saved window records and the
+last session's tab associations, and returns the records of each context, the
+directory, the saved windows, a mapping for every source record and a list of
+issues. It writes nothing; [`LegacyImporter`](../storage/README.md#importing-the-legacy-files)
+stores the plan once, in a new generation. The policy is the
 [proposed conversion](../../decisions/persistence/README.md#proposed-legacy-conversion),
-still to be validated by brief 15:
+as brief 15 validated it on synthetic directories:
 
 | Legacy | Candidate |
 | --- | --- |
@@ -295,14 +310,15 @@ still to be validated by brief 15:
 | The Archive | The context of the entry's Space, else the default profile's. |
 
 A split's panes have no name or icon of their own in the candidate. A pane
-that has one is reported as `paneNameDropped` with its ID, so the value is
-never lost silently, and where it goes is brief 15's to decide. Space themes,
-a live folder's hidden pull requests and filters, and per-window selection
-stay with the legacy model until their briefs.
+that has one is reported as `paneNameDropped` with its ID and the value is
+kept as an import attribute, as are a Space's theme and a live folder's
+settings, so nothing is lost silently. A window's selection is carried into
+its saved window record.
 
-`LegacyConversionAudit` counts the source tabs, splits, folders and Archive
+`LegacyImportAudit` counts the source tabs, splits, folders and Archive
 entries against what was kept, copied and left unresolved, and compares each
-kept record field by field and each list's order.
+kept record field by field and each list's order. The importer adds the
+per-kind accounting and a comparison of what it wrote with the plan.
 
 ## The disposable configuration
 
@@ -329,7 +345,8 @@ With the candidate active:
 - Library ▸ Archive reads `WindowArchive`, and its Restore and Delete edit the
   candidate. A restored tab is in the candidate only, so it doesn't appear in
   the sidebar;
-- nothing of the candidate is saved. The next launch converts again.
+- the candidate is saved to `Storage/` in the data directory, never to the
+  legacy files. The next launch loads it from there and does not import again.
 
 Nothing in the legacy UI edits the candidate yet, so the rehearsal file is how
 edits reach it. It is a JSON array of steps, each an object with one key:
@@ -345,7 +362,7 @@ strings `$window0`, `$space0` and `$profile0` stand for the new window,
 counting from zero. The driver posts an application-defined event after each
 step, so AppKit ends the step's undo group as it does after a key press.
 
-The report lists the conversion's issues and audit, each step's revision,
+The report lists the storage launch with the import's issues and audit, each step's revision,
 rejection or result, the changes an observer received and how often the
 directory was published, and for a snapshot the directory, every regular
 store's records and outlines, and each window's Library rows, Space filters
@@ -368,7 +385,7 @@ an Ody in use.
 
 ## Temporary adapters
 
-The one-way conversion, optional Archive reader, undo registration and
-disposable assembly each have a separate removal condition. See the
+The import, optional Archive reader, undo registration and disposable assembly
+each have a separate removal condition. See the
 [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-2--tab-model)
-and its [rehearsal code](../../decisions/migration/cleanup/README.md#both-phases--rehearsal-code) section.
+and its [rehearsal code](../../decisions/migration/cleanup/README.md#all-phases--rehearsal-code) section.

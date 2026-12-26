@@ -5,6 +5,7 @@
     @MainActor
     struct RehearsalShell {
         var open: (WindowStyle) -> WindowModel?
+        var reopen: (WindowRecord) -> WindowModel?
         var openLittle: (URL?) -> WindowModel?
         var close: (UUID) -> Void
         var requestClose: (UUID) -> Void

@@ -1,36 +1,39 @@
 import Foundation
+import ODK
 import OdyApplication
 import OdyDomain
+import OdyPersistence
 
 @MainActor
 final class CandidateModel {
-    let stores: ContextStores
-    let issues: [LegacyConversionIssue]
-    let audit: LegacyConversionAudit
+    let storage: CandidateStorage
     private(set) var windows: [WindowID: CandidateWindow] = [:]
     private var archives: [WindowID: WindowArchive] = [:]
 
-    private init(stores: ContextStores, issues: [LegacyConversionIssue], audit: LegacyConversionAudit) {
-        self.stores = stores
-        self.issues = issues
-        self.audit = audit
+    var stores: ContextStores { storage.stores }
+
+    private init(storage: CandidateStorage) {
+        self.storage = storage
     }
 
-    static func make(from legacy: SidebarStore) -> CandidateModel? {
+    static func make(from legacy: SidebarStore, engine: any BrowserApplication) -> CandidateModel? {
         #if DEBUG
-            guard CandidateConfiguration.dataDirectory != nil else { return nil }
-            do {
-                let conversion = try LegacyContextConverter(
-                    state: legacy.state, windows: legacy.savedWindows, sessions: legacy.sessionRestoration.lastSession
-                ).convert()
-                let stores = try ContextStores(conversion.records, directory: conversion.directory)
-                let audit = LegacyConversionAudit(state: legacy.state, records: conversion.records)
-                NSLog("Ody: candidate model active with %d contexts.", conversion.records.count)
-                return CandidateModel(stores: stores, issues: conversion.issues, audit: audit)
-            } catch {
-                NSLog("Ody: candidate model not built: %@", "\(error)")
+            guard let directory = CandidateConfiguration.dataDirectory else { return nil }
+            if let fault = CandidateConfiguration.launchFault, let kind = FaultProbe.Kind(rawValue: fault.kind) {
+                FaultProbe.shared.arm(fault.database, kind: kind, times: fault.times)
+            }
+            let opened = CandidateStorage.open(
+                directory: directory, legacy: legacy, engine: engine,
+                profiles: CandidateConfiguration.availableProfiles)
+            CandidateConfiguration.write(opened.launch, named: "StorageLaunch.report.json")
+            guard let storage = opened.storage else {
+                NSLog("Ody: candidate model not built: %@", opened.launch.failure ?? "")
                 return nil
             }
+            NSLog("Ody: candidate model active with %d contexts.", storage.stores.stores.count)
+            let model = CandidateModel(storage: storage)
+            model.connect(to: legacy)
+            return model
         #else
             return nil
         #endif
@@ -64,6 +67,20 @@ final class CandidateModel {
         for store in stores.regularStores
         where store.records.spaces.values.contains(where: { $0.owningWindow == window }) {
             _ = try? store.commit(.retireWindow(window))
+            storage.closedWindows.forget(window)
+        }
+    }
+
+    private func connect(to legacy: SidebarStore) {
+        let storage = storage
+        legacy.restoreMatcher = storage.sessions
+        legacy.storageCapture = { [weak storage] in storage?.capture() }
+        legacy.blocksProfileDeletion = { [weak storage] in
+            storage?.transfers.blocksDeletion(of: ProfileID($0)) ?? false
+        }
+        legacy.runtime.windowClosed = { [weak storage, weak runtime = legacy.runtime] record in
+            guard let storage, runtime?.isShuttingDown == false, !storage.coordinator.isFrozen else { return }
+            storage.closedWindows.record(record)
         }
     }
 
@@ -79,10 +96,11 @@ final class CandidateModel {
         do {
             if surface == .incognito {
                 _ = try stores.openPrivate(profile: profile, window: window, space: space)
-            } else if let store = stores.store(ContextID(profile: profile, mode: .regular)),
-                store.space(space.id) == nil
-            {
-                try store.commit([.recognizeWindow(window), .addSpace(space)])
+            } else if let store = stores.store(ContextID(profile: profile, mode: .regular)) {
+                var edits: [TabEdit] = []
+                if !store.records.windows.contains(window) { edits.append(.recognizeWindow(window)) }
+                if store.space(space.id) == nil { edits.append(.addSpace(space)) }
+                if !edits.isEmpty { try store.commit(edits) }
             }
         } catch {
             NSLog("Ody: candidate model could not take window %@: %@", model.id.uuidString, "\(error)")

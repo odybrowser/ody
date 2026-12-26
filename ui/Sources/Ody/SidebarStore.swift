@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import ODK
 import Observation
+import OdyApplication
 import OdyDomain
 
 @MainActor
@@ -90,6 +91,9 @@ final class SidebarStore {
     @ObservationIgnored let linkRouting: LinkRoutingClient
     @ObservationIgnored let sessionRestoration: SessionRestorationClient
     @ObservationIgnored var didCreateProfile: (UUID) -> Void = { _ in }
+    @ObservationIgnored var restoreMatcher: (any RestoreMatching)?
+    @ObservationIgnored var storageCapture: () -> Void = {}
+    @ObservationIgnored var blocksProfileDeletion: (UUID) -> Bool = { _ in false }
     @ObservationIgnored var showShortcut: (String) -> Void = { _ in }
 
     init(directory: URL, engine: any BrowserApplication, recovery: ImportRecoveryFiles, runtime: PageRuntime) {
@@ -156,7 +160,7 @@ final class SidebarStore {
 
     func deleteProfile(_ id: UUID, from engine: any BrowserApplication) -> Bool {
         guard id != SidebarProfile.defaultID, !state.allSpaces.contains(where: { $0.profileID == id }),
-            !importHistory.running.contains(id)
+            !importHistory.running.contains(id), !blocksProfileDeletion(id)
         else {
             return false
         }
@@ -391,6 +395,7 @@ final class SidebarStore {
                 windows: windows.filter { $0.sidebarContext != .incognito }.map(\.record),
                 lastFocusedSpaceID: lastFocusedSpaceID))
         let linked = sessionRestoration.save(sessionRestorationMapping)
+        storageCapture()
         favicons.prune(keeping: Set(state.tree.items.values.compactMap { $0.tab?.id } + state.archive.map(\.id)))
         return saved && linked
     }

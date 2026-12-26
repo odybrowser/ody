@@ -37,6 +37,7 @@ that every online integration still works.
 - [Favorites](favorites/README.md)
 - [Profiles](profiles/README.md)
 - [Saved state and recovery](saved-state/README.md)
+- [Durable storage candidate](storage/README.md)
 - [Downloads](downloads/README.md)
 - [Page context menu](context-menu/README.md)
 - [Command bar and history](command-bar/README.md)

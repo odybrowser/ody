@@ -46,6 +46,8 @@ extension ContextRecords {
         case .putArchive(let record): try putArchive(record)
         case .deleteArchived(let entry): try deleteArchived(entry)
         case .clearArchive: archive.removeAll()
+        case .putTransfer(let record): try putTransfer(record)
+        case .deleteTransfer(let id): try deleteTransfer(id)
         }
     }
 

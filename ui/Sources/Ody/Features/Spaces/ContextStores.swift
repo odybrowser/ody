@@ -5,12 +5,18 @@ import OdyDomain
 package final class ContextStores {
     package private(set) var stores: [ContextID: TabStore] = [:]
     package private(set) var directory: SpaceDirectory
+    package var directoryJournal: (SpaceDirectory) -> Void = { _ in }
     private var followers: [UUID: AsyncStream<SpaceDirectory>.Continuation] = [:]
 
-    package init(_ records: [ContextRecords], directory: [SpaceReference]) throws {
+    package init(
+        _ records: [ContextRecords], directory: [SpaceReference], revisions: [ContextID: Revision] = [:]
+    ) throws {
         self.directory = SpaceDirectory(directory)
         if let violation = Self.violations(in: records, directory: self.directory).first { throw violation }
-        for record in records { stores[record.context] = try TabStore(record, admission: self) }
+        for record in records {
+            stores[record.context] = try TabStore(
+                record, revision: revisions[record.context] ?? 0, admission: self)
+        }
     }
 
     package func store(_ context: ContextID) -> TabStore? { stores[context] }
@@ -56,6 +62,16 @@ package final class ContextStores {
         return stream
     }
 
+    package func openRegular(profile: ProfileID) throws(EditRejection) -> TabStore {
+        let context = ContextID(profile: profile, mode: .regular)
+        if let store = stores[context] { return store }
+        guard let store = try? TabStore(ContextRecords(context: context), admission: self) else {
+            throw EditRejection(.targetUnavailable, "\(context)")
+        }
+        stores[context] = store
+        return store
+    }
+
     package func openPrivate(profile: ProfileID, window: WindowID, space: Space) throws(EditRejection) -> TabStore {
         let context = ContextID(profile: profile, mode: .incognito)
         let store = stores[context] ?? (try? TabStore(ContextRecords(context: context), admission: self))
@@ -88,6 +104,7 @@ package final class ContextStores {
 
     private func publish(since previous: SpaceDirectory) {
         guard directory != previous else { return }
+        directoryJournal(directory)
         for follower in followers.values { follower.yield(directory) }
     }
 }

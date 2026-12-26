@@ -6,38 +6,53 @@ let frameworksRunpath: [LinkerSetting] = [
 ]
 
 let sharedFeatureSources: [String: [String]] = [
-    "Application": ["ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift"],
+    "Application": [
+        "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
+    ],
     "Archive": [
         "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift",
         "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
     ],
     "Downloads": [
         "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",
-        "DownloadText.swift",
-        "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift", "DownloadsDependencies.swift",
-        "DownloadsQueries.swift",
+        "DownloadText.swift", "DownloadedFile.swift", "DownloadsAction.swift", "DownloadsController.swift",
+        "DownloadsDependencies.swift", "DownloadsQueries.swift",
     ],
     "Library": [
         "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
         "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift",
-        "LibrarySection.swift",
-        "LibraryViewModel.swift", "MediaItem.swift",
+        "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
     ],
-    "Spaces": ["ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift"],
-    "Tabs": ["TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift"],
+    "Sessions": [
+        "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
+    ],
+    "Spaces": [
+        "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
+    ],
+    "Storage": [
+        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift",
+        "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift",
+        "RestoreData.swift", "RestoreOutline.swift", "SavedWindow.swift", "StorageCoordinator.swift",
+        "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
+    ],
+    "Tabs": [
+        "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
+    ],
+    "Transfers": [
+        "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift",
+        "TransferStep.swift",
+    ],
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
         "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift",
-        "WindowContextController.swift",
-        "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift",
-        "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift",
-        "WindowCoordinator+WindowClose.swift",
-        "WindowCoordinator.swift",
+        "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift",
+        "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift",
+        "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift",
         "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "Downloads/macOS", "Library/macOS", "Storage/macOS", "Windows/macOS",
 ]
 
 let package = Package(
@@ -53,6 +68,7 @@ let package = Package(
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
         .package(url: "https://github.com/apple/swift-collections", exact: "1.7.8"),
         .package(url: "https://github.com/pointfreeco/swift-identified-collections", exact: "1.1.1"),
+        .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
     ],
     targets: [
         .target(
@@ -69,10 +85,15 @@ let package = Package(
             exclude: nativeFeatureFolders
         ),
         .target(
+            name: "OdyPersistence",
+            dependencies: ["OdyApplication", "OdyDomain", .product(name: "GRDB", package: "GRDB.swift")]
+        ),
+        .target(
             name: "Ody",
             dependencies: [
                 "OdyApplication",
                 "OdyDomain",
+                "OdyPersistence",
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
                 .product(name: "Sparkle", package: "Sparkle"),

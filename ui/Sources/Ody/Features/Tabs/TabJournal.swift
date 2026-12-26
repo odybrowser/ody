@@ -1,0 +1,7 @@
+import OdyDomain
+
+@MainActor
+package protocol TabJournal: AnyObject {
+    func rejection(ofCommitIn context: ContextID) -> EditRejection?
+    func committed(_ change: TabStoreChange)
+}

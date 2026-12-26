@@ -24,8 +24,7 @@
         }
 
         func run() async {
-            report.issues = model.issues.map { "\($0)" }
-            report.audit = model.audit
+            report.launch = model.storage.launch
             guard let data = try? Data(contentsOf: script),
                 let steps = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]
             else {
@@ -44,10 +43,17 @@
                         take(
                             try await runtime.perform(try JSONDecoder().decode(RuntimeStep.self, from: bound)),
                             into: &entry)
+                    } else if StorageStep.handles(entry.step) {
+                        let storage = StorageRehearsal(model: model, legacy: legacy, shell: shell)
+                        take(
+                            try await storage.perform(try JSONDecoder().decode(StorageStep.self, from: bound)),
+                            into: &entry)
                     } else {
                         try perform(try JSONDecoder().decode(RehearsalStep.self, from: bound), into: &entry)
                     }
                 } catch let rejection as EditRejection {
+                    entry.rejection = rejection
+                } catch TransferFailure.rejected(let rejection) {
                     entry.rejection = rejection
                 } catch {
                     entry.failure = "\(error)"
@@ -66,6 +72,15 @@
             report.ending = ending
             report.final = RuntimeReport(label: ending, legacy: legacy, quit: shell.quitCoordinator())
             write()
+        }
+
+        private func take(_ outcome: StorageRehearsal.Outcome, into entry: inout RehearsalReport.Entry) {
+            var bound = outcome.bound
+            if let window = outcome.window { bound.merge(bindings.record(window)) { _, new in new } }
+            bindings.set(outcome.bound)
+            entry.bound = bound.isEmpty ? nil : bound
+            entry.storage = outcome.report
+            entry.notes = outcome.notes.isEmpty ? nil : outcome.notes
         }
 
         private func take(_ outcome: RuntimeRehearsal.Outcome, into entry: inout RehearsalReport.Entry) {
