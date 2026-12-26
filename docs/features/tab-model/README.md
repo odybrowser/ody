@@ -368,11 +368,7 @@ an Ody in use.
 
 ## Temporary adapters
 
-| Adapter | Why it exists | Removed by |
-| --- | --- | --- |
-| `LegacyTabConverter`, `LegacyContextConverter`, `LegacyContextBuilder`, `LegacyWindowChoice`, `DerivedIdentifier`, `LegacyConversionAudit` | Seed the candidate without a store on disk. | Brief 15, which replaces them with the versioned import and keeps the audit's checks. |
-| `CandidateConfiguration`, `CandidateModel`, `CandidateWindow` | Assemble the candidate beside the legacy model. | Brief 39, when the application assembly selects one model; gone by 41. |
-| `Rehearsal/` | Drive edits while no UI does. | The presentation briefs, 22–24, as rows and commands reach the store; gone by 39. |
-| `ClosedTabs.record(_:in:named:focused:)` reached only from the rehearsal | Legacy closes still file their own Archive rows and undo steps. | Briefs 22–24 and 27, as closes reach the store. |
-| `LibraryWindowHost.reader` and the `archive` parameter of `WindowModel` and `BrowserWindowController` | Hand the Library the new reader only when the candidate is active. | Brief 41, with `LibraryWindowHost`. |
-| `ArcUndoManager` beside `WindowUndoRegistrar` on one undo manager | The legacy steps still register there. | The brief that moves each remaining step; `ArcUndoManager` goes in 41. |
+The one-way conversion, optional Archive reader, undo registration and
+disposable assembly each have a separate removal condition. See the
+[migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-2--tab-model)
+and its [rehearsal code](../../decisions/migration/cleanup/README.md#both-phases--rehearsal-code) section.

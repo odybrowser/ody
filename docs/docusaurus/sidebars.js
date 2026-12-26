@@ -95,6 +95,7 @@ const sidebars = {
             page("decisions/migration/presentation", "Presentation and sidebar"),
             page("decisions/migration/features", "Feature migrations"),
             page("decisions/migration/activation", "Switch and retire"),
+            page("decisions/migration/cleanup", "Migration cleanup checklist"),
             page("decisions/migration/optimizer", "Optional engine optimizer"),
           ],
         },
