@@ -4,7 +4,8 @@ import OdyDomain
 
 @MainActor
 enum LegacyPageRouting {
-    static func install(on runtime: PageRuntime, store: SidebarStore, pictureInPicture: PictureInPicture) {
+    static func install(on runtime: PageRuntime, store: SidebarStore) {
+        let pictureInPicture = store.features.media
         let window: (UUID) -> WindowModel? = { [weak runtime] in runtime?.host(of: PageID($0)) as? WindowModel }
         runtime.engine.pageBegan = { [weak store] page in
             let pageID = page.id

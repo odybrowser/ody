@@ -8,10 +8,16 @@ final class ApplicationFeatures {
     let imports: ImportController
     let liveFolders: LiveFolderRefreshes
     let accounts: AccountPreviews
+    let media = PictureInPicture()
+    let captures: CaptureLibrary
 
-    init(imports: ImportController, liveFolders: LiveFolderRefreshes, accounts: AccountPreviews) {
+    init(
+        imports: ImportController, liveFolders: LiveFolderRefreshes, accounts: AccountPreviews,
+        captures: CaptureLibrary
+    ) {
         self.imports = imports
         self.liveFolders = liveFolders
         self.accounts = accounts
+        self.captures = captures
     }
 }

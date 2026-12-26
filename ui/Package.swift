@@ -14,7 +14,7 @@ let sharedFeatureSources: [String: [String]] = [
         "DeferredUndo.swift", "Restoration.swift", "UndoRegistering.swift", "WindowArchive.swift",
     ],
     "Capture": [
-        "CaptureCommand.swift"
+        "CaptureCommand.swift", "CaptureFileName.swift", "CaptureNotice.swift", "CaptureSession.swift",
     ],
     "CommandBar": [
         "CommandBarCommand.swift", "CommandBarPick.swift", "CommandBarQuery.swift", "CommandBarRanker.swift",
@@ -59,6 +59,9 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "LiveFolders": [
         "GitHubLiveFolder.swift", "GitHubPullRequest.swift", "LiveFolderRefreshPolicy.swift", "LiveFolderRows.swift",
+    ],
+    "Media": [
+        "MediaTargeting.swift", "MediaTray.swift", "PictureInPictureConfiguration.swift", "PictureInPictureState.swift",
     ],
     "Navigation": [
         "FindController.swift", "FindSession.swift", "NavigationCommand.swift", "NavigationController.swift",
@@ -132,10 +135,11 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS", "Developer/macOS",
-    "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS", "LinkRouting/macOS",
-    "LittleOdy/macOS", "LiveFolders/macOS", "Navigation/macOS", "Peek/macOS", "Presentation/macOS", "Sidebar/macOS",
-    "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Themes/macOS", "Windows/macOS",
+    "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS",
+    "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS",
+    "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS", "Peek/macOS",
+    "Presentation/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS",
+    "Themes/macOS", "Windows/macOS",
 ]
 
 let package = Package(

@@ -1,9 +1,7 @@
 import Foundation
 import ODK
+import OdyApplication
 
-/// Arc's `ObservablePlayer` behind its picture-in-picture controls (arc-picture-in-picture-controls-static.md §1–§4):
-/// `playing` follows the engine alone, the time is read from it every half second while it plays, and every seek
-/// goes to it in whole seconds.
 @MainActor
 @Observable
 final class ObservablePlayer {
@@ -12,9 +10,7 @@ final class ObservablePlayer {
     }
     private(set) var duration: TimeInterval = 0
     private(set) var playbackTime: TimeInterval = 0
-    /// The engine's rule for a play button, which a stream or a live video doesn't pass.
     var showPlaybackControls: Bool
-    /// The tier of a scrubber drag under way, as Arc's `scrubSpeed`.
     var scrubSpeed: Int?
     let playPauseEnabled: Bool
     let scrubEnabled: Bool
@@ -37,7 +33,6 @@ final class ObservablePlayer {
             duration = position.duration
             playbackTime = position.currentTime
         }
-        // As Arc's, whose init ends with play: a paused video that enters picture-in-picture plays.
         session.play()
         restartTimer()
     }
@@ -80,8 +75,6 @@ final class ObservablePlayer {
         session.seek(toSeconds: Int(playbackTime))
     }
 
-    /// A scrubber drag stops the clock without pausing the media, as Arc's. Returns whether it was running, for
-    /// `endScrubbing`.
     func beginScrubbing() -> Bool {
         defer { playing = false }
         return playing

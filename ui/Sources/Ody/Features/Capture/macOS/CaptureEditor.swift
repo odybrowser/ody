@@ -12,7 +12,7 @@ struct CaptureEditor: View {
     @State private var history: [[CaptureAnnotation]] = []
     @State private var tool = CaptureTool.select
     @State private var selected: UUID?
-    @State private var color = CaptureEditor.orange
+    @State private var color = CaptureColorPalette.orange
     @State private var drag: Drag?
     @State private var textID: UUID?
     @FocusState private var typing: Bool
@@ -153,55 +153,13 @@ struct CaptureEditor: View {
         .background(palette.shadedDark.opacity(0.15).over(.black).color, in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private static func swatch(_ rgb: UInt32) -> Color {
-        Color(
-            .sRGB, red: Double((rgb >> 16) & 255) / 255, green: Double((rgb >> 8) & 255) / 255,
-            blue: Double(rgb & 255) / 255)
-    }
-    private static let orange = swatch(0xff994e)
-    private static let colors: [[(String, Color)]] = [
-        [
-            ("Black", .black), ("Yellow", swatch(0xffd336)), ("Orange", orange), ("Red", swatch(0xf53615)),
-            ("Mint", swatch(0x00ec8d)), ("Green", swatch(0x0e7a01)),
-        ],
-        [
-            ("White", .white), ("Gray", swatch(0xbbbbbb)), ("Magenta", swatch(0xc0009f)),
-            ("Cyan", swatch(0x00cbf8)), ("Blue", swatch(0x3239fb)),
-        ],
-    ]
-
     private func palette(mark: CaptureAnnotation) -> some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 5) {
-                ForEach(Self.colors.indices, id: \.self) { row in
-                    HStack(spacing: 5) {
-                        ForEach(Self.colors[row], id: \.0) { name, swatch in
-                            Button {
-                                guard let i = marks.firstIndex(where: { $0.id == mark.id }) else { return }
-                                remember()
-                                marks[i].color = swatch
-                                color = swatch
-                            } label: {
-                                Circle().fill(swatch).overlay { Circle().strokeBorder(.white.opacity(0.22)) }
-                                    .overlay {
-                                        if mark.color == swatch {
-                                            Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
-                                                .foregroundStyle(
-                                                    ["Black", "Blue", "Green", "Magenta"].contains(name)
-                                                        ? .white : .black)
-                                        }
-                                    }
-                                    .frame(width: 20, height: 20)
-                            }.buttonStyle(.plain).accessibilityLabel(name)
-                        }
-                    }
-                }
-            }.padding(10).background(.black, in: RoundedRectangle(cornerRadius: 8))
-            Path { path in
-                path.move(to: .zero); path.addLine(to: CGPoint(x: 14, y: 0)); path.addLine(to: CGPoint(x: 7, y: 7));
-                path.closeSubpath()
-            }.fill(.black).frame(width: 14, height: 7)
-        }.fixedSize()
+        CaptureColorPalette(selected: mark.color) { swatch in
+            guard let i = marks.firstIndex(where: { $0.id == mark.id }) else { return }
+            remember()
+            marks[i].color = swatch
+            color = swatch
+        }
     }
 
     private func gesture(transform: CGAffineTransform, size: CGSize) -> some Gesture {
@@ -305,7 +263,6 @@ struct CaptureEditor: View {
                 bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return }
-        // Compositing the overlay in the source profile keeps untouched screenshot pixels intact.
         context.draw(original, in: rect)
         let overlay = AnnotatedCapture(image: original, showsOriginal: false, annotations: marks)
             .frame(width: pixels.width, height: pixels.height)

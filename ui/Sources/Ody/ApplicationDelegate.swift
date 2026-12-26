@@ -14,7 +14,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private let candidate: CandidateModel?
     private let downloads: DownloadsController
     private let downloadEvents: EngineDownloadEvents
-    private let pictureInPicture: PictureInPicture
     private var windows: [BrowserWindowController] = []
     private var mainMenu: MainMenu?
     private weak var importWindow: NSWindow?
@@ -67,9 +66,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         downloadEvents = EngineDownloadEvents(engine: engine)
         downloads = DownloadsController(
             dependencies: .engine(engine, events: downloadEvents) { [store] in store.state.profiles.map(\.id) })
-        pictureInPicture = PictureInPicture(store: store)
         super.init()
-        LegacyPageRouting.install(on: runtime, store: store, pictureInPicture: pictureInPicture)
+        LegacyPageRouting.install(on: runtime, store: store)
         assembly = LegacyApplicationAssembly(store: store, engine: engine) { [weak self] in
             self?.frontWindows.first?.space?.profileID
         }
@@ -670,7 +668,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         let controller = BrowserWindowController(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
-            downloadEvents: downloadEvents, pictureInPicture: pictureInPicture, softwareUpdate: softwareUpdate,
+            downloadEvents: downloadEvents, softwareUpdate: softwareUpdate,
             spaceID: spaceID ?? openerSpaceID ?? lastFocusedSpaceID, archive: candidate?.archive(for: id),
             restoring: record
         ) { [weak self] closed in

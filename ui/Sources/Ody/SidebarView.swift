@@ -52,7 +52,9 @@ struct SidebarView: View {
             let showsBanner = model.softwareUpdate.sidebarBanner != nil
             if showsBanner { Color.clear.frame(height: bannerHeight) }
             VStack(spacing: 0) {
-                MediaControlsView(model: model)
+                MediaControlsView(
+                    media: model.features.media, isPrivate: model.sidebarContext == .incognito,
+                    theme: model.space.map(model.features.spaces.theme(of:)) ?? .default)
                 spaces
             }
             .overlay(alignment: .top) {

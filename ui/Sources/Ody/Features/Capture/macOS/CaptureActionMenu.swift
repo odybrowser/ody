@@ -24,7 +24,7 @@ final class CapturedRegion {
 
 struct CaptureActionMenu: View {
     let result: CapturedRegion
-    let model: WindowModel
+    let capture: CaptureController
     let source: URL?
     let pageID: UUID
     let retake: () -> Void
@@ -107,14 +107,14 @@ struct CaptureActionMenu: View {
             switch action {
             case .library:
                 if let file = result.savedFile {
-                    try model.captureLibrary.remove(file)
+                    try capture.library.remove(file)
                     result.savedFile = nil
                 } else {
-                    result.savedFile = try model.captureLibrary.save(result.png(), from: source)
+                    result.savedFile = try capture.library.save(result.png(), from: source)
                 }
-            case .copy: model.copyCapture(try result.png(), for: pageID)
+            case .copy: capture.copy(try result.png(), for: pageID)
             case .save:
-                guard let window = model.window else { return }
+                guard let window = capture.host?.window else { return }
                 let data = try result.png()
                 let panel = NSSavePanel()
                 panel.allowedContentTypes = [.png]
@@ -127,7 +127,7 @@ struct CaptureActionMenu: View {
                 let items = [NSImage(cgImage: result.image, size: .zero)]
                 guard let service = NSSharingService(named: .composeMessage), service.canPerform(withItems: items)
                 else {
-                    model.present(.capture("Messages is unavailable"), at: .windowContent(pageID))
+                    capture.host?.show(.messagesUnavailable, on: pageID)
                     return
                 }
                 service.perform(withItems: items)
@@ -135,6 +135,6 @@ struct CaptureActionMenu: View {
             case .retake: retake()
             case .easel: break
             }
-        } catch { model.window?.presentError(error) }
+        } catch { capture.host?.window?.presentError(error) }
     }
 }

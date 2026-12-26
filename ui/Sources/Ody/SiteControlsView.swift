@@ -2,9 +2,6 @@ import ODK
 import OdyApplication
 import SwiftUI
 
-/// Arc's Site Controls as open-arch E23 recorded it: the page's actions, the profile's extensions, the site's
-/// settings, each toggled between allowed and blocked in place, then whether the connection is secure and "…" for
-/// every setting of the site.
 struct SiteControlsView: View {
     let model: WindowModel
     let page: (any Page)?
@@ -21,11 +18,9 @@ struct SiteControlsView: View {
             ExtensionsSection(model: model, dismiss: dismiss)
                 .padding(.bottom, 15)
             SettingsSection(model: model, dismiss: dismiss)
-            // As Arc: none on its own pages.
             if !isInternal {
                 Divider().padding(.top, 8).padding(.bottom, 10)
                 HStack {
-                    // As Arc: a button in either state, and nothing shows for a page without a certificate.
                     Button {
                         page?.showCertificateDialog()
                         dismiss()
@@ -40,7 +35,6 @@ struct SiteControlsView: View {
                     .buttonStyle(.plain)
                     Spacer()
                     Menu {
-                        // As Arc's Clear Cache: a reload from the network that deletes nothing.
                         Button("Clear Cache") { page?.reloadBypassingCache() }
                         Button("Clear Cookies") { page?.clearCookiesAndRefreshPage() }
                         Divider()
@@ -86,7 +80,6 @@ struct SiteControlsAppearance: ViewModifier {
     func body(content: Content) -> some View {
         let theme = model.space.map(model.features.spaces.theme(of:)) ?? .default
         let ink = scheme == .dark ? Color.white : .black
-        // The native popover follows the window even when the sidebar uses light ink on dark or vice versa.
         content
             .foregroundStyle(ink.opacity(0.75), ink.opacity(0.5), ink.opacity(0.35))
             .tint(theme.semanticColorPalette[scheme].maxContrastColor.color)
@@ -104,8 +97,6 @@ private struct SiteControlsHitTestAnchor: NSViewRepresentable {
     }
 }
 
-/// Arc's row with its Boosts off: Share, Copy URL, Capture and Capture Full Page, which ⌥ turns into Capture in
-/// Portrait Mode. Share alone leaves the popover up, under its menu.
 private struct PageActionsRow: View {
     let model: WindowModel
     let page: any Page
@@ -133,14 +124,14 @@ private struct PageActionsRow: View {
                 title: "Capture a portion of this page", shortcut: shortcuts.shortcut(for: "capturePage")
             ) {
                 dismiss()
-                model.startRegionCapture(on: page)
+                model.features.capture.startRegion(on: page)
             } label: {
                 Image(systemName: "camera")
             }
             if ModifierFlagsObserver.shared.modifierFlags.contains(.option) {
                 PageActionTile(title: "Capture in Portrait Mode") {
                     dismiss()
-                    model.portraitCapture.capture(page: page, in: model, quick: false)
+                    model.features.capture.perform(.portrait, on: page)
                 } label: {
                     Image(systemName: "camera.macro")
                         .font(.system(size: 10))
@@ -152,7 +143,7 @@ private struct PageActionsRow: View {
                     title: "Capture the full page", shortcut: shortcuts.shortcut(for: "captureFullPage")
                 ) {
                     dismiss()
-                    model.captureFullPage(of: page)
+                    model.features.capture.captureFullPage(of: page)
                 } label: {
                     Image(systemName: "text.viewfinder")
                 }
@@ -161,7 +152,6 @@ private struct PageActionsRow: View {
     }
 }
 
-/// Arc's raised tile, where an extension's is flat.
 private struct PageActionTile<Label: View>: View {
     let title: String
     var shortcut: ARCKeyboardShortcut?
@@ -188,8 +178,6 @@ private struct PageActionTile<Label: View>: View {
     }
 }
 
-/// Arc's section as measured (arc-extensions.md §8b, §9): the header, with "Manage" at its end while the pointer is
-/// over the section, then 48×32 tiles four to a row, 8 pt apart, and "+" for the Chrome Web Store.
 struct ExtensionsSection: View {
     let model: WindowModel
     let dismiss: () -> Void
@@ -229,9 +217,6 @@ struct ExtensionsSection: View {
     }
 }
 
-/// Arc's section (arc-site-controls.md): "More" at the header's end while the pointer is over the section, the whole
-/// header opening every setting of the site; the site's changed settings, then Developer Mode, then Automatic
-/// Picture-In-Picture.
 private struct SettingsSection: View {
     let model: WindowModel
     let dismiss: () -> Void
@@ -331,8 +316,6 @@ private struct SettingsSection: View {
     }
 }
 
-/// An extension's tile with its pin on the corner: always for a pinned one, only under the pointer otherwise, as Arc
-/// shows it.
 private struct ExtensionActionTile: View {
     let model: WindowModel
     let action: ExtensionAction
@@ -352,7 +335,6 @@ private struct ExtensionActionTile: View {
             ExtensionActionIcon(action: action)
         }
         .onHover { overTile = $0 }
-        // As seen in Arc's picker.
         .overlay {
             if let picker = model.features.extensions.picker, picker.isHosted, picker.focusedExtension == action.id {
                 RoundedRectangle(cornerRadius: 8).strokeBorder(.primary.opacity(0.9), lineWidth: 2)
@@ -388,7 +370,6 @@ private struct ExtensionTile<Label: View>: View {
     }
 }
 
-/// Solid for a pinned extension, pale for one that isn't, as Arc draws them.
 private struct PinBadge: View {
     let pinned: Bool
     let toggle: () -> Void
@@ -452,7 +433,6 @@ private struct SiteSettingRow: View {
 }
 
 extension SiteSettingRow {
-    /// Arc draws every content setting with a gear.
     init(setting: SiteSetting, toggle: @escaping () -> Void) {
         let isOn = setting.value.isAllowed
         self.init(
@@ -462,12 +442,10 @@ extension SiteSettingRow {
 }
 
 extension SiteSettingValue {
-    /// As Arc: allowed for the session counts, asking doesn't.
     var isAllowed: Bool { self == .allow || self == .sessionOnly }
 }
 
 extension SiteSettingType {
-    /// Chrome's names in title case, as Arc shows them.
     var title: String {
         switch self {
         case .geolocation, .geolocationWithOptions: "Location"

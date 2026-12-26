@@ -1,12 +1,12 @@
 import ODK
+import OdyApplication
+import OdyDomain
 import SwiftUI
 
-/// Arc's `MediaControlsView` as its binary lays it out and as measured live (arc-mini-player.md §2, §6): the mini
-/// players of the pages that play out of sight, above the dock. At rest the newest shows its controls with the
-/// others' edges behind it; under the pointer each opens to its title and controls, one over the other. A mini player
-/// comes and goes with no animation.
 struct MediaControlsView: View {
-    let model: WindowModel
+    let media: PictureInPicture
+    let isPrivate: Bool
+    let theme: WindowTheme
     @State private var isExpanded = false
     @State private var volumeDrawerPageID: UUID?
     @State private var hover: Task<Void, Never>?
@@ -15,7 +15,7 @@ struct MediaControlsView: View {
     private static let rowHeight: CGFloat = 33
 
     var body: some View {
-        let controls = Array(model.pictureInPicture.visibleMediaControls(in: model).reversed())
+        let controls = Array(media.visibleMediaControls(inPrivateWindow: isPrivate).reversed())
         let pages = controls.map(\.page)
         let heights = pages.map { page in
             Self.rowHeight * (!isExpanded ? 1 : volumeDrawerPageID == page.id ? 3 : 2)
@@ -26,7 +26,8 @@ struct MediaControlsView: View {
         ZStack(alignment: .bottom) {
             ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
                 MiniPlayerView(
-                    model: model, page: page, type: controls[index].type, isExpanded: isExpanded,
+                    pictureInPicture: media, theme: theme, page: page, type: controls[index].type,
+                    isExpanded: isExpanded,
                     showsControls: isExpanded || index == 0,
                     showsVolume: Binding(
                         get: { volumeDrawerPageID == page.id },
@@ -59,22 +60,18 @@ struct MediaControlsView: View {
     }
 }
 
-/// Arc's `MiniPlayerView` for a page's audio or video: the tab's title, Open Picture in Picture and Close Mini Player
-/// over its favicon, the session's track and play controls and its volume, whose drawer holds a slider. The title, the
-/// favicon and the rows themselves go back to the tab. A page that records has its microphone and camera instead,
-/// as its session declares them (arc-mini-player-extras-live.md §A).
 private struct MiniPlayerView: View {
-    let model: WindowModel
+    let pictureInPicture: PictureInPicture
+    let theme: WindowTheme
     let page: any Page
-    let type: PictureInPicture.MediaControlsType
+    let type: MediaControlsType
     let isExpanded: Bool
     let showsControls: Bool
     @Binding var showsVolume: Bool
     @Environment(\.windowColorScheme) private var scheme
 
     var body: some View {
-        let palette = (model.space.map(model.features.spaces.theme(of:)) ?? .default).semanticColorPalette[scheme]
-        let pictureInPicture = model.pictureInPicture
+        let palette = theme.semanticColorPalette[scheme]
         let state = page.mediaSession.state
         let isPlaying = state?.status == .active
         let ink: Color = scheme == .dark ? .white : .black
@@ -131,7 +128,6 @@ private struct MiniPlayerView: View {
         .padding(.horizontal, 10)
         .frame(height: 33)
         .opacity(showsControls ? 1 : 0)
-        // The controls rise off the slider as the card grows over it.
         .offset(y: showsVolume ? -33 : 0)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         .overlay(alignment: .bottom) {
@@ -143,7 +139,6 @@ private struct MiniPlayerView: View {
             .opacity(showsVolume ? 1 : 0)
             .allowsHitTesting(showsVolume)
         }
-        // As seen in Arc: the title rides the card's top edge and fades over the controls while the card is short.
         .overlay(alignment: .top) {
             HStack(spacing: 0) {
                 let title = Text(page.title)
@@ -170,7 +165,6 @@ private struct MiniPlayerView: View {
             .opacity(isExpanded ? 1 : 0)
             .allowsHitTesting(isExpanded)
         }
-        // No clip: a music site's notes rise past the card's top edge, as Arc's.
         .background(palette.backgroundExtra.color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay {
@@ -197,7 +191,6 @@ private struct MiniPlayerView: View {
         }
     }
 
-    /// Arc's `shouldAnimateMusicalIcon`: its music hosts and their subdomains.
     private func shouldAnimateMusicalIcon(_ url: URL?) -> Bool {
         guard let host = url?.host()?.lowercased() else { return false }
         return [
@@ -206,7 +199,6 @@ private struct MiniPlayerView: View {
         ].contains { host == $0 || host.hasSuffix(".\($0)") }
     }
 
-    /// As seen in Arc: struck through for a muted tab, bare where the page muted its media, else one wave to three.
     private func volumeSymbol(_ state: MediaSessionState?) -> String {
         if page.isMuted { return "speaker.slash.fill" }
         guard let state, !state.isMuted else { return "speaker.fill" }
@@ -218,8 +210,6 @@ extension EnvironmentValues {
     @Entry fileprivate var miniPlayerInk = Color.white
 }
 
-/// Arc's glyphs and title take its `PlaybackControlForeground`: white at 66 % on a dark scheme, black at 50 % on a
-/// light one, and a third of that where the page doesn't take the action, which has no tooltip.
 private struct MiniPlayerButton: View {
     let symbol: String
     let label: String
@@ -245,14 +235,13 @@ private struct MiniPlayerButton: View {
     }
 }
 
-/// As measured on Arc's recording: a 24 pt square with 6 pt corners behind the favicon or the glyph under the pointer.
 private struct MiniPlayerHoverFill: ViewModifier {
     var isSelected = false
     var isEnabled = true
     @State private var isHovered = false
     @Environment(\.miniPlayerInk) private var ink
 
-    func body(content: Content) -> some View {
+    func body(content: Self.Content) -> some View {
         content
             .frame(width: 24, height: 24)
             .background(ink.opacity(isSelected || (isHovered && isEnabled) ? 0.08 : 0), in: .rect(cornerRadius: 6))
@@ -261,7 +250,6 @@ private struct MiniPlayerHoverFill: ViewModifier {
     }
 }
 
-/// As seen in Arc, whose slider gave the page tenths only.
 private struct VolumeSlider: View {
     let value: Double
     let fill: Color

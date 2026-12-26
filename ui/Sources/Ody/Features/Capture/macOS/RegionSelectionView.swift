@@ -1,64 +1,6 @@
 import AppKit
-import ODK
-import Observation
+import OdyDomain
 import SwiftUI
-
-@MainActor
-final class RegionCapture {
-    private var request: UUID?
-    private weak var selection: RegionSelectionView?
-
-    var hasResult: Bool { selection?.hasResult == true }
-
-    func cancel() {
-        request = nil
-        selection?.finish()
-    }
-
-    func windowResignedKey() {
-        if selection?.hasResult != true { cancel() }
-    }
-
-    func begin(on page: any Page, in model: WindowModel) {
-        cancel()
-        let token = UUID()
-        request = token
-        let url = page.url
-        page.snapshot { [weak self, weak model, weak page] snapshot in
-            guard let self, request == token, let model, let page, let window = page.view.window,
-                window.isKeyWindow, model.frontPage?.id == page.id, page.url == url
-            else { return }
-            guard let bitmap = snapshot?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
-                model.present(.capture("Couldn’t capture this page"), at: .windowContent(page.id))
-                return
-            }
-            let colors = OdyToolTipPalette.forWindow(window)
-            let view = RegionSelectionView(image: bitmap, frame: page.view.bounds, palette: colors) {
-                [weak self, weak model, weak page] result, view in
-                guard let model, let page, model.frontPage?.id == page.id, page.url == url else {
-                    view.finish()
-                    return
-                }
-                let menu = CaptureActionMenu(result: result, model: model, source: url, pageID: page.id) {
-                    [weak self, weak model, weak page] in
-                    if let self, let model, let page { self.begin(on: page, in: model) }
-                } edit: { [weak view, weak model] in
-                    if let view, let model { view.edit(result, in: model) }
-                }
-                view.show(menu)
-            }
-            selection = view
-            page.view.addSubview(view, positioned: .above, relativeTo: nil)
-            view.takeFocus(in: window)
-            withObservationTracking {
-                _ = page.url
-                _ = model.frontPage?.id
-            } onChange: { [weak self] in
-                Task { @MainActor in if self?.request == token { self?.cancel() } }
-            }
-        }
-    }
-}
 
 private struct CaptureDragHint: View {
     let palette: OdyToolTipPalette
@@ -235,10 +177,9 @@ final class RegionSelectionView: NSView {
 
     private var editing = false
 
-    func edit(_ result: CapturedRegion, in model: WindowModel) {
+    func edit(_ result: CapturedRegion, palette: WindowTheme.PrimaryColorPalette, library: CaptureLibrary) {
         guard let window, !editing else { return }
         editing = true
-        let palette = (model.space.map(model.features.spaces.theme(of:)) ?? .default).primaryColorPalette
         let dismiss = { [weak self] in
             self?.editing = false
             self?.editor.close()
@@ -247,7 +188,7 @@ final class RegionSelectionView: NSView {
             CaptureEditor(result: result, palette: palette, cancel: dismiss) {
                 [weak self] annotations, image in
                 do {
-                    if let file = result.savedFile { try model.captureLibrary.update(file, with: result.png(image)) }
+                    if let file = result.savedFile { try library.update(file, with: result.png(image)) }
                     result.annotations = annotations
                     result.image = image
                     self?.needsDisplay = true
@@ -275,12 +216,5 @@ final class RegionSelectionView: NSView {
             focus?.isDescendant(of: self) == true || (window?.firstResponder as? NSTextView)?.isFieldEditor == true
         removeFromSuperview()
         if hadFocus { window?.makeFirstResponder(previousResponder) }
-    }
-}
-
-extension WindowModel {
-    func startRegionCapture(on page: any Page) {
-        portraitCapture.cancel()
-        regionCapture.begin(on: page, in: self)
     }
 }

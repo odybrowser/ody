@@ -1,111 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Arc's video picture-in-picture window as read from its binary (arc-picture-in-picture-static.md §8): a
-/// non-activating resizable panel with no title bar, floating on every Space and beside full-screen windows, with 6 pt
-/// corners, at least 224×126, 320 pt wide at first, the video's aspect ratio kept, and dragged from its content. It
-/// opens where it last closed, the first time in the bottom right corner.
-@MainActor
-final class PictureInPictureWindow {
-    private static let positionKey = "LastPiPPosition"
-    private static let initialWidth: CGFloat = 320
-    private static let minimumSize = NSSize(width: 224, height: 126)
-
-    var videoSize = CGSize(width: 16, height: 9) {
-        didSet { if videoSize != oldValue, panel.isVisible { motion.place(at: fittedFrame(at: motion.position)) } }
-    }
-
-    private let panel: NSPanel
-    private let motion: MovableWindowMotion
-    private let content: PictureInPictureContentView
-    private var videoView: NSView?
-
-    init(onBackToTab: @escaping () -> Void, onMinimize: @escaping () -> Void, onClose: @escaping () -> Void) {
-        panel = NSPanel(
-            contentRect: NSRect(origin: .zero, size: Self.minimumSize), styleMask: [.nonactivatingPanel, .resizable],
-            backing: .buffered, defer: false)
-        panel.isReleasedWhenClosed = false
-        panel.animationBehavior = .none
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.collectionBehavior = [.managed, .fullScreenAuxiliary, .canJoinAllSpaces]
-        panel.hasShadow = true
-        panel.hidesOnDeactivate = false
-        // Ody's own by the author's choice: the video stays up while Ody is hidden, where Arc's goes with the app.
-        panel.canHide = false
-        panel.acceptsMouseMovedEvents = true
-        motion = MovableWindowMotion(window: panel)
-        content = PictureInPictureContentView(
-            motion: motion, onBackToTab: onBackToTab, onMinimize: onMinimize, onClose: onClose)
-        panel.contentView = content
-    }
-
-    func show(_ view: NSView, videoSize: CGSize?, player: ObservablePlayer, closeEnabled: Bool) {
-        content.show(player, closeEnabled: closeEnabled)
-        if videoView !== view {
-            videoView?.removeFromSuperview()
-            videoView = view
-            content.host(view)
-        }
-        if let videoSize, videoSize.width > 0, videoSize.height > 0 { self.videoSize = videoSize }
-        guard !panel.isVisible else { return }
-        let position = savedPosition ?? .screen(.bottomRight, nil, nil)
-        motion.open(at: position, frame: fittedFrame(at: position))
-    }
-
-    func dismiss() {
-        guard panel.isVisible else { return }
-        if let data = try? JSONEncoder().encode(motion.position) {
-            UserDefaults.standard.set(String(decoding: data, as: UTF8.self), forKey: Self.positionKey)
-        }
-        motion.stop()
-        content.dismiss()
-        panel.orderOut(nil)
-        videoView?.removeFromSuperview()
-        videoView = nil
-    }
-
-    private var savedPosition: WindowPosition? {
-        UserDefaults.standard.string(forKey: Self.positionKey)
-            .flatMap { try? JSONDecoder().decode(WindowPosition.self, from: Data($0.utf8)) }
-    }
-
-    /// Keeps the position's width, and its corner or top left, and takes the height from the video.
-    private func fittedFrame(at position: WindowPosition) -> NSRect {
-        let ratio = videoSize.height / videoSize.width
-        let minimumWidth = max(Self.minimumSize.width, Self.minimumSize.height / ratio)
-        panel.contentAspectRatio = videoSize
-        panel.contentMinSize = NSSize(width: minimumWidth, height: minimumWidth * ratio)
-        func size(_ width: CGFloat, on screen: NSScreen) -> NSSize {
-            panel.contentMaxSize = screen.largestMovableWindow(like: videoSize)
-            let width = max(min(width, panel.contentMaxSize.width), minimumWidth)
-            return NSSize(width: width, height: width * ratio)
-        }
-        switch position {
-        case .screen(let corner, let saved, let index):
-            let screens = NSScreen.screens
-            guard let screen = index.flatMap({ screens.indices.contains($0) ? screens[$0] : nil }) ?? .main
-            else { return .zero }
-            return screen.frame(at: corner, size: size(saved?.width ?? Self.initialWidth, on: screen))
-        case .absolute(let saved):
-            guard let screen = NSScreen.holding(saved) else { return saved }
-            let size = size(saved.width, on: screen)
-            return NSRect(origin: NSPoint(x: saved.minX, y: saved.maxY - size.height), size: size)
-                .moved(inside: screen.movableWindowBounds)
-        }
-    }
-}
-
-/// The video under Arc's controls as measured live (arc-picture-in-picture-live-controls.md §3–§4,
-/// arc-picture-in-picture-controls-live.md): Back to Tab top left, Minimize and Close top right, 28 pt tall and
-/// 16 pt in, 12 pt under 280 pt of width, where Minimize and Close lose their labels; from 400 pt Back to Tab has
-/// one. With the playback controls they show over a video dimmed by a third while the pointer is over the window and
-/// moved 3 pt or more in the last 3 s. The button under the pointer brightens, and Back to Tab's arrow grows. A
-/// double click goes back to the tab. By the author's choice the site's name Arc 1.175 draws at the top isn't here,
-/// nor the keys Arc's window takes.
-private final class PictureInPictureContentView: NSView {
+final class PictureInPictureContentView: NSView {
     private let backToTab = PictureInPictureContentView.button(
         symbol: "arrow.up.left", label: "Back to Tab")
     private let minimize = PictureInPictureContentView.button(symbol: "minus", label: "Minimize")
@@ -148,7 +44,6 @@ private final class PictureInPictureContentView: NSView {
         self.onBackToTab = onBackToTab
         self.onMinimize = onMinimize
         self.onClose = onClose
-        // The button keeps the arrow's place and the view above it draws it, so it can grow.
         let image = backToTab.image ?? NSImage()
         arrow = GrowingGlyphView(image: image)
         backToTab.image = NSImage(size: image.size)
@@ -173,7 +68,6 @@ private final class PictureInPictureContentView: NSView {
             control.alphaValue = 0
             addSubview(control)
         }
-        // Enter and exit during a drag too: Arc's controls go when a scrubber drag leaves the window.
         addTrackingArea(
             NSTrackingArea(
                 rect: .zero,
@@ -190,7 +84,6 @@ private final class PictureInPictureContentView: NSView {
         addSubview(view, positioned: .below, relativeTo: scrim)
     }
 
-    /// The site's attributes hold for the window's life, as Arc's.
     func show(_ player: ObservablePlayer, closeEnabled: Bool) {
         guard player !== self.player else { return }
         dismiss()
@@ -220,7 +113,6 @@ private final class PictureInPictureContentView: NSView {
         updateControls(animated: false)
     }
 
-    /// The corner buttons leave while the scrubber is dragged, as Arc's.
     private func observeScrubbing(of player: ObservablePlayer) {
         withObservationTracking {
             _ = player.scrubSpeed
@@ -352,7 +244,6 @@ private final class PictureInPictureContentView: NSView {
     @objc private func pressMinimize() { onMinimize() }
     @objc private func pressClose() { onClose() }
 
-    /// Arc's buttons carry no accessibility labels; Ody's do.
     private static func button(symbol: String, label: String) -> NSButton {
         let configuration = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
@@ -368,64 +259,5 @@ private final class PictureInPictureContentView: NSView {
         button.layer?.cornerRadius = 8
         button.layer?.backgroundColor = NSColor.white.withAlphaComponent(0.2).cgColor
         return button
-    }
-}
-
-private final class PlaybackHostingView: NSHostingView<PlaybackControls> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
-/// Back to Tab's arrow as measured on a 120 fps recording of Arc 1.175.0: under the pointer it grows to 1.4 times
-/// toward the corner it points at, about a point near its tail, and settles within 0.15 s. The spring is the one
-/// Arc's other picture-in-picture buttons use.
-private final class GrowingGlyphView: NSView {
-    private let glyph = CALayer()
-    private let image: NSImage
-
-    var isGrown = false {
-        didSet {
-            guard isGrown != oldValue else { return }
-            let scale: CGFloat = isGrown ? 1.4 : 1
-            let spring = CASpringAnimation(keyPath: "transform.scale")
-            spring.stiffness = pow(2 * .pi / 0.25, 2)
-            spring.damping = 4 * .pi * 0.7 / 0.25
-            spring.fromValue = glyph.presentation()?.value(forKeyPath: "transform.scale")
-            spring.toValue = scale
-            spring.duration = spring.settlingDuration
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            glyph.setValue(scale, forKeyPath: "transform.scale")
-            CATransaction.commit()
-            glyph.add(spring, forKey: "grow")
-        }
-    }
-
-    init(image: NSImage) {
-        self.image = NSImage(size: image.size, flipped: false) { rect in
-            image.draw(in: rect)
-            NSColor.white.set()
-            rect.fill(using: .sourceIn)
-            return true
-        }
-        super.init(frame: .zero)
-        wantsLayer = true
-        glyph.anchorPoint = CGPoint(x: 0.85, y: 0.15)
-        layer?.addSublayer(glyph)
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    override var isFlipped: Bool { false }
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func layout() {
-        super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        glyph.bounds = bounds
-        glyph.position = CGPoint(x: bounds.width * 0.85, y: bounds.height * 0.15)
-        glyph.contents = image.layerContents(forContentsScale: window?.backingScaleFactor ?? 2)
-        CATransaction.commit()
     }
 }
