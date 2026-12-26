@@ -11,6 +11,11 @@ window, with five 50 pt rows showing before the list scrolls. Its top is
 on the page area closes it and leaves nothing behind. A click on the sidebar
 leaves it open, as in Arc.
 
+The field takes the keyboard a turn after it is made. When SwiftUI has not
+put it in the window by then, seen when the bar opens right after a split
+forms, it takes the keyboard as it joins the window. Before, that one attempt
+was lost and the page under the bar kept the keys.
+
 A click on the sidebar's URL field, shown while the toolbar is hidden, opens
 the bar over that field instead, as Arc does. The card starts at the field's
 left edge, 2 pt above its top, and is as wide as the widest of the field,

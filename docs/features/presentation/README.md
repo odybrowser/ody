@@ -117,6 +117,21 @@ kept in a journal of 64. `FocusRouter` applies a decision by activating the
 page. It also keeps the window's first responder while a sidebar preview is
 up and puts it back when the preview goes.
 
+A page is activated only once its view is in a window. A decision that would
+apply to a page with no host yet is recorded as `awaitsHost` and activates
+nothing. The host finishes it: a `PageHostContainer` states `hostAttached`
+when it attaches its page's view in a window, and again when it returns to a
+window still holding it. The single pane, each pane of a split and the Peek
+all pass that on, and it is decided against the blockers up at that moment.
+
+The reason is Chromium's. `RenderWidgetHostViewMac::Focus` takes a view
+outside a window for a headless one and marks the widget first responder on a
+posted task. The page then reports focus without holding the keyboard, and
+the next real request is dropped as redundant. Before this rule a new tab was
+asked for focus a turn before its host attached, and on the live engine the
+keyboard often stayed on the window, after the tab opened and again after the
+command bar closed over it.
+
 ## The legacy boundary
 
 `LegacyPresentationSource` answers from `SidebarState`: a plain tab is a tab
@@ -137,7 +152,7 @@ gained presentation steps. Its conditions are unchanged.
 
 | Step | Does |
 | --- | --- |
-| `presentation` | Reports each window's snapshot, legacy and stored, its slots, the changes and focus decisions since the last report, the front page, the blockers, the window's first responder, every host claim and the claims waiting under one. |
+| `presentation` | Reports each window's snapshot, legacy and stored, its slots, the changes and focus decisions since the last report, the front page, the blockers, the window's first responder, how many pages report focus without holding it, every host claim and the claims waiting under one. |
 | `previewPanes`, `commitPanes`, `cancelPanes`, `expandPane` | The layout preview, on the legacy presentation or with `stored` on the store's. |
 | `showStored`, `settleStored` | Drive a presentation over the candidate's stores. |
 | `commandBar`, `focusPane`, `requestFocus`, `closePeek` | Open or close the command bar, select a pane, state a focus reason, close the window's Peek. |
@@ -145,8 +160,10 @@ gained presentation steps. Its conditions are unchanged.
 A report's `checks` list what must never hold: a tab shown with no focused
 pane, shares that do not add up, a page live in two windows, a page hosted
 outside the window that shows it, a shown page whose view is not in the
-window, two hosts in one pane, and a page holding the keyboard while the
-command bar is open.
+window, two hosts in one pane, a page holding the keyboard while the command
+bar is open, a page that reports focus without holding the keyboard, and a
+key window with no blocker whose hosted front page does not hold the
+keyboard.
 
 The stub's `fullscreen` control sets or clears a page's fullscreen origin,
 which stands in for a page entering and leaving fullscreen and drives the
@@ -164,8 +181,8 @@ between windows.
   and 35.
 - A Peek's claim names no window or pane.
 - Find in page, DevTools and the developer toolbar still activate their page
-  themselves, and Little Ody keeps its own calls. They move with briefs 30,
-  32 and 29.
+  themselves, and Little Ody keeps its own calls, which can still ask a page
+  with no host for focus. They move with briefs 30, 32 and 29.
 - A live page enters fullscreen only from a user gesture, so fullscreen was
   exercised on the stub alone, through its control.
 - The sidebar resize and the split handles were not driven by a pointer. The
