@@ -191,9 +191,10 @@ pages moved to a window that then closed too.
 2. The store is flushed. A failed write shows `QuitFailurePrompt`: Try Again
    repeats the write and Keep Browsing ends the attempt before any page was
    asked.
-3. The engine runs the leave checks of every window. From here no page is
-   handed to another window. A refusal ends the attempt and waiting handoffs
-   run.
+3. `askToLeaveForQuit` has the engine run the leave checks window by window
+   and records, for each window, the pages it held when its check began. From
+   here no page is handed to another window. A refusal cancels the approvals
+   already given, ends the attempt and waiting handoffs run.
 4. Peeks are archived and the store is flushed again while every page still
    exists. Try Again repeats this write with the approval held. Keep Browsing
    takes back the Archive rows this attempt wrote for Peeks that are still
@@ -205,8 +206,27 @@ pages moved to a window that then closed too.
    added, and the rows they replaced with their places. Taking back removes an
    added row only while it is unchanged and its Peek is open, and puts a
    replaced row back where it was, so an edit made since stays.
-5. Only then the store is frozen, downloads stop, `saveSessionsForQuit()` runs
-   once and the engine terminates.
+5. `leaveCoversEveryPage` compares the pages that were asked with the pages
+   the index holds now. When a window holds a page it was not asked about, or
+   was never asked, the final state of step 4 is taken back and steps 3 and 4
+   run again. Only the windows that changed are asked: a window that gained a
+   page has its approval cancelled and is asked whole, a new window is asked,
+   and a window that holds what it was asked about keeps its approval and
+   shows no second prompt.
+6. Only then the store is frozen, downloads stop, `saveSessionsForQuit()` runs
+   once and the engine terminates. Nothing suspends between the last write, the
+   comparison and this step, so no page arrives in between.
+
+Step 5 is Ody's own, as Arc's quit was not seen with a page opened during its
+leave checks. It exists because new tabs and windows stay usable while a page
+shows its "Leave site?" and while the failure prompt, a sheet on one window, is
+up, and neither engine asks a page made after its window's check began: Core's
+`WindowBrowser::AskToLeave` takes a browser's pages at its turn, its
+`UnloadForQuit` runs unload handlers and no `beforeunload`, and the stub asks
+the pages a window holds when its turn comes. Without the comparison a tab
+opened during the first prompt, with unsaved input of its own, ended with the
+quit unasked. A retried write keeps its approval as long as the pages are the
+ones that were asked.
 
 An attempt that ends tells the updater its relaunch was cancelled. The next
 attempt starts from the first step and asks the pages again.
@@ -268,7 +288,7 @@ delegate, the paths a click takes, and not around them.
 | `closeTab`, `closeTabs`, `restoreLastClosed` | ⌘W, a close of several and ⇧⌘T. |
 | `closeThroughRuntime` | Closes candidate tabs as one coordinator group and files the result with `ClosedTabs.record`. |
 | `requestWindowClose` | `performClose`, which asks. The candidate's `closeWindow` step closes without asking. |
-| `quit`, `scriptQuit` | A quit through `terminateFromRunLoop()`, and the answers the two quit prompts give in place of their alerts. |
+| `quit`, `scriptQuit` | A quit through `terminateFromRunLoop()`, and the answers the two quit prompts give in place of their alerts. `holding` keeps the failure prompt up for that many milliseconds before it answers, so a later step acts while it is up. |
 | `answerDialog`, `answerPermission` | Answer what a window presents. |
 | `lockDirectory` | Makes the data directory read-only or writable, so a write fails. |
 | `engine` | A control of the stub, below. Refused on the live engine. |
@@ -279,11 +299,12 @@ The report gains, per `runtime` step and once more as `final`, the coordinator's
 snapshot (windows, owners, entries, counts of pages, consumers, pending
 creations and closing groups, closed-window records and its own invariant
 violations), each window's projection, pages with their address and history,
-the quit attempt, the stub's state, and the checks that compare them: a
-projection that differs from its owner, a tab with two pages, a close intent
-for a page that has ended, a duplicate Archive row, and a stub page that ended,
-sits in another window or has no holder. `ending` says whether the steps
-completed or the application terminated first.
+the quit attempt, `leaveCoversEveryPage` (whether a quit's approval covers the
+pages that exist, false while no quit has asked), the stub's state, and the
+checks that compare them: a projection that differs from its owner, a tab with
+two pages, a close intent for a page that has ended, a duplicate Archive row,
+and a stub page that ended, sits in another window or has no holder. `ending`
+says whether the steps completed or the application terminated first.
 
 An incognito window is written by counts only, as an incognito context is in
 the [candidate's report](../tab-model/README.md#the-disposable-configuration).
@@ -313,10 +334,21 @@ leaves out a page whose window is not an open regular one.
 Run it on a renamed copy of the bundle with its own data directory, never on an
 Ody in use. On the live engine a page shows a "Leave site?" only after a real
 click in it, so prompts are a stub scenario; a `beforeunload` handler that only
-takes time still delays the live leave check long enough to act during it.
+takes time still delays the live leave check long enough to act during it, and
+one that sends a beacon to a local server shows in its log whether a leave
+check reached the page.
 
 ## Limits
 
+- A quit's approval is kept by window and by page. A window that gained a page
+  is asked whole, so a page that already agreed can show its "Leave site?" a
+  second time. A page that was asked and gets unsaved input afterwards is not
+  asked again. A page that keeps opening pages keeps the quit asking.
+- A page still being made when the quit commits is not waited for. Its tab is
+  saved and loads at the next launch.
+- Only the quit compares the pages it asked with the pages that exist. A
+  window's own close does not: a page the engine makes in a window while that
+  window is being asked is released with it unasked.
 - The legacy undo of a close brings a reopen handle back only for the tab it
   selects again. The other tabs of the group return as rows and load fresh.
 - An alert raised by a page in a window the engine does not count as last

@@ -83,9 +83,11 @@ leave no recovery records. A forced close must still clean up the registry.
 Serialize quit attempts. Resolve download and update decisions first. Pause
 new conflicting work and flush pending product edits. Ask the engine to run
 leave checks. A refusal resumes the app. After approval, capture final links
-and flush while pages still exist. Only then call `saveSessionsForQuit()`
-once and `terminate()`. Core shuts down session services during the save in
-`core/app/engine.mm`.
+and flush while pages still exist. Approval counts only for the pages that
+were asked: a page that arrived since, in an asked window or a new one, gets
+its own leave check before anything shuts down. Only then call
+`saveSessionsForQuit()` once and `terminate()`. Core shuts down session
+services during the save in `core/app/engine.mm`.
 
 **Release blocker.** A final write can fail after leave approval. Retry while
 holding approval. To return to browsing instead, call
