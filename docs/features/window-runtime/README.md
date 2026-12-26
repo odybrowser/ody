@@ -374,13 +374,7 @@ that no click caused.
 
 ## Temporary adapters
 
-| Adapter | Why it exists | Removed by |
-| --- | --- | --- |
-| `WindowModel` as `WindowHost`, with `pages`, `peeks` and `browsers` as projections | The legacy model still decides what a window shows. | Briefs 19–21, as presentation snapshots and native page hosts read the owners; gone by 41. |
-| `LegacyPageRouting` | Page decisions still live on `WindowModel`. | Briefs 30 and 31, with navigation and dialogs. |
-| `WindowStyle.kind` and `WindowModel.key(for:)` | Legacy windows and tab IDs name the runtime's kinds and contents. | Brief 39, when the assembly selects one model. |
-| `SidebarStore.runtime`, `flush()` and `freeze()` | The legacy store is still the writer a quit waits for. | Brief 18, which gives the final flush to the new storage. |
-| `PeekArchiveCapture` | The legacy model archives open Peeks before the final write, so a quit that returns to browsing has rows to take back. | Brief 18. |
-| `ClosedWindowRecord` in memory | Nothing stores or reopens closed windows yet. | Brief 18. |
-| `ClosedTabs.record` called only by the rehearsal | Legacy closes still file their own steps. | Briefs 22–24 and 27, as closes reach the store. |
-| `RuntimeRehearsal`, `RuntimeReport`, `RehearsalShell`, `AppEngine.engineControl` and `StubControls` | Reach failure paths no UI can. | Brief 39, with the rest of `Rehearsal/`. |
+The coordinator stays. The legacy host, ID conversions, event routing and
+shutdown adapters retire as their consumers move. See the
+[migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-3--window-and-page-runtime)
+and its [rehearsal code](../../decisions/migration/cleanup/README.md#both-phases--rehearsal-code) section.

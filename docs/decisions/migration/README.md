@@ -51,7 +51,9 @@ to a replacement owner.
 
 Keep main releasable. Use small reviewed pull requests into an integration
 branch for changes that must ship together. Each change should build with
-both engines. Document temporary adapters and the brief that removes them.
+both engines. Update the [migration cleanup checklist](cleanup/README.md)
+in the same PR that introduces or retires a temporary adapter. Record the
+source location, replacement, removal brief and verification.
 A read-only projection can bridge old and new models. Never allow both
 models to write the same state or consume the same page stream.
 

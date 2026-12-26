@@ -39,6 +39,10 @@ own running Ody.
 Include these steps when assigning an approved implementation phase to Fable.
 Research and review-only threads do not open PRs.
 
+For application migration work, update the [cleanup checklist](docs/decisions/migration/cleanup/README.md)
+when introducing or retiring temporary code. Name its replacement, removal
+brief and how to verify the change.
+
 1. After verification, push the phase branch and open one pull request for
    review without waiting for a separate prompt. Return the link to the
    orchestrator. Leave merging to the author.

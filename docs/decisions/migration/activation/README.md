@@ -43,7 +43,8 @@ repeated import or silent fallback to stale JSON.
 Retire remaining legacy owners. Keep versioned import and recovery readers. Review
 dependency direction, file size and resource packaging.
 
-**Verify** — Repeat both builds and the isolated live regression pass. Verify no
-residual production dependency on the old owners.
+**Verify** — Reconcile every item in the [migration cleanup checklist](../cleanup/README.md).
+Repeat both builds and the isolated live regression pass. Verify no residual
+production dependency on the old owners.
 
 Return to the [migration plan](../README.md).
