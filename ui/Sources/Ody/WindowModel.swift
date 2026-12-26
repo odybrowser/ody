@@ -54,7 +54,7 @@ final class WindowModel: WindowHost {
     private(set) var peeks: [UUID: any Page] = [:] {
         didSet { peekTransition.keep(Set(peeks.values.map(\.id))) }
     }
-    let peekTransition = PeekTransition()
+    var peekTransition: PeekTransition { features.peekTransition }
     @ObservationIgnored private var pagesConsumingEscape: Set<UUID> = []
     private(set) var collapsedPinnedSpaces: Set<UUID> = []
     private(set) var expandedFolderIDs: Set<UUID> = []
@@ -86,10 +86,7 @@ final class WindowModel: WindowHost {
     @ObservationIgnored var afterClose: (() -> Void)?
     private(set) var lastActiveDates: [UUID: Date] = [:]
     private(set) var createdDates: [UUID: Date] = [:]
-    private(set) var toast: WindowToast?
     @ObservationIgnored private weak var queuedHotkey: NSMenuItem?
-    @ObservationIgnored private var toastRemoval: Task<Void, Never>?
-    @ObservationIgnored var hoversToast = false
     @ObservationIgnored var bringToFront: () -> Void = {}
     @ObservationIgnored weak var window: NSWindow?
     @ObservationIgnored private var awaitedRestoration: (profileID: UUID, tabID: UUID?)?
@@ -106,7 +103,7 @@ final class WindowModel: WindowHost {
     @ObservationIgnored private let downloadEvents: EngineDownloadEvents
     @ObservationIgnored let libraryModel: LibraryViewModel
     @ObservationIgnored let presentation: WindowPresentation
-    @ObservationIgnored let focus = FocusRouter()
+    var focus: FocusRouter { features.focus }
     @ObservationIgnored let sidebar: WindowSidebar
     @ObservationIgnored private let assembly: LegacyWindowAssembly
     var features: WindowFeatures { assembly.features }
@@ -371,7 +368,7 @@ final class WindowModel: WindowHost {
         self.store = store
         self.downloads = downloads
         self.downloadEvents = downloadEvents
-        let libraryHost = LibraryWindowHost(archive: archive)
+        let libraryHost = LegacyLibraryHost(archive: archive)
         let presentationSource = LegacyPresentationSource()
         presentation = WindowPresentation(window: WindowID(id), source: presentationSource)
         sidebar = WindowSidebar(window: WindowID(id), queries: sidebarQueries, commands: sidebarCommands)
@@ -385,6 +382,7 @@ final class WindowModel: WindowHost {
         sidebarWidth = store.sidebarViewPreferences.sidebarWidth
         libraryHost.model = self
         assembly.attach(self)
+        features.toasts.dismissed = { [weak self] in self?.queuedHotkey = nil }
         presentationSource.model = self
         sidebarQueries.model = self
         sidebarCommands.model = self
@@ -1344,49 +1342,28 @@ final class WindowModel: WindowHost {
             return
         }
         present(
-            .webContentConsumedHotkey(binding.id, shortcut: shortcut, title: item.title), at: .windowContent(pageID))
+            .webContentConsumedHotkey(binding.id, keys: shortcut.symbols.joined(), title: item.title),
+            at: .windowContent(pageID))
         queuedHotkey = item
     }
 
-    func present(_ type: ToastType, at location: WindowToast.Location) {
-        dismissToast()
-        let toast = WindowToast(type: type, location: location)
-        self.toast = toast
-        hoversToast = false
-        toastRemoval = Task { [weak self] in
-            repeat {
-                try? await Task.sleep(for: .seconds(type.visibilityDuration), tolerance: .zero)
-            } while !Task.isCancelled && self?.holds(toast) == true
-            if !Task.isCancelled, self?.toast?.id == toast.id { self?.dismissToast() }
-        }
-    }
-
-    private func holds(_ toast: WindowToast) -> Bool {
-        guard case .backgroundTabCreated = toast.type else { return false }
-        return hoversToast
+    func present(_ message: ToastMessage, at location: Toast.Location) {
+        features.toasts.present(message, at: location)
     }
 
     private func announceBackgroundTab(_ tabID: UUID, from page: (any Page)?) {
         let space = state.space(containing: tabID).flatMap { $0.id == selectedSpaceID ? nil : $0 }
         guard sidebarMode == .noChrome || space != nil else { return }
-        let location: WindowToast.Location =
+        let location: Toast.Location =
             if let page, page.id != self.page?.id || presentation.slots.count > 1 { .windowContent(page.id) } else {
                 .contentCard
             }
         present(.backgroundTabCreated(tabID, space: space?.name), at: location)
     }
 
-    func dismissToast() {
-        toastRemoval?.cancel()
-        toast = nil
-        queuedHotkey = nil
-    }
+    func dismissToast() { features.toasts.dismiss() }
 
-    func editShortcut(of toast: WindowToast) {
-        guard case .webContentConsumedHotkey(let identifier?, _, _) = toast.type else { return }
-        dismissToast()
-        store.showShortcut(identifier)
-    }
+    func showShortcut(_ identifier: String) { store.showShortcut(identifier) }
 
     func contentSnapshot(of page: any Page) -> NSImage? { store.contentSnapshots.snapshot(of: page) }
 
@@ -3004,7 +2981,7 @@ final class WindowModel: WindowHost {
         spaceDeletionEnded(page.id, kept: false)
     }
 
-    private var allowsShiftClickToPeek: Bool { store.peekOnShiftClick && !isLittle }
+    private var allowsShiftClickToPeek: Bool { store.features.peekLinks.onShiftClick && !isLittle }
 
     private var backgroundPagePolicy: NavigationPolicy {
         let held = NSEvent.modifierFlags.intersection([.option, .command, .shift, .control])
@@ -3106,7 +3083,7 @@ final class WindowModel: WindowHost {
             insidePeek || inWindow || asksSplit
             ? nil : url.flatMap { route(for: $0, from: openerID) }.flatMap { $0.inOwnProfile ? $0.spaceID : nil }
         let peeksFromKeptTab =
-            fromKeptTab && store.peekFromPinnedTabs && !(disposition == .popup && routedSpaceID != nil)
+            fromKeptTab && store.features.peekLinks.fromPinnedTabs && !(disposition == .popup && routedSpaceID != nil)
         if !insidePeek, !inWindow, disposition == .newWindow || peeksFromKeptTab {
             peek(page, from: openerID)
             return

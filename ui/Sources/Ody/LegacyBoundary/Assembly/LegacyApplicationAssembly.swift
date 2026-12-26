@@ -20,3 +20,12 @@ final class LegacyApplicationAssembly {
         store.features.media.host = mediaHost
     }
 }
+
+extension SettingsClients {
+    @MainActor
+    static func legacy(store: SidebarStore, engine: any BrowserApplication) -> SettingsClients {
+        SettingsClients(
+            profiles: LegacyProfileQueries(store: store, engine: engine), spaces: LegacySpaceRecords(store: store),
+            keyBindings: store.keyBindings, adBlocker: store.adBlocker, linkRouting: store.linkRouting)
+    }
+}

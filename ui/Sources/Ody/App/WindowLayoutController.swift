@@ -16,7 +16,7 @@ final class WindowLayoutController: NSViewController {
     static let lockAnimation = Animation.easeInOut(duration: 0.18)
     private static let hoverAnimation = Animation.spring(response: 0.17, dampingFraction: 0.8)
 
-    @ObservationIgnored let model: WindowModel
+    @ObservationIgnored private let model: WindowModel
     private(set) var size = CGSize.zero
     private(set) var sidebarPresentation: SidebarPresentation
     private var resizingWidth: CGFloat?
@@ -802,4 +802,8 @@ struct SpaceCreationFade {
     let themes: (from: WindowTheme, to: WindowTheme)
     var pages: CGFloat = 0
     var theme: CGFloat = 0
+}
+
+extension WindowLayoutController: ToolTipOwner {
+    var toolTipTheme: WindowTheme { chromeTheme }
 }

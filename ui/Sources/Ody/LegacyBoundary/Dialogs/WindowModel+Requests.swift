@@ -4,21 +4,11 @@ import OdyApplication
 import OdyDomain
 
 extension WindowModel {
-    var dialog: PageDialog? {
-        [peek, page].lazy.compactMap { $0.flatMap { self.requests.dialogs.newest(on: PageID($0.id)) } }.first
-    }
+    var dialog: PageDialog? { features.shownDialog }
 
-    var permissionRequest: PagePermissionRequest? {
-        features.permissionPrompt.waiting(on: frontPage.map { PageID($0.id) })
-    }
+    var permissionRequest: PagePermissionRequest? { features.waitingPermissionRequest }
 
-    var promptedPermissionRequest: PagePermissionRequest? {
-        features.permissionPrompt.shown(on: frontPage.map { PageID($0.id) })
-    }
-
-    var extensionRequest: PageExtensionRequest? {
-        [peek, page].lazy.compactMap { $0.flatMap { self.requests.extensions.oldest(on: PageID($0.id)) } }.first
-    }
+    var extensionRequest: PageExtensionRequest? { features.shownExtensionRequest }
 
     private var heldPages: [PageID] { (Array(pages.values) + Array(peeks.values)).map { PageID($0.id) } }
 
@@ -36,15 +26,4 @@ extension WindowModel {
             uniquingKeysWith: { first, _ in first })
     }
 
-    func respond(to request: PagePermissionRequest, with response: PermissionResponse) {
-        if features.permissionPrompt.answer(request) { request.respond(response) }
-    }
-
-    func permissionPromptClosed() {
-        features.permissionPrompt.closed()?.respond(.dismiss)
-    }
-
-    func respond(to request: PageExtensionRequest, accepted: Bool) {
-        requests.answer(request, accepting: accepted)
-    }
 }

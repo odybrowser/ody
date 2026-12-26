@@ -164,7 +164,7 @@
                     undockedWindows: DevToolsWindowController.openPages.count)
                 window.archiveRecords = model.state.archive.count
                 window.selectedProfile = model.profileID
-                window.toast = model.toast.map { "\($0.type)" }
+                window.toast = model.features.toasts.toast.map { "\($0.message)" }
                 return window
             }
         }

@@ -8,7 +8,7 @@ final class MainMenu {
     private var keyBindingMenuManager: KeyBindingMenuManager?
     private var spacesMainMenuProvider: SpacesMainMenuProvider?
 
-    func install(in application: NSApplication, store: SidebarStore) {
+    func install(in application: NSApplication, keyBindings: KeyBindingsClient, spaceNames: @escaping () -> [String]) {
         let menu = NSMenu()
         let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
 
@@ -462,8 +462,7 @@ final class MainMenu {
         let spaceItems = NSMenuItem.separator()
         spaces.addItem(spaceItems)
         spacesMainMenuProvider = SpacesMainMenuProvider(
-            menu: spaces, after: spaceItems, keyBindings: store.keyBindings
-        ) { [store] in store.state.spaces.map(\.name) }
+            menu: spaces, after: spaceItems, keyBindings: keyBindings, spaceNames: spaceNames)
         spaces.addItem(.separator())
         spaces.addItem(
             item(
@@ -640,7 +639,7 @@ final class MainMenu {
         application.helpMenu = help
 
         application.mainMenu = menu
-        keyBindingMenuManager = KeyBindingMenuManager(menu: menu, client: store.keyBindings)
+        keyBindingMenuManager = KeyBindingMenuManager(menu: menu, client: keyBindings)
     }
 
     private func submenu(_ title: String, in menu: NSMenu) -> NSMenu {

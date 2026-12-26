@@ -119,7 +119,7 @@
                 guard let request = model.permissionRequest else {
                     throw Failure("window \(window) shows no permission request")
                 }
-                model.respond(to: request, with: allow ? .allow : .deny)
+                model.features.permissionPrompt.respond(to: request, with: allow ? .allow : .deny)
             case .engine(let name, let arguments):
                 guard let control = AppEngine.engineControl else { throw Failure("this engine has no controls") }
                 guard let state = control(name, arguments ?? [:]) else { throw Failure("the control \(name) failed") }

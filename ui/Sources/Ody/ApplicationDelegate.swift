@@ -21,7 +21,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         source: { [store, candidate] in candidate?.storage.restoreData ?? store.restoreData }
     ) { Self.relaunch() }
     private lazy var settings = SettingsWindowController(
-        engine: engine, store: store,
+        engine: engine, features: store.features, clients: .legacy(store: store, engine: engine),
         openSettings: { [weak self] in self?.openSettings($0, in: $1) },
         openHelp: { [weak self] in self?.openHelp($0) }, createProfile: { [weak self] in self?.createProfile() },
         frontProfile: { [weak self] in self?.frontWindows.first?.space?.profileID })
@@ -56,7 +56,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         application.delegate = delegate
         let menu = MainMenu()
         delegate.mainMenu = menu
-        menu.install(in: application, store: delegate.store)
+        menu.install(in: application, keyBindings: delegate.store.keyBindings) { [store = delegate.store] in
+            store.state.spaces.map(\.name)
+        }
     }
 
     private init(engine: any BrowserApplication, recovery: ImportRecoveryFiles, incognitoDisabled: Bool) {

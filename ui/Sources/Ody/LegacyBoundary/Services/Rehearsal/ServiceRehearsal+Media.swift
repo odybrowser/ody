@@ -87,7 +87,7 @@
                 menu.rootView.edit()
             case "cancel": capture.cancel()
             case "discard":
-                if case .screenshotCopied(let file) = model.toast?.type {
+                if case .screenshotCopied(let file) = model.features.toasts.toast?.message {
                     try? FileManager.default.removeItem(at: file)
                 }
                 model.dismissToast()
@@ -96,7 +96,7 @@
             let now = model.window?.contentView.flatMap { Self.first(RegionSelectionView.self, under: $0) }
             var outcome = Outcome()
             var toast = "none"
-            if let type = model.toast?.type {
+            if let type = model.features.toasts.toast?.message {
                 if case .capture(let text) = type {
                     toast = text
                 } else if case .screenshotCopied(let file) = type {

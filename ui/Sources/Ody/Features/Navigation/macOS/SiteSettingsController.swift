@@ -10,6 +10,8 @@ final class SiteSettingsController {
 
     var subject: () -> Subject? = { nil }
     var showDetails: () -> Void = {}
+    var adBlocker: AdBlocker?
+    var previews: () -> PreviewPreferences? = { nil }
 
     var isAvailable: Bool { ["http", "https", "chrome"].contains(subject()?.page.url?.scheme) }
 

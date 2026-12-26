@@ -13,7 +13,11 @@ import OdyDomain
                 let hidden = privacy.hides(window: window.id)
                 let layout = window.window?.contentViewController as? WindowLayoutController
                 let spaces = window.spaces.map { SpaceID($0.id) }
-                let tray = layout.map { SidebarTray(model: window, layout: $0, showsToolbar: false) }
+                let tray = layout.map {
+                    SidebarTray(
+                        extensions: window.features.extensions, sidebar: window.sidebar, chrome: window.rowChrome,
+                        layout: $0, showsToolbar: false)
+                }
                 let holds: (FavoritesList) -> Bool = { tray?.extensions(beside: $0).isEmpty == false }
                 let shown = window.sidebar.shownSpace
                 let kept = stored(for: window)

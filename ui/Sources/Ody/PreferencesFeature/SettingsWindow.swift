@@ -8,39 +8,43 @@ import SwiftUI
 final class SettingsWindowController: NSWindowController {
     private let tabs = NSTabViewController()
     private let engine: any BrowserApplication
-    private let store: SidebarStore
+    private let profiles: ProfilesController
     private let frontProfile: () -> UUID?
     private let state: PreferencesState
 
     init(
-        engine: any BrowserApplication, store: SidebarStore,
+        engine: any BrowserApplication, features: ApplicationFeatures, clients: SettingsClients,
         openSettings: @escaping (ChromiumSettings, UUID) -> Void, openHelp: @escaping (URL) -> Void,
         createProfile: @escaping () -> Void, frontProfile: @escaping () -> UUID?
     ) {
         self.engine = engine
-        self.store = store
+        profiles = features.profiles
         self.frontProfile = frontProfile
-        state = PreferencesState(engine: engine, store: store)
+        state = PreferencesState(profiles: clients.profiles)
         super.init(window: nil)
         tabs.tabStyle = .toolbar
         add("General", symbol: "gearshape") {
             GeneralPreferencePane(
-                adBlocker: store.adBlocker, previews: store.features.accounts.preferences,
-                softwareUpdate: store.features.updates
+                adBlocker: clients.adBlocker, previews: features.accounts.preferences,
+                softwareUpdate: features.updates
             ) { [weak tabs] in
                 tabs?.selectedTabViewItemIndex = 1
             }
         }
         add("Profiles", symbol: "person") {
             ProfilePreferencePane(
-                engine: engine, store: store, state: state, openSettings: openSettings, openHelp: openHelp,
+                engine: engine, spaces: clients.spaces, state: state, openSettings: openSettings, openHelp: openHelp,
                 create: createProfile, delete: { [weak self] in self?.delete($0) },
                 rename: { [weak self] in self?.rename($0) },
                 askAboutArchive: { [weak self] in self?.askAboutArchive($0, for: $1) })
         }
-        add("Links", symbol: "macwindow.on.rectangle") { LinksPreferencePane(store: store, preferences: state) }
+        add("Links", symbol: "macwindow.on.rectangle") {
+            LinksPreferencePane(
+                peekLinks: features.peekLinks, keyBindings: clients.keyBindings, linkRouting: clients.linkRouting,
+                spaces: clients.spaces, preferences: state)
+        }
         add("Shortcuts", symbol: "keyboard") {
-            ShortcutsPane(keyBindings: store.keyBindings, state: state) {
+            ShortcutsPane(keyBindings: clients.keyBindings, state: state) {
                 openSettings(.extensionShortcuts, frontProfile() ?? SidebarProfile.defaultID)
             }
         }
@@ -94,7 +98,7 @@ final class SettingsWindowController: NSWindowController {
     private func delete(_ profile: ProfileState) {
         guard let window else { return }
         DialogSheet.present(on: window) { dismiss in
-            DeleteProfileDialog(profileName: profile.name) { [profiles = store.features.profiles, state] in
+            DeleteProfileDialog(profileName: profile.name) { [profiles, state] in
                 let block = profiles.delete(ProfileID(profile.id))
                 if let block, block.keepsTheQuestionOpen { return block.explanation }
                 dismiss()
@@ -145,6 +149,14 @@ final class SettingsWindowController: NSWindowController {
     }
 }
 
+struct SettingsClients {
+    let profiles: any ProfileQueries
+    let spaces: any SpaceRecords
+    let keyBindings: KeyBindingsClient
+    let adBlocker: AdBlocker
+    let linkRouting: LinkRoutingClient
+}
+
 struct ProfileState: Identifiable, Equatable {
     let id: UUID
     let name: String
@@ -157,17 +169,15 @@ final class PreferencesState {
     var selectedKeyBindableActionIdentifier: String?
     var showsAirTrafficControl = false
     private(set) var profiles: [ProfileState] = []
-    @ObservationIgnored private let engine: any BrowserApplication
-    @ObservationIgnored private let store: SidebarStore
+    @ObservationIgnored private let queries: any ProfileQueries
 
-    init(engine: any BrowserApplication, store: SidebarStore) {
-        self.engine = engine
-        self.store = store
+    init(profiles: any ProfileQueries) {
+        queries = profiles
     }
 
     var currentProfile: ProfileState? { profiles.first { $0.id == currentProfileID } ?? profiles.first }
 
     func reload() {
-        profiles = store.visibleProfiles(in: engine)
+        profiles = queries.profiles.map { ProfileState(id: $0.id.rawValue, name: $0.name) }
     }
 }

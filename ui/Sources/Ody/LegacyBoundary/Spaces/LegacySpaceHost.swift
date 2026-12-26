@@ -33,8 +33,8 @@ final class LegacySpaceHost: SpaceEditorHost, SpaceCommandHost {
     }
 
     func askName(of space: SpaceID) {
-        guard let model, let space = model.state.space(space.rawValue) else { return }
-        TextInputDialog.renameSpace(space, in: model)
+        guard let model, let window = model.window, let entry = model.features.spaces.space(space) else { return }
+        TextInputDialog.renameSpace(entry, on: window, with: model.features.spaces)
     }
 
     func askProfile(of space: SpaceID) {

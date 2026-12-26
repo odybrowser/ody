@@ -12,6 +12,7 @@ protocol ExtensionsHost: AnyObject {
     func browser(of profile: ProfileID) -> (any Browser)?
     func installed(in profile: ProfileID) -> [BrowserExtension]
     func open(_ url: URL)
+    func installFormatter(forDeveloperModeOn content: ContentID)
 }
 
 @MainActor
@@ -34,6 +35,8 @@ final class WindowExtensions: CommandHandling {
     }
 
     func run(_ id: ExtensionAction.ID) { browser?.runExtensionAction(id) }
+
+    func developerModeEntered(on content: ContentID) { host?.installFormatter(forDeveloperModeOn: content) }
 
     func togglePin(of action: ExtensionAction) {
         browser?.setExtensionPinned(action.pinnedPosition == nil, id: action.id)

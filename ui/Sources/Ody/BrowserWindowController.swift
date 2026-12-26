@@ -155,7 +155,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             Task { @MainActor in self?.observeLittleMoveMenu() }
         }
         guard let window else { return }
-        if shown { littleMoveMenu.show(over: window, model: model) } else { littleMoveMenu.close() }
+        if shown {
+            littleMoveMenu.show(over: window, little: model.features.little, spaces: model.features.spaces)
+        } else {
+            littleMoveMenu.close()
+        }
     }
 
     private func observeExtensionPopup() {

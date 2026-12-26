@@ -1,4 +1,5 @@
 import OdyApplication
+import OdyDomain
 import SwiftUI
 
 struct LegacyPageCard: View {
@@ -16,15 +17,15 @@ struct LegacyPageCard: View {
             ? Color.white.opacity(dark ? 0.1 : 0.666) : dark ? Color.black : .white
         let developer = model.placeholder == nil && model.developerMode.isEnabled(for: model.page?.url)
         let regularToolbar = showsToolbar && !developer
+        let showSidebar: (() -> Void)? = model.sidebarMode == .noChrome ? { layout.setSidebarMode(.anchored) } : nil
         VStack(spacing: 0) {
             if developer, let page = model.page, let tabID = model.selectedTabID {
                 DeveloperToolbar(
-                    model: model, tabID: tabID, page: page,
-                    showSidebar: model.sidebarMode == .noChrome ? { layout.setSidebarMode(.anchored) } : nil
-                ) { SplitViewMenuButton(model: model) }
+                    features: model.features, content: ContentID(tabID), page: page, showSidebar: showSidebar
+                ) { SplitViewMenuButton(panes: model.features.panes) }
                 .id(page.id)
             } else if showsToolbar {
-                PageToolbar(model: model, layout: layout)
+                PageToolbar(features: model.features, showSidebar: showSidebar)
                     .id(model.page?.id)
                     .transition(.identity)
                     .opacity(model.placeholder == nil ? 1 : 0)
@@ -39,14 +40,14 @@ struct LegacyPageCard: View {
                 }
             }
             .windowContentGrabber(
-                model: model, hasContent: model.placeholder != nil || model.page != nil, enabled: !developer,
+                hasContent: model.placeholder != nil || model.page != nil, enabled: !developer,
                 barHeight: showsToolbar ? 32 : 0
-            )
+            ) { [weak model] in model?.peek == nil }
         }
         .findInPage(
             model.features.find, on: model.placeholder == nil ? model.page : nil, hasTopBar: developer || showsToolbar
         )
-        .toast(of: model, on: model.page, isContentCard: true)
+        .toast(of: model.features.toasts, on: model.page, isContentCard: true)
         .onChange(of: regularToolbar ? model.page?.id : nil, initial: true) { _, _ in
             model.trackToolbarPage(regularToolbar)
         }
@@ -55,7 +56,7 @@ struct LegacyPageCard: View {
             PageCardStyle(
                 fill: fadesCard ? .clear : fill,
                 isDropTarget: model.presentation.proposal?.target == .replace(0),
-                focusColor: model.splitViewFocusColor(dark: dark))
+                focusColor: model.theme.splitViewFocusColor(dark: dark))
         )
         .overlay(alignment: .top) {
             LoadingIndicator(isLoading: model.page?.isLoading == true).offset(y: -7)

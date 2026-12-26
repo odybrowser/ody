@@ -17,6 +17,10 @@ final class LegacyWindowAssembly {
     private let developerHost: LegacyDeveloperHost
     private let previewsHost = LegacySidebarPreviewsHost()
     private let captureHost = LegacyCaptureHost()
+    private let pageChrome: LegacyPageChrome
+    private let paneActions = LegacySplitPaneActions()
+    private let toastHost = LegacyToastHost()
+    private let spacePages = LegacySpacePagesHost()
     private weak var model: WindowModel?
 
     init(store: SidebarStore, engine: any BrowserApplication, window: WindowID) {
@@ -44,6 +48,7 @@ final class LegacyWindowAssembly {
         developerHost = LegacyDeveloperHost(engine: engine)
         let handlers = LegacyCommandHandlers(layout: layout)
         let capture = CaptureController(library: store.features.captures)
+        pageChrome = LegacyPageChrome(barColors: store.topBarColors, keyBindings: store.keyBindings)
         self.handlers = handlers
         let situation = LegacyWindowSituation()
         let commands = WindowCommands(
@@ -61,7 +66,8 @@ final class LegacyWindowAssembly {
             permissionPrompt: PermissionPrompt(requests: store.features.requests.permissions),
             extensions: extensions, developer: developer,
             previews: SidebarPreviewsController(accounts: store.features.accounts),
-            capture: capture, media: store.features.media, updates: store.features.updates)
+            capture: capture, media: store.features.media, updates: store.features.updates, chrome: pageChrome,
+            panes: paneActions, requests: store.features.requests, spacePages: spacePages)
     }
 
     private let situation: LegacyWindowSituation
@@ -83,6 +89,11 @@ final class LegacyWindowAssembly {
         previewsHost.model = model
         features.previews.host = previewsHost
         captureHost.model = model
+        pageChrome.model = model
+        paneActions.model = model
+        toastHost.model = model
+        spacePages.model = model
+        features.toasts.host = toastHost
         features.capture.host = captureHost
         features.siteSettings.attach(model)
         let earlier = model.presentation.changed

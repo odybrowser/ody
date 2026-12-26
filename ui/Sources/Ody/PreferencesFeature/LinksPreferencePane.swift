@@ -2,7 +2,10 @@ import OdyApplication
 import SwiftUI
 
 struct LinksPreferencePane: View {
-    @Bindable var store: SidebarStore
+    @Bindable var peekLinks: PeekLinkPreferences
+    let keyBindings: KeyBindingsClient
+    let linkRouting: LinkRoutingClient
+    let spaces: any SpaceRecords
     @Bindable var preferences: PreferencesState
     @AppStorage(LittleBrowserPreferences.globalHotkeyKey) private var globalHotkey = true
     @AppStorage(LittleBrowserPreferences.optionCommandClickKey) private var optionCommandClick = true
@@ -47,11 +50,11 @@ struct LinksPreferencePane: View {
                     .padding(.horizontal, 10)
                     PreferencesPaneSection {
                         linkSwitch(
-                            "Open a Peek window when clicking on links with Shift held", isOn: $store.peekOnShiftClick)
+                            "Open a Peek window when clicking on links with Shift held", isOn: $peekLinks.onShiftClick)
                         PreferenceRowDivider()
                         linkSwitch(
                             "Open a Peek window when clicking on links to other sites",
-                            note: "Note: This only affects Favorites and Pinned tabs", isOn: $store.peekFromPinnedTabs)
+                            note: "Note: This only affects Favorites and Pinned tabs", isOn: $peekLinks.fromPinnedTabs)
                     }
                     PreferencesPaneSection {
                         PreferenceRow {
@@ -66,13 +69,12 @@ struct LinksPreferencePane: View {
             }
         }
         .sheet(isPresented: $preferences.showsAirTrafficControl) {
-            AirTrafficControlSheet(store: store, profiles: preferences.profiles)
+            AirTrafficControlSheet(linkRouting: linkRouting, spaces: spaces, profiles: preferences.profiles)
         }
     }
 
-    /// As Arc's row, which names the shortcut New Little Arc Window has now.
     private var littleShortcut: String {
-        store.keyBindings.state.shortcut(for: LittleBrowserPreferences.shortcutID)?.symbols.joined() ?? "⌥⌘N"
+        keyBindings.state.shortcut(for: LittleBrowserPreferences.shortcutID)?.symbols.joined() ?? "⌥⌘N"
     }
 
     private func linkSwitch(_ title: String, note: String? = nil, isOn: Binding<Bool>) -> some View {

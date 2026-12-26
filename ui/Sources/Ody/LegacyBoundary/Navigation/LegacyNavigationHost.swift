@@ -49,5 +49,7 @@ extension SiteSettingsController {
             return Subject(page: page, context: context)
         }
         showDetails = { [weak model] in model?.openAllSiteSettings() }
+        adBlocker = model.adBlocker
+        previews = { [weak model] in model?.sidebarContext == .global ? model?.previewPreferences : nil }
     }
 }

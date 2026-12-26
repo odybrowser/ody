@@ -107,7 +107,7 @@ final class LegacySidebarQueries: SidebarQueries {
         state.tree.folder(id) == nil ? .tab(TabID(id)) : .folder(FolderID(id))
     }
 
-    private static func row(_ row: SidebarRow, in space: SpaceID, of state: SidebarState) -> SidebarOutline.Row {
+    static func row(_ row: SidebarRow, in space: SpaceID, of state: SidebarState) -> SidebarOutline.Row {
         let record = state.space(space.rawValue)
         let parent: DropPlacement.List =
             if row.parentID == record?.pinnedRootID {
