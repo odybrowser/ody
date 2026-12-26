@@ -49,6 +49,9 @@
                 case .applied(let applied):
                     outcome = "applied"
                     page = hidden ? nil : applied
+                case .awaitsHost(let awaited):
+                    outcome = "awaits host"
+                    page = hidden ? nil : awaited
                 case .blocked(let blocker):
                     outcome = "blocked by \(blocker.rawValue)"
                     page = hidden ? nil : decision.intent.page

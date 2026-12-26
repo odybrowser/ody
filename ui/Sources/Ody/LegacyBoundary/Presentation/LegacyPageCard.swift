@@ -32,7 +32,8 @@ struct LegacyPageCard: View {
             Group {
                 if let pane {
                     PanePageView(
-                        pane: pane, presentation: model.presentation, surfaces: model.paneSurfaces, alone: true)
+                        pane: pane, presentation: model.presentation, surfaces: model.paneSurfaces, alone: true,
+                        attached: model.activatePresented)
                 } else {
                     Color.clear
                 }
