@@ -80,32 +80,34 @@ final class CandidateStorage {
         try coordinator.openContext(profile)
     }
 
-    func capture() {
-        guard let legacy, !coordinator.isFrozen else { return }
+    @discardableResult
+    func capture() -> Bool {
+        guard let legacy, !coordinator.isFrozen else { return true }
         let runtime = legacy.runtime
         var live: [ContentKey: LiveSession] = [:]
         for (key, entry) in runtime.index.contents where !key.context.isPrivate {
             guard let session = runtime.page(of: key)?.page.tabSessionID, session >= 0 else { continue }
             live[key] = LiveSession(session: TabSessionID(rawValue: session), window: entry.holder)
         }
-        sessions.capture(live)
+        let captured = sessions.capture(live)
         for window in legacy.windows {
             closedWindows.capture(window.windowID, kind: window.style.kind, membership: window.membership())
         }
         let last = legacy.lastFocusedSpaceID.map(SpaceID.init)
         application.commit(.setLastSpace(last.flatMap { stores.directory.context(of: $0) == nil ? nil : $0 }))
+        return captured
     }
 
-    func flushForQuit() -> Bool {
-        capture()
-        return coordinator.flush()
+    func captureAndFlush() -> Bool {
+        let captured = capture()
+        guard coordinator.flush() else { return false }
+        return captured || (capture() && coordinator.flush())
     }
 
     func backup(reason: String) throws -> StoredBackup {
         if !transfers.unresolved.isEmpty { _ = transfers.recover() }
         guard transfers.unresolved.isEmpty else { throw CandidateStorageFailure.transfersPending }
-        capture()
-        guard coordinator.flush() else { throw CandidateStorageFailure.unsaved }
+        guard captureAndFlush() else { throw CandidateStorageFailure.unsaved }
         return try backups.capture(source, reason: reason)
     }
 

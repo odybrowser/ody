@@ -88,7 +88,9 @@ package final class SessionReconciler: RestoreMatching {
         unlink([key])
     }
 
-    package func capture(_ live: [ContentKey: LiveSession]) {
+    @discardableResult
+    package func capture(_ live: [ContentKey: LiveSession]) -> Bool {
+        var captured = true
         for store in stores.regularStores {
             var edits: [TabEdit] = []
             for tab in store.records.tabs.values.sorted(by: { "\($0.id)" < "\($1.id)" }) {
@@ -105,8 +107,9 @@ package final class SessionReconciler: RestoreMatching {
                     if wanted != content.session { edits.append(.linkSession(content.id, wanted)) }
                 }
             }
-            if !edits.isEmpty { _ = try? store.commit(edits) }
+            if !edits.isEmpty, (try? store.commit(edits)) == nil { captured = false }
         }
+        return captured
     }
 
     private func verdict(ofUnclaimed session: TabSessionID, in context: ContextID) -> RestoreVerdict {
