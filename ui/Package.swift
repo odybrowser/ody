@@ -30,6 +30,9 @@ let sharedFeatureSources: [String: [String]] = [
     "Tabs": [
         "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
     ],
+    "Transfers": [
+        "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift", "TransferStep.swift",
+    ],
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift", "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
     ],
