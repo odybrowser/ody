@@ -43,7 +43,8 @@ package struct OpenedGeneration: Sendable {
                     at: files.context(profile), expecting: profile, readonly: readonly)
                 let context = try database.load()
                 contexts.append(OpenedContext(database: database, records: context.records, revision: context.revision))
-            } catch let fault as StorageFault {
+            } catch {
+                let fault = StorageFault(reading: error)
                 quarantined.append(ContextQuarantine(profile: profile, reason: fault.name, detail: "\(fault)"))
             }
         }

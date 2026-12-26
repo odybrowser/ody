@@ -27,6 +27,18 @@ enum DatabaseKind: Sendable {
     }
 }
 
+extension StorageFault {
+    init(reading error: any Error) {
+        switch error {
+        case let fault as StorageFault: self = fault
+        case let error as DatabaseError
+        where error.resultCode == .SQLITE_NOTADB || error.resultCode == .SQLITE_CORRUPT:
+            self = .corrupt(error.resultCode.description)
+        default: self = .unreadable("\(error)")
+        }
+    }
+}
+
 enum DatabaseOpening {
     static func create(_ kind: DatabaseKind, at url: URL) throws -> DatabaseQueue {
         guard !FileManager.default.fileExists(atPath: url.path) else {
@@ -64,14 +76,8 @@ enum DatabaseOpening {
             }
             if !readonly { try kind.migrator.migrate(queue) }
             return queue
-        } catch let fault as StorageFault {
-            throw fault
-        } catch let error as DatabaseError
-            where error.resultCode == .SQLITE_NOTADB || error.resultCode == .SQLITE_CORRUPT
-        {
-            throw StorageFault.corrupt(error.resultCode.description)
         } catch {
-            throw StorageFault.unreadable("\(error)")
+            throw StorageFault(reading: error)
         }
     }
 

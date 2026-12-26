@@ -17,8 +17,12 @@ enum ContextReader {
                 try ItemID(kind: row["kind"], stored: row["item"]))
         }
         let archive = try Row.fetchAll(db, sql: "SELECT * FROM archive ORDER BY sequence").map(archived)
-        let transfers = try Data.fetchAll(db, sql: "SELECT payload FROM transfer").map {
-            try JSONDecoder().decode(TransferRecord.self, from: $0)
+        let transfers = try Data.fetchAll(db, sql: "SELECT payload FROM transfer").map { payload in
+            do {
+                return try JSONDecoder().decode(TransferRecord.self, from: payload)
+            } catch {
+                throw StorageFault.invalid("transfer payload")
+            }
         }
         do {
             return try ContextRecords(
