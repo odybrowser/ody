@@ -19,6 +19,8 @@ package final class StoreSidebarCommands: SidebarCommands {
     package var awaitPane: (PendingPane) -> Void = { _ in }
     package var fallback: (SidebarCommand) -> Void = { _ in }
 
+    package var history: (undo: Int, redo: Int) { (done.count, undone.count) }
+
     package init(window: WindowID, stores: ContextStores) {
         self.window = window
         self.stores = stores
@@ -45,13 +47,12 @@ package final class StoreSidebarCommands: SidebarCommands {
         let reversals = SidebarReversals(store: store)
         switch command {
         case .undo:
-            guard let step = done.popLast(), replay(step.reversal, in: step.context) else { return }
-            undone.append(step)
+            guard let step = done.popLast(), let change = replay(step.reversal, in: step.context) else { return }
+            undone.append(Step(context: step.context, edits: change.inverse ?? step.edits, reversal: step.reversal))
         case .redo:
-            guard let step = undone.popLast(), replay(step.edits, in: step.context) else { return }
-            done.append(step)
-        case .renameFolder(let folder, let title):
-            commit([.renameFolder(folder, to: title)], in: store, reversal: reversals.renaming(folder))
+            guard let step = undone.popLast(), let change = replay(step.edits, in: step.context) else { return }
+            done.append(Step(context: step.context, edits: step.edits, reversal: change.inverse ?? step.reversal))
+        case .renameFolder(let folder, let title): commit([.renameFolder(folder, to: title)], in: store)
         case .setFolderIcon(let folder, let icon): commit([.setFolderIcon(folder, to: icon)], in: store)
         case .deleteFolders(let folders):
             guard let reversal = reversals.planting(folders) else { return fallback(command) }
@@ -90,8 +91,7 @@ package final class StoreSidebarCommands: SidebarCommands {
         return true
     }
 
-    private func replay(_ edits: [TabEdit], in context: ContextID) -> Bool {
-        guard let store = stores.store(context) else { return false }
-        return (try? store.commit(edits)) != nil
+    private func replay(_ edits: [TabEdit], in context: ContextID) -> TabStoreChange? {
+        stores.store(context).flatMap { try? $0.commit(edits) }
     }
 }
