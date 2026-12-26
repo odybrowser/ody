@@ -1,1 +1,1 @@
-package enum CommandBarCommand: Hashable, Sendable { case location, newTab }
+package enum CommandBarCommand: Hashable, Sendable, Codable { case location, newTab }

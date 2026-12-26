@@ -1,0 +1,118 @@
+#if DEBUG
+    import AppKit
+    import OdyApplication
+    import OdyDomain
+
+    struct FeatureReport: Encodable {
+        struct Destination: Encodable {
+            let page: UUID
+            let isPeek: Bool
+            let address: String?
+            let canGoBack: Bool
+            let canGoForward: Bool
+            let zoomPercent: Int
+        }
+
+        struct Find: Encodable {
+            let text: String
+            let matches: Int?
+            let active: Int?
+            let focusesField: Bool
+        }
+
+        struct Bar: Encodable {
+            let destination: String
+            let text: String
+            let answered: Bool
+            let selected: Int
+            let rows: [String]
+        }
+
+        struct Switcher: Encodable {
+            let shown: [String]
+            let focused: Int?
+        }
+
+        struct Spaces: Encodable {
+            let isCreating: Bool
+            let styledSpace: SpaceID?
+            let shownTheme: String?
+        }
+
+        struct Undo: Encodable {
+            let canUndo: Bool
+            let canRedo: Bool
+            let undoTitle: String
+        }
+
+        struct Window: Encodable {
+            let window: UUID
+            var isPrivate = false
+            var destination: Destination?
+            var waitingNavigations = 0
+            var find: Find?
+            var bar: Bar?
+            var switcher: Switcher?
+            var spaces: Spaces?
+            var undo: Undo?
+            var toast: String?
+        }
+
+        let label: String
+        var windows: [Window] = []
+    }
+
+    extension FeatureReport {
+        @MainActor
+        init(label: String, legacy: SidebarStore) {
+            self.label = label
+            let privacy = RuntimePrivacy(legacy)
+            windows = legacy.windows.map { model in
+                var window = Window(window: model.id)
+                window.waitingNavigations = model.features.navigation.waiting.count
+                guard !privacy.hides(window: model.id) else {
+                    window.isPrivate = true
+                    return window
+                }
+                if let page = model.frontPage {
+                    let target = PageNavigationTarget(page)
+                    window.destination = Destination(
+                        page: page.id, isPeek: model.peek?.id == page.id, address: page.url?.absoluteString,
+                        canGoBack: model.features.navigation.canGoBack(target), canGoForward: page.canGoForward,
+                        zoomPercent: ZoomState(factor: page.zoomFactor).percent)
+                    window.find = model.features.find.session(on: target).map {
+                        Find(
+                            text: $0.text, matches: $0.matches?.count, active: $0.matches?.active,
+                            focusesField: $0.focusesField)
+                    }
+                }
+                window.bar = model.features.commandBar.bar.map { bar in
+                    Bar(
+                        destination: "\(bar.destination)", text: bar.text, answered: bar.answersText,
+                        selected: bar.selectedIndex, rows: bar.rows.map { "\($0.id) | \($0.title)" })
+                }
+                window.switcher = model.features.switcher.switcher.map { switcher in
+                    Switcher(
+                        shown: switcher.shown.map { model.features.switcherCards.card(for: $0)?.title ?? "" },
+                        focused: switcher.shown.firstIndex(of: switcher.focused))
+                }
+                let spaces = model.features.spaces
+                window.spaces = Spaces(
+                    isCreating: spaces.creation != nil, styledSpace: spaces.styling?.space,
+                    shownTheme: model.space.flatMap { spaces.customTheme(of: SpaceID($0.id)) }.map(Self.summary))
+                if let undo = model.window?.undoManager {
+                    window.undo = Undo(
+                        canUndo: undo.canUndo, canRedo: undo.canRedo, undoTitle: undo.undoMenuItemTitle)
+                }
+                window.toast = model.toast.map { "\($0.type)" }
+                return window
+            }
+        }
+
+        static func summary(_ theme: WindowTheme) -> String {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return (try? encoder.encode(theme)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }
+    }
+#endif

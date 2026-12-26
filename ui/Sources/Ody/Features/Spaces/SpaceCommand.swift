@@ -1,6 +1,6 @@
 import OdyDomain
 
-package enum SpaceCommand: Hashable, Sendable {
+package enum SpaceCommand: Hashable, Sendable, Codable {
     case new, rename, editTheme, changeProfile, newProfile, next, previous, toggleManager, manage
     case show(Int)
     case setProfile(ProfileID, of: SpaceID)
