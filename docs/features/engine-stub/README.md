@@ -22,14 +22,16 @@ arrived there, one "Leave site?" at a time, and marks the window as leaving
 once all of them agreed. The pages are the ones the window holds when its turn
 comes: a page that arrives later is not asked by that call, which is also how
 Core's `WindowBrowser::AskToLeave` behaves, so the
-[quit](../window-runtime/README.md#quitting) compares the pages it asked with
-the pages that exist before it shuts down. A window already marked is skipped
-until `cancelLeave(windowIDs:)` or its close clears the mark. `terminate()`
-answers AppKit and asks no page.
+[quit](../window-runtime/README.md#quitting) and a
+[window's close](../window-runtime/README.md#closing-a-window) compare the
+pages they asked with the pages that exist before anything ends. A window
+already marked is skipped until `cancelLeave(windowIDs:)` or its close clears
+the mark. `terminate()` answers AppKit and asks no page.
 
 `StubControls` counts the checks, the cancelled ones and the closes, and can
-hold page creations, arm a page to ask before closing and refuse moves. It is
-reached only through the rehearsal's `engine` step.
+hold page creations, arm a page to ask before closing, have a page open one
+that asks too, and refuse moves. It is reached only through the rehearsal's
+`engine` step.
 
 ## Stub page
 
