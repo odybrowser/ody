@@ -56,6 +56,7 @@
                         bindings.set(outcome.bound)
                         entry.bound = outcome.bound.isEmpty ? nil : outcome.bound
                         entry.sidebar = outcome.report
+                        entry.favorites = outcome.favorites
                     } else if StorageStep.handles(entry.step) {
                         let storage = StorageRehearsal(model: model, legacy: legacy, shell: shell)
                         take(

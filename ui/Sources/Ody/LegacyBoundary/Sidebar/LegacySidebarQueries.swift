@@ -68,6 +68,22 @@ final class LegacySidebarQueries: SidebarQueries {
         return state
     }
 
+    func favorites(of space: SpaceID) -> FavoritesList? {
+        guard let model, model.sidebarContext == .global, let record = model.state.space(space.rawValue),
+            let profile = model.state.profile(record.profileID)
+        else { return nil }
+        let tiles = model.state.favoriteEntries(for: record.id).compactMap { entry -> FavoritesList.Tile? in
+            switch entry {
+            case .tab(let tab): .init(tab: TabID(tab.id), contents: [ContentID(tab.id)])
+            case .splitView(let id, let tabs): .init(tab: TabID(id), contents: tabs.map { ContentID($0.id) })
+            case .folder: nil
+            }
+        }
+        return FavoritesList(
+            membership: .profile(ProfileID(profile.id)), profile: ProfileID(profile.id), tiles: tiles,
+            invitesFirst: profile.dismissedFavoritesHint != true)
+    }
+
     static func item(_ id: UUID, in state: SidebarState) -> ItemID {
         state.tree.folder(id) == nil ? .tab(TabID(id)) : .folder(FolderID(id))
     }

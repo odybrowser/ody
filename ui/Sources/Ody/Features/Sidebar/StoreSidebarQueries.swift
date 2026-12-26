@@ -86,6 +86,17 @@ package final class StoreSidebarQueries: SidebarQueries {
         return state
     }
 
+    package func favorites(of space: SpaceID) -> FavoritesList? {
+        guard let store = stores.store(owning: space), let outline = store.outline(of: space, in: window),
+            store.space(space)?.isShared == true
+        else { return nil }
+        return FavoritesList(
+            membership: .space(space), profile: store.context.profile,
+            tiles: outline.favorites.map { tab in
+                .init(tab: tab, contents: store.tab(tab)?.contents.ids.elements ?? [])
+            })
+    }
+
     private static func title(of content: Content) -> String {
         content.title.isEmpty ? content.address?.host() ?? "Untitled" : content.title
     }

@@ -34,9 +34,9 @@ let sharedFeatureSources: [String: [String]] = [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
     ],
     "Sidebar": [
-        "FolderRowState.swift", "OutlineFolding.swift", "SidebarCommand.swift", "SidebarOutline.swift",
-        "SidebarQueries.swift", "SplitRowState.swift", "StoreSidebarQueries.swift", "TabRowState.swift",
-        "WindowSidebar.swift",
+        "FavoritesList.swift", "FolderRowState.swift", "OutlineFolding.swift", "SidebarCommand.swift",
+        "SidebarOutline.swift", "SidebarPager.swift", "SidebarQueries.swift", "SplitRowState.swift",
+        "StoreSidebarQueries.swift", "TabRowState.swift", "WindowSidebar.swift",
     ],
     "Spaces": [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",

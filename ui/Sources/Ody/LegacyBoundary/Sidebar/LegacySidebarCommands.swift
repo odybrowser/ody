@@ -12,6 +12,7 @@ final class LegacySidebarCommands: SidebarCommands {
         case .select(let content): model.select(content.rawValue)
         case .selectSplit(let tab): model.selectSplitView(tab.rawValue)
         case .show(let content): model.show(content.rawValue)
+        case .separatePage(let content): model.separatePage(of: content.rawValue)
         case .close(let content): model.close(content.rawValue)
         case .archivePinned(let content): model.archivePinned(content.rawValue)
         case .closeSplit(let tab): model.closeSplitView(tab.rawValue)
@@ -46,6 +47,7 @@ final class LegacySidebarCommands: SidebarCommands {
         case .clearSelection: model.clearMultiSelection()
         case .tookRename(let item):
             if model.renamingItemID == Self.id(of: item) { model.renamingItemID = nil }
+        case .dismissFavoritesInvitation(let profile): model.dismissFavoritesHint(for: profile.rawValue)
         }
     }
 
