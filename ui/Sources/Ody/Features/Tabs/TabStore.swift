@@ -9,13 +9,17 @@ package protocol RecordAdmission: AnyObject {
 @MainActor
 package final class TabStore {
     package private(set) var records: ContextRecords
-    package private(set) var revision: Revision = 0
+    package private(set) var revision: Revision
+    package weak var journal: (any TabJournal)?
     private var observers: [UUID: AsyncStream<TabStoreChange>.Continuation] = [:]
     private weak var admission: (any RecordAdmission)?
 
-    package init(_ records: ContextRecords, admission: (any RecordAdmission)? = nil) throws(InvariantViolation) {
+    package init(
+        _ records: ContextRecords, revision: Revision = 0, admission: (any RecordAdmission)? = nil
+    ) throws(InvariantViolation) {
         try records.validate()
         self.records = records
+        self.revision = revision
         self.admission = admission
     }
 
@@ -32,6 +36,7 @@ package final class TabStore {
         revision += 1
         let change = TabStoreChange(
             context: context, revision: revision, changes: changes, inverse: prepared.inverse)
+        journal?.committed(change)
         for observer in observers.values { observer.yield(change) }
         return change
     }
@@ -83,6 +88,7 @@ package final class TabStore {
             throw EditRejection(.invariant, "\(error.rule.rawValue) \(error.subject)")
         }
         if let rejection = admission?.rejection(of: candidate) { throw rejection }
+        if candidate != records, let rejection = journal?.rejection(ofCommitIn: context) { throw rejection }
         return (candidate, inverses.map { $0.reversed().flatMap { $0 } })
     }
 }

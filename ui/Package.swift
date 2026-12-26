@@ -21,8 +21,11 @@ let sharedFeatureSources: [String: [String]] = [
     "Spaces": [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceDirectory.swift",
     ],
+    "Storage": [
+        "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift", "BackupRetention.swift", "DurableBatch.swift", "HeldReferences.swift", "SavedWindow.swift", "StorageCoordinator.swift", "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
+    ],
     "Tabs": [
-        "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
+        "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift", "WindowOutline.swift",
     ],
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift", "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowMembership.swift", "WindowRuntime.swift",
