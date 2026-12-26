@@ -6,7 +6,7 @@ let frameworksRunpath: [LinkerSetting] = [
 ]
 
 let sharedFeatureSources: [String: [String]] = [
-    "Application": ["ChangeFlag.swift", "ControllerLifetime.swift"],
+    "Application": ["ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift"],
     "Archive": [
         "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs.swift", "Restoration.swift",
         "UndoRegistering.swift", "WindowArchive.swift",
