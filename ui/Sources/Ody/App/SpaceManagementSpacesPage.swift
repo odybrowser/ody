@@ -2,18 +2,11 @@ import AppKit
 import OdyDomain
 import SwiftUI
 
-/// Arc's Spaces page of the Library: a card for each Space in a row that scrolls sideways, 24 pt apart and 24 pt in,
-/// each 240 pt wide and 96 pt shorter than the row, then the item that adds a Space. A row that fits is centred. As
-/// seen in Arc, a window with a sidebar of its own has only its own Space's card.
 struct SpaceManagementSpacesPage: View {
-    /// What the page asks of the Library's width for a count of Spaces, as Arc's: the cards, the item that adds one,
-    /// and room for the rail.
     static func contentWidth(for spaces: Int) -> CGFloat { 264 * CGFloat(spaces) + 216 }
 
     let model: WindowModel
     let layout: WindowLayoutController
-    /// The Library's progress into the window, to 1, and what the page card keeps clear at its start among the
-    /// Spaces: the gap between the Library and the card on the way is that much of what is left.
     let progress: CGFloat
     let pageInset: CGFloat
     @State private var scroll: CGFloat
@@ -55,8 +48,6 @@ struct SpaceManagementSpacesPage: View {
                 .frame(minWidth: geometry.size.width, minHeight: geometry.size.height)
                 .background {
                     SpaceScroller(axis: .horizontal, insets: NSEdgeInsets(top: 0, left: 20, bottom: 8, right: 20))
-                    // Only the open Library's scrolling counts: resizing the scroll view on the way in or out
-                    // moves it too, and the cut must hold still.
                     ScrollTracking(offset: scroll) { offset in
                         guard progress >= 1 else { return }
                         scroll = offset
@@ -65,7 +56,6 @@ struct SpaceManagementSpacesPage: View {
                 }
             }
             .coordinateSpace(name: SpaceManagementDrag.space)
-            // The scroll view reaches left by what the row is moved, so the row keeps its place in it.
             .frame(width: viewport.clip + viewport.travel)
             .offset(x: -viewport.travel)
             .frame(width: viewport.clip, alignment: .leading)
@@ -74,7 +64,6 @@ struct SpaceManagementSpacesPage: View {
         }
     }
 
-    /// How far a card stands aside for the slot the dragged one would drop into.
     private func shift(forCardAt index: Int) -> CGFloat {
         guard let drag, index != drag.source else { return 0 }
         if drag.source < drag.target, index > drag.source, index <= drag.target { return -264 }
@@ -99,9 +88,6 @@ struct SpaceManagementSpacesPage: View {
     }
 }
 
-/// The row's scroll view, read from AppKit: SwiftUI doesn't lay the row out again as it scrolls, so a geometry reader
-/// in it keeps the offset it was laid out at. It starts the scroll view at `offset`, where the window last left the
-/// row, as Arc's Library keeps it.
 private struct ScrollTracking: NSViewRepresentable {
     let offset: CGFloat
     let scrolled: (CGFloat) -> Void
@@ -143,9 +129,6 @@ private struct ScrollTracking: NSViewRepresentable {
     }
 }
 
-/// Ody's own, by the author's decision, after open-arch: the card itself lifts and follows the pointer, the others
-/// stand aside for the slot it would drop into, and it springs into that slot. Arc's is an AppKit drag session: the
-/// card leaves its slot open and a copy of it follows the pointer (arc-spaces-card-drag-static.md).
 private struct SpaceManagementDrag {
     static let space = "SpaceManagementSpacesPage"
 
@@ -161,13 +144,7 @@ private struct SpaceManagementDrag {
     }
 }
 
-/// Where the row of cards is cut while the Library comes in or leaves. Ody's own, by the author's decision, after
-/// open-arch's `SpaceOverviewViewport`: Arc cuts the row at the Library's own edge all the way, mid-card and short of
-/// the page card. Here the cut follows the page card's edge, and the one card the settled edge will cut is moved in
-/// whole and slides under the edge as the Library settles. A settled edge in a gap moves nothing, and the item that
-/// adds a Space, once in view, leaves with the cards. At rest the row is cut at the page card, as Arc's.
 private struct SpaceManagementViewport {
-    /// How far the row is moved toward the Library's start, and where it is cut.
     let travel: CGFloat
     let clip: CGFloat
 
@@ -189,8 +166,6 @@ private struct SpaceManagementViewport {
     }
 }
 
-/// Arc's card: the Space's sidebar under its name, with 12 pt corners and Arc's shadow. Arc's holds the Space's live
-/// sidebar view. Ody's own until rows are shared with it: a row here only goes to its tab.
 private struct SpaceManagementCollectionViewItem: View {
     let model: WindowModel
     let layout: WindowLayoutController
@@ -216,8 +191,6 @@ private struct SpaceManagementCollectionViewItem: View {
                 )
                 .padding([.horizontal, .top], 8)
             } else {
-                // As measured on Arc: the pill 15 pt and the rows 45 pt below the card's top. Ody's own: Move to…
-                // shows under the pointer here, where Arc's card only keeps it as the sidebar's header left it.
                 ProfileIndicatorView(model: model, space: space)
                     .frame(height: 37, alignment: .top)
                     .padding([.horizontal, .top], 8)
@@ -239,7 +212,6 @@ private struct SpaceManagementCollectionViewItem: View {
                             ForEach(tabs) { row($0, depth: pinnedRow.depth) }
                         }
                     }
-                    // As Arc's card: Clear shows without the pointer over it. None for a window's own Space.
                     if global, !unpinned.isEmpty {
                         ClearDivider(model: model, spaceID: space.id, showsClear: true, inCard: true)
                     }
@@ -261,7 +233,6 @@ private struct SpaceManagementCollectionViewItem: View {
                 .environment(\.colorScheme, appearance.colorScheme)
         }
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        // As Arc's card, which is the Space's sidebar: the editor hangs from it as from the window's.
         .background {
             let presentation = model.spaceStyleEditor
             SpaceStyleEditorAnchor(
@@ -269,7 +240,6 @@ private struct SpaceManagementCollectionViewItem: View {
                 onClose: { [model] in model.dismissSpaceStyleEditor() }
             ) { WindowSpaceStyleEditorView(model: model) }
         }
-        // As Arc's: under the card, a `ShadowView` filled with its `EaselBackground`.
         .background {
             let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             ShadowView(shape: shape, color: .black.opacity(0.15), radius: 12, y: 1)
@@ -279,7 +249,6 @@ private struct SpaceManagementCollectionViewItem: View {
         }
     }
 
-    /// Arc's `SpaceControlsView`: the handle and "⋯", 28 pt each with GrayA4 under the pointer.
     private func footer(isDark: Bool) -> some View {
         HStack(spacing: 0) {
             SpaceManagementDraggerView()
@@ -291,7 +260,6 @@ private struct SpaceManagementCollectionViewItem: View {
             Spacer(minLength: 0)
             PointerMenuButton {
                 SpaceMenu(model: model, space: space, inLibrary: true) {
-                    // Ody's own: where Arc's card shows the picker is unknown, so the header's opens.
                     isPickingIcon = true
                 } rename: {
                     isEditingName = true
@@ -309,7 +277,6 @@ private struct SpaceManagementCollectionViewItem: View {
             .odyToolTip("More options")
             .accessibilityLabel("More options")
         }
-        // As measured on Arc over three themes.
         .foregroundStyle(isDark ? Color.white.opacity(0.55) : .black.opacity(0.5))
         .padding(8)
     }
@@ -323,7 +290,6 @@ private struct SpaceManagementCollectionViewItem: View {
     }
 }
 
-/// Arc's `SpaceManagementDrggerView`: the open hand over it, as Arc's cursor rect.
 private struct SpaceManagementDraggerView: View {
     @State private var isHovered = false
 
@@ -361,8 +327,6 @@ private struct SpaceManagementControlStyle: ButtonStyle {
     }
 }
 
-/// Arc's item after the last card: a 30 pt `CircularProgressView` with a plus in a 48 pt square, activated under the
-/// pointer.
 private struct SpaceManagementAddSpaceView: View {
     let model: WindowModel
     @State private var isActivated = false
