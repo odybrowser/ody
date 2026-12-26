@@ -1,13 +1,10 @@
 import Foundation
 
 extension ShortcutsPane {
-    /// As Arc's rows, by name, then by ID where Arc's order of two same-named rows isn't stable.
     static func rowOrder(_ first: KeyBinding, _ second: KeyBinding) -> Bool {
         (first.action.name, first.id) < (second.action.name, second.id)
     }
 
-    /// As Arc's row names, by ID: a Space's binding reads as going to it, and a row named as the one before it is an
-    /// alternate.
     static func rowNames(for bindings: some Collection<KeyBinding>) -> [String: String] {
         var names: [String: String] = [:]
         var previous: String?
@@ -21,7 +18,6 @@ extension ShortcutsPane {
         return names
     }
 
-    /// Arc's sentences for the actions Ody has, with its words for one without.
     static func description(for identifier: String) -> String {
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
         let ordinals = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth"]
