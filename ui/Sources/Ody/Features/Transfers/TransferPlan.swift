@@ -34,11 +34,12 @@ package struct TransferPlan: Hashable, Sendable {
 }
 
 extension Tab {
-    package func recreated() -> Tab {
-        let ids = Dictionary(uniqueKeysWithValues: contents.ids.map { ($0, ContentID.fresh()) })
+    package func recreated(as previous: Tab? = nil) -> Tab {
+        let fresh = previous?.contents.ids.elements ?? contents.map { _ in ContentID.fresh() }
+        let ids = Dictionary(uniqueKeysWithValues: zip(contents.ids, fresh))
         var copy = Tab(
-            id: .fresh(), contents: [], layout: layout, customTitle: customTitle, icon: icon, createdAt: createdAt,
-            viewedAt: viewedAt)
+            id: previous?.id ?? .fresh(), contents: [], layout: layout, customTitle: customTitle, icon: icon,
+            createdAt: createdAt, viewedAt: viewedAt)
         for content in contents {
             guard let id = ids[content.id] else { continue }
             copy.contents.append(Content(id: id, address: content.address, title: content.title, mute: content.mute))
@@ -46,6 +47,15 @@ extension Tab {
         copy.layout?.proportions = Dictionary(
             uniqueKeysWithValues: (layout?.proportions ?? [:]).compactMap { entry in
                 ids[entry.key].map { ($0, entry.value) }
+            })
+        return copy
+    }
+
+    var transferable: Tab {
+        var copy = self
+        copy.contents = IdentifiedArray(
+            uniqueElements: contents.map {
+                Content(id: $0.id, address: $0.address, title: $0.title, mute: $0.mute)
             })
         return copy
     }
