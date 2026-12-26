@@ -23,6 +23,12 @@ let sharedFeatureSources: [String: [String]] = [
         "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift", "LibraryProjections.swift",
         "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
     ],
+    "Presentation": [
+        "LayoutPreview.swift", "PaneAvailability.swift", "PaneFocus.swift", "PaneMetrics.swift", "PaneRegistry.swift",
+        "PaneSlot.swift", "PresentationChange.swift", "PresentationSource.swift", "PresentedPane.swift",
+        "PresentedTab.swift", "StorePresentationSource.swift", "TabPresentation.swift",
+        "WindowPresentation+Layout.swift", "WindowPresentation.swift",
+    ],
     "Sessions": [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
     ],
