@@ -11,6 +11,7 @@ final class ApplicationFeatures {
     let media = PictureInPicture()
     let captures: CaptureLibrary
     let updates = SoftwareUpdate(client: .live())
+    let peekLinks = PeekLinkPreferences()
 
     init(
         imports: ImportController, liveFolders: LiveFolderRefreshes, accounts: AccountPreviews,

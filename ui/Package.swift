@@ -86,7 +86,7 @@ let sharedFeatureSources: [String: [String]] = [
         "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
     ],
     "Settings": [
-        "SearchChoices.swift"
+        "SearchChoices.swift",
     ],
     "Sidebar": [
         "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift", "OutlineCommand.swift",
@@ -120,6 +120,9 @@ let sharedFeatureSources: [String: [String]] = [
         "EditorColor.swift", "SpaceStyleEditor+Gestures.swift", "SpaceStyleEditor+Theme.swift",
         "SpaceStyleEditor.swift", "ThemeColorConversion.swift",
     ],
+    "Toasts": [
+        "ToastCenter.swift", "ToastMessage.swift",
+    ],
     "Transfers": [
         "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift",
         "TransferStep.swift",
@@ -141,8 +144,8 @@ let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS",
     "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS",
     "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS", "Peek/macOS",
-    "Presentation/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS",
-    "Themes/macOS", "Updates/macOS", "Windows/macOS",
+    "Presentation/macOS", "Profiles/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS",
+    "Switcher/macOS", "Themes/macOS", "Toasts/macOS", "ToolTips/macOS", "Updates/macOS", "Windows/macOS",
 ]
 
 let package = Package(

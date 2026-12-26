@@ -1,10 +1,10 @@
 import OdyApplication
+import OdyDomain
 import SwiftUI
 
-/// As Arc's `LinkRoutingEditor`: edits a copy of the routes, and ✕ or Escape hands it to the client with blank
-/// routes dropped. Arc shows one URL per route, though a route can hold several.
 struct AirTrafficControlSheet: View {
-    let store: SidebarStore
+    let linkRouting: LinkRoutingClient
+    let spaces: any SpaceRecords
     let profiles: [ProfileState]
     @State private var routing = StorableLinkRoutingState()
     @State private var hasLoadedInitialState = false
@@ -30,7 +30,6 @@ struct AirTrafficControlSheet: View {
             ScrollViewReader { scroll in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        // Arc's empty state wasn't seen; its dialog holds this text, so it is shown here with no routes.
                         if routing.rules.isEmpty {
                             Text(
                                 "Routes let you choose where specific sites open inside Ody. For example, you can route Spotify links to always open inside your Personal space."
@@ -62,7 +61,7 @@ struct AirTrafficControlSheet: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .onAppear {
             guard !hasLoadedInitialState else { return }
-            routing = store.linkRouting.state
+            routing = linkRouting.state
             hasLoadedInitialState = true
         }
         .onDisappear {
@@ -72,7 +71,7 @@ struct AirTrafficControlSheet: View {
                     return pattern.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 }
             }
-            store.linkRouting.updateState(routing)
+            linkRouting.updateState(routing)
         }
     }
 
@@ -133,17 +132,15 @@ struct AirTrafficControlSheet: View {
         }
     }
 
-    /// As Arc's: every Space in sidebar order as "Space (Profile)", then Most Recent Space and Little Arc.
     private func destination(_ selection: Binding<LinkDestination>) -> some View {
         let little = LinkDestination.littleArc(.mostRecent)
         return Menu {
             Picker("Destination", selection: selection) {
-                ForEach(store.state.spaces) { space in
-                    Text(title(of: space)).tag(LinkDestination.space(.space(space.id)))
+                ForEach(spaces.spaces) { space in
+                    Text(title(of: space)).tag(LinkDestination.space(.space(space.id.rawValue)))
                 }
                 Divider()
                 Text("Most Recent Space").tag(LinkDestination.space(.mostRecent))
-                // As seen in Arc: no further choice, stored on the most recent Space.
                 Text("Little Ody").tag(little)
             }
             .pickerStyle(.inline)
@@ -157,16 +154,15 @@ struct AirTrafficControlSheet: View {
         .frame(width: 200)
     }
 
-    /// Blank for a Space that is gone, as Arc's.
     private func title(of destination: LinkDestination.ProfileDestination) -> String {
         switch destination {
         case .mostRecent, .profile: "Most Recent Space"
-        case .space(let id): store.state.space(id).map(title(of:)) ?? ""
+        case .space(let id): spaces.space(SpaceID(id)).map(title(of:)) ?? ""
         }
     }
 
-    private func title(of space: SidebarSpace) -> String {
-        guard let profile = profiles.first(where: { $0.id == space.profileID }) else { return space.name }
+    private func title(of space: SpaceEntry) -> String {
+        guard let profile = profiles.first(where: { $0.id == space.profile.rawValue }) else { return space.name }
         return "\(space.name) (\(profile.name))"
     }
 }

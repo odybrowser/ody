@@ -14,7 +14,7 @@ final class LegacyRowChrome: SidebarRowChrome {
 
     func favicon(of content: ContentID) -> AnyView {
         guard let model, let tab = model.state.tree.tab(content.rawValue) else { return AnyView(EmptyView()) }
-        return AnyView(TabFavicon(model: model, tab: tab))
+        return AnyView(TabFavicon(icon: tab.icon, favicon: model.favicon(for: tab)))
     }
 
     func tileImage(of content: ContentID) -> NSImage? {
@@ -36,12 +36,12 @@ final class LegacyRowChrome: SidebarRowChrome {
 
     func splitBadge(count: Int) -> AnyView {
         guard let model else { return AnyView(EmptyView()) }
-        return AnyView(SplitViewCountBadge(model: model, count: count))
+        return AnyView(SplitViewCountBadge(theme: model.theme, count: count))
     }
 
     func tabMenu(for content: ContentID, changeIcon: @escaping () -> Void, rename: @escaping () -> Void) -> NSMenu {
         guard let model, let tab = model.state.tree.tab(content.rawValue) else { return NSMenu() }
-        return TabContextMenu(model: model, tab: tab, changeIcon: changeIcon, rename: rename).make()
+        return LegacyTabMenu(model: model, tab: tab, changeIcon: changeIcon, rename: rename).make()
     }
 
     func managedFolderOptions(for folder: FolderID) -> NSMenu? {

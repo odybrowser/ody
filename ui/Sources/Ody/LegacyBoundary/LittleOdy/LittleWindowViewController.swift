@@ -15,7 +15,8 @@ final class LittleWindowViewController: NSViewController {
     let card = ModalV2HostView()
 
     override func loadView() {
-        let content = NSHostingView(rootView: LittleWindowView(model: model))
+        let content = NSHostingView(
+            rootView: LittleWindowView(features: model.features, host: LegacyLittleWindowHost(model: model)))
         content.sizingOptions = []
         content.autoresizingMask = [.width, .height]
         content.wantsLayer = true

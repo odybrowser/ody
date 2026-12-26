@@ -22,4 +22,8 @@ final class LegacyExtensionsHost: ExtensionsHost {
     }
 
     func open(_ url: URL) { model?.newTab(url) }
+
+    func installFormatter(forDeveloperModeOn content: ContentID) {
+        model?.enteredDeveloperMode(for: content.rawValue)
+    }
 }

@@ -10,15 +10,15 @@ struct LegacyPaneView: View {
     var body: some View {
         let tabID = pane.content.rawValue
         let page = model.pages[tabID]
-        let splitID = frame.inSplit ? model.presentation.snapshot?.tab.rawValue : nil
+        let split = frame.inSplit ? model.presentation.snapshot?.tab : nil
         let developer =
             frame.inSplit && model.placeholder(for: tabID) == nil && model.developerMode.isEnabled(for: page?.url)
         let barHeight: CGFloat = !frame.inSplit ? 0 : developer ? 40 : 32
         VStack(spacing: 0) {
             if frame.inSplit {
                 ContentPanelTopBar(
-                    model: model, tabID: tabID, splitID: splitID, isFocused: frame.isFocused, developer: developer,
-                    width: frame.width
+                    features: model.features, content: pane.content, split: split, isFocused: frame.isFocused,
+                    developer: developer, width: frame.width
                 )
                 .id(page?.id)
                 .zIndex(1)
@@ -29,15 +29,15 @@ struct LegacyPaneView: View {
                     attached: model.activatePresented)
             }
             .windowContentGrabber(
-                model: model, hasContent: page != nil || model.placeholder(for: tabID) != nil,
-                enabled: !developer, barHeight: barHeight
-            )
+                hasContent: page != nil || model.placeholder(for: tabID) != nil, enabled: !developer,
+                barHeight: barHeight
+            ) { [weak model] in model?.peek == nil }
         }
         .findInPage(
             model.features.find, on: model.placeholder(for: tabID) == nil ? page : nil, hasTopBar: frame.inSplit
         )
-        .toast(of: model, on: page)
-        .modifier(PaneCardStyle(frame: frame, focusColor: model.splitViewFocusColor(dark: colorScheme == .dark)))
+        .toast(of: model.features.toasts, on: page)
+        .modifier(PaneCardStyle(frame: frame, focusColor: model.theme.splitViewFocusColor(dark: colorScheme == .dark)))
         .onChange(of: developer ? nil : page?.id, initial: true) { _, _ in
             model.trackPaneToolbarPage(tabID, shown: !developer)
         }

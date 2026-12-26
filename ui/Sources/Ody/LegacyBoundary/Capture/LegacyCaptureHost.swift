@@ -9,7 +9,7 @@ final class LegacyCaptureHost: CaptureHost {
 
     var window: NSWindow? { model?.window }
     var frontPage: (any Page)? { model?.frontPage }
-    var theme: WindowTheme { model.flatMap { model in model.space.map(model.features.spaces.theme(of:)) } ?? .default }
+    var theme: WindowTheme { model?.theme ?? .default }
     var topBarColors: TopBarColorClient {
         guard let model else { preconditionFailure("capture asked for colours after its window closed") }
         return model.topBarColors

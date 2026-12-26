@@ -1,0 +1,59 @@
+import Foundation
+
+package enum ToastMessage: Equatable, Sendable {
+    case webContentConsumedHotkey(String?, keys: String, title: String)
+    case copyTabURL(trackingRemoved: Bool, count: Int)
+    case undo(String)
+    case tabUnarchived(UUID, location: String)
+    case itemsMoved(UUID)
+    case zoomChanged(String)
+    case capture(String)
+    case backgroundTabCreated(UUID, space: String?)
+    case importSucceeded
+    case copiedInfo
+    case splitViewFull
+    case copiedQuote
+    case screenshotCopied(URL)
+
+    package var visibilityDuration: Double { self == .importSucceeded ? 2.5 : 5 }
+
+    package var staysWhileHovered: Bool {
+        if case .backgroundTabCreated = self { true } else { false }
+    }
+
+    package var text: String? {
+        switch self {
+        case .copyTabURL(let trackingRemoved, let count):
+            switch (trackingRemoved, count > 1) {
+            case (false, false): "Copied Current URL"
+            case (false, true): "Copied URLs"
+            case (true, false): "Copied a clean link without trackers"
+            case (true, true): "Copied clean links without trackers"
+            }
+        case .tabUnarchived(_, let location): "Tab restored to \(location). Click to view."
+        case .itemsMoved: "Tab moved! Click to go there."
+        case .zoomChanged(let text), .capture(let text): text
+        case .splitViewFull: "Cannot Add New Pane"
+        case .backgroundTabCreated(_, let space): space.map { "New Tab Created in \($0)" } ?? "New Tab Created"
+        case .importSucceeded: "Success! We imported all of your stuff"
+        case .webContentConsumedHotkey, .undo, .copiedInfo, .copiedQuote, .screenshotCopied: nil
+        }
+    }
+}
+
+package struct Toast: Identifiable, Equatable, Sendable {
+    package enum Location: Equatable, Sendable {
+        case windowContent(UUID)
+        case window
+        case contentCard
+    }
+
+    package let id = UUID()
+    package let message: ToastMessage
+    package let location: Location
+
+    package init(message: ToastMessage, location: Location) {
+        self.message = message
+        self.location = location
+    }
+}

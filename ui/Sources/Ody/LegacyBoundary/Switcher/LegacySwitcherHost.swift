@@ -10,7 +10,7 @@ final class LegacySwitcherHost: SwitcherHost, SwitcherCards {
 
     var recentItems: [ContentID] { model?.recentTabIDs.map { ContentID($0) } ?? [] }
     var current: ContentID? { model?.selectedTabID.map { ContentID($0) } }
-    var theme: WindowTheme { model.flatMap { model in model.space.map(model.features.spaces.theme(of:)) } ?? .default }
+    var theme: WindowTheme { model?.theme ?? .default }
     var nextShortcut: ARCKeyboardShortcut? { model?.keyBindings.state.shortcut(for: SwitcherShortcut.next) }
     var previousShortcut: ARCKeyboardShortcut? { model?.keyBindings.state.shortcut(for: SwitcherShortcut.previous) }
 
@@ -49,7 +49,7 @@ final class LegacySwitcherHost: SwitcherHost, SwitcherCards {
             panes: (panes.count > 1 ? panes : [tab]).map { pane in
                 SwitcherCard.Pane(
                     id: ContentID(pane.id), picture: picture(of: pane),
-                    icon: AnyView(TabFavicon(model: model, tab: pane)))
+                    icon: AnyView(TabFavicon(icon: pane.icon, favicon: model.favicon(for: pane))))
             },
             isVertical: state.splitViewID(containing: tab.id).flatMap(state.splitView)?.layoutOrientation == .vertical,
             peek: peek.map { SwitcherCard.Peek(picture: model.contentSnapshot(of: $0), icon: $0.favicon) })

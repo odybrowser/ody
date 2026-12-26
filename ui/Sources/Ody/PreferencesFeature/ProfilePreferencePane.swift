@@ -1,11 +1,10 @@
 import ODK
+import OdyApplication
 import SwiftUI
 
-/// Arc's Profiles pane at Arc's measures: the profiles on the left, the chosen one's settings on the right, with one
-/// profile too.
 struct ProfilePreferencePane: View {
     let engine: any BrowserApplication
-    let store: SidebarStore
+    let spaces: any SpaceRecords
     @Bindable var state: PreferencesState
     let openSettings: (ChromiumSettings, UUID) -> Void
     let openHelp: (URL) -> Void
@@ -49,7 +48,7 @@ struct ProfilePreferencePane: View {
     }
 
     private func spaceCount(_ profileID: UUID) -> Int {
-        store.state.spaces.count { $0.profileID == profileID }
+        spaces.spaces.count { $0.profile.rawValue == profileID }
     }
 
     private func contents(of profile: UUID) -> some View {
@@ -70,8 +69,6 @@ struct ProfilePreferencePane: View {
     }
 }
 
-/// Arc's "Your Data and Settings": each row opens one of Chromium's pages for the profile. Clear Browsing Data opens
-/// the privacy page, as Arc's does.
 private struct DataActionButtonsView: View {
     let open: (ChromiumSettings) -> Void
 
@@ -171,7 +168,6 @@ private struct ProfileList<Footer: View>: View {
     }
 }
 
-/// Arc's strip under the profile list. Its glyphs have no hover look and lighten while pressed.
 struct EditProfilesFooterView: View {
     let selectedProfile: UUID?
     let inUse: Bool
@@ -185,7 +181,6 @@ struct EditProfilesFooterView: View {
             Divider().padding(.vertical, 4)
             Button(action: delete) { Image(systemName: "minus").padding(8).contentShape(Rectangle()) }
                 .disabled(inUse || selectedProfile == SidebarProfile.defaultID)
-                // As Arc's: on a disabled button the text is never drawn and reaches only accessibility.
                 .accessibilityHint(
                     selectedProfile == SidebarProfile.defaultID
                         ? "The Default Profile cannot be deleted."
@@ -247,7 +242,6 @@ struct PreferenceRow<Label: View, Control: View>: View {
 }
 
 extension View {
-    /// Arc's popups: 136 to 155 wide by their title, centred in a column of 180 at the row's right edge.
     func preferencePopup() -> some View { labelsHidden().frame(width: 150).frame(width: 180) }
 }
 

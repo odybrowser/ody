@@ -30,6 +30,13 @@ final class LegacyPeekHost: PeekHost {
         }
     }
 
+    var splitOffer: PeekSplitOffer? {
+        guard let model, model.canAddPeekToSplitView else { return nil }
+        return model.presentedTabIDs.count > 1 ? .add : .create
+    }
+
+    func addToSplit() { model?.addPeekToSplitView() }
+
     func stopLoadingFront() -> Bool {
         guard let page = model?.frontPage, page.isLoading else { return false }
         page.stopLoading()

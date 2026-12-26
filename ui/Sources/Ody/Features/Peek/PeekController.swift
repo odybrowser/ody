@@ -8,12 +8,16 @@ package protocol PeekHost: AnyObject {
     var blocksExit: Bool { get }
     var shownSpaceName: String? { get }
     var exitBinding: PeekDismissal.ExitBinding { get }
+    var splitOffer: PeekSplitOffer? { get }
 
     func stopLoadingFront() -> Bool
     func situation(expanding source: PeekAnchorage) -> PeekExpansion.Situation?
     func expand(_ front: PeekFront, as expansion: PeekExpansion)
     func close(_ front: PeekFront, animated: Bool)
+    func addToSplit()
 }
+
+package enum PeekSplitOffer: Equatable, Sendable { case create, add }
 
 @MainActor
 @Observable
@@ -53,6 +57,10 @@ package final class PeekController: CommandHandling {
         if case .archived = front.source { archived = nil }
         host.expand(front, as: PeekExpansion(situation))
     }
+
+    package var splitOffer: PeekSplitOffer? { host?.splitOffer }
+
+    package func addToSplit() { host?.addToSplit() }
 
     package func preview(_ entry: ArchiveEntryID?) {
         archived = entry
