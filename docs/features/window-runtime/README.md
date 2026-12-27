@@ -308,7 +308,7 @@ Briefs 42–44 added `WindowCoordinator+Lifecycle.swift`. `freeze(_:)` and
 that is presented in any window or anchors a Peek, is being made or moved, is
 closing, or sits in a window that is closing, leaving or part of a quit is
 refused, and loses any vote it held. `ensure` and `handOff` record that the
-content was wanted and release its vote, and `requestClose` releases it before
+content was wanted and release its vote once the request goes ahead, and `requestClose` releases it before
 the page is asked to close. A discarded page keeps its entry, holder,
 generation and consumer, so every other path here treats it as live. The
 [page lifecycle notes](../page-lifecycle/README.md) have the rest.

@@ -146,8 +146,11 @@ answer from the content index before the engine is asked.
 | `leaving` | A quit is in progress, or the page's window is asking its pages to leave |
 
 A page under an app hold is refused and loses any vote. `ensure` and `handOff`
-release the vote and stamp the content as wanted, and `requestClose` releases
-it before the leave check, so a frozen page can answer. Requests and the index
+release the vote and stamp the content as wanted once the request goes ahead,
+and `requestClose` releases the vote before the leave check, so a frozen page
+can answer. A request answered `.unavailable` or `.ineligible`, such as one
+from a window of the other kind of context, leaves the stamp and the vote as
+they were. Requests and the index
 are read and written on the main actor in one turn, so a request cannot
 interleave with a handoff. What changes later is covered by the engine: it
 never freezes a visible page and loads a discarded one when shown.
@@ -210,7 +213,7 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`LiveLifecycle`, `LifecycleHold`, `LifecycleAnswer`**: The portable target names no ODK type, so it has its own. `LifecycleHold` adds the app's four holds to the engine's blocks.
 - **`WindowCoordinator.isPresented`**: Every window is asked, not only the holder: a shared tab can be selected in a window that shows its placeholder.
 - **`WindowCoordinator.wantedAt`**: When a window last asked for the content. A sweep sees only whether a page is presented at that moment, and this catches a page shown and left between two sweeps.
-- **`WindowCoordinator.index`**, at `didSet`: A stamp lives as long as its index entry. Entries end on several paths, a cancelled or failed creation and a change of role among them, so the stamps are pruned where the index changes and not at each of those paths. `ensure` stamps only once an entry exists.
+- **`WindowCoordinator.index`**, at `didSet`: A stamp lives as long as its index entry. Entries end on several paths, a cancelled or failed creation and a change of role among them, so the stamps are pruned where the index changes and not at each of those paths. `ensure` stamps only once an entry exists and only on a path that goes ahead: the holder asking again, a join, a handoff or a new reservation.
 - **`BackgroundPolicy.actions`**, at `keptRecent`: Counted over every page, presented ones too, as Arc's most recent tabs are.
 
 ## Exercising it
@@ -344,6 +347,23 @@ probe before the fixes and rerun after them:
 
 The earlier stub scenarios and the live recovery run were repeated on the
 fixed tree with the same results.
+
+A follow-up in the same review found that `ensure` stamped an existing entry
+before it checked that the asking window accepts the content's context, so a
+request it then answered `.unavailable` still counted as a want and released
+the freeze vote. The probe asked for a regular window's frozen background page
+from an Incognito window, then from a second regular window:
+
+| Step | Before | After |
+| --- | --- | --- |
+| `ensure` from an Incognito window, answered `.unavailable` | Stamp renewed, vote released, page active again | Stamp and vote unchanged, page still frozen |
+| `ensure` from a second regular window, answered `.moved` | Stamp renewed, vote released | The same |
+
+Both rows read the same on the stub and on the live engine, where the page
+had been hidden for five minutes and was frozen by its vote before the two
+requests. The earlier stub scenarios were repeated with the same results. A
+handoff that goes ahead still counts as a want, the one at a window close
+included.
 
 ## The decision to ship it disabled
 
