@@ -5,7 +5,7 @@ import OdyDomain
 extension TabClosing {
     func closeTogether(
         _ contents: [ContentID], named name: String? = nil, announcing: Bool = true,
-        selectingInstead kept: ContentID? = nil
+        selectingInstead kept: ContentID? = nil, then after: @escaping (ClosingResult) -> Void = { _ in }
     ) {
         guard !contents.isEmpty else { return }
         let closing = Set(contents)
@@ -19,7 +19,7 @@ extension TabClosing {
         }
         archive(
             contents, named: name ?? UndoStrings.clearTabs(contents.count), focused: focused, grouped: true,
-            announcing: announcing)
+            announcing: announcing, then: after)
     }
 
     func archiveTogether(_ tabs: [TabID]) {

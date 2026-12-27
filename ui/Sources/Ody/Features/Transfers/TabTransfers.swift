@@ -42,15 +42,20 @@ package final class TabTransfers {
     }
 
     package func run(_ request: TransferRequest) async throws -> MoveID {
-        let plan = try prepare(request)
-        try await approve(plan.id)
+        try await transfer(request).id
+    }
+
+    package func transfer(_ request: TransferRequest) async throws -> TransferPlan {
+        let prepared = try prepare(request)
+        try await approve(prepared.id)
+        let plan = try plan(prepared.id)
         try stage(plan.id)
         try decide(plan.id)
         try publish(plan.id)
         try acknowledge(plan.id)
         try retire(plan.id)
         try release(plan.id)
-        return plan.id
+        return plan
     }
 
     package func prepare(_ request: TransferRequest) throws -> TransferPlan {

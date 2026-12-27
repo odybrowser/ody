@@ -6,4 +6,5 @@ package protocol UndoRegistering: AnyObject {
     func keep(_ name: String, id: UUID, _ action: @escaping @MainActor () -> Void)
     func remove(id: UUID)
     func removeAll()
+    func grouped(_ body: () -> Void)
 }

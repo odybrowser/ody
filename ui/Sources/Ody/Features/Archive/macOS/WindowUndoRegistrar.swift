@@ -59,6 +59,13 @@ final class WindowUndoRegistrar: NSObject, UndoRegistering {
         Task { @MainActor [weak manager] in manager?.removeAllActions(withTarget: placeholder) }
     }
 
+    func grouped(_ body: () -> Void) {
+        guard let manager else { return body() }
+        manager.beginUndoGrouping()
+        body()
+        manager.endUndoGrouping()
+    }
+
     func remove(id: UUID) {
         for target in [targets.removeValue(forKey: id), kept.removeValue(forKey: id)] {
             target.map { manager?.removeAllActions(withTarget: $0) }
