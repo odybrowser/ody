@@ -8,11 +8,11 @@ struct LegacyWindowChoice {
 }
 
 extension LegacyImportPlanner {
-    var sharedWindows: [WindowRecord] {
+    var sharedWindows: [LegacyWindowRecord] {
         windows.filter { $0.style.sidebarContext == .global }.sorted { $0.id.uuidString < $1.id.uuidString }
     }
 
-    func windowChoice(for item: SidebarItem, in space: SidebarSpace) -> LegacyWindowChoice {
+    func windowChoice(for item: LegacyItem, in space: LegacySpace) -> LegacyWindowChoice {
         let ids = Set([item.id] + state.tree.descendants(of: item.id).map(\.id))
         let shared = sharedWindows
         let holders = Set(

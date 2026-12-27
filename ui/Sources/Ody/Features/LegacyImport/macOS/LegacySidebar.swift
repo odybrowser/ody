@@ -3,22 +3,22 @@ import ODK
 import OdyApplication
 import OdyDomain
 
-struct SidebarTree {
-    private(set) var items: [UUID: SidebarItem] = [:]
+struct LegacyTree {
+    private(set) var items: [UUID: LegacyItem] = [:]
     private(set) var rootIDs: [UUID] = []
 
     init() {}
 
-    init(rootIDs: [UUID], items: [SidebarItem]) {
+    init(rootIDs: [UUID], items: [LegacyItem]) {
         self.rootIDs = rootIDs
         self.items = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    subscript(id: UUID) -> SidebarItem? { items[id] }
+    subscript(id: UUID) -> LegacyItem? { items[id] }
 
-    func tab(_ id: UUID) -> SidebarTab? { items[id]?.tab }
+    func tab(_ id: UUID) -> LegacyTab? { items[id]?.tab }
 
-    func folder(_ id: UUID) -> SidebarFolder? { items[id]?.folder }
+    func folder(_ id: UUID) -> LegacyFolder? { items[id]?.folder }
 
     func rootID(of id: UUID) -> UUID? {
         guard var item = items[id] else { return nil }
@@ -26,34 +26,34 @@ struct SidebarTree {
         return item.id
     }
 
-    func descendants(of id: UUID) -> [SidebarItem] {
+    func descendants(of id: UUID) -> [LegacyItem] {
         (items[id]?.childIDs ?? []).flatMap { childID in
             items[childID].map { [$0] + descendants(of: childID) } ?? []
         }
     }
 
-    func tabs(under id: UUID) -> [SidebarTab] { descendants(of: id).compactMap(\.tab) }
+    func tabs(under id: UUID) -> [LegacyTab] { descendants(of: id).compactMap(\.tab) }
 }
 
-struct SidebarState {
-    var profiles: [SidebarProfile] = []
-    var spaces: [SidebarSpace] = []
-    var tree = SidebarTree()
-    var archive: [SidebarArchivedTab] = []
-    var containers: [SidebarContainerType: SidebarSpace] = [:]
+struct LegacySidebar {
+    var profiles: [LegacyProfile] = []
+    var spaces: [LegacySpace] = []
+    var tree = LegacyTree()
+    var archive: [LegacyArchivedTab] = []
+    var containers: [LegacyContainer: LegacySpace] = [:]
 
-    func profile(_ id: UUID) -> SidebarProfile? { profiles.first { $0.id == id } }
+    func profile(_ id: UUID) -> LegacyProfile? { profiles.first { $0.id == id } }
 
     var tabCount: Int { tree.items.values.filter { $0.tab != nil }.count }
 
-    func space(_ id: UUID) -> SidebarSpace? { allSpaces.first { $0.id == id } }
+    func space(_ id: UUID) -> LegacySpace? { allSpaces.first { $0.id == id } }
 
-    var allSpaces: [SidebarSpace] { spaces + containers.values }
+    var allSpaces: [LegacySpace] { spaces + containers.values }
 
     func isGlobal(_ spaceID: UUID) -> Bool { spaces.contains { $0.id == spaceID } }
 }
 
-struct LittleBrowserState: Codable {
+struct LegacyLittleState: Codable {
     enum ModalState: Codable { case initial, presented }
 
     var session: LittleBrowserSession
@@ -63,7 +63,7 @@ struct LittleBrowserState: Codable {
     var downloads = LittleBrowserDownloads()
 }
 
-extension WindowStyle {
+extension LegacyWindowStyle {
     var kind: WindowKind {
         switch self {
         case .standard(.global): .regular

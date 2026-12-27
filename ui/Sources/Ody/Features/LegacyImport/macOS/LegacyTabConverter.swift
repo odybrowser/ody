@@ -3,10 +3,10 @@ import IdentifiedCollections
 import OdyDomain
 
 struct LegacyTabConverter {
-    let state: SidebarState
+    let state: LegacySidebar
     var createdDates: [UUID: Date] = [:]
 
-    func tab(_ item: SidebarItem, issues: inout [LegacyImportIssue]) -> Tab? {
+    func tab(_ item: LegacyItem, issues: inout [LegacyImportIssue]) -> Tab? {
         switch item.kind {
         case .tab(let tab):
             return Tab(
@@ -19,7 +19,7 @@ struct LegacyTabConverter {
         }
     }
 
-    func content(_ tab: SidebarTab) -> Content {
+    func content(_ tab: LegacyTab) -> Content {
         Content(
             id: ContentID(tab.id), address: tab.url, title: tab.title,
             mute: tab.muteStatus.map { $0 == .mute ? .muted : .audible }, opener: tab.openerID.map(ContentID.init),
@@ -27,7 +27,7 @@ struct LegacyTabConverter {
     }
 
     private func split(
-        _ item: SidebarItem, _ data: SidebarSplitViewData, issues: inout [LegacyImportIssue]
+        _ item: LegacyItem, _ data: LegacySplit, issues: inout [LegacyImportIssue]
     ) -> Tab? {
         let panes = item.childIDs.compactMap { state.tree.tab($0) }
         guard panes.count <= Tab.contentLimit else {
@@ -50,7 +50,7 @@ struct LegacyTabConverter {
     }
 
     private func layout(
-        _ data: SidebarSplitViewData, panes: [UUID], of id: UUID, issues: inout [LegacyImportIssue]
+        _ data: LegacySplit, panes: [UUID], of id: UUID, issues: inout [LegacyImportIssue]
     ) -> TabLayout {
         var factors = panes.compactMap { pane in data.itemWidthFactors[pane].map { (pane, Double($0)) } }
         if factors.contains(where: { $0.1 <= 0 }) || factors.map(\.1).reduce(0, +) > 1.0001 {

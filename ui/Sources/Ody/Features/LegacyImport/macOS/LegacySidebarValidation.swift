@@ -1,14 +1,14 @@
 import Foundation
 
-extension SidebarState {
+extension LegacySidebar {
     func validate() throws {
         func check(_ condition: Bool, _ message: @autoclosure () -> String) throws {
-            if !condition { throw SnapshotError.invalid(message()) }
+            if !condition { throw LegacyFileError.invalid(message()) }
         }
         try check(!profiles.isEmpty && !spaces.isEmpty, "no profiles or no spaces")
         var visited = Set<UUID>()
         func visit(_ id: UUID, parent: UUID?) throws {
-            guard let item = tree[id] else { throw SnapshotError.invalid("missing item \(id)") }
+            guard let item = tree[id] else { throw LegacyFileError.invalid("missing item \(id)") }
             try check(item.parentID == parent, "parent mismatch for \(id)")
             try check(visited.insert(id).inserted, "item \(id) reached twice")
             for child in item.childIDs { try visit(child, parent: id) }

@@ -17,8 +17,8 @@ struct LegacyImportPlan {
 }
 
 struct LegacyImportPlanner {
-    let state: SidebarState
-    let windows: [WindowRecord]
+    let state: LegacySidebar
+    let windows: [LegacyWindowRecord]
     let sessions: [LegacySessionKey: Int32]
     let lastFocusedSpace: UUID?
     let sidebarPreferences: SidebarViewPreferences?
@@ -75,8 +75,8 @@ struct LegacyImportPlanner {
         return (known + others).filter { seen.insert($0).inserted }
     }
 
-    var windowSpaces: [(UUID, SidebarSpace, Space.Surface)] {
-        state.containers.compactMap { type, space -> (UUID, SidebarSpace, Space.Surface)? in
+    var windowSpaces: [(UUID, LegacySpace, Space.Surface)] {
+        state.containers.compactMap { type, space -> (UUID, LegacySpace, Space.Surface)? in
             switch type {
             case .standalone(let window): (window, space, .standalone)
             case .littleBrowser(let window): (window, space, .little)

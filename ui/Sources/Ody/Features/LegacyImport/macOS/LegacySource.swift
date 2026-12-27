@@ -15,8 +15,8 @@ struct LegacySource {
         FileManager.default.fileExists(atPath: directory.appendingPathComponent("sidebar.json").path)
     }
 
-    let state: SidebarState
-    let windows: WindowsSnapshot?
+    let state: LegacySidebar
+    let windows: LegacyWindowsFile?
     let sessions: [LegacySessionKey: Int32]
     let files: [LegacySourceFile]
     let sessionsUnreadable: Bool
@@ -35,7 +35,7 @@ struct LegacySource {
         guard let state = try? LegacyFiles.sidebar(from: Data(contentsOf: chosen)) else {
             throw .sourceUnreadable(chosen.lastPathComponent)
         }
-        var windows: WindowsSnapshot?
+        var windows: LegacyWindowsFile?
         if present("windows.json") {
             windows = data("windows.json").flatMap { try? LegacyFiles.windows(from: $0) }
             if windows == nil, sidebar == nil { throw .sourceUnreadable("windows.json") }

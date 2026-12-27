@@ -1,12 +1,10 @@
 import Foundation
 
-struct SidebarSplitViewData: Hashable {
+struct LegacySplit: Hashable {
     enum LayoutOrientation: String, Codable {
         case horizontal
         case vertical
     }
-
-    static let maxNumberSplit = 4
 
     var itemWidthFactors: [UUID: CGFloat] = [:]
     var layoutOrientation = LayoutOrientation.horizontal
@@ -22,7 +20,7 @@ struct SidebarSplitViewData: Hashable {
     }
 }
 
-extension SidebarSplitViewData: Codable {
+extension LegacySplit: Codable {
     private enum Key: String, CodingKey { case itemWidthFactors, layoutOrientation, customInfo }
     private struct CustomInfo: Codable { var icon: String? }
 

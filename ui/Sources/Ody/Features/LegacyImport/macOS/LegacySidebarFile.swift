@@ -1,23 +1,23 @@
 import Foundation
 import OdyApplication
 
-enum SnapshotError: Error {
+enum LegacyFileError: Error {
     case newerVersion(Int)
     case invalid(String)
 }
 
-struct Versioned: Decodable {
+struct LegacyFileVersion: Decodable {
     let version: Int
 }
 
-struct SidebarSnapshot: Decodable {
+struct LegacySidebarFile: Decodable {
     static let version = 1
 
-    var version = SidebarSnapshot.version
-    var profiles: [SidebarProfile]
-    var spaces: [SidebarSpace]
+    var version = LegacySidebarFile.version
+    var profiles: [LegacyProfile]
+    var spaces: [LegacySpace]
     var tree: Tree
-    var archive: [SidebarArchivedTab]
+    var archive: [LegacyArchivedTab]
     var containers: Containers?
 
     private enum Key: String, CodingKey { case version, profiles, spaces, tree, archive, containers }
@@ -25,25 +25,25 @@ struct SidebarSnapshot: Decodable {
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         version = try values.decode(Int.self, forKey: .version)
-        profiles = try values.decode([SidebarProfile].self, forKey: .profiles)
-        spaces = try values.decode([SidebarSpace].self, forKey: .spaces)
+        profiles = try values.decode([LegacyProfile].self, forKey: .profiles)
+        spaces = try values.decode([LegacySpace].self, forKey: .spaces)
         tree = try values.decode(Tree.self, forKey: .tree)
-        archive = try values.decodeIfPresent([SidebarArchivedTab].self, forKey: .archive) ?? []
+        archive = try values.decodeIfPresent([LegacyArchivedTab].self, forKey: .archive) ?? []
         containers = try values.decodeIfPresent(Containers.self, forKey: .containers)
     }
 
     struct Containers: Decodable {
         struct Value: Decodable {
-            var spaces: [SidebarSpace]
+            var spaces: [LegacySpace]
             var tree: Tree
         }
 
-        var entries: [(type: SidebarContainerType, value: Value)] = []
+        var entries: [(type: LegacyContainer, value: Value)] = []
 
         init(from decoder: Decoder) throws {
             var values = try decoder.unkeyedContainer()
             while !values.isAtEnd {
-                entries.append((try values.decode(SidebarContainerType.self), try values.decode(Value.self)))
+                entries.append((try values.decode(LegacyContainer.self), try values.decode(Value.self)))
             }
         }
     }
@@ -57,7 +57,7 @@ struct SidebarSnapshot: Decodable {
         var id: UUID
         var parentID: UUID?
         var childIDs: [UUID]
-        var kind: SidebarItem.Kind
+        var kind: LegacyItem.Kind
 
         private enum Key: String, CodingKey {
             case id, parentID, childIDs, type, title, savedTitle, url, viewedAt, openerID, activeTabBeforeCreationID
@@ -66,14 +66,14 @@ struct SidebarSnapshot: Decodable {
 
         private struct CustomInfo: Codable { var icon: String? }
 
-        init(_ item: SidebarItem) {
+        init(_ item: LegacyItem) {
             id = item.id
             parentID = item.parentID
             childIDs = item.childIDs
             kind = item.kind
         }
 
-        var item: SidebarItem { SidebarItem(id: id, parentID: parentID, kind: kind, childIDs: childIDs) }
+        var item: LegacyItem { LegacyItem(id: id, parentID: parentID, kind: kind, childIDs: childIDs) }
 
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: Key.self)
@@ -82,11 +82,11 @@ struct SidebarSnapshot: Decodable {
             childIDs = try values.decodeIfPresent([UUID].self, forKey: .childIDs) ?? []
             let title = try values.decodeIfPresent(String.self, forKey: .title) ?? ""
             switch try values.decode(String.self, forKey: .type) {
-            case "container": kind = .container(try values.decode(SidebarItem.Container.self, forKey: .container))
+            case "container": kind = .container(try values.decode(LegacyItem.Container.self, forKey: .container))
             case "tab":
                 let savedTitle = try values.decodeIfPresent(String.self, forKey: .savedTitle)
                 kind = .tab(
-                    SidebarTab(
+                    LegacyTab(
                         id: id, title: savedTitle ?? title, url: try values.decodeIfPresent(URL.self, forKey: .url),
                         viewedAt: try values.decodeIfPresent(Date.self, forKey: .viewedAt),
                         openerID: try values.decodeIfPresent(UUID.self, forKey: .openerID),
@@ -94,18 +94,18 @@ struct SidebarSnapshot: Decodable {
                             UUID.self, forKey: .activeTabBeforeCreationID),
                         customTitle: savedTitle == nil || title.isEmpty ? nil : title,
                         icon: try values.decodeIfPresent(CustomInfo.self, forKey: .customInfo)?.icon,
-                        muteStatus: try values.decodeIfPresent(SidebarTab.MuteStatus.self, forKey: .savedMuteStatus),
+                        muteStatus: try values.decodeIfPresent(LegacyTab.MuteStatus.self, forKey: .savedMuteStatus),
                         liveURL: try values.decodeIfPresent(URL.self, forKey: .liveURL)))
             case "folder":
                 kind = .folder(
-                    SidebarFolder(
+                    LegacyFolder(
                         id: id, title: title,
                         icon: try values.decodeIfPresent(CustomInfo.self, forKey: .customInfo)?.icon,
                         gitHub: try values.decodeIfPresent(GitHubLiveFolder.self, forKey: .gitHub)))
             case "splitView":
                 var data =
-                    try values.decodeIfPresent(SidebarSplitViewData.self, forKey: .splitView)
-                    ?? SidebarSplitViewData()
+                    try values.decodeIfPresent(LegacySplit.self, forKey: .splitView)
+                    ?? LegacySplit()
                 data.title = title.isEmpty ? nil : title
                 kind = .splitView(data)
             case let type:
@@ -147,15 +147,15 @@ struct SidebarSnapshot: Decodable {
         }
     }
 
-    func state() throws -> SidebarState {
+    func state() throws -> LegacySidebar {
         let entries = containers?.entries ?? []
         let trees = [tree] + entries.map(\.value.tree)
         var rootIDs = trees.flatMap(\.rootIDs)
         var items = trees.flatMap(\.items).map(\.item)
-        var kept: [SidebarContainerType: SidebarSpace] = [:]
+        var kept: [LegacyContainer: LegacySpace] = [:]
         for entry in entries {
             guard entry.value.spaces.count == 1, var space = entry.value.spaces.first else {
-                throw SnapshotError.invalid("container \(entry.type) hasn't one space")
+                throw LegacyFileError.invalid("container \(entry.type) hasn't one space")
             }
             if let pinnedRootID = space.pinnedRootID,
                 items.first(where: { $0.id == pinnedRootID })?.childIDs.isEmpty == true
@@ -166,8 +166,8 @@ struct SidebarSnapshot: Decodable {
             }
             kept[entry.type] = space
         }
-        var state = SidebarState(
-            profiles: profiles, spaces: spaces, tree: SidebarTree(rootIDs: rootIDs, items: items), archive: archive)
+        var state = LegacySidebar(
+            profiles: profiles, spaces: spaces, tree: LegacyTree(rootIDs: rootIDs, items: items), archive: archive)
         state.containers = kept
         try state.validate()
         return state

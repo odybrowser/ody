@@ -3,30 +3,30 @@ import ODK
 import OdyApplication
 import OdyDomain
 
-enum SidebarContainerType: Hashable, Codable {
+enum LegacyContainer: Hashable, Codable {
     case standalone(UUID)
     case incognito(UUID)
     case littleBrowser(UUID)
 }
 
-enum SidebarContext: Codable {
+enum LegacyWindowContext: Codable {
     case global
     case standalone
     case incognito
 }
 
-enum WindowStyle: Codable {
-    case standard(sidebarContext: SidebarContext)
-    case little(LittleBrowserState)
+enum LegacyWindowStyle: Codable {
+    case standard(sidebarContext: LegacyWindowContext)
+    case little(LegacyLittleState)
 
     private enum Key: String, CodingKey { case standard, little }
     private enum StandardKey: String, CodingKey { case sidebarContext }
 
-    var sidebarContext: SidebarContext? {
+    var sidebarContext: LegacyWindowContext? {
         if case .standard(let context) = self { context } else { nil }
     }
 
-    func container(of windowID: UUID) -> SidebarContainerType? {
+    func container(of windowID: UUID) -> LegacyContainer? {
         switch self {
         case .standard(.global): nil
         case .standard(.standalone): .standalone(windowID)
@@ -38,10 +38,10 @@ enum WindowStyle: Codable {
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         if values.contains(.little) {
-            self = .little(try values.decode(LittleBrowserState.self, forKey: .little))
+            self = .little(try values.decode(LegacyLittleState.self, forKey: .little))
         } else {
             let standard = try values.nestedContainer(keyedBy: StandardKey.self, forKey: .standard)
-            self = .standard(sidebarContext: try standard.decode(SidebarContext.self, forKey: .sidebarContext))
+            self = .standard(sidebarContext: try standard.decode(LegacyWindowContext.self, forKey: .sidebarContext))
         }
     }
 
@@ -56,7 +56,7 @@ enum WindowStyle: Codable {
     }
 }
 
-struct SidebarProfile: Identifiable, Hashable, Codable {
+struct LegacyProfile: Identifiable, Hashable, Codable {
     let id: UUID
     let favoritesRootID: UUID
     var pendingName: String?
@@ -68,7 +68,7 @@ struct SidebarProfile: Identifiable, Hashable, Codable {
     }
 }
 
-struct SidebarSpace: Identifiable, Hashable, Codable {
+struct LegacySpace: Identifiable, Hashable, Codable {
     let id: UUID
     var name: String
     var profileID: UUID
@@ -88,7 +88,7 @@ struct SidebarSpace: Identifiable, Hashable, Codable {
     func rootID(pinned: Bool) -> UUID? { pinned ? pinnedRootID : unpinnedRootID }
 }
 
-struct SidebarTab: Identifiable, Hashable {
+struct LegacyTab: Identifiable, Hashable {
     enum MuteStatus: String, Codable {
         case mute
         case allowAudio
@@ -121,7 +121,7 @@ struct SidebarTab: Identifiable, Hashable {
     }
 }
 
-struct SidebarArchivedTab: Identifiable, Hashable, Codable {
+struct LegacyArchivedTab: Identifiable, Hashable, Codable {
     enum Reason: String, Codable { case manual, auto }
 
     enum Source: Hashable, Codable { case space(UUID), standaloneSidebar, littleArc }
@@ -145,7 +145,7 @@ struct SidebarArchivedTab: Identifiable, Hashable, Codable {
     }
 }
 
-extension SidebarArchivedTab {
+extension LegacyArchivedTab {
     private enum EarlierKey: String, CodingKey { case spaceID }
 
     init(from decoder: Decoder) throws {
@@ -160,7 +160,7 @@ extension SidebarArchivedTab {
     }
 }
 
-struct SidebarFolder: Identifiable, Hashable {
+struct LegacyFolder: Identifiable, Hashable {
     let id: UUID
     var title: String
     var icon: String?
@@ -170,13 +170,13 @@ struct SidebarFolder: Identifiable, Hashable {
     var displayTitle: String { title.isEmpty ? "Untitled" : title }
 }
 
-struct SidebarItem: Identifiable, Hashable {
+struct LegacyItem: Identifiable, Hashable {
     enum Container: String, Codable { case favorites, pinned, unpinned }
     enum Kind: Hashable {
         case container(Container)
-        case tab(SidebarTab)
-        case folder(SidebarFolder)
-        case splitView(SidebarSplitViewData)
+        case tab(LegacyTab)
+        case folder(LegacyFolder)
+        case splitView(LegacySplit)
     }
 
     let id: UUID
@@ -184,12 +184,12 @@ struct SidebarItem: Identifiable, Hashable {
     var kind: Kind
     var childIDs: [UUID] = []
 
-    var tab: SidebarTab? {
+    var tab: LegacyTab? {
         if case .tab(let tab) = kind { return tab }
         return nil
     }
 
-    var folder: SidebarFolder? {
+    var folder: LegacyFolder? {
         if case .folder(let folder) = kind { return folder }
         return nil
     }

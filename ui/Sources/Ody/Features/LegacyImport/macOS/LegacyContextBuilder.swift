@@ -25,7 +25,7 @@ struct LegacyContextBuilder {
             tabs: tabs, archive: archive)
     }
 
-    mutating func addShared(_ shared: [SidebarSpace]) {
+    mutating func addShared(_ shared: [LegacySpace]) {
         windows.formUnion(source.sharedWindows.map { WindowID($0.id) })
         let favorites = source.state.profile(profile).map { children(of: $0.favoritesRootID) } ?? []
         if shared.isEmpty, !favorites.isEmpty {
@@ -56,7 +56,7 @@ struct LegacyContextBuilder {
         }
     }
 
-    mutating func addWindowSpace(_ space: SidebarSpace, window: UUID, surface: Space.Surface) {
+    mutating func addWindowSpace(_ space: LegacySpace, window: UUID, surface: Space.Surface) {
         let id = SpaceID(space.id)
         windows.insert(WindowID(window))
         add(space, as: "windowSpace", scope: .window(WindowID(window), surface))
@@ -65,7 +65,7 @@ struct LegacyContextBuilder {
         for item in children(of: space.unpinnedRootID) { place(item, in: parent, as: "windowTab", window: window) }
     }
 
-    mutating func addArchive(_ entry: SidebarArchivedTab) {
+    mutating func addArchive(_ entry: LegacyArchivedTab) {
         guard source.state.tree.tab(entry.id) == nil else {
             issues.append(.archivedWhileOpen(entry.id))
             map("archive", entry.id, to: "none", entry.id, "dropped")
@@ -85,7 +85,7 @@ struct LegacyContextBuilder {
         map("archive", entry.id, to: "archive", entry.id, "retained")
     }
 
-    mutating func add(_ space: SidebarSpace, as kind: String, scope: Space.Scope) {
+    mutating func add(_ space: LegacySpace, as kind: String, scope: Space.Scope) {
         spaces.append(
             Space(
                 id: SpaceID(space.id), name: space.name, icon: space.icon, theme: space.customInfo?.windowTheme,
@@ -96,9 +96,9 @@ struct LegacyContextBuilder {
         }
     }
 
-    mutating func keep(_ item: SidebarItem, as kind: String, reason: String) {
+    mutating func keep(_ item: LegacyItem, as kind: String, reason: String) {
         let items = [item] + source.state.tree.descendants(of: item.id)
-        let payload = LegacySource.text(items.map(SidebarSnapshot.Item.init))
+        let payload = LegacySource.text(items.map(LegacySidebarFile.Item.init))
         unplaced.append(LegacyUnplaced(source: item.id, kind: kind, reason: reason, payload: payload ?? ""))
     }
 
@@ -112,7 +112,7 @@ struct LegacyContextBuilder {
                 profile: profile, disposition: disposition))
     }
 
-    func children(of id: UUID?) -> [SidebarItem] {
+    func children(of id: UUID?) -> [LegacyItem] {
         id.flatMap { source.state.tree[$0] }?.childIDs.compactMap { source.state.tree[$0] } ?? []
     }
 }
