@@ -14,6 +14,7 @@ final class TabClosing {
     var closeWindow: () -> Void = {}
     var reopenWindow: () -> Void = {}
     var canReopenWindow: () -> Bool = { false }
+    var isLeaving: (ContentID) -> Bool = { _ in false }
     var cancelsSignIn: (ContentID) -> Bool = { _ in false }
     var reopenPeek: () -> Bool = { false }
     var ended: (ContentID) -> Void = { _ in }
@@ -104,6 +105,7 @@ final class TabClosing {
     func pageEnded(_ content: ContentID, session: PageSessionID?) {
         guard let key = records.key(of: content) else { return }
         pages.release(content)
+        guard !isLeaving(content) else { return }
         guard !records.keepsAddress(content) else {
             for peer in windows.all { peer.pages.placeholders[content] = nil }
             return records.isFavorite(content) ? switching.deselect(content) : rested(content)
