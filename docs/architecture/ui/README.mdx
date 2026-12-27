@@ -6,13 +6,17 @@ description: The current Ody UI package, its stores, window scopes, native views
 import { FolderMap } from '@site/src/components/EngineDiagrams';
 import styles from './structure.module.css';
 
-Both executables use the same native `Ody` target. It brings together
+The **UI layer** spans the `ui/` package. It combines shared feature logic
+with platform-specific views. For example, `SidebarOutline` describes the
+rows in a Space. On macOS, `SidebarView` presents them using SwiftUI.
+
+Both executables use the `Ody` target to connect the macOS views to
 `OdyApplication` for shared behavior, `OdyDomain` for records and edits,
 `OdyPersistence` for storage and [ODK](../odk/README.mdx) for engine
 services. [Compare their dependencies](../README.md#target-dependencies).
 
 <figure className={styles.map}>
-  <figcaption>Current macOS architecture</figcaption>
+  <figcaption>UI ownership and engine access</figcaption>
   <a href="#application-and-shared-state">
     <span>Application</span>
     <strong>ApplicationScope · ContextStores · BrowserStorage</strong>

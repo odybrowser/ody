@@ -1,7 +1,7 @@
 # Startup and shutdown
 
-Ody has two executables. Both open the same macOS UI. To find out which
-code runs before the first window appears, start at the executable’s
+Ody’s two executables share the same UI and supply different engines.
+To see what runs before the first window appears, start at the executable’s
 `main.swift` and follow the engine’s ready callback.
 
 ## What the build chooses

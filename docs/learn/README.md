@@ -1,8 +1,8 @@
 # Start contributing to Ody
 
-Ody has a native Mac interface written in Swift and a browser engine built on
-Chromium. You can build the whole interface before downloading Chromium.
-Start with the smallest build that exercises the change you want to make.
+Ody’s UI layer combines shared Swift logic with platform-specific views.
+It talks to the browser engine through ODK. You can run the full UI with
+placeholder pages before downloading Chromium.
 
 **[Explore the architecture](../architecture/README.md)** ·
 [Product vocabulary](../decisions/vocabulary/README.md) ·
@@ -10,7 +10,7 @@ Start with the smallest build that exercises the change you want to make.
 
 A tab holds one or more destinations. Pin it and every standard window on
 that Space can see it. Leave it ordinary and only its own window lists it.
-Both builds use the same stores and native UI.
+Both builds use the same stores and views.
 
 ## Get a development build
 

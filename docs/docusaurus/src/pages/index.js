@@ -31,7 +31,7 @@ function BuildDiagram() {
         ))}
       </fieldset>
       <ol aria-label="Command path">
-        <li><Link to="/architecture/ui/"><strong>Ody</strong>Native Mac UI</Link></li>
+        <li><Link to="/architecture/ui/"><strong>UI</strong>State and presentation</Link></li>
         <li><Link to="/architecture/odk/"><strong>ODK</strong>Swift protocols</Link></li>
         {stub ? (
           <li><Link to="/architecture/odk/#one-interface-two-builds"><strong>ODKStub</strong>Placeholder pages</Link></li>
@@ -57,7 +57,7 @@ export default function Home() {
           <div>
             <div className={styles.kicker}>Contributor handbook</div>
             <h1>Build Ody</h1>
-            <p>Ody stores tabs by browser context. Each window chooses what to show. Follow a command from the native Mac interface through ODK to Chromium.</p>
+            <p>Ody stores tabs by browser context. Each window chooses what to show. Follow the Back command from the UI through ODK to Chromium.</p>
             <Link className={styles.start} to="/learn/">Get started <span aria-hidden="true">→</span></Link>
           </div>
           <BuildDiagram />
