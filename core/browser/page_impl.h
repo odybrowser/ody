@@ -38,6 +38,10 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace performance_manager::freezing {
+class FreezingVote;
+}
+
 namespace ody {
 
 class DevToolsImpl;
@@ -133,6 +137,10 @@ class PageImpl : public Page,
   bool IsReadyToDisplay() const override;
   NavigationResult GetNavigationResult() const override;
   Lifecycle GetLifecycle() const override;
+  LifecycleAnswer Discard() override;
+  LifecycleAnswer VoteToFreeze() override;
+  void ReleaseFreezeVote() override;
+  bool HoldsFreezeVote() const override;
   bool IsCameraOn() const override;
   bool IsMicrophoneOn() const override;
   bool IsRecording() const override;
@@ -352,6 +360,7 @@ class PageImpl : public Page,
   NavigationResult navigation_result_ = NavigationResult::kNone;
   std::optional<SkColor4f> root_background_color_;
   bool ready_to_display_ = false;
+  std::unique_ptr<performance_manager::freezing::FreezingVote> freeze_vote_;
   bool has_focus_ = false;
   std::u16string selected_text_;
   // As ArcCore drops its find completion on stopFind: results that come after

@@ -246,6 +246,28 @@ ODYPageLifecycle ToLifecycle(ody::Lifecycle lifecycle) {
   }
 }
 
+ODYPageLifecycleOutcome ToLifecycleOutcome(
+    const ody::LifecycleAnswer& answer,
+    NSIndexSet* _Nullable* _Nullable blocks) {
+  if (blocks) {
+    NSMutableIndexSet* set = [NSMutableIndexSet indexSet];
+    for (ody::LifecycleBlock block : answer.blocks) {
+      [set addIndex:static_cast<NSUInteger>(block)];
+    }
+    *blocks = set;
+  }
+  switch (answer.outcome) {
+    case ody::LifecycleAnswer::Outcome::kDone:
+      return ODYPageLifecycleOutcomeDone;
+    case ody::LifecycleAnswer::Outcome::kRefused:
+      return ODYPageLifecycleOutcomeRefused;
+    case ody::LifecycleAnswer::Outcome::kUnknown:
+      return ODYPageLifecycleOutcomeUnknown;
+    case ody::LifecycleAnswer::Outcome::kFailed:
+      return ODYPageLifecycleOutcomeFailed;
+  }
+}
+
 ODYPageNavigationDirection ToNavigationDirection(
     ody::NavigationDirection direction) {
   return direction == ody::NavigationDirection::kForward
@@ -889,6 +911,28 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 - (ODYPageLifecycle)lifecycle {
   return _page ? ToLifecycle(_page->GetLifecycle()) : ODYPageLifecycleActive;
+}
+
+- (ODYPageLifecycleOutcome)discardWithBlocks:
+    (NSIndexSet* _Nullable* _Nullable)blocks {
+  return ToLifecycleOutcome(_page ? _page->Discard() : ody::LifecycleAnswer(),
+                            blocks);
+}
+
+- (ODYPageLifecycleOutcome)voteToFreezeWithBlocks:
+    (NSIndexSet* _Nullable* _Nullable)blocks {
+  return ToLifecycleOutcome(
+      _page ? _page->VoteToFreeze() : ody::LifecycleAnswer(), blocks);
+}
+
+- (void)releaseFreezeVote {
+  if (_page) {
+    _page->ReleaseFreezeVote();
+  }
+}
+
+- (BOOL)holdsFreezeVote {
+  return _page && _page->HoldsFreezeVote();
 }
 
 - (void)exitFullscreen {

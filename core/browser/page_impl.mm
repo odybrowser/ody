@@ -50,6 +50,7 @@
 #include "components/find_in_page/find_types.h"
 #include "components/media_router/browser/media_router_dialog_controller.h"
 #include "components/media_router/browser/media_router_metrics.h"
+#include "components/performance_manager/public/freezing/freezing.h"
 #include "components/prefs/pref_service.h"
 #include "components/security_state/content/content_utils.h"
 #include "components/security_state/core/security_state.h"
@@ -415,6 +416,7 @@ void PageImpl::Bind(content::WebContents* contents) {
 }
 
 void PageImpl::Unbind() {
+  freeze_vote_.reset();
   favicon_observation_.Reset();
   find_observation_.Reset();
   finding_ = false;
@@ -1962,6 +1964,34 @@ void PageImpl::WebContentsDestroyed() {
 
 Lifecycle PageImpl::GetLifecycle() const {
   return GetPageLifecycle(web_contents());
+}
+
+LifecycleAnswer PageImpl::Discard() {
+  if (!web_contents() || closing_) {
+    return {};
+  }
+  return DiscardPage(web_contents());
+}
+
+LifecycleAnswer PageImpl::VoteToFreeze() {
+  if (!web_contents() || closing_) {
+    return {};
+  }
+  LifecycleAnswer answer = GetFreezeAnswer(web_contents());
+  if (answer.outcome == LifecycleAnswer::Outcome::kDone && !freeze_vote_) {
+    freeze_vote_ =
+        std::make_unique<performance_manager::freezing::FreezingVote>(
+            web_contents());
+  }
+  return answer;
+}
+
+void PageImpl::ReleaseFreezeVote() {
+  freeze_vote_.reset();
+}
+
+bool PageImpl::HoldsFreezeVote() const {
+  return !!freeze_vote_;
 }
 
 void PageImpl::LoadIfDiscarded() {

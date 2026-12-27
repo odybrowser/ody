@@ -14,6 +14,8 @@ namespace ody {
 
 void ObservePageLifecycles();
 Lifecycle GetPageLifecycle(content::WebContents* contents);
+LifecycleAnswer GetFreezeAnswer(content::WebContents* contents);
+LifecycleAnswer DiscardPage(content::WebContents* contents);
 
 }  // namespace ody
 

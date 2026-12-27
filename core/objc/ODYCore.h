@@ -39,6 +39,13 @@ typedef NS_ENUM(NSInteger, ODYPageLifecycle) {
   ODYPageLifecycleDiscarded,
 };
 
+typedef NS_ENUM(NSInteger, ODYPageLifecycleOutcome) {
+  ODYPageLifecycleOutcomeDone,
+  ODYPageLifecycleOutcomeRefused,
+  ODYPageLifecycleOutcomeUnknown,
+  ODYPageLifecycleOutcomeFailed,
+};
+
 // As ArcCore's ArcNavigationDirection.
 // As ADK's KeyEventType.
 typedef NS_ENUM(NSInteger, ODYKeyEventType) {
@@ -344,6 +351,12 @@ ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPage : NSObject
 @property(nonatomic, readonly, getter=isReadyToDisplay) BOOL readyToDisplay;
 @property(nonatomic, readonly) ODYPageNavigationResult navigationResult;
 @property(nonatomic, readonly) ODYPageLifecycle lifecycle;
+- (ODYPageLifecycleOutcome)discardWithBlocks:
+    (NSIndexSet* _Nullable* _Nullable)blocks;
+- (ODYPageLifecycleOutcome)voteToFreezeWithBlocks:
+    (NSIndexSet* _Nullable* _Nullable)blocks;
+- (void)releaseFreezeVote;
+@property(nonatomic, readonly) BOOL holdsFreezeVote;
 @property(nonatomic, readonly, getter=isCameraOn) BOOL cameraOn;
 @property(nonatomic, readonly, getter=isMicrophoneOn) BOOL microphoneOn;
 // The page captures the camera and the microphone, as Chrome's media recording
