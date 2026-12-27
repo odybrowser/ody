@@ -21,6 +21,7 @@ struct LegacyImportPlanner {
     let windows: [WindowRecord]
     let sessions: [LegacySessionKey: Int32]
     let lastFocusedSpace: UUID?
+    let sidebarPreferences: SidebarViewPreferences?
     let tabs: LegacyTabConverter
 
     init(_ source: LegacySource) {
@@ -28,6 +29,7 @@ struct LegacyImportPlanner {
         windows = source.windows?.windows ?? []
         sessions = source.sessions
         lastFocusedSpace = source.windows?.lastFocusedSpaceID
+        sidebarPreferences = source.windows?.sidebarViewPreferences
         tabs = LegacyTabConverter(
             state: state,
             createdDates: windows.reduce(into: [:]) { dates, window in
