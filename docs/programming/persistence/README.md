@@ -326,4 +326,4 @@ property takes as no note.
 [quit]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/QuitCoordinator.swift
 [transfers]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Transfers/TabTransfers.swift
 [reserve]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Import/macOS/ImportProfiles.swift
-[ad-blocker]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/BlockListClient/AdBlocker.swift
+[ad-blocker]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/AdBlocker/AdBlocker.swift

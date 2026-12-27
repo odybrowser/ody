@@ -66,6 +66,30 @@ after a relaunch is unknown; Ody saves only the Favorite's address, so it does.
 
 </details>
 
+## Decisions that moved with their members
+
+Kept from the files Phase 11 moved, split or rewrote, where they stood as comments.
+Members that moved are named where they are now. The
+[feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Sidebar views and native code
+
+From `AppTray/AppTrayVisualEffect.swift`, split into `Features/Sidebar/macOS/AppTrayVisualEffect.swift`, `Features/Sidebar/macOS/SplitAppTrayVisualEffect.swift`, `Features/Sidebar/SplitTileLayout.swift`.
+
+- **`AppTrayVisualEffect`**: Arc's `AppTrayVisualEffectImageProvider`: the tile's favicon blurred by 5 px and pushed to saturation 1.5, brightness 0.05, contrast 0.85 at its own size, then drawn (tile width ÷ 5) × 16 pt square on the tile's centre.
+- **`AppTrayVisualEffect.image`**: Arc filters the 32 px favicon its cache keeps; Ody's live favicons are brought to that size first.
+- **`AppTrayRing`**: Arc's `AppTrayItemSelectionOutlineView`: the same image through a 2 pt ring inside the tile's edge, an even-odd cut of a 12 pt corner rounded rect and a 10 pt one inset by 2.
+- **`SplitTileLayout`**: A split Favorite's parts as seen in Arc, 2 pt apart: two panes side by side, and three or four in two columns filled top to bottom, so a third pane takes the whole right column.
+- **`SplitTileLayout.gaps`**: The 2 pt gaps between the parts.
+- **`SplitAppTrayVisualEffect`**: Arc's tile image for a split Favorite: each pane's filtered favicon at 12 pt's size, centred on the pane's part of the tile, a later one over an earlier with no clip.
+- **`SplitAppTrayRing`**: Arc's selection ring on a split Favorite, with the gaps between its parts drawn in it.
+
+### Tab views and native code
+
+From `AppTray/TabIconImage.swift`, now `Features/Tabs/macOS/TabIconImage.swift`.
+
+- **`TabIconImage`**: A tab's icon drawn as a favicon would be, for what reads a favicon's colours: a tile's tint and ring.
+
 Related: [Sidebar state](../sidebar/README.md) · [Peek](../peek/README.md) · [Saved state and recovery](../saved-state/README.md).
 
 Return to the [feature inventory](../README.md).

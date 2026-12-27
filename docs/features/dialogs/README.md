@@ -23,7 +23,7 @@ page shows them, as in Arc.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -69,5 +69,10 @@ From `Dialogs/SavePasswordDialog.swift`, now `Features/Dialogs/macOS/SavePasswor
 From `Dialogs/TextInputDialog.swift`, now `Features/Dialogs/macOS/TextInputDialog.swift`.
 
 - **`TextInputDialog`**: Arc's `TextInputDialogContext`: an optional icon, a title, an optional line under it, one field with its text all selected, and Cancel and the confirming button.
+
+From `WebDialogFeature/WebDialogWindowController.swift`, now `Features/Dialogs/macOS/WebDialogWindowController.swift`.
+
+- **`WebDialogWindowController`**: As Arc's `WebDialogFeature.WebDialogWindowController`: the engine's dialog in a window of its own, begun as a sheet on the page's window at the dialog's size.
+- **`WebDialogWindowController.init`**, at `windowFrameAutosaveName = "webDialogWindowAutosaveFrame"`: As Arc's: the frame is saved under this name, and each showing takes the dialog's size again.
 
 Return to the [feature inventory](../README.md).

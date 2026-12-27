@@ -20,7 +20,7 @@ after time away when nothing would be lost.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -53,14 +53,6 @@ From `SoftwareUpdaterClient/SoftwareUpdaterClient+Live.swift`, now `Features/Upd
 - **`CustomUserDriver.showReady`**, at `controller.onClose = { [weak self] in`: Sparkle keeps the update it was ready to install, and its next check installs it without asking again. Ody's own: the banner then offers the restart.
 - **`CustomUserDriver.closeCheckingStatus`**: The check's window gives way to what the check found, without cancelling it.
 - **`CustomUserDriver.statusController`**: As in Arc's status window, the button closes it until a step gives it another job.
-
-From `SoftwareUpdaterClient/SoftwareUpdaterClient.swift`, now `Features/Updates/macOS/SoftwareUpdaterClient.swift`.
-
-- **`AppUpdate`**: Arc's `AppUpdate`.
-- **`SoftwareUpdaterClient`**: Arc's `SoftwareUpdaterClient`, cut to what the update banner and Check for Updates… need. Arc's wraps Sparkle, as the live one does. A bundle that names no feed runs with the disabled one, which reports nothing.
-- **`SoftwareUpdaterClient.DelegateAction.didFindUpdate`**: The user put off an update that a check they asked for found.
-- **`SoftwareUpdaterClient.DelegateAction.didShowUpdate`**: The window of a check the user asked for has the update now, whatever the banner offered.
-- **`SoftwareUpdaterClient.downloadUpdate`**: Takes on an update the user put off, as the Download button of the check's window does.
 
 From `SidebarBanner/UpdateAvailableBanner.swift`, now `Features/Updates/macOS/UpdateAvailableBanner.swift`.
 
@@ -104,7 +96,17 @@ From `SoftwareUpdaterClient/UpdaterWindowView.swift`, now `Features/Updates/macO
 
 - **`UpdaterWindowView`**: Arc's `UpdaterWindowView`: the app's name and version over a line about the update and its buttons. Arc's shows the update's notes beside them, which Ody leaves out, so the window ends under the buttons, as Arc's does when up to date.
 
-From `SharedAppFeature/SoftwareUpdate.swift`, which is gone. Its members are in `Features/Updates/macOS/SoftwareUpdate.swift`, `Features/Updates/UpdateState.swift`.
+### Update rules
+
+From `SoftwareUpdaterClient/SoftwareUpdaterClient.swift`, now `Features/Updates/SoftwareUpdaterClient.swift`.
+
+- **`AppUpdate`**: Arc's `AppUpdate`.
+- **`SoftwareUpdaterClient`**: Arc's `SoftwareUpdaterClient`, cut to what the update banner and Check for Updates… need. Arc's wraps Sparkle, as the live one does. A bundle that names no feed runs with the disabled one, which reports nothing.
+- **`SoftwareUpdaterClient.DelegateAction.didFindUpdate`**: The user put off an update that a check they asked for found.
+- **`SoftwareUpdaterClient.DelegateAction.didShowUpdate`**: The window of a check the user asked for has the update now, whatever the banner offered.
+- **`SoftwareUpdaterClient.downloadUpdate`**: Takes on an update the user put off, as the Download button of the check's window does.
+
+From `SharedAppFeature/SoftwareUpdate.swift`, which is gone. Its members are in `Features/Updates/SoftwareUpdate.swift`, `Features/Updates/UpdateState.swift`.
 
 - **`SoftwareUpdate`**: Arc's `SoftwareUpdate`: the update the updater has, and the restart that installs it.
 - **`SoftwareUpdate.isReadyToInstall`**: Ody's own: false for an update the user put off in the window of a check they asked for. Arc's banner for that isn't traced.

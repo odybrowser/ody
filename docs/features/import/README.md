@@ -26,7 +26,7 @@ are Arc's.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -147,5 +147,10 @@ From `ImportFeature/SourceImportView.swift`, which is gone. Its members are in `
 - **`BookmarkRow.isOpen`**: Nil for a bookmark.
 - **`BookmarkRow.body`**, at `.padding(.top, 4).padding(.bottom, 16).frame(minHeight: 40).contentShape(Rectangle())`: As Arc's rows: what a row holds sits 6 pt above its middle.
 - **`NSImage.averageColor`**: The icon's mean colour, for the tile Arc tints behind a browser's icon.
+
+From `WorkspaceClient/WorkspaceClient.swift`, now `Features/Import/macOS/WorkspaceClient.swift`.
+
+- **`WorkspaceClient`**: Arc's `WorkspaceClient`, cut to what the import needs.
+- **`WorkspaceClient.isApplicationRunning`**: Arc's `isApplicationRunningPublisher`: whether an app with this bundle identifier runs, now and each time the answer may have changed.
 
 Return to the [feature inventory](../README.md).

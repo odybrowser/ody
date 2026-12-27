@@ -176,15 +176,17 @@ releases the page only after
 `OdyApplication` the shared feature files and `Ody` the native app. Expand a directory to open a source file.
 
 <FolderMap current root="ui/Sources" files={[]} groups={[
-  ["Ody", "Launch and menus", [
-    ["AppEngine.swift", "Engine choice, data directory and import recovery files"],
-    ["MainMenu.swift", "The menu bar"]
-  ]],
   ["Ody/Features/Application/macOS", "Application", [
+    ["AppEngine.swift", "Engine choice, defaults migration and import recovery files"],
     ["ApplicationDelegate.swift", "AppKit's delegate: startup, reopen and quit"],
     ["ApplicationLaunch.swift", "Open the storage or refuse to start"],
     ["ApplicationScope.swift", "Engine, stores, storage and open windows"],
     ["PageRouting.swift", "Pages the engine made on its own"]
+  ]],
+  ["Ody/Features/Commands/macOS/Menus", "Menu bar", [
+    ["MainMenu.swift", "Install the menus and the shortcut manager"],
+    ["MenuBuilding.swift", "Items, submenus and bindable actions"],
+    ["FileMenu.swift", "One file for each menu, as this one"]
   ]],
   ["Ody/Features/Tabs", "Records of one context", [
     ["TabStore.swift", "Commit, revision and change stream"],

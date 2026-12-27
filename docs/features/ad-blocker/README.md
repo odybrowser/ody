@@ -19,7 +19,9 @@ Arc or Dia servers. Until a list's first download succeeds it has no rules;
 General shows the download and any failure, and the hourly loop retries.
 
 The app owns the catalogue, saved selections, exclusions and update loop, in
-`BlockListClient/`. One `AdBlocker` serves every window and profile. ODK only
+`Features/AdBlocker/`. One `AdBlocker` serves every window and profile, and
+reaches the engine through `BlockListEngine`, which
+`macOS/EngineBlockLists.swift` answers with ODK. ODK only
 carries the selected lists' text and the excluded hosts to the engine, which
 answers whether the rules were applied. Each logical list has ordered URL
 components. `BlockList.json` stores their original text,

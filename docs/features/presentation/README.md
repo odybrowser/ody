@@ -422,3 +422,31 @@ From `WindowContents/WebContentPlaceholder.swift`, which is gone. `WebContentRea
 - **`SidebarState.remakeSplitView`**: A split that a move left with one tab, a split again where that tab is, around those of its tabs that are still beside it.
 - **`SidebarState.dissolveSplitViews`**: As seen in Arc: a split left with one tab is that tab again, where the split was. One left with none goes, Arc's zombie split.
 
+### Presentation views and native code
+
+From `ContentSnapshotClient/ContentSnapshotClient.swift`, now `Features/Presentation/macOS/ContentSnapshotClient.swift`.
+
+- **`ContentSnapshotClient`**: Arc's `ContentSnapshotClient`: pages' pictures kept in memory by page, for what shows a page that isn't drawn, as its tab switcher's cards. Observable: a new picture changes its page's `snapshot`. As in Arc it is handed the thumbnails the engine makes of a page, and a picture goes with its page.
+- **`ContentSnapshotClient.maxCount`**: Arc's cache holds 20 pages and drops the one stored or read longest ago.
+
+From `WindowContents/StatusTextView/StatusTextView.swift`, now `Features/Presentation/macOS/StatusTextView.swift`.
+
+- **`StatusTextView.tertiary`**: Arc's `BaseTertiary` as its catalog has it, brighter than the words in a dark window and fainter in a light one.
+
+From `TopBarColorClient/TopBarColorClient.swift`, split into `Features/Presentation/macOS/TopBarColorClient.swift`, `Features/Presentation/TopBarColorSample.swift`, `Features/Presentation/TopBarColorState.swift`, `Features/Presentation/TopBarColorCache.swift`.
+
+- **`TopBarColorClient`**: Arc's `TopBarColorClient`: the colour for the toolbar over each page it shows, sampled from the top right corner of the page's thumbnails, and a cache by host for a page not sampled yet. Observable: a sample changes its page's `appliedColor`. A sample's components are kept as the thumbnail has them, which is in the colours of the display the page is on, and Arc's cache holds the same numbers. A colour handed out is in the colour space of the page's window, so the toolbar matches the page. LIKELY Arc's: which space it assigns isn't decoded, but its toolbar matches too.
+- **`TopBarColorState`**: Arc's `TopBarColorState`.
+- **`TopBarColorSample.distance`**: The Euclidean distance of the components, as Arc's.
+- **`TopBarColorSample.convergenceDistance`**: About 2.2 of a channel's 255 steps.
+- **`TopBarColorClient.appliedColor`**: The page's last sample, which its toolbar shows.
+- **`TopBarColorClient.cachedColor`**: As Arc's `cachedColorForURL`: the last settled colour of a page on the host of this page's URL, for a toolbar whose page has no sample yet.
+- **`TopBarColorClient.setTrackedPage`**: As Arc's `setTrackedContentIDs`, a toolbar at a time: `owner`'s toolbar shows `page` now, or none. A page that starts being shown is sampled 250 ms later, unless its colour is under half an hour old.
+- **`TopBarColorClient.requestHeaderColorUpdate`**: As Arc's: asks the page for a thumbnail after `delay`. `requireConvergence` says whether the sample it gives must match the one before it to be cached.
+- **`TopBarColorClient.process`**: As Arc's WebContent feature does with every thumbnail of a tracked page, whoever asked for it: the pixel at its top right, one row down, is the page's new sample. Its components are read as they are.
+- **`TopBarColorState.receive`**: Arc's rule. Every sample is shown at once; whether it matches the one before only decides if it is cached or the page is asked again, 400 ms later and at most four times.
+- **`TopBarColorClient.watch`**: Ody's own, as Arc's triggers aren't decoded: a tracked page is sampled 200 ms after a document finishes loading and 1 s after a navigation within one, near the delays measured in Arc. A document's load is known by the page loading when the navigation starts.
+- **`TopBarColorCache.key`**: Arc's key: a hash of the URL's host as it is, so `www.` hosts and bare ones differ and the port doesn't count.
+- **`TopBarColorClient.scheduleSave`**: Ody's own moment, as Arc's isn't known: once, 2 s after a colour is cached.
+- **`TopBarColorCache.save`**: As Arc's: the 50 entries used last, in its defaults format, so the two apps' caches can be compared.
+

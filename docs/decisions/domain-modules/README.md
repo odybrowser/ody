@@ -73,7 +73,8 @@ Dialogs, LittleOdy, Media, Peek, Profiles, SidebarPreviews and Switcher.
 Themes and Toasts stay inside theme values. In the native target Themes,
 Toasts, ToolTips, Updates and WindowContents use theme values alone. Every
 other native feature folder reaches the context records and their edits
-through the files it uses.
+through the files it uses. `WindowContents/` held the status text views,
+which Phase 11 moved to `Features/Presentation/macOS/`.
 
 These files are compiled into `OdyApplication` and `Ody`. Both targets also
 hold the stores and the features that edit them. Each keeps every domain

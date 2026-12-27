@@ -379,7 +379,7 @@ Inside a Little window no route takes a link out of the window, as seen in Arc:
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -398,11 +398,19 @@ From `LinkRouting/LinkRouting.swift`, now `Features/LinkRouting/LinkRouting.swif
 - **`StorableLinkRoutingState`**: As Arc's `StorableLinkRouting.json`, in its nesting.
 - **`StorableLinkRoutingState.rule`**: As seen in Arc: the first matching route in list order.
 
-### Link routing views and native code
-
-From `LinkRouting/LinkRoutingClient.swift`, now `Features/LinkRouting/macOS/LinkRoutingClient.swift`.
+From `LinkRouting/LinkRoutingClient.swift`, now `Features/LinkRouting/LinkRoutingClient.swift`.
 
 - **`LinkRoutingClient`**: Arc's `LinkRoutingClient`: one for the app, kept in its own file as Arc's.
+
+From `BaseModels/URL+KnownAuthFlow.swift`, split into `Features/LinkRouting/KnownAuthFlow.swift`, `Features/LinkRouting/macOS/RegistrableDomain.swift`.
+
+- **`RegistrableDomain`**: As Arc, which bundles this package at 1.0.0 and reads its list in full.
+- **`KnownAuthFlow.isKnown`**: Arc's `URL.isKnownAuthFlowURL(from:)`: its nine rules, any of which is enough.
+
+From `WebContentLifecycleOptimization/URLLockState.swift`, now `Features/LinkRouting/URLLockState.swift`.
+
+- **`URLLockState`**: Arc's `URLLockState` of a web content: while a sign-in has it unlocked, a pinned tab's links all navigate in place.
+- **`URLLockState.updated`**: As Arc's `onWebContentURLUpdated` works it out, from the address the page leaves. `savedURL` is a pinned tab's or a Favorite's.
 
 ### Peek views and native code
 

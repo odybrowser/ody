@@ -6,7 +6,10 @@ is checked, with what replaced the code, where the evidence is and what was
 kept on purpose. Use it now as the record of the retirement. The optional
 [engine optimizer](#phase-8--engine-optimizer) added one open decision and no
 temporary code. The optional [domain modules](#phase-9--domain-modules) review
-removed 47 unused import lines and no code.
+removed 47 unused import lines and no code. The
+[feature layout](#phase-11--feature-layout) moved the last files outside
+`Features/` and introduced no temporary code. Items checked before it name
+the paths of their time.
 
 Paths start at `ui/Sources/Ody/` unless marked otherwise. **One writer per
 record and one event consumer per page** held throughout the switch: the
@@ -433,6 +436,61 @@ is temporary.
   database writers and one-line hooks, each naming `P10`. None was committed.
   `rg -n 'P10|ODY_P10' ui odk core scripts` finds nothing, and both products
   build in debug and release without it.
+
+## Phase 11 · Feature layout
+
+Phase 11 moved the 41 Swift files outside `Features/` into the features
+that own them, promoted portable files out of `macOS/` and split two large
+files. It changes no behaviour and introduced no temporary code. The
+[feature folders](../../feature-folders/README.md#what-stays-under-macos)
+decision lists what stays native and why.
+
+- [x] **Retire the 16 code folders and the six root files.**
+  `ui/Sources/Ody/` holds `Features/` and `Resources/`.
+  `ls ui/Sources/Ody` shows the two, and `find ui/Sources/Ody -type d -empty`
+  finds nothing. `PreferencesFeature/` is `Features/Settings/macOS/`,
+  `BlockListClient/` is `Features/AdBlocker/`, `AppEngine.swift` is in
+  `Features/Application/macOS/` and `MainMenu.swift` is one file for each
+  menu in `Features/Commands/macOS/Menus/`. The feature notes name every
+  other file where it is now.
+- [x] **Keep the manifest lists exact.** `ui/Package.swift` lists each of
+  the 278 portable files once in `sharedFeatureSources` and each of the 35
+  `macOS/` folders in `nativeFeatureFolders`. A script compared both lists
+  with the files on disk and found no unlisted, stale or twice-listed file.
+  Portable files import Foundation, OdyDomain, Observation and
+  IdentifiedCollections, and three in `LittleOdy/` import CoreGraphics as
+  they did before.
+- [x] **Promote what was portable.** 14 files left `macOS/` for their
+  feature's folder, among them the updates cluster, `LinkRoutingClient`,
+  `WindowLibrary` and `UndoStrings`, which is in
+  `Features/Archive/UndoStrings.swift` now. Mixed files kept only their
+  native binding on the Mac side: the tidy-title rules, the favicon files,
+  the sign-in rules behind `RegistrableDomain`, the ad blocker behind
+  `BlockListEngine`, the top bar colour sample, state and cache, and the
+  status text rule.
+- [x] **Carry the comments into the notes.** The 75 comments of the moved
+  files are in the feature notes under the member each sat on, named as it
+  is now. `rg -n '^\s*//' ui/Sources/Ody` finds one line, an XPath inside
+  a string of `GitHubPullRequests.swift`. `ui/Sources/OdyLive/main.swift`
+  keeps one comment that Phase 11 did not touch.
+- [x] **Keep the driving probe out of the source.** The comparison with
+  the commit before the phase was driven by a debug-only probe compiled into
+  scratch copies of both trees: two files in `Features/Application/macOS/`
+  and one call in `ApplicationDelegate`, each naming `P11`. It was never in
+  the working tree. `rg -n 'P11' ui odk core scripts` finds nothing.
+
+`OdyStub` and `OdyLive` build in debug and release. On renamed copies with
+their own data directories, the stub and the live engine each gave the same
+report before and after the phase: the menu bar item by item with its key,
+selector, tag and target, the responder each item reaches from a browser
+window and whether it is enabled, the same after five window commands sent
+through that chain, the 101 shortcut bindings with their rows, sentences
+and search results, the five Settings panes and three states of the
+Shortcuts pane as identical images, the bundled resources, the tidy titles
+of all 52 hosts, and the sign-in, tracking, text fragment, tile, favicon and
+top bar colour rules on fixed inputs. Not reached: real pointer and keyboard
+input, a recorded shortcut, a thumbnail the engine made, and menu validation
+with a key window, since the copies ran in the background.
 
 ## All phases · Rehearsal code
 

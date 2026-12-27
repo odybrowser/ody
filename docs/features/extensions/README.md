@@ -95,7 +95,7 @@ prompts, install errors and unpacked extensions.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -134,9 +134,7 @@ From `ExtensionRequestView.swift`, now `Features/Extensions/macOS/ExtensionReque
 - **`ExtensionRequestView.body`**, at `panel`: As Arc's Dialogs sheet, which its install prompt is.
 - **`PanelButton`**: Arc's panel button: its title, then the key that presses it.
 
-### Files outside the feature folders
-
-`ExtensionsMenu.swift` keeps these members.
+`Features/Extensions/macOS/ExtensionsMenu.swift` keeps these members.
 
 - **`ExtensionsMenu`**: Arc's Extensions menu (arc-extensions.md §8, §8b): the profile's extensions by name, each running its action, a disabled blank item in their place when there are none, then Add Extension… and Manage Extensions….
 - **`ExtensionsMenu.menuNeedsUpdate`**: The items go to the front browser window whatever window is key, as an extension's popup is.

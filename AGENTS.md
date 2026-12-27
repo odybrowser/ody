@@ -5,12 +5,12 @@ author has asked for, in addition to it.
 
 ## Comments
 
-Write a comment only when it says something the code can't: a decision and
-its reason (often "as Arc does"), ownership or lifetime that isn't visible at
-the call site, or a workaround for something in Chromium. Never restate what a
-method does or what a type is for; the name does that. Doc comments on ODK's
-public protocols are the exception, kept to one or two lines. When in doubt,
-leave the comment out.
+Write no comments in source files. Put a decision and its reason, often "as
+Arc does", in the feature's note under `docs/features/`, in its "Decisions
+that moved with their members" section, or in a decision record. Keep only
+what a tool or a licence needs: a directive such as `// swift-tools-version`
+or `// swift-format-ignore`, and a legal notice. When you refactor a file,
+remove the comments it has and carry what they say into the note.
 
 ## Code
 
@@ -19,6 +19,19 @@ final shape even when the slice is small. Concise code, no unit tests for now.
 Only the shortcuts the slice names; matching Arc's hotkeys is its own PR.
 Product behavior follows what research in `docs/.local/research/` confirmed
 about Arc; label a decision as Ody's own where Arc's behavior is unknown.
+
+UI code lives in a feature folder under `ui/Sources/Ody/Features/`. Portable
+decisions, commands, state and rules go in the feature's own folder, which
+builds into `OdyApplication`. Mac views, controllers and platform-bound
+adapters go in its `macOS/` child, which builds into `Ody`. Split a mixed
+file and keep only the narrow native binding on the Mac side. List a new
+portable file in `sharedFeatureSources` in `ui/Package.swift`. The
+[feature folders](docs/decisions/feature-folders/README.md) decision has the
+rules and what still stays native.
+
+Give a file one responsibility. Aim for 50–150 lines, review cohesion near
+250 and split by responsibility above 300. Do not split shared mutable state
+across extensions to get under a number.
 
 ## Commits
 
