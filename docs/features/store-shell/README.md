@@ -1,0 +1,233 @@
+# Store-backed application and windows
+
+Brief 39 of the [switch and retire plan](../../decisions/migration/activation/README.md)
+built the application and window assembly that runs on the [tab
+stores](../tab-model/README.md) and the [durable storage](../storage/README.md)
+with no legacy owner behind it. This page records what it is, the decisions
+made while building it, what the rehearsal showed and what is still open.
+
+A normal launch does not use it yet. `LegacyApplicationDelegate`,
+`WindowModel`, `SidebarStore` and the JSON writers still run every standard
+launch, and they are the only writers of `sidebar.json` and `windows.json`.
+The new assembly starts only in the [disposable
+configuration](#exercising-it). There it is the only writer: the legacy
+owners are never built, and the legacy files are read once by the importer
+and not written again.
+
+## Where it lives
+
+| Folder | Holds |
+| --- | --- |
+| `Features/Application/macOS/` | `ApplicationScope` (one engine, storage, the open windows, profiles), `ApplicationLaunch` (open or refuse), `ApplicationDelegate` with its quit and menu actions, `PageRouting` for engine-made pages. |
+| `Features/Windows/` | `WindowRecords`, `WindowSelection` and `WindowState`: a window's view of the stores, its selection per Space and its local state. No AppKit. |
+| `Features/Windows/macOS/` | `WindowScope`, the root of one window's owners, and `WindowHosts`, which answers every feature's host protocol. Pages (`WindowPages`, `PageEvents`, `RestoredPages`), tabs (`TabOpening`, `TabSwitching`, `TabClosing`), `BrowserWindows`, the registry that opens, closes and reopens windows, and `BrowserWindowController` with the composition views. |
+| `Features/<feature>/macOS/Store*.swift` | One host per feature over the window's scope: commands, command bar, navigation, Spaces, sidebar rows and menus, Peek, Little Ody, Library, Live Folders, profiles, import, extensions, capture and media. |
+| `Features/Storage/macOS/` | `BrowserStorage`, moved out of the candidate's folder. It opens the generation, owns the coordinator, session links, transfers, closed windows and backups. |
+| `Features/Application/macOS/Rehearsal/` | The debug driver described under [Exercising it](#exercising-it). |
+
+`ui/Sources/Ody/App/WindowLayoutController.swift` now reads a
+`WindowLayoutHost` and serves both assemblies.
+
+The store, through its `StorageCoordinator` queue, is the one writer of each
+record. `WindowCoordinator` delivers a page's events to the one window that
+holds it, and `PageEvents` is the only consumer there.
+
+## Decisions
+
+Where the legacy app had a behavior, the store-backed path keeps it. The
+entries below are the places where the new records forced a choice. Those
+marked **Ody's own** have no Arc behavior to follow.
+
+### Identities and selection
+
+- A window's selection is one focused content per Space, `[SpaceID:
+  ContentID]`. A split is one tab with several contents, so the selection
+  names the focused pane and the tab follows from it.
+- The importer gives a single tab the legacy tab's UUID as both its tab and
+  content identity where that identity is free. A legacy split record's
+  identity becomes the tab's.
+- The Archive keys a saved favicon by the entry's content identity.
+
+### Window-local state
+
+- A regular window's recency (active and created dates per content), its
+  expanded folders and the Spaces whose pinned section is collapsed are saved
+  with the window in the application database. They import from
+  `windows.json`, travel with backups and with a closed window's record, and
+  are checked against the window's own contexts when read: an identity that
+  no longer resolves is dropped.
+- A private window keeps all of it in memory.
+- Sidebar mode, sidebar width and the window frame are native preferences
+  (`SidebarChrome`), keyed by window.
+- The favorites hint and the marker for a Space that came from an import are
+  native preferences too.
+
+### Closed and reopened windows (Ody's own)
+
+Ordinary tabs belong to a window, so a closed regular window's tabs have no
+other window to appear in.
+
+- With no regular window open, opening one (⌘N, a Dock click, a link from
+  another app, the launch) reopens the most recently closed regular window.
+- ⇧⌘T reopens the last closed window once the window's own closed tabs are
+  used up. Its menu item is on whenever either exists.
+- A saved regular window that a launch does not reopen is set aside as a
+  closed window, newest by recency first.
+- Closing a Little window archives its tabs, as the legacy app did. Closing a
+  standalone window discards its tab, as before. Both forget their saved
+  record. One left open at quit and not restored is archived at the next
+  launch.
+- A reopened window gets fresh pages.
+
+### Profiles
+
+- A context whose profile the engine no longer lists is quarantined: its
+  Spaces are set aside, untouched, and return when the profile does. The
+  legacy app reassigned those Spaces to the default profile. No Space is
+  reassigned in place.
+- Deleting a profile closes its context and removes its database from the
+  generation, after the engine deleted the profile.
+- Changing a Space's profile is off in this path (`changesProfiles` is
+  false). Recreating a whole Space in another context with recovery from an
+  interruption is not built.
+- A name chosen for a profile that an import created is handed to the engine
+  on the launch that imported it.
+
+### Moves across profiles
+
+- A tab moved to a Space of another profile goes through `TabTransfers`: the
+  page closes, the destination gets a tab with fresh identities and the
+  source tab is retired. There is no Undo for it.
+- The page's close during a transfer does not archive the tab. A transfer
+  that fails before its stage is written is cancelled and leaves no record.
+- A folder cannot move to another profile. The menu item and the drop are
+  off.
+- "Move favorite to profile" transfers into the Favorites of that profile's
+  first Space, since Favorites are per Space.
+- A Little window that changes profile recreates its tab in the new context.
+- Tearing a tab off moves it to the new window's ordinary list of the same
+  Space.
+
+### Spaces and folders
+
+- Deleting a Space archives its tabs. Turning a Space into a folder puts its
+  Favorites and pinned items in the folder and the window's ordinary tabs in
+  a "Today" folder inside it. Another window's ordinary tabs of that Space
+  move to its ordinary list of the destination Space. Undo brings the Space
+  back.
+- Drag and drop registered no Undo in the legacy app and registers none
+  here. `StoreSidebarCommands` keeps its own stack unwired.
+- Auto-archive treats a split as one tab: it is archived when none of its
+  contents is shown.
+
+### Live Folders
+
+- What the user chose stays with the folder in its context database: hidden
+  links, filters and hidden repositories (`folder.choices`, written with
+  `.setFolderChoices`). The importer reads them from the legacy folder.
+- A fetch's rows are tabs in the folder and are saved like any tab. The
+  fetched request list, the time of the last fetch and the last error live
+  in `StoreLiveFolders` for the launch only. A failed fetch keeps the rows
+  and sets the error, so with no network the folder shows the rows it had.
+- Each folder belongs to one context, so nothing carries to another profile.
+- Archiving a row hides its link. Reopening it shows the link again.
+
+### Launch
+
+- Storage that cannot open ends the launch with an alert and leaves every
+  file as it was. Nothing falls back to the JSON files.
+- A context database that is newer or unreadable is quarantined alone. The
+  other contexts open.
+- A directory reference whose context file is gone is dropped and reported
+  in the launch report.
+- A new data directory still gets its first generation from the importer
+  over an initial legacy state. Brief 41 gives that its own path.
+
+## Exercising it
+
+Debug builds only. A release build has none of it.
+
+| Variable | Effect |
+| --- | --- |
+| `ODY_MODEL=store` | Starts the store-backed assembly. Honoured only with an `ODY_DATA_DIRECTORY` that resolves outside Application Support. |
+| `ODY_MODEL_REHEARSAL=<file>` | Runs the file's steps and writes `ShellRehearsal.report.json`. With it set, a refused launch exits with status 1 and no alert, and the quarantine warning is skipped. |
+| `ODY_STORAGE_PROFILES`, `ODY_STORAGE_FAULT`, `ODY_STUB_RESTORE` | As in the [storage note](../storage/README.md#exercising-it). |
+
+`StorageLaunch.report.json` records how the storage opened: the outcome,
+whether it imported, the import's counts, quarantined contexts and dropped
+references.
+
+The steps run in the app's own process against real windows of a renamed
+copy with scratch storage and the mock keychain. None presses a key or a
+mouse button.
+
+| Step | Does |
+| --- | --- |
+| `snapshot` | Reports every window (kind, shown Space, selection, pinned and ordinary outline, recency, expansion, pages), every store (counts, a digest of identities, a digest of session links, choices), closed and saved windows, restores and whether storage is frozen. |
+| `menu` | Asks AppKit which responder a main menu item reaches, whether it is enabled, and sends it. |
+| `openWindow`, `closeWindow`, `focusWindow`, `reopenClosedWindow`, `dockReopen`, `openLinks`, `tearOff` | Window lifecycle and launch paths. |
+| `newTab`, `select`, `selectSpace`, `sidebar`, `drop`, `moveToSpace`, `transfer` | Tabs, rows, drops and moves, across profiles too. |
+| `space`, `createProfile`, `deleteProfile` | Spaces and profiles. |
+| `folderChoices`, `liveFolder` | A Live Folder's choices and fetches. |
+| `engine`, `answerDialog` | The stub's controls and a leave prompt's answer. |
+| `capture`, `flush`, `backup`, `restoreBackup`, `armFault`, `scriptQuit`, `quit`, `crash` | Storage, faults and the quit. |
+
+Each scenario started from a synthetic legacy data directory made by the
+legacy app in the same rig: three Spaces over two profiles, two Favorites,
+pinned tabs, a folder, a split, ordinary tabs, an archived tab and one
+window. Each line below ran on the stub and on the live engine unless
+marked.
+
+| Scenario | Observed |
+| --- | --- |
+| Upgrade and relaunch | The import kept every source record: 3 Spaces, 2 profiles, 2 Favorites with 2 copies for their profile's second Space, 2 pinned, 1 folder, 1 split, 6 ordinary, 1 archived, 1 window, 10 session links. The second launch imported nothing and the identity digests were equal. On the live engine the engine's own restore bound all 10 pages. |
+| Five launches in a row | Identities, saved windows, directory and selection equal each time (stub). |
+| Change during restore | With restores held, a selection made by the user was kept and got a fresh page (stub). |
+| Two windows on one Space | Each kept its own ordinary tabs, recency and folder expansion. Both came back after a relaunch. The closed one reopened from the ⇧⌘T item. |
+| Window kinds | Standalone, incognito and Little windows each on their own Space. No incognito identity or address in any file. A link from another app opened a Little window. A Dock click with no window reopened the closed regular window. |
+| Menus | 35 items reached `BrowserWindowController` or `ApplicationDelegate`, were enabled and changed stored state. |
+| Leave and quit | A tab close, a window close and a quit that a page turned away each left everything as it was. Storage stayed writable and later edits were saved (stub). |
+| Failed writes | A context write failing twice and an application write failing once were retried. A failed final flush with Keep Browsing kept the app running, and Try Again at the next quit finished it. The relaunch had every tab. |
+| Backup and restore | Edits after a backup, a restore that froze storage, a relaunch into the restored generation, then new edits that were saved. The earlier generation stayed on disk. |
+| Moves | A tab to another Space, an ordinary and a pinned tab to another profile, a split dropped on pinned and on Favorites, a tab into a folder, a new Space, Space to folder and back, a deleted Space, a tear-off, a profile created and deleted. |
+| Interrupted transfer | The process killed inside the destination's write and inside the source's write: one copy of the tab after relaunch each time. |
+| Crash | Killed inside a write and ended with no flush: both reopened with every flushed tab and no quarantine. |
+| Live Folders | Create, fetch, hide a repository, toggle a filter, a failed fetch, a second profile's folder, choices kept over a relaunch and a restore, and choices imported from a legacy folder (stub). |
+| Unreadable inputs | A malformed, newer or unreadable `sidebar.json` refused the import. A newer, superseded, truncated or unreadable application database, a bad `selection.json` and a newer manifest refused the launch. Every file was unchanged afterwards. Older schemas migrated. |
+
+## Open before activation
+
+Brief 40 does not switch a normal launch until these are closed.
+
+- With generations on disk and `selection.json` gone, the launch imports the
+  legacy files again. That is right while the JSON writers are
+  authoritative and wrong after: it would show stale data.
+- With every regular context quarantined the app runs with no window. It
+  has to refuse the launch.
+- The quarantine alert does not say why a context was set aside.
+- The default profile for a new Space still comes from a legacy constant.
+- The native preferences are not seeded from the legacy files.
+
+## Limits
+
+- No real key or pointer event reached a window. Browser automation cannot
+  attach to an Ody copy.
+- The rig starts the binary directly, so AppKit's own window restoration did
+  not run. The saved-window path and the set-aside path did.
+- The stub's controls ask before closing and hold restores. The live engine
+  has neither, so the leave prompts and a change during a restore are the
+  stub's only.
+- The live engine did not fetch a Live Folder, which would load GitHub.
+- The step that locks the storage directory produced no failed write.
+- The cross-profile move's confirmation and New Folder's name prompt are
+  modal and were not part of a script.
+
+## Temporary code
+
+The legacy assembly, the rehearsal driver and the launch switch each have a
+removal condition in the [migration cleanup
+checklist](../../decisions/migration/cleanup/README.md#phase-7--switch-and-retire).
+
+Related: [Durable storage candidate](../storage/README.md) · [Tab model candidate](../tab-model/README.md) · [Feature owners](../feature-owners/README.md) · [App shell decisions](../app-shell/README.md).
+
+Return to the [feature inventory](../README.md).

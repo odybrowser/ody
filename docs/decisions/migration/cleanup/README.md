@@ -138,15 +138,14 @@ brief 40. Keep `OdyPersistence`, the stores and coordinator in
 `Features/Storage/`, session matching in `Features/Sessions/` and transfers
 in `Features/Transfers/`.
 
-- [ ] **39–41 · Give storage its permanent assembly.**
-  `LegacyBoundary/Candidate/Storage/` holds `CandidateStorage`, its launch
-  and Restore Data extensions and `CandidateStorageLaunch`, which open the
-  selected generation, run the first import and write
-  `StorageLaunch.report.json`. `CandidateModel.make` wires them. Replace
-  them with normal application assembly that opens storage before any
-  window and reports a refused store to the user. Verify a normal launch
-  opens one generation, imports once and never falls back to JSON after a
-  selection exists.
+- [ ] **39–41 · Give storage its permanent assembly.** Brief 39 moved the
+  assembly to `Features/Storage/macOS/` as `BrowserStorage`, its launch and
+  Restore Data extensions and `StorageLaunch`. `ApplicationLaunch` opens it
+  before any window in the store-backed launch and refuses with an alert.
+  `CandidateModel.make` still wires the same type for the legacy launch's
+  shadow candidate. Remove that caller and the `StorageLaunch.report.json`
+  write with the candidate. Verify a normal launch opens one generation,
+  imports once and never falls back to JSON after a selection exists.
 - [ ] **40–41 · Remove the legacy window's storage hooks.** `SidebarStore`
   carries `restoreMatcher`, `storageCapture` and `blocksProfileDeletion`.
   `WindowModel.ensureBrowser` registers a window with the matcher,
@@ -156,8 +155,8 @@ in `Features/Transfers/`.
   directly, then delete the hooks and the old mapping branch. Verify each
   restored page binds once, a claim on a per-window copy is no longer
   refused and a profile with an unfinished transfer cannot be deleted.
-- [ ] **40–41 · Give Restore Data one source.** `ApplicationDelegate.restoreData`
-  chooses between `CandidateStorage.restoreData` and
+- [ ] **40–41 · Give Restore Data one source.** `LegacyApplicationDelegate.restoreData`
+  chooses between `BrowserStorage.restoreData` and
   `LegacyBoundary/Storage/LegacyRestoreData.swift`, which lists the JSON
   copies. Remove the legacy source and the choice when storage is the
   writer. Decide then how long the old JSON copies stay listed for recovery.
@@ -415,6 +414,64 @@ each rehearsal showed.
   `holdDocuments` controls and the reply counters serve them. The command
   enums are `Codable` for the scripts. Remove them with the script paths
   below.
+
+## Phase 7 · Switch and retire
+
+Brief 39 built the [store-backed application and
+windows](../../../features/store-shell/README.md) beside the legacy
+assembly. Both compile. A standard launch still starts the legacy one, and
+the store-backed one runs only in a disposable debug launch. Its owners
+under `Features/` are permanent. The entries below are what the coexistence
+added.
+
+The rehearsals of brief 40 need the drivers and the fault probe, so the
+entries above marked for brief 39 that remove rehearsal code, fault
+injection and the stub's controls are done with brief 41, after the
+activation rehearsals have run and their results are in the feature notes.
+
+- [ ] **40 · Remove the launch switch.** `AppEngine.run` starts the
+  store-backed assembly only when `CandidateConfiguration.storeDirectory`
+  is set: a debug build, `ODY_MODEL=store` and a data directory outside
+  Application Support. Brief 40 makes it the standard launch in every
+  build. Verify a release build of each product opens the generation and
+  that neither variable changes which assembly starts.
+- [ ] **41 · Remove the legacy assembly.** `LegacyApplicationDelegate`,
+  `LegacyWindowController`, `LegacyBrowserWindowView` and
+  `WindowModel+LayoutHost` in `LegacyBoundary/Assembly/`, and
+  `LegacyLittleWindowViewController` in `LegacyBoundary/LittleOdy/`, are the
+  earlier delegate, controller and views under new names. `ApplicationDelegate`,
+  `BrowserWindowController`, `BrowserWindowView` and
+  `LittleWindowViewController` under `Features/` replace them. Remove them
+  with `WindowModel`. Verify nothing outside `LegacyBoundary/` names them.
+- [ ] **41 · Move the layout controller.** `App/WindowLayoutController.swift`
+  reads `WindowLayoutHost`, which `WindowModel` and
+  `Features/Windows/macOS/WindowLayoutHost.swift` both answer. Once the
+  legacy conformance is gone, move the controller into
+  `Features/Windows/macOS/` and split it by responsibility. Verify the
+  sidebar modes, the floating panel and the Library's motion on both
+  engines.
+- [ ] **41 · Give the first generation its own path.**
+  `Features/Storage/macOS/BrowserStorage+Launch.swift` makes a new data
+  directory's first generation by running `LegacyImporter` over
+  `SidebarState.initial()`. Replace that with a seed written from domain
+  records. Keep the importer for directories that hold legacy files. Verify
+  a new directory opens with one Space, one profile and no legacy file
+  read.
+- [ ] **40 · Remove the legacy default profile.**
+  `Features/Profiles/macOS/StoreProfilesHost.swift` reads
+  `SidebarProfile.defaultID`. Take the default from the engine's profile
+  list. Verify a new Space lands in the default profile on both engines.
+- [ ] **41 · Move the undo titles.** The store-backed owners use
+  `UndoStrings`, declared beside `ArcUndoManager` in
+  `Features/Windows/macOS/ArcUndoManager.swift`. Keep the titles with
+  `WindowUndoRegistrar` and remove the manager with its last legacy caller.
+- [ ] **41 · Remove the shell rehearsal.** `ShellStep`, `ShellRehearsal`,
+  its extensions and `ShellReport` in
+  `Features/Application/macOS/Rehearsal/`, `ApplicationDelegate`'s
+  rehearsal start and `ApplicationLaunch.presentsAlerts` exist for scripted
+  runs. Remove them once the final regression has run and its results are
+  in the feature note. Keep the alerts. Verify `ODY_MODEL_REHEARSAL` runs
+  no step and writes no report.
 
 ## All phases · Rehearsal code
 

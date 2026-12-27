@@ -124,6 +124,7 @@ const sidebars = {
             page("features/split-view", "Split View"),
             page("features/tab-switcher", "Recent-tab switcher"),
             page("features/feature-owners", "Feature owners"),
+            page("features/store-shell", "Store-backed application and windows"),
           ],
         },
         {
