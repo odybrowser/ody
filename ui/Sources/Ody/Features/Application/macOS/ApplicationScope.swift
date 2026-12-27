@@ -1,8 +1,11 @@
 import AppKit
 import ODK
+import OdyAdBlocker
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyLinkRouting
+import OdyProfiles
 
 @MainActor
 final class ApplicationScope {

@@ -161,8 +161,11 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let featureModules: [(feature: String, dependencies: [Target.Dependency])] = [
-    ("Media", ["OdyIdentity"])
+    ("AdBlocker", []), ("Capture", ["OdyIdentity"]), ("Dialogs", ["OdyIdentity"]), ("LinkRouting", ["OdyIdentity"]),
+    ("LiveFolders", []), ("Media", ["OdyIdentity"]), ("Profiles", ["OdyIdentity"]),
+    ("SidebarPreviews", ["OdyIdentity"]), ("Switcher", ["OdyIdentity"]), ("Updates", []),
 ]
+let applicationFeatureModules = ["Capture", "LinkRouting", "Profiles", "Updates"]
 let nativeFeatureFolders = [
     "AdBlocker/macOS", "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS",
     "Controls/macOS", "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS",
@@ -199,7 +202,7 @@ let package = Package(
         ),
         .target(
             name: "OdyApplication",
-            dependencies: ["OdyDomain", "OdyIdentity"],
+            dependencies: ["OdyDomain", "OdyIdentity"] + applicationFeatureModules.map { .target(name: "Ody\($0)") },
             path: "Sources/Ody/Features",
             exclude: nativeFeatureFolders + featureModules.map(\.feature)
         ),

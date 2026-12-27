@@ -1,6 +1,6 @@
 import Foundation
 import ODK
-import OdyApplication
+import OdyLiveFolders
 
 @MainActor
 protocol LiveFolderHost: AnyObject {

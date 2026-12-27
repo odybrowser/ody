@@ -1,5 +1,5 @@
 import Foundation
-import OdyApplication
+import OdySidebarPreviews
 
 struct GoogleCalendarAPI {
     static func matches(_ url: URL?) -> Bool {

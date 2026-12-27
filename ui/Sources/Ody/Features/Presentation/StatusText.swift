@@ -1,4 +1,5 @@
 import Foundation
+import OdyLinkRouting
 
 package enum StatusTextTreatment {
     case regular, little, peek

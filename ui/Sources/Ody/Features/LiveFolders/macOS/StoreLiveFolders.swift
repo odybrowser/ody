@@ -3,6 +3,7 @@ import Observation
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyLiveFolders
 
 @MainActor
 @Observable

@@ -2,6 +2,7 @@ import Foundation
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyLiveFolders
 
 extension StoreLiveFolders {
     func repositories(in folder: FolderID) -> [String] {

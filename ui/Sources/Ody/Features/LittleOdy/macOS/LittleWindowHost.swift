@@ -1,6 +1,7 @@
 import ODK
 import OdyApplication
 import OdyIdentity
+import OdyProfiles
 
 @MainActor
 protocol LittleWindowHost: AnyObject {

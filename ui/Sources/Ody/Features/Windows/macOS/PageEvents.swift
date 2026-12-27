@@ -1,6 +1,7 @@
 import AppKit
 import ODK
 import OdyApplication
+import OdyDialogs
 import OdyIdentity
 
 @MainActor

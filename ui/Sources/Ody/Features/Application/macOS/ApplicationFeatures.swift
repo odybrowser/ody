@@ -1,4 +1,6 @@
 import OdyApplication
+import OdyProfiles
+import OdyUpdates
 
 @MainActor
 final class ApplicationFeatures {

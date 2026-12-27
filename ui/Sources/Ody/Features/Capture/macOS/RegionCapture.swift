@@ -1,7 +1,7 @@
 import AppKit
 import ODK
 import Observation
-import OdyApplication
+import OdyCapture
 import OdyDomain
 import OdyIdentity
 

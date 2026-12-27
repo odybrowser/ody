@@ -1,6 +1,6 @@
 import Foundation
-import OdyApplication
 import OdyIdentity
+import OdySidebarPreviews
 
 @MainActor
 final class AccountPreviews {

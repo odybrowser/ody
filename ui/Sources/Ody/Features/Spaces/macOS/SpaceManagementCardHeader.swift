@@ -1,5 +1,6 @@
 import AppKit
 import OdyApplication
+import OdyProfiles
 import SwiftUI
 
 struct SpaceManagementCardHeader: View {

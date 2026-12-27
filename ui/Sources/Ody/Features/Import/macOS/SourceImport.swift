@@ -1,6 +1,7 @@
 import Foundation
 import ODK
 import OdyApplication
+import OdyProfiles
 
 extension ImportSource.Browser {
     var name: String {

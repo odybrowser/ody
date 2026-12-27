@@ -1,5 +1,6 @@
 import AppKit
 import OdyApplication
+import OdyLinkRouting
 import SwiftUI
 
 @MainActor

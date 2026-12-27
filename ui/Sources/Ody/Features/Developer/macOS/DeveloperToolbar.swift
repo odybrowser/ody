@@ -1,7 +1,8 @@
 import ODK
-import OdyApplication
+import OdyCapture
 import OdyDomain
 import OdyIdentity
+import OdyProfiles
 import SwiftUI
 
 struct DeveloperToolbar<Trailing: View>: View {

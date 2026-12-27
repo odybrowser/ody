@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyDomain
+import OdySwitcher
 
 @MainActor
 final class WindowSurfaces {

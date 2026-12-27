@@ -1,5 +1,5 @@
-import OdyApplication
 import OdyDomain
+import OdyProfiles
 import SwiftUI
 
 struct CreateProfileDialogSpaceInfo: Identifiable {

@@ -1,4 +1,5 @@
 import OdyApplication
+import OdyLinkRouting
 import SwiftUI
 
 struct LinksPreferencePane: View {

@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyProfiles
 
 package struct ImportDestination: Identifiable, Equatable, Sendable {
     package let id: UUID

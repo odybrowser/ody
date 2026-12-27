@@ -1,5 +1,5 @@
 import AppKit
-import OdyApplication
+import OdyUpdates
 import Sparkle
 
 extension SoftwareUpdaterClient {

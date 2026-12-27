@@ -2,6 +2,7 @@ import Foundation
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyLiveFolders
 
 enum LegacyContainer: Hashable, Codable {
     case standalone(UUID)

@@ -1,6 +1,6 @@
 import Foundation
 import ODK
-import OdyApplication
+import OdyLiveFolders
 
 enum GitHubPullRequests {
     private static let github = URL(string: "https://github.com")!

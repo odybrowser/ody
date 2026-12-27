@@ -1,3 +1,5 @@
+import OdyCapture
+
 @MainActor
 package struct WindowCommandHandlers {
     package var navigation: any CommandHandling<NavigationCommand>
