@@ -111,7 +111,7 @@ let sharedFeatureSources: [String: [String]] = [
         "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift",
         "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift",
         "RestoreData.swift", "RestoreOutline.swift", "SavedWindow.swift", "StorageCoordinator.swift",
-        "StorageInterfaces.swift", "WriteFailure.swift", "WritePolicy.swift", "WriteQueue.swift",
+        "StorageHealth.swift", "StorageInterfaces.swift", "WriteFailure.swift", "WritePolicy.swift", "WriteQueue.swift",
     ],
     "Switcher": [
         "RecentSwitcher.swift", "SwitcherController.swift",

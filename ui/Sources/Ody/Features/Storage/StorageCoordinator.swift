@@ -7,7 +7,7 @@ package final class StorageCoordinator: TabJournal {
     package let application: ApplicationStore
     package private(set) var isFrozen = false
     package private(set) var isSuperseded = false
-    package var changed: () -> Void = {}
+    package let health: StorageHealth
     private var queues: [ContextID: WriteQueue<ContextBatch>] = [:]
     private let applicationQueue: WriteQueue<ApplicationBatch>
     private let held: HeldReferences
@@ -25,6 +25,7 @@ package final class StorageCoordinator: TabJournal {
         self.application = application
         self.held = held
         self.policy = policy
+        health = StorageHealth(sustainedFailures: policy.sustainedFailures)
         self.makeContext = makeContext
         self.retireContext = retireContext
         applicationQueue = WriteQueue(durableRevision: application.revision, policy: policy, write: storage.write)
@@ -37,6 +38,10 @@ package final class StorageCoordinator: TabJournal {
         application.admission = { [weak self] replacing in
             self.map { !$0.isSuperseded && (replacing || !$0.applicationQueue.isBlocked) } ?? true
         }
+        application.refused = { [weak self] edits in
+            guard let self, !isSuperseded else { return }
+            health.refused(isBookkeeping: edits.allSatisfy(\.isBookkeeping))
+        }
         stores.directoryJournal = { [weak self] in self?.record($0) }
         record(stores.directory)
     }
@@ -45,6 +50,11 @@ package final class StorageCoordinator: TabJournal {
         guard !isSuperseded else { return EditRejection(.storageSuperseded, "\(context)") }
         guard let queue = queues[context], queue.isBlocked else { return nil }
         return EditRejection(.storageBacklog, "\(context)")
+    }
+
+    package func refused(_ edits: [TabEdit], with rejection: EditRejection) {
+        guard rejection.reason == .storageBacklog else { return }
+        health.refused(isBookkeeping: edits.allSatisfy(\.isBookkeeping))
     }
 
     package func committed(_ change: TabStoreChange) {
@@ -67,6 +77,7 @@ package final class StorageCoordinator: TabJournal {
         guard !isFrozen, !isSuperseded, stores.closeRegular(profile: profile) else { return false }
         queues[context] = nil
         retireContext(context)
+        report()
         return true
     }
 
@@ -105,7 +116,7 @@ package final class StorageCoordinator: TabJournal {
 
     private func attach(_ store: TabStore, to storage: any ContextStorage) {
         let queue = WriteQueue<ContextBatch>(durableRevision: store.revision, policy: policy, write: storage.write)
-        queue.changed = { [weak self] in self?.changed() }
+        queue.changed = { [weak self] in self?.report() }
         queues[storage.context] = queue
         store.journal = self
     }
@@ -116,7 +127,14 @@ package final class StorageCoordinator: TabJournal {
 
     private func applicationChanged() {
         if !applicationQueue.isBlocked, !isDirectoryRecorded { record(stores.directory) }
-        changed()
+        report()
+    }
+
+    private func report() {
+        let failures = ([applicationQueue.failure] + queues.values.map(\.failure)).compactMap { $0 }
+        health.update(
+            failure: failures.max { $0.attempts < $1.attempts },
+            isBlocked: applicationQueue.isBlocked || queues.values.contains(where: \.isBlocked))
     }
 
     private func record(_ directory: SpaceDirectory) {
