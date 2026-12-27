@@ -113,4 +113,23 @@ extension ImportTranslation {
             }
         }
     }
+
+    @MainActor
+    package static func revert(_ steps: [ImportStep], in stores: ContextStores) {
+        for step in steps.reversed() {
+            switch step {
+            case .addSpace(let space, _): _ = try? stores.removeSpace(space.id)
+            case .edit(let edits, let context):
+                guard let store = stores.store(context) else { continue }
+                let placed = edits.compactMap { edit -> ItemID? in
+                    switch edit {
+                    case .insertTab(let tab, .container, _): .tab(tab.id)
+                    case .insertFolder(let folder, .container, _): .folder(folder.id)
+                    default: nil
+                    }
+                }.filter { store.records.parent(of: $0) != nil }
+                if !placed.isEmpty { _ = try? store.commit(.removeItems(placed)) }
+            }
+        }
+    }
 }
