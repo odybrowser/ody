@@ -100,6 +100,7 @@ December 26, 2026 when the browser gained its restore batches.
 - **`refusal`**: As the engine: a shown, playing, capturing or loading page is refused. A host starting with `busy.` stands for a page with pending work, `form.` for one with unsaved input and `unknown.` for one the engine cannot answer for. A crashed page and a page without an address answer unknown too.
 - **`shown`**, **`hidden`**: As the engine: a frozen page thaws while its view is in a window and freezes again when the view leaves with the vote standing. Showing a discarded page loads it again.
 - **`wake`**, from `StubPage.activate`: As the live page: activating a discarded page loads it again.
+- **`wake`**, from `StubPage.startLoading`: As the engine: any load that starts ends the discarded state, whether or not the page is shown.
 
 ## Stub browser application
 
