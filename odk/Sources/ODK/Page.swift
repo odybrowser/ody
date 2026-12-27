@@ -135,6 +135,10 @@ public protocol Page: AnyObject, Observable {
     func stopLoading()
     func activate()
     var lifecycle: PageLifecycle { get }
+    func discard() -> LifecycleOutcome
+    func voteToFreeze() -> LifecycleOutcome
+    func releaseFreezeVote()
+    var holdsFreezeVote: Bool { get }
     /// As ADK's `shareThisTab` and `stopSharingThisTab`: the share switches to this page, or stops. Nothing unless
     /// `canShareThisTab`.
     func shareThisTab()
