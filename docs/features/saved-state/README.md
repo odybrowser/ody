@@ -1,9 +1,34 @@
 # Saved state and recovery
 
-Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+Both builds open the same [storage format](../storage/README.md#files).
+The application and regular browser contexts use SQLite databases.
+Chromium keeps the navigation sessions separately.
 
 ## Files
+
+Start with `Storage/selection.json` in the data directory. It identifies
+the active generation under `Storage/generations/`.
+
+| Symptom | Where to look |
+| --- | --- |
+| Missing Space, pin or ordinary tab | The Space directory in `application.sqlite` and membership in `contexts/<profile>.sqlite`. Check [quarantine](../storage/README.md#launch) before assuming data was removed. |
+| Wrong Space or pane on reopen | Saved window ID and selection in the application database. See [closed windows](../store-shell/README.md#closed-and-reopened-windows-odys-own). |
+| A tab returns without history | Session links on its content records and the [engine’s restore batch](../../architecture/startup/README.md#who-opens-the-first-window). |
+| Sidebar width or mode | Native window preferences, separate from the databases. |
+
+**Help ▸ Restore Data…** uses [generation backups](../storage/README.md#backups-and-restore-data).
+Ody verifies and opens a staged copy, backs up the current generation and
+switches the selection. Further commits from the superseded generation are
+refused until relaunch. See [recovery and quit](../../programming/persistence/README.md).
+
+## Earlier JSON format
+
+[LegacyImport](../storage/README.md#importing-the-legacy-files) can read the
+old files once when setting up storage. Ody never resumes writing them.
+The following notes describe the former writer and its restore UI.
+
+<details>
+<summary>Historical file formats, backups and Arc observations</summary>
 
 `sidebar.json` and `windows.json` live in the data directory beside Chromium's
 folder, as sorted pretty JSON written atomically into a `0700` directory; a save
@@ -82,6 +107,8 @@ a save are lost.** The chosen backup replaces `sidebar.json` and the app
 Windows come back as after any relaunch, on their Spaces with nothing selected;
 Arc comes back with one fresh window. A file that couldn't be read at launch is
 recovered the same way.
+
+</details>
 
 Related: [Sidebar state](../sidebar/README.md) · [Peek](../peek/README.md) · [Favorites](../favorites/README.md).
 

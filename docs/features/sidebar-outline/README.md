@@ -1,14 +1,9 @@
 # Sidebar outline, rows and drops
 
-Ody implementation notes. [Presentation](../../decisions/presentation/README.md)
-describes the intended design and the [presentation briefs](../../decisions/migration/presentation/README.md)
-the work. This page records what briefs 22–24 built: how a row gets
-what it shows, how Favorites and extension controls page with the Spaces, and
-how a drag becomes an edit. [Sidebar state](../sidebar/README.md) and
-[sidebar motion](../sidebar-motion/README.md) describe the look and the
-motion, which did not change.
+[Sidebar state](../sidebar/README.md) describes membership and selection.
+[Sidebar motion](../sidebar-motion/README.md) covers the pager and gestures.
 
-This code runs on a standard launch. Every tab, split and folder row, every
+Every tab, split and folder row, every
 Favorite tile and the drag session read a `WindowSidebar`: a set of queries
 and a set of commands for one window. `StoreSidebarQueries` answers the
 queries from the [tab model](../tab-model/README.md)'s stores and

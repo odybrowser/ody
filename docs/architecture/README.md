@@ -1,17 +1,16 @@
 # Architecture
 
-Ody owns the native macOS app. Chromium loads and renders pages. The Ody
-Development Kit (ODK) and Core connect the two. The same app can also run
-on a stub without Chromium.
+The app keeps **one `TabStore` per browser context**. A Space shares its
+Favorites and pins across standard windows. Its ordinary tabs belong to
+one window each. Every window chooses its own Space and focused content.
 
-Start by finding the owner of the change. The **runtime path** below
-shows which objects handle a command. The [folder map](#current-folder-structure)
-locates their implementations. The [target diagram](#target-dependencies)
-shows what each build links.
+A split makes these boundaries visible. It is **one tab** with two to four
+destinations. Two windows can select the same pin and focus different
+panes. Only one window holds a given live page at a time.
 
-For the UI redesign, start with the [product vocabulary](../decisions/vocabulary/README.md)
-and [target architecture](../decisions/application/README.md). The [migration plan](../decisions/migration/README.md)
-breaks the work into reviewable changes. The diagrams below describe the current build.
+- [Find the owner](../decisions/application/README.md) or [look up a term](../decisions/vocabulary/README.md).
+- [Follow a page between windows](../learn/page-ownership/README.mdx) or [trace a rename](../programming/state/README.mdx).
+- [Find a source folder](#current-folder-structure) or [check the target dependencies](#target-dependencies).
 
 ## Four layers
 
@@ -21,9 +20,9 @@ and the app replies to the caller.
 
 ```text
 ┌───────────────────────────┐
-│ Ody · native macOS UI     │
-│ Spaces, tabs and sidebar  │
-│ Windows and settings      │
+│ Ody · macOS application   │
+│ Stores and window scopes  │
+│ AppKit and SwiftUI        │
 └─────────────┬─────────────┘
               ▼
 ┌───────────────────────────┐
@@ -68,6 +67,16 @@ and the app replies to the caller.
   properties such as `canGoBack`. [Trace the Back command](../guides/go-back/README.md)
   to see what the window does when the page has no history.
 
+### What survives a restart?
+
+Both products open a [storage generation](../programming/persistence/README.md).
+It contains the application database and one SQLite database per regular
+context. Chromium restores navigation sessions separately. A saved tab
+can return even if its page history does not. Incognito records stay in memory.
+
+A renderer can also disappear during a session. [Discard recovery](../features/page-lifecycle/README.md)
+keeps the page identity. **Proactive optimization ships disabled.**
+
 ## Where to start reading
 
 - **How does the app get an engine?** Follow [startup and shutdown](startup/README.md)
@@ -111,7 +120,6 @@ ody/
 ├─ odk/
 │  ├─ Package.swift
 │  ├─ Sources/ODK/
-│  │  ├─ BrowserApplication.swift
 │  │  ├─ BrowserContext.swift
 │  │  ├─ Browser.swift
 │  │  ├─ Page.swift
@@ -154,51 +162,57 @@ ody/
 downloads Chromium into `.local/chromium/` and links `core/` into that
 checkout as `src/ody`.
 
-### Where macOS and Windows would differ
+<a id="where-macos-and-windows-would-differ"></a>
 
-Ody builds for macOS today. In the [planned UI layout](ui/README.mdx#platform-specific-folders),
-each feature keeps its shared files together. Native implementations
-sit directly below them. The Windows branch illustrates a future port.
+### Shared code and macOS
 
-```text
-Features/SpaceCreation/
-├─ SpaceCreationState.swift
-├─ SpaceCreationAction.swift
-├─ macOS/
-│  └─ SpaceCreationView.swift
-└─ Windows/
-   └─ SpaceCreationView
-```
-
-The shared state would enable **Create Space** once the name contains a
-non-whitespace character. Each view would handle focus and keyboard input
-on its platform. Sharing the state would first require isolating the AppKit
-dependencies in `SpaceStyleEditor`.
-
-App startup and hosting a page in a native window would also depend on the
-platform. The choice of live or stub engine is separate. Follow a query
-through the [proposed platform split](../decisions/platforms/README.mdx)
-to see which parts of the UI, ODK and Core would need to change.
+`OdyApplication` compiles the shared files in `Ody/Features/`. For example,
+`Spaces/SpaceCreation.swift` and `Themes/SpaceStyleEditor.swift` hold the
+draft and its editing rules. `Themes/macOS/AppKitThemeColors.swift` supplies
+native color conversion. The [feature folder guide](../decisions/feature-folders/README.md)
+covers target membership and exceptions. Both products require macOS.
+[Windows support](../decisions/platforms/README.mdx) is a proposal.
 
 ## Target dependencies
 
-Each arrow means “depends on”. Both executables use the same `Ody` library.
-Each entry point supplies one engine adapter. The app and both adapters
-depend on the Swift interface in `ODK`.
+These are the direct dependencies in [ui/Package.swift][ui] and
+[odk/Package.swift][odk]. Each indented line names a dependency of
+the target above it. The two executables supply different adapters.
 
 ```text
-┌─────────┐
-│ OdyLive ├──▶ Ody ─────▶ ODK
-└────┬────┘
-     └───────▶ ODKLive ─▶ ODK
-                  ▼
-               ODYCore
+OdyLive             OdyStub
+├─ Ody              ├─ Ody
+└─ ODKLive          └─ ODKStub
 
-┌─────────┐
-│ OdyStub ├──▶ Ody ─────▶ ODK
-└────┬────┘
-     └───────▶ ODKStub ─▶ ODK
+Ody
+├─ OdyApplication
+├─ OdyDomain
+├─ OdyPersistence
+├─ ODK
+├─ DomainParser
+└─ Sparkle
+
+OdyApplication
+└─ OdyDomain
+
+OdyPersistence
+├─ OdyApplication
+├─ OdyDomain
+└─ GRDB
+
+OdyDomain
+├─ OrderedCollections
+└─ IdentifiedCollections
+
+ODKLive             ODKStub
+├─ ODK              └─ ODK
+└─ ODYCore
 ```
+
+`OdyDomain` is [one target](../decisions/domain-modules/README.md).
+`OdyApplication` owns stores, commands and presentation state. It defines
+the interfaces that `OdyPersistence` implements with SQLite and the native
+app implements with ODK. Neither shared behavior nor persistence imports ODK.
 
 Only `ODKLive` imports `ODYCore`, the Clang module that exposes
 `core/objc/ODYCore.h` to Swift. At link time, `Chromium Framework.tbd`
@@ -207,9 +221,11 @@ without a Chromium checkout. Running `OdyLive` requires the framework.
 
 ## How to read this documentation
 
-The architecture chapters describe the current build. Compare the current
-UI with the planned [tab composition](../decisions/tab-composition/README.mdx)
-and [controller ownership](../decisions/ui-architecture/README.mdx).
-Use the [ODK reference](../reference/README.md) for
-interface contracts and the [feature notes](../features/README.md) for
-observed behavior and verification limits.
+Use the [UI map](ui/README.mdx#ui-folder-map) for source files,
+the [ODK reference](../reference/README.md) for interface contracts and
+the [feature notes](../features/README.md) for behavior and verification
+limits. The [migration records](../decisions/migration/README.md) preserve
+earlier designs, implementation briefs and cleanup evidence.
+
+[ui]: https://github.com/odybrowser/ody/blob/main/ui/Package.swift
+[odk]: https://github.com/odybrowser/ody/blob/main/odk/Package.swift

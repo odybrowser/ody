@@ -4,10 +4,9 @@ Ody implementation notes. `WindowModel` held one window's selection over the
 shared sidebar state and the pages the window showed, until brief 41 retired
 it. A window's [`WindowScope`](../store-shell/README.md) and the
 [feature owners](../feature-owners/README.md) hold those responsibilities
-now. The behavior below is unchanged unless one of those notes says
-otherwise: a page exists only once its tab was shown in a window, there is
-one live page per tab across windows, and it moves to the window that shows
-it.
+now. Read the entries below as historical evidence. The current runtime
+tracks one live page per **content** in a context. A split can have several.
+See [page handoff](../../learn/page-ownership/README.mdx).
 
 The source carries no comments, so the decisions, Arc observations and
 workarounds that stood beside its members are kept here, by the names the

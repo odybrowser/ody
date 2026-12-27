@@ -1,7 +1,7 @@
 # Shortcuts
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Every shortcut is a main menu item's, as in Arc, and each can be changed in
 Settings ▸ Shortcuts. While a page has the keyboard, the page gets a key before

@@ -1,12 +1,6 @@
 # Window presentation and page hosts
 
-Ody implementation notes. [Presentation](../../decisions/presentation/README.md)
-describes the intended design, [tab composition](../../decisions/tab-composition/README.mdx)
-the model and the [presentation briefs](../../decisions/migration/presentation/README.md)
-the work. This page records what briefs 19–21 built: what a window shows,
-which native view may hold a page, and who may take the keyboard.
-
-This code runs on a standard launch. The page area of every regular window is
+The page area of every regular window is
 drawn from a `WindowPresentation`, pages are attached through the host ledger
 and focus goes through the arbiter. The records behind them are the
 [tab model](../tab-model/README.md)'s, read through

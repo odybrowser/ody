@@ -1,10 +1,7 @@
 # Window and page runtime
 
-Ody implementation notes. The [lifecycle contract](../../decisions/lifecycle/README.md)
-describes the intended behavior and the [runtime
-briefs](../../decisions/migration/runtime/README.md) the work. This page records
-what briefs 09–13 built, the choices made while building it, the decisions that
-left the source with their members, and how it was exercised.
+[Follow a page between two windows](../../learn/page-ownership/README.mdx),
+then use this note for creation, handoff, close and quit behavior.
 
 Both products run on this runtime. Every page is made, bound, moved, closed
 and released through one `WindowCoordinator`. A window's
@@ -49,16 +46,13 @@ A `WindowKind` is regular, standalone, incognito or little, saved with the
 window. Only regular windows share pages. A context is a profile and
 a mode, so one window has a separate owner, with its own engine browser, for
 each profile it shows a Space of, and an incognito window's owner never accepts
-a regular context. Giving a Space another profile makes its pages anew in that
-window's owner for the new context. The owner for the old context stays for the
-window's other Spaces and ends when its profile is forgotten. Other windows are
-untouched.
+a regular context. A [cross-profile tab move](../store-shell/README.md#moves-across-profiles)
+recreates the tab and its contents in the destination context. Changing
+the profile of an existing Space is disabled.
 
 Ending an owner (`endOwner`) releases each page it still holds, once, while the
 owner is still registered, then forgets the owner and stops its browser's
-events. An Archive preview opened before its Space changed profile is such a
-page: it is held in the old context until that profile is deleted. Each
-released page's consumer ends with its stream.
+events. Each released page’s consumer ends with its stream.
 
 A page is named by its content: the coordinator's key is the `ContentID`
 with the context of the store that holds it.
@@ -83,17 +77,14 @@ closing, takes the context and still has the tab; then to a window that
 presents the content; then to its maker. A page made in another window is moved
 by the engine before it is bound, and one that nobody can take is released.
 
-An address entered for a tab whose page is not in the window yet waits in that
-window as a `QueuedNavigation`. A tab has one at most across all windows: a
-newer entry in any window replaces it, and so does an address loaded on the
-page itself. The holder's `created` loads the waiting address of whichever
-requester holds it, else the tab's saved one, unless the page was restored. The
-order in which windows asked plays no part. When window A enters an address and
-window B then enters another, B's loads, also when A asks again and gets the
-page, and a window that only selected the tab loads the address the other
-entered. A window decides focus from what it presents when the page arrives, so
-a page that arrives after a Space switch is installed and neither shown nor
-activated.
+[WaitingNavigations][waiting] holds at most one pending address per
+`ContentID` across windows. A newer request for the same destination
+replaces it. If A enters an address and B then enters another, B’s wins
+even if A ends up receiving the page. Different panes can have different
+requests. The holder decides focus from what it presents when the page
+arrives, so a late page can be installed without taking focus.
+
+[waiting]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Navigation/WaitingNavigations.swift
 
 A failed creation clears the reservation and is remembered by generation. The
 next request reserves a new one.
@@ -105,8 +96,8 @@ by the coordinator under the page's ID until the stream ends. A handoff changes
 the index and leaves the task alone, so no event is read twice or dropped while
 the page moves.
 
-Each event is delivered to the host of the window the index names at that
-moment. `LegacyPageRouting` installs what cannot wait for a turn: the page's
+The coordinator routes window events to the holder named in the index at
+delivery. `PageRouting` installs what cannot wait for a turn. The page’s
 `canNavigateExternally` and `navigationPolicy` closures ask the current holder
 when the engine calls them. Picture in Picture and a web dialog's close are the
 application's and are taken before any window sees them. An event for a page no
@@ -133,7 +124,7 @@ accepted and save prompts are declined.
    requests the source was presenting for the page.
 
 An address entered in a window whose request is waiting (step 1) is kept as a
-`QueuedNavigation` that waits for the handoff. `took` loads it once when the
+`WaitingNavigation` that waits for the handoff. `took` loads it once when the
 page arrives, in whichever window receives it, and removes it. A transfer with
 nothing waiting loads nothing, so the page keeps its address and history. The
 waiting address is dropped when its window stops presenting the tab and when

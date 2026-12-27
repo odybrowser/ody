@@ -9,7 +9,7 @@ check should exercise the behavior that matters to the user.
 | Change | First check | Follow up |
 | --- | --- | --- |
 | View layout, editing or selection | `scripts/run.sh --stub` | Check the live app for focus, native page placement and real data. |
-| Shared state | Edit the same record from two standard windows. | Check independent selection, normal quit and relaunch using the same development data. |
+| Shared state | Rename a pin in two standard windows showing its Space. | Check independent selection, normal quit and relaunch using the same development data. |
 | ODK contract | Build both products and check the stub’s implementation. | Exercise the live adapter and inspect the failure or cancellation path. |
 | Core or Chromium | Rebuild with `scripts/build.sh`. | Run `scripts/run.sh` and verify the affected path on the rebuilt engine. |
 | Documentation | Run `bun run build` in `docs/docusaurus`. | Run `bun run serve` and check links, search and diagrams under `/ody/`. |

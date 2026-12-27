@@ -1,19 +1,14 @@
 # Feature owners
 
-Briefs 25–38 of the [migration plan](../../decisions/migration/features/README.md)
-gave every feature that runs on a normal launch an owner under
-`ui/Sources/Ody/Features/`. The goal was to keep Arc's look and interactions
-while changing who holds each feature's state and who may change it. Some
-behavior did change, listed under [Behavior that changed](#behavior-that-changed).
-No check sent a real key or pointer event, so the interactions are covered
-only as far as [Limits](#limits) says.
+Start with the [owner table](#owners) to find a feature’s controller,
+then check the [source layout](../../decisions/feature-folders/README.md)
+for its target. The [application and window scopes](../store-shell/README.md)
+connect these owners to the stores. Some still use ODK or AppKit directly.
 
-A feature reaches the tabs, Spaces and windows only through a host protocol.
-Since brief 40 a store-backed host answers it, a `Store…` file in the
-feature's `macOS/` folder, over the window's
-[`WindowScope`](../store-shell/README.md). Brief 41 removed the adapters in
-`LegacyBoundary/` that answered from `WindowModel`, `SidebarStore` and
-`SidebarState`, with those owners.
+[Briefs 25–38](../../decisions/migration/features/README.md) moved feature
+responsibilities into scoped owners. Brief 41 removed the legacy adapters.
+See [behavior changes](#behavior-that-changed) and [verification limits](#limits).
+The rehearsals did not send real key or pointer events.
 
 The decision lists in the feature notes were taken from the source as it
 stood in briefs 25–38. An entry that names a member of `WindowModel`,

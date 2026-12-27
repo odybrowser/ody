@@ -4,15 +4,14 @@ The sidebar lists what you have open and what you have saved. Standard windows s
 the same Spaces with their Favorites, pinned tabs and folders. Each keeps its
 own unpinned tabs and its own selection.
 
-Say two windows are open on the same Space and you select one pinned tab in
+Say two windows are open on the same Space and you select one single-pane pin in
 both. Both sidebars mark it as selected, yet it has only one live page. The page
 moves to the window that showed the tab last. The other window can keep a
 dimmed picture of it. [Two windows, one live page](../../learn/page-ownership/README.mdx)
 walks through that case step by step.
 
 These are Ody implementation notes. The
-[UI architecture](../../architecture/ui/README.mdx) describes the broader
-intended responsibilities.
+[UI architecture](../../architecture/ui/README.mdx) shows where the stores, window owners and native views fit together.
 
 **On this page**
 
@@ -43,14 +42,15 @@ A Space has a Favorites list and a pinned list, shared by every standard
 window, and one unpinned list for each window that shows it. The engine owns
 the profiles' names and the list of them; see [Profiles](../profiles/README.md).
 
-An item is a tab or a folder. A tab keeps its ID through every move, so
-pinning is a move to the end of the other list. A split is one tab with two
+An item is a tab or a folder. Pinning changes membership within a
+context and keeps the tab ID. [Moving across profiles](../store-shell/README.md#moves-across-profiles)
+creates new identities. A split is one tab with two
 to four contents, and each content has an ID of its own that names its live
 page while it has one.
 
 ### Saved titles and addresses
 
-A tab record saves a title and a URL. A live page writes both back; a pinned tab
+Each destination saves a title and an optional URL. A live page writes both back; a pinned tab
 or a Favorite keeps its address and takes the title only while the page is at
 it. While the page is elsewhere a pinned row reads "/ live title", as in Arc,
 and goes back to the pinned title once the page is gone.
@@ -68,29 +68,27 @@ title as it is, and the saved title stays the page's own.
 
 ### Saving changes
 
-Every change is a `commit` of typed edits on a store. A commit that changes
-the records notifies `ApplicationScope`, each window reconciles its selection
-and drops pages of tabs or Spaces that are gone, and the
-[storage](../storage/README.md) writes the change: a tab or Space added,
-moved or removed at once, a title or address written back by a page within
-2 s. What a window keeps for itself, its frame, selection and open folders,
-is captured 2.8 s after a change, as Arc saves after its 3 s delay.
+A `TabStore` commit that changes records notifies the journal and then
+the application. Each window checks its own selection and held pages.
+[Storage](../storage/README.md#writing) writes structural changes promptly
+and can coalesce title or address changes. The app schedules a capture of
+window selection, recency and expanded folders after 2.8 seconds. Native
+preferences keep the window frame separately.
 
 SIGTERM, as from `kill` or launchd, ends the process without the quit path,
-so a window's own state from the last 2.8 s and the last titles are lost.
+so changes still waiting for capture or a write can be lost.
 SIGINT and SIGHUP quit as the Dock does.
 
 ### Which window holds a page
 
-A `WindowScope` holds the window's shown Space, a selected content per Space,
-a one-step previous content, and the pages it holds. A page exists only once its tab
-was shown in some window, and one live page exists per tab across windows.
+A `WindowScope` keeps the shown Space, the focused content per Space and
+a projection of the pages held here. The coordinator allows one live
+page per content in a context. Each pane of a split can have its own page.
 
-The page lives in the window that last showed its tab, as in Arc: a window that
-selects a tab held by another window takes the page over through ODK's
-[`move(toWindow:)`](../../reference/page/README.md#pagemovetowindow), which Core
-implements by detaching the tab from one Browser's strip and inserting it into
-the other's, without unload handlers or a closed-tab record.
+When a window selects content held elsewhere, it can ask ODK to move
+the page using [`move(toWindow:)`](../../reference/page/README.md#pagemovetowindow).
+Core moves the engine tab between browser strips. The previous holder
+gives it up only on success.
 
 Before the page leaves, the window it leaves asks for its last frame
 (`snapshot()`, a copy of the compositor surface, possible only while the page
@@ -114,8 +112,8 @@ what the caller must do.
 
 ### Closing a window
 
-A closing window first hands every page it holds, shown or hidden and with its
-Peek, to another window, as Arc's `tryToEjectWindowContentsForClosing` does:
+A closing regular window first tries to hand each page, shown or hidden,
+and its Peek to another eligible regular window, as Arc's `tryToEjectWindowContentsForClosing` does:
 to the window showing its tab that the page left last, as Arc takes its newest
 placeholder, else to the first other window, an order that is Ody's own.
 
@@ -146,11 +144,11 @@ ask again", which turns the warning off; Settings ▸ General ▸ "Warn before
 quitting" turns it back on. It is on by default, LIKELY as in Arc, and a quit
 from the Dock or at logout doesn't ask.
 
-Then quit asks each page's `beforeunload` handler without closing it, window by
-window in the order each window got its pages, as Chrome's shutdown pass in Arc
-does; a page that asks comes forward with "Leave site?", and a Cancel ends the
-pass, resets the windows that agreed and keeps the app running. Then each page
-runs its unload handlers as the app quits, and the records stay.
+The [quit coordinator](../../programming/persistence/README.md#quit-in-the-right-order)
+checks downloads and flushes the stores before asking pages to leave.
+A refusal keeps Ody running. After approval it captures final session
+links and flushes again before freezing storage. If that write fails,
+Keep Browsing cancels the leave approval.
 
 ### Closing a tab
 
@@ -325,8 +323,8 @@ folders. The preview lists them by last visit and filters by title or URL.
 Click a result or use the arrow keys and Return to open it. Escape dismisses
 the preview.
 
-The sidebar file stores each folder’s title, icon and ordered children.
-Each window saves its own expanded folders in `windows.json`. Deleting a
+The context database stores each folder’s title, icon and ordered children.
+The application database saves each regular window’s expanded folders. Deleting a
 nonempty folder asks for confirmation and archives its tabs. **Edit ▸ Undo**
 restores the folder tree in order.
 

@@ -1,7 +1,7 @@
 # Native controls, tooltips and toasts
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 The controls several features share are in platform folders. Each takes the
 values and actions it needs and no window model.

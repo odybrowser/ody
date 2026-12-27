@@ -25,9 +25,15 @@ that every online integration still works.
 
 ## Ody implementation notes
 
+Start with [the application and its windows](store-shell/README.md),
+[tab records](tab-model/README.md) and [durable storage](storage/README.md).
+These notes cover the store migration after the comparison above.
+[Proactive optimization is disabled](page-lifecycle/README.md#the-decision-to-ship-it-disabled).
+Historical decisions keep the member names used when the behavior was observed.
+
 - [Sidebar state](sidebar/README.md)
 - [Sidebar motion](sidebar-motion/README.md)
-- [Window model decisions](window-model/README.md)
+- [Former window model](window-model/README.md) (historical decisions)
 - [Window and page runtime](window-runtime/README.md)
 - [Page lifecycle and background optimizer](page-lifecycle/README.md)
 - [Window presentation and page hosts](presentation/README.md)
@@ -57,7 +63,6 @@ that every online integration still works.
 - [Saved passwords](passwords/README.md)
 - [Saved cards and addresses](autofill/README.md)
 - [Feature owners](feature-owners/README.md)
-- [Store-backed application and windows](store-shell/README.md)
 - [Navigation, find and site controls](navigation/README.md)
 - [Dialogs and permission prompts](dialogs/README.md)
 - [Developer tools](developer/README.md)
@@ -96,9 +101,9 @@ that every online integration still works.
 | Vertical sidebar | ✅ | ✅ |
 | Hide/reveal and resize the sidebar | ✅ | ✅ |
 | Optional top toolbar | ✅ | ✅ |
-| Favorites | ✅ | ✅ |
+| Favorites | ✅ | [Shared within one Space](favorites/README.md) |
 | Pinned tabs | ✅ | ✅ |
-| Ordinary / Today tabs | ✅ | ✅ |
+| Ordinary / Today tabs | ✅ | [One list per window and Space](../primitives/sidebar/README.md) |
 | Rename and duplicate tabs | ✅ | ✅ |
 | Move and reorder tabs with drag and drop | ✅ | ✅ |
 | Custom tab icons | ✅ | Icon selection and removal checked on the stub |
@@ -143,7 +148,7 @@ Sources: Arc [2022][arc22], [2023][arc23], [2024–2026][arc24].
 | Spaces overview / management | ✅ | ✅ |
 | Space colors, gradients, texture and appearance | ✅ | ✅ |
 | Separate browsing profiles | ✅ | ✅ |
-| Assign profiles to Spaces | ✅ | ✅ |
+| Assign profiles to Spaces | ✅ | Choose at creation. [Reassignment is disabled](profiles/README.md#moving-a-space-to-another-profile). |
 | Create, rename and delete profiles | ✅ | ✅ |
 | Multiple browser windows | ✅ | ✅ |
 | Separate blank-window command | ✅ | ✅ |
@@ -166,7 +171,7 @@ Sources: Arc [2022][arc22], [2023][arc23], [profile migration guide][arc-migrati
 
 | Feature | Arc | Ody |
 | --- | :---: | :---: |
-| Multiple pages in a Split View | ✅ | ✅ |
+| Multiple pages in a Split View | ✅ | [One tab with two to four destinations](../decisions/tab-composition/README.mdx) |
 | Horizontal and vertical splits | ✅ | ✅ |
 | Resize, reorder and focus split panes | ✅ | ✅ |
 | Create splits by dragging tabs or links | ✅ | ✅ |
@@ -356,7 +361,7 @@ Sources: Arc [2022][arc22], [2023][arc23], [2024–2026][arc24],
 | Cross-device Arc Sync | ✅ | ☐ |
 | Sync the sidebar between Mac and Windows † | ✅ | ☐ |
 | Import from another browser | ✅ | [Arc sidebar, local browsing history and Markdown links](profiles/README.md#import-from-arc); [history and bookmarks from Chrome, Brave, Edge and Dia](profiles/README.md#import-from-chrome-brave-edge-or-dia); [history, bookmarks and exported passwords from Safari](profiles/README.md#import-from-safari); [history, bookmarks and form entries from Firefox](profiles/README.md#import-from-firefox) |
-| Import multiple browser profiles † | ✅ | [Arc Spaces and shared Favorites](profiles/README.md#import-from-arc) |
+| Import multiple browser profiles † | ✅ | [Arc Spaces and per-Space copies of Favorites](profiles/README.md#import-from-arc) |
 | Export Spaces and tabs as a Markdown link list | ✅ | ☐ |
 
 Sources: Arc [account management][arc-account], [account deletion][arc-delete],

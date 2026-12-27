@@ -1,11 +1,10 @@
 # Profiles
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 A profile is a Chromium profile: its own cookies, history, logins, extensions
-and settings. Each Space uses one profile, and a profile's Favorites show in
-every Space that uses it. Profiles are made, renamed and deleted in Settings ▸
+and settings. Each Space uses one profile and keeps its own Favorites. Profiles are made, renamed and deleted in Settings ▸
 Profiles, as in Arc.
 
 ## Who owns what
@@ -14,12 +13,12 @@ The engine owns the list of profiles and their names, as Arc's does. ODK's
 `allProfiles()` reads Chromium's profile storage, loaded or not, in Chromium's
 own order, and `userVisibleName(of:)` reads a name from it each time. The app
 stores no name. The pane lists the profiles in that order, not by name; Arc's
-list is not sorted either. `sidebar.json` keeps only what the sidebar needs for
-a profile: its ID and its Favorites root.
+list is not sorted either. The regular context’s database stores its
+Spaces, each with its own Favorites.
 
-An older `sidebar.json` carries profile names. At the first launch the engine
-takes them over once, and they leave the file; a new install's one profile is
-named "Personal" the same way. An older build can't read the file after that.
+The [legacy import](../storage/README.md#importing-the-legacy-files)
+preserves pending profile names for the engine to claim. The original
+JSON remains untouched.
 
 A profile's ID is an app UUID. New Chromium directories use `Ody-<UUID>`; existing `Oa-<UUID>` profiles keep their directories. Arc
 names its directories `Profile N`; nothing in creating, renaming or deleting a
@@ -37,6 +36,13 @@ as in Arc. Arc's fourth button, "Delete unused Profiles", sits behind a remote
 flag that is off, and Ody doesn't have it.
 
 ## Creating a profile
+
+[SpaceEditing.askNewProfile][editor] presents `CreateProfileDialog` in
+`createOnly` mode. When called from Space creation it sets the draft’s
+profile after the engine creates it. Existing Spaces stay in their stores.
+
+<details>
+<summary>Earlier three-sheet flow and Arc observations</summary>
 
 Three sheets on a browser window, as in Arc:
 
@@ -70,6 +76,8 @@ what Arc does; nothing in Arc's code makes the call, so the call is Ody's own.
 The sheets use Arc's wording, sizes and colours as measured in light
 appearance. The dark colours are Ody's own, and so are the symbols in place of
 Arc's mascot art. Each Space card shows its Space's theme.
+
+</details>
 
 ## Import from Chrome, Brave, Edge or Dia
 
@@ -336,8 +344,10 @@ dated copy. Ody reads the file locally and leaves Arc unchanged.
 Expand a Space to preview its tabs. Pick the Spaces to bring over and
 whether to include Favorites and unpinned tabs. Each Arc profile gets a
 new Ody profile by default. You can name it or choose an existing profile.
-Spaces that shared a profile still share one set of Favorites. Different
-source profiles need separate destinations.
+[ImportTranslation][translation] places Favorites into the destination
+profile’s first shared Space and copies them to each additional Space.
+The lists can change independently. Imported ordinary tabs belong to the
+importing window. Different source profiles need separate destinations.
 
 Ody appends Spaces in their original order. It keeps web links, custom
 titles, nested folders, supported icons, themes and Split Views. Live
@@ -396,6 +406,14 @@ to reuse it and keep its settings.
 
 ## Moving a Space to another profile
 
+[StoreSpaceHost][host] sets `changesProfiles` to `false`. Ody does not
+reassign an existing Space. A [tab move](../store-shell/README.md#moves-across-profiles)
+to a Space in another profile creates new tab and content identities.
+A folder cannot cross profiles.
+
+<details>
+<summary>Former Set Profile flow and Arc comparison</summary>
+
 A Space's menu ▸ Set Profile lists the profiles by name with a tick on the
 current one; the pane and the Change Profile picker keep the engine's order, as
 in Arc. Spaces ▸ Change Profile opens "Change ‹Space›’s Profile" on the window:
@@ -422,25 +440,16 @@ Arc leaves the pages a second window holds alive in the old profile, where they
 show blank. In Ody a tab has one page, and it is dropped whichever window holds
 it.
 
+</details>
+
 ## A profile the engine no longer has
 
-At launch, before any window opens, every Space whose profile the engine
-doesn't list goes to the default profile, as in Arc. A second after the windows
-are back, an alert names those Spaces: "Missing Profile!". Only the Space's
-profile changes. The sidebar keeps the lost profile's Favorites, as Arc keeps
-their container, and nothing shows them.
-
-Two profiles are never missing. The default one, because a new install's engine
-lists it only once it has loaded it. And one whose name an older `sidebar.json`
-still carries, because the engine loads it during that same launch.
-
-The stub engine never runs the check. It lists only the profiles made through
-it and shares its data directory with Chromium by default, so a profile made on
-the live engine would look lost to it.
-
-The Library's downloads and their filter read the profiles the engine lists, not
-the sidebar's records. Asking the engine for a lost profile's downloads would
-make Chromium create it again, empty and unnamed.
+When the engine lists every profile, launch checks regular context IDs
+against that list, allowing for the initial profile. Ody sets aside a
+missing profile’s Spaces and leaves their database untouched. They can
+return when the profile does. The former sidebar reassigned them to the
+default profile. The stub lacks a complete profile list, so it skips
+that check. See [storage launch](../storage/README.md#launch).
 
 ## Renaming
 
@@ -454,22 +463,15 @@ profile name; the Spaces keep theirs.
 
 ## Deleting
 
-`−` opens "Delete this Profile" on the Settings window. Delete stays off until
-the profile's name is typed; the match ignores case and doesn't trim. Every
-window then lets go of the profile (its Favorites' pages, its browser and its
-omnibox) and ODK drops its context, before Core releases its own hold and
-hands the profile to Chromium's `DeleteProfileHelper`. With nothing left
-holding it, Chromium unloads the profile and removes its directory at once.
+[ProfileDeletionFacts][deletion] blocks an unknown or default profile,
+a profile still used by a Space, an active import or a pending move.
+After engine deletion Ody closes the context and removes its database
+from the generation. See [profile lifetime](../store-shell/README.md#profiles).
 
-The profile's Favorites go with it and are not archived. Its entry for the
-archive interval stays, as in Arc. Archive entries record a Space, not a
-profile, so they stay too; one whose Space is gone returns to the window's
-Space. The pane then selects the profile of the frontmost browser window's
-Space.
-
-While an import is writing history into the profile, Delete leaves the
-sheet open and says "Ody is importing into this Profile. Delete it once
-the import is done." That is Ody's own; Arc wasn't tried there.
+[editor]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/macOS/SpaceEditing.swift
+[translation]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Import/ImportTranslation.swift
+[host]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/macOS/StoreSpaceHost.swift
+[deletion]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Profiles/ProfileDeletion.swift
 
 ## Archive tabs after
 

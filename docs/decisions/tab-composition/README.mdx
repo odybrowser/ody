@@ -1,23 +1,21 @@
 ---
-title: "UI redesign · Tab composition"
-description: The tab, content, page and pane identities in the redesign, their ownership and their lifetimes.
+title: "Tab composition"
+description: The tab, content, page and pane identities, their ownership and their lifetimes.
 ---
 
 import TabIdentity from '@site/src/components/TabIdentity';
 
-**Design decision · Implemented.** A tab embeds an ordered collection of
-content records. [A window's selection](../../primitives/windows/README.md)
-names the focused content, and the tab follows from it. Before the
-[migration](../migration/README.md) a split was a group of separate tabs.
+A tab embeds an ordered collection of content records.
+[A window's selection](../../primitives/windows/README.md)
+names the focused content, and the tab follows from it. Try [changing the focused pane](#example--one-tab-with-two-destinations)
+without changing the selected tab.
 
 ## Identities
 
-| Object | Represents | Lifetime |
-| --- | --- | --- |
-| Tab | The item a user organizes and selects | Survives changes to layout, focus and live pages. |
-| Content | One embedded destination with a saved address, title and optional session association | Survives navigation, unloading and movement between tabs in the same context. |
-| Page | The live ODK object that navigates and maintains history | Ends on teardown. The next load can allocate another page. |
-| Pane | A place in a window’s presentation for one destination | Can be replaced while the content and page survive. |
+- **Tab** — The item a user organizes. Its ID survives layout and focus changes.
+- **Content** — An embedded destination. Its ID survives navigation, unloading and movement between tabs in the same context.
+- **Page** — A live ODK object with navigation history. After teardown, the same content can receive a new page.
+- **Pane** — A slot in a window’s presentation. A new pane can display the same content and page.
 
 <a id="what-does-the-sidebar-hold" />
 
@@ -25,78 +23,60 @@ names the focused content, and the tab follows from it. Before the
 
 <div className="tab-models">
   <div>
-    <strong>Today</strong>
+    <strong>Map focused</strong>
     <div>
-      <span>Split item</span>
+      <span>Tab T1</span>
       <div className="destinations">
-        <div>Tab A</div>
-        <div>Tab B</div>
+        <div><strong>C1 · Map</strong></div>
+        <div>C2 · Timetable</div>
       </div>
     </div>
   </div>
   <div>
-    <strong>Redesign</strong>
+    <strong>Timetable focused</strong>
     <div>
       <span>Tab T1</span>
       <div className="destinations">
-        <div>Content C1</div>
-        <div>Content C2</div>
+        <div>C1 · Map</div>
+        <div><strong>C2 · Timetable</strong></div>
       </div>
     </div>
   </div>
 </div>
 
-Today `selectedTabID` identifies the focused tab inside a split. In the
-redesign, the tab ID stays fixed as focus moves between content IDs.
+`WindowSelection.current` changes from C1 to C2. Both belong to T1.
+`presented` still returns the two content IDs in layout order.
 
 ## How embedded content works
 
-The tab owns the ordered records. The context store maintains
-`tabByContent` as a reverse index so a live controller can find the
-current tab for any content ID.
+[Tab][tab] embeds `IdentifiedArrayOf<Content>`. The store’s
+[ContextRecords][records] derive `parentByItem` from ordered membership
+and `tabByContent` from those embedded values. With a `ContentID` and
+the context records, resolve the **current** tab before acting.
 
 ```swift
-struct Tab {
-    let id: TabID
-    var contents: IdentifiedArrayOf<Content>
-    var layout: TabLayout?
-    var customTitle: String?
-}
-
-struct TabStoreState {
-    var tabs: [TabID: Tab]
-    var tabByContent: [ContentID: TabID]
-}
+guard let tabID = records.tabByContent[content],
+    let tab = records.tabs[tabID],
+    let destination = tab.contents[id: content]
+else { return }
 ```
 
-The sketch uses Swift Identified Collections, which [the package][package]
-pins. The [records before the migration][state] used bare UUIDs.
-
-The [domain rules](../domain/README.md#edits-and-invariants)
-give each tab or folder one parent. The store derives `parentByItem` from
-ordered membership and `tabByContent` from the embedded records. A command
-updates the records and both indexes in one main-actor edit. A successful
-edit publishes one revision. Rejection preserves the records, indexes and revision.
-
-The [content controller](../ui-architecture/README.mdx#content-and-page-lifetime)
-checks the page identity and resolves the current owner before committing
-an update.
+Separating a pane can change the answer while its page stays alive.
+The [store](../../programming/state/README.mdx) validates the records and
+indexes together before publishing a changed revision.
 
 ## Space ownership and membership
 
-The redesign gives each browser context a tab store. A context combines
-a profile and browsing mode. Its store owns Spaces and their containers.
-An application directory would list references across eligible stores
-so a window could switch Spaces without moving the records. A Space
-belongs to one store for its lifetime. Incognito
-state stays private and in memory.
+A context combines a profile and browsing mode. Its store owns Spaces
+and their containers. `ContextStores` orders references across stores.
+Incognito state stays private and in memory.
 
-| Collection | Current standard windows | Redesign |
-| --- | --- | --- |
-| Favorites | Shared by profile | Shared by Space |
-| Pinned tabs | Shared by Space | Shared by Space |
-| Ordinary tabs | Shared by Space | One list per Space and window |
-| Selection | Per window and Space | Per window and Space |
+| Collection | Scope in standard windows |
+| --- | --- |
+| Favorites | One list per Space, shared by windows on that Space |
+| Pinned tabs and folders | One pinned list per Space |
+| Ordinary tabs | One list per Space **and** window |
+| Selection | One focused content ID per Space in each window, when selected |
 
 <a id="what-would-have-to-change" />
 
@@ -108,40 +88,29 @@ state stays private and in memory.
 | Move an ordinary tab to another window in the same context | New list, same tab and content | Each live destination that follows needs a handoff. |
 | Move to another profile | Recreate the tab and ordered content with fresh IDs. | Source pages and session links stay in the source profile. |
 
-A [cross-profile move](../persistence/README.md#cross-profile-moves)
-has a **commit point**. Stage a hidden copy in the
-destination. The source then retires its tab and records the decision
-together. Until that commit, cancellation leaves the original available.
-After it, recovery uses the move ID to publish the destination exactly
-once. [Today’s profile moves](../../features/profiles/README.md) can
-preserve the tab ID.
-
-For a split, each live page can move independently. See
-[handoff and close](../ui-architecture/README.mdx#handoff-and-close)
-for partial success and cancellation.
+A [cross-profile move](../../programming/persistence/README.md#span-more-than-one-database)
+stages a hidden copy. Retiring the source and recording the decision
+together commits the move. Recovery discards an undecided stage or
+finishes a decided move by ID. A split moves as one tab, while a
+[page handoff](../../learn/page-ownership/README.mdx) can succeed or
+fail independently for each destination.
 
 ## Migration and recovery
 
-The [proposed importer](../persistence/README.md#proposed-legacy-conversion)
-works on a copy and keeps a stable ID map for
-retries. These conversion rules still need validation on saved data.
+Before the store migration, a split grouped separate tabs.
+[Legacy conversion](../../features/tab-model/README.md#converting-the-legacy-state)
+turns a valid split into one tab with ordered contents. It distributes
+profile Favorites across Spaces and assigns ordinary tabs to windows.
+The [storage guide](../../features/storage/README.md#importing-the-legacy-files)
+covers validation, copies and unresolved records.
 
-| Existing record | Proposed conversion |
-| --- | --- |
-| Split group | Keep the group ID as the tab ID. Convert children to ordered contents and preserve valid session links, layout and focus. |
-| Profile Favorites | Copy the ordered list into each existing Space of the profile. Only one copy keeps the original identity and session link. |
-| Shared ordinary tab | Choose a primary window by holder or session match, then selection, recency and a stable ID. Give other windows selecting it independent copies without the session link. |
+Closing a regular window can preserve its lists and selection in a
+recoverable window record. Private windows leave no recovery records.
 
-Closing a regular window preserves its ordinary lists and selection in
-a recoverable window record. Reopening consumes that record once and
-validates the selection against current membership. Private windows
-leave no recovery records.
+<a id="open-questions" />
 
-## Open questions
-
-Should a whole Space ever move between profiles? The redesign rules
-out changing its profile in place. Moving an individual tab follows
-the [transfer rules](#transfer-rules) above.
+**Can a Space change profiles?** [StoreSpaceHost][host] disables profile
+changes for a Space. Individual tabs follow the [transfer rules](#transfer-rules).
 
 <a id="walk-through-a-change" />
 
@@ -150,10 +119,11 @@ the [transfer rules](#transfer-rules) above.
 <details>
 <summary>Explore pane focus, keyboard input and page replacement</summary>
 
-Select the timetable, open the command bar, then close it. Unload the
-map and select it again. Watch which ID changes. This example assumes
-successful page creation and attachment. It simulates the design in the
-handbook without opening browser pages.
+Select the timetable, open the command bar, then close it. Release the
+map and select it again. Watch which ID changes. This simulation assumes
+successful page creation and attachment. It opens no browser pages.
+[Proactive optimization](../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled)
+ships disabled.
 
 <TabIdentity />
 
@@ -168,8 +138,8 @@ Suppose the user separates the timetable into a new tab T2.
 
 </details>
 
-Continue to [UI controllers and native rendering](../ui-architecture/README.mdx)
-for the working design above ODK.
+Continue to [window selection and live pages](../../primitives/windows/README.md).
 
-[package]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Package.swift
-[state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L345-L354
+[tab]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Tabs/Tab.swift
+[records]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Records/ContextRecords.swift
+[host]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/macOS/StoreSpaceHost.swift

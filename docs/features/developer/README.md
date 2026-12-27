@@ -1,7 +1,7 @@
 # Developer tools
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Developer mode shows a toolbar over the page with Arc's tools, and DevTools
 open docked beside the page or in a window of their own.

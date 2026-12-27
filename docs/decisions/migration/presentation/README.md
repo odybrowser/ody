@@ -1,5 +1,7 @@
 # Presentation and sidebar
 
+> **Migration record.** These are the original briefs. See [Window presentation](../../../features/presentation/README.md) for the implementation.
+
 Switch native surfaces to application state. Preserve Arc interactions and keep
 renderer files in `macOS/`.
 

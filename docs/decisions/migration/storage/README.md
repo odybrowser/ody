@@ -1,5 +1,7 @@
 # Storage and migration
 
+> **Migration record.** These are the original briefs. See [Durable storage](../../../features/storage/README.md) for the implementation.
+
 No writes to existing profiles during development. Validate recovery before enabling
 the new store for existing installations.
 

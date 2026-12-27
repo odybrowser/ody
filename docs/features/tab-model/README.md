@@ -1,16 +1,10 @@
 # Tab model
 
-Ody implementation notes. The [tab domain](../../decisions/domain/README.md)
-describes the intended model and the [product model
-briefs](../../decisions/migration/model/README.md) the work. This page records
-what briefs 05–08 built and the choices made while building it.
-
-Ody runs on this model since brief 40: the stores below are the only writers
-of Spaces, tabs, folders and the Archive, saved in [the storage](../storage/README.md).
-"Legacy" on this page names the model before it, `SidebarState` with
-`sidebar.json` and `windows.json`, which brief 41 retired. Only its reader is
-left, for the [one import](#converting-the-legacy-state) of an older data
-directory.
+One `TabStore` per context owns Spaces, folders, tabs and the Archive.
+The [tab composition guide](../../decisions/tab-composition/README.mdx)
+shows how a split fits this model. [Storage](../storage/README.md) persists
+regular records. `SidebarState` retired with the previous writer. Its file
+format survives in the [legacy importer](#converting-the-legacy-state).
 
 ## Where it lives
 
@@ -309,7 +303,7 @@ last session's tab associations, and returns the records of each context, the
 directory, the saved windows, a mapping for every source record and a list of
 issues. It writes nothing; [`LegacyImporter`](../storage/README.md#importing-the-legacy-files)
 stores the plan once, in a new generation. The policy is the
-[proposed conversion](../../decisions/persistence/README.md#proposed-legacy-conversion),
+[original conversion design](../../decisions/persistence/README.md#proposed-legacy-conversion),
 as brief 15 validated it on synthetic directories:
 
 | Legacy | Now |

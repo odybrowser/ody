@@ -1,7 +1,7 @@
 # Import
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Ody imports Arc's sidebar and the bookmarks, history and passwords of Arc,
 Chrome and the other browsers the engine reads. The sheets and their order

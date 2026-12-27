@@ -1,7 +1,7 @@
 # Navigation, find and site controls
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Back, Forward, Reload, zoom, Find in Page, the toolbar, the address in the
 sidebar and the Site Controls popover act on the page in front: the selected

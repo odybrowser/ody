@@ -1,7 +1,7 @@
 # Command bar and history
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 One bar types every address and search, as in Arc. ⌘T, ⌘L, a click on the
 toolbar's URL, the sidebar's New Tab row and a new window all open the same
@@ -80,12 +80,12 @@ never the selected tab. A tab needs an address, its live page's or else its
 saved one; its title doesn't matter.
 
 - **With text typed**, as Arc's sidebar provider, only when the bar makes a new
-  tab: the Space's tabs and the profile's Favorites whose title or whole URL
+  tab: the Space's own tabs and Favorites whose title or whole URL
   holds the text. A tab and the history entry of its page are one row, the
   tab, at the better of their two places. A tab of another Space isn't
   offered, so its page shows as history.
 - **With nothing typed**, as Arc's null state, the same list from ⌘T and ⌘L:
-  the profile's Favorites, the tabs of all its Spaces and then the profile's
+  this window’s tabs and Favorites across Spaces in the context, then the profile's
   most visited sites, at most four rows and one for an address. From ⌘L the
   current page is the first of the four, and a tab is listed as a page, since
   Return loads the current tab. An empty Site Search has no rows. Arc can add
@@ -400,7 +400,7 @@ From `CommandBarRanking.swift`, which is gone. Its members are in `Features/Comm
 - **`CommandBarRanking.maxSuggestions`**: The `maxSuggestions` Arc's bar gives ASE2. Where Arc cuts the list wasn't traced, so the cut after ranking is Ody's own.
 - **`CommandBarRanking.maxEmptySuggestions`**: Arc's `maxNullStateNavigationSuggestions`.
 - **`CommandBarRanking.Boost`**: ASE2's boosts that Ody's rows can get, with its `BoostConfiguration` score and weight.
-- **`CommandBarRanking.rank`**, at `for tab in tabs where tab.spaceName == nil {`: As Arc's sidebar provider: the Space's tabs and the profile's Favorites whose title or whole URL holds the query.
+- **`CommandBarRanking.rank`**, at `for tab in tabs where tab.spaceName == nil {`: As Arc's sidebar provider: the Space's own tabs and Favorites whose title or whole URL holds the query.
 - **`CommandBarRanking.candidates`**, at `candidate.values[.lastNavigated] = tab.tab.viewedAt.map { now.timeIntervalSince($0) }`: As Arc's `SidebarTab.timeLastActiveAt`.
 - **`CommandBarRanking.rank`**, at `for command in commands where command.matches(lowercaseQuery: lowered, queryTokens: …`: As Arc's TypeTravel provider: matched enabled commands with their bump and per-profile usage.
 - **`CommandBarRanking.additional`**: As Arc's Chromium provider: of the additional results only pages and what was typed, without a rank.

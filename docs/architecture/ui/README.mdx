@@ -6,10 +6,10 @@ description: The current Ody UI package, its stores, window scopes, native views
 import { FolderMap } from '@site/src/components/EngineDiagrams';
 import styles from './structure.module.css';
 
-Ody’s UI is one Swift library, `Ody`. It owns the browser’s product state,
-window behavior and native interface. Both `OdyLive` and `OdyStub` use
-that library. It depends on the [ODK protocols](../odk/README.mdx) for
-browser services and live pages.
+Both executables use the same native `Ody` target. It brings together
+`OdyApplication` for shared behavior, `OdyDomain` for records and edits,
+`OdyPersistence` for storage and [ODK](../odk/README.mdx) for engine
+services. [Compare their dependencies](../README.md#target-dependencies).
 
 <figure className={styles.map}>
   <figcaption>Current macOS architecture</figcaption>
@@ -39,9 +39,8 @@ browser services and live pages.
 </figure>
 
 Use the [folder map](#ui-folder-map) to find these types in the checkout.
-The [target architecture](../../decisions/application/README.md) and the
-[migration notes](../../decisions/migration/README.md) record how the
-package reached this shape.
+[Follow a rename and a page event](../../decisions/application/README.md#a-command-and-its-consequences)
+to see how the owners work together.
 
 <a id="1-own-shared-product-data-and-each-windows-decisions" />
 <a id="where-state-lives" />
@@ -66,12 +65,13 @@ try store.commit(.renameTab(tab, to: name))
 
 | Interface | Effect |
 | --- | --- |
-| [`TabStore.commit(_:)`][store] | Apply the edits to a copy of the records, check the invariants, replace the records, raise the revision and tell the storage and every window. An edit that breaks a rule throws and changes nothing. |
+| [`TabStore.commit(_:)`][store] | Validate a copy. Publish a revision only if records changed. A rejected edit throws and leaves the store untouched. |
 | [`ContextStores.addSpace`][stores] and its neighbours | Change a store and the directory together. |
 | [`ApplicationStore.commit(_:)`][application] | Change the records that belong to no context: windows, their selection and local state, and closed windows. |
 
-[StorageCoordinator][coordinator] receives every committed change and
-writes it to the context's database. Stores, scopes and the coordinator
+[StorageCoordinator][coordinator] queues durable changes for the application
+database or the relevant regular context database. Incognito edits remain
+in memory. Stores, scopes and the coordinator
 run on the main actor. See [shared mutations](../../programming/state/README.mdx)
 for the rules inside a commit and [persistence](../../programming/persistence/README.md)
 for the guarantees on disk.
@@ -148,19 +148,22 @@ shows how many instances a window can use.
 | Page events | ODK → current holder | One consumer per page. The holder is resolved when each event is delivered. |
 | Native attachment | Pane host ↔ page view | Check the current host before reattaching a view. Attachment does not determine page lifetime. |
 
-Views read records through [StoreObservation][observe], which a commit
-invalidates. [WindowCoordinator][events] subscribes to a page's events
-once and routes each to the window that holds the page then, where
-`PageEvents` is the only consumer. The subscription stays with the page
-across a handoff. The old window releases the page only after
+After a store change, [ApplicationScope][scope] reconciles every open
+window. A check can leave that window’s local state unchanged. Views read
+records through [StoreObservation][observe], which a commit invalidates.
+
+[WindowCoordinator][events] subscribes to each page once. The adapter
+can intercept an event. Otherwise the coordinator looks up the current
+holder and routes the event to its host, or handles it as unclaimed.
+The subscription stays with the page across a handoff. The old window
+releases the page only after
 [ODK accepts the move](../../reference/page/README.md#pagemovetowindow).
 
 ## UI folder map
 
 [`ui/Package.swift`][package] defines the libraries and both executables.
 `OdyDomain` holds the records and edits, `OdyPersistence` the databases,
-`OdyApplication` the portable half of every feature folder and `Ody` the
-native half. Expand a directory to open a source file.
+`OdyApplication` the shared feature files and `Ody` the native app. Expand a directory to open a source file.
 
 <FolderMap current root="ui/Sources" files={[]} groups={[
   ["Ody", "Launch and menus", [
@@ -221,21 +224,25 @@ native half. Expand a directory to open a source file.
     ["Edits/TabEdit.swift", "Every change a store accepts"],
     ["Records/RecordChanges.swift", "What a commit changed"]
   ]],
+  ["OdyPersistence", "SQLite and recovery", [
+    ["Generations/OpenedGeneration.swift", "Open the selected databases"],
+    ["Context/ContextWriter.swift", "Write one context"],
+    ["Backups/BackupStore.swift", "Backups and Restore Data"]
+  ]],
   ["OdyLive", "Live executable", [["main.swift", "Choose ODKLive"]]],
   ["OdyStub", "Stub executable", [["main.swift", "Choose ODKStub"]]]
 ]} />
 
 ### Platform-specific folders
 
-Start with the feature. Its behavior and display state are in the
-feature's folder. Only native views and platform adapters are in a child
-folder. Downloads was the first feature laid out this way, in
-[`Features/Downloads/`][downloads].
+Start with the feature. [Downloads][downloads] spans two targets. The
+controller uses scoped dependencies. Its native adapters connect the
+engine and macOS file actions.
 
 <figure className={styles.map}>
   <figcaption>Layout of Downloads</figcaption>
   <div className={styles.branch}>
-    <span>Shared behavior and state</span>
+    <span>OdyApplication · Shared behavior</span>
     <code>Features/Downloads/</code>
     <div>
       <code>DownloadsController.swift</code>
@@ -246,7 +253,7 @@ folder. Downloads was the first feature laid out this way, in
   </div>
   <div className={styles.platforms}>
     <div className={styles.branch}>
-      <span>macOS</span>
+      <span>Ody · macOS</span>
       <code>macOS/</code>
       <div>
         <code>DownloadsFlyout.swift</code>
@@ -256,16 +263,20 @@ folder. Downloads was the first feature laid out this way, in
       <small>SwiftUI controls, Quick Look and opening files</small>
     </div>
     <div className={styles.branch}>
-      <span>Windows · Future example</span>
-      <code>Windows/</code>
-      <small>Native controls, previews and file actions would use the same shared state and actions.</small>
+      <span>Ody · Engine adapter</span>
+      <code>macOS/</code>
+      <div>
+        <code>EngineDownloadEvents.swift</code>
+        <code>EngineDownloadSource.swift</code>
+      </div>
+      <small>ODK events and queries for the shared controller</small>
     </div>
   </div>
 </figure>
 
-A feature gets `macOS/` with its first native files. Create `Windows/` only when
-there is an implementation. See [how files map to targets](../../decisions/feature-folders/README.md#targets-and-packaging)
-and [what a Windows build still needs](../../decisions/platforms/README.mdx#what-prevents-a-windows-build-today).
+Some features have only shared files or only a macOS implementation.
+See [how files map to targets](../../decisions/feature-folders/README.md#targets-and-packaging)
+for the manifest exclusions and code outside `Features/`.
 
 <a id="follow-an-interaction" />
 <a id="follow-create-space" />
@@ -274,8 +285,8 @@ and [what a Windows build still needs](../../decisions/platforms/README.mdx#what
 ## Related documentation
 
 - [UI code examples](../../guides/ui-examples/README.mdx) trace selection, pinning, Space creation and title changes through the Swift source.
-- [UI redesign](../../decisions/ui-architecture/README.mdx) covers planned controller ownership, feature contracts and target boundaries.
-- [Tab composition](../../decisions/tab-composition/README.mdx) defines the redesign’s tab, content, page and pane identities.
+- [Window and page runtime](../../features/window-runtime/README.md) covers creation, handoff, closing and quit.
+- [Tab composition](../../decisions/tab-composition/README.mdx) distinguishes a saved tab and its destinations from live pages and panes.
 
 <details>
 <summary>Feature notes by area</summary>
@@ -284,7 +295,7 @@ and [what a Windows build still needs](../../decisions/platforms/README.mdx#what
 **State and persistence**
 
 - <a id="sidebar-state"></a>[Sidebar state](../../features/sidebar/README.md) covers the tree, window selection, Archive and page recovery.
-- <a id="favorites"></a>[Favorites](../../features/favorites/README.md) covers profile scope and placement.
+- <a id="favorites"></a>[Favorites](../../features/favorites/README.md) covers per-Space scope and placement.
 - <a id="files"></a>[Saved state and recovery](../../features/saved-state/README.md) covers file formats, backups and Restore Data.
 
 <a id="presentation-and-input" />

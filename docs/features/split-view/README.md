@@ -1,15 +1,18 @@
 # Split View
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 The page area that draws the panes, their hosts and their focus are described in
 [window presentation and page hosts](../presentation/README.md), the split's row and
 drops in [sidebar outline, rows and drops](../sidebar-outline/README.md).
 
-A split shows two to four tabs side by side or stacked in the page's place, as
-Arc's does. It is one entry of the sidebar whose children are its tabs in pane
-order, and each pane is an ordinary tab with its own page.
+A split is [one tab with two to four ordered destinations](../../decisions/tab-composition/README.mdx).
+A pane shows one destination, which can have its own live page. Joining
+preserves content IDs and retires the emptied tab. Separating a pane
+gives it a new tab while keeping its content ID. The examples below
+describe the visible interactions. References to a pane’s “tab” in older
+observations mean the destination shown in that pane.
 
 - **Making one.** A row's menu ▸ Open in Split View puts that tab on the right
   of the selected one, or adds it as the last pane of the selected split. ⌥Return
@@ -66,7 +69,7 @@ order, and each pane is an ordinary tab with its own page.
   Space for the split; with nothing selected there the whole card is outlined.
   A drop on that card, or on the middle of a lone page there, moves the tab to
   the top of that Space's list and selects it. A drop on the Favorites lands in
-  the grid shown, that Space's profile's. A Space of another profile asks
+  that Space’s grid. A Space of another profile asks
   "Move tab to…?" first.
 - **The Space switcher.** An item held within 2 pt on a Space's icon for 0.1 s
   switches to that Space, and a drop on an icon puts the item at the top of
@@ -174,7 +177,7 @@ order, and each pane is an ordinary tab with its own page.
   archives that pane's tab and the other stays as a plain pinned tab. The ✕ of
   a pinned split that isn't selected archives its tabs.
 - **Favorite splits.** Favorite Tab on a split's tab files the whole split under
-  the profile's Favorites, as one tile in the grid: a 12 pt favicon on each
+  the Space's Favorites, as one tile in the grid: a 12 pt favicon on each
   pane's part, two parts side by side and three or four in a 2 × 2 grid filled
   by column, so a third pane takes the whole right column; selected, one card
   with the panes' favicons' tint and ring, the ring also between the parts; not
@@ -207,9 +210,10 @@ order, and each pane is an ordinary tab with its own page.
 - **Windows.** A split's pages are in the window that showed it last, all of
   them. Another window on the same split keeps its panes and its own focused
   pane, with each page's last picture, and takes the pages when it becomes key.
-- **Storage.** The entry is saved as `splitView` with Arc's
-  `SidebarSplitViewData` fields: `itemWidthFactors` as Arc's flat list of an ID
-  and its factor, and `layoutOrientation`.
+- **Storage.** The tab holds layout orientation and proportions by
+  content ID. The [importer](../tab-model/README.md#converting-the-legacy-state)
+  reads `splitView`, `itemWidthFactors` and `layoutOrientation` from the
+  old sidebar format.
 
 Ody's own:
 

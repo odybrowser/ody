@@ -4,7 +4,7 @@ import Layout from "@theme/Layout";
 import styles from "./index.module.css";
 
 const chapters = [
-  ["/architecture/", "Architecture", "Trace startup and dependencies across UI, ODK, Core and Chromium."],
+  ["/architecture/", "Architecture", "Find the stores, window owners and engine adapters in the Swift packages."],
   ["/primitives/", "Primitives and ownership", "Learn which objects are shared, which belong to a window and which can disappear."],
   ["/programming/state/", "Programming model", "Follow a state change through observation, reconciliation and persistence."],
   ["/guides/first-change/", "Make your first change", "Add a command, build it locally and check it in two windows."],
@@ -31,7 +31,7 @@ function BuildDiagram() {
         ))}
       </fieldset>
       <ol aria-label="Command path">
-        <li><Link to="/architecture/ui/"><strong>UI</strong>Native Mac app</Link></li>
+        <li><Link to="/architecture/ui/"><strong>Ody</strong>Native Mac UI</Link></li>
         <li><Link to="/architecture/odk/"><strong>ODK</strong>Swift protocols</Link></li>
         {stub ? (
           <li><Link to="/architecture/odk/#one-interface-two-builds"><strong>ODKStub</strong>Placeholder pages</Link></li>
@@ -43,7 +43,7 @@ function BuildDiagram() {
         )}
       </ol>
       <figcaption aria-live="polite">
-        {stub ? "UI and ODK run without a Chromium checkout." : "The live adapter calls Core inside Chromium Framework."}
+        {stub ? "The same stores and window controls run with placeholder pages." : "The live adapter calls Core inside Chromium Framework."}
       </figcaption>
     </figure>
   );
@@ -57,7 +57,7 @@ export default function Home() {
           <div>
             <div className={styles.kicker}>Contributor handbook</div>
             <h1>Build Ody</h1>
-            <p>Ody pairs a native Mac app with Chromium. Run the app locally, find the code that owns a behavior and learn how to change it.</p>
+            <p>Ody stores tabs by browser context. Each window chooses what to show. Follow a command from the native Mac interface through ODK to Chromium.</p>
             <Link className={styles.start} to="/learn/">Get started <span aria-hidden="true">→</span></Link>
           </div>
           <BuildDiagram />
@@ -79,7 +79,7 @@ export default function Home() {
             ))}
             <h2>Look up a contract</h2>
             <p>Browse the <Link to="/reference/">ODK reference</Link> or filter <Link to="/reference/members/">Swift protocol members</Link> by name or type.</p>
-            <p>Explore the <Link to="/decisions/application/">UI redesign</Link> and its <Link to="/decisions/migration/">migration plan</Link>. See <Link to="/features/">feature notes</Link> for current behavior.</p>
+            <p>Look up the <Link to="/decisions/vocabulary/">product vocabulary</Link>, trace <Link to="/learn/page-ownership/">a page handoff</Link> or check <Link to="/features/">feature behavior</Link>.</p>
           </section>
         </div>
       </main>

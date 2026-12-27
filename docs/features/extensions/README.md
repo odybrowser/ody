@@ -1,7 +1,7 @@
 # Extensions
 
 Ody implementation notes. The [Chromium chapter](../../architecture/chromium/README.md)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Chrome extensions install from the Chrome Web Store and run in Ody as they do
 in Arc: Chromium's extension system is untouched, and the app draws the parts

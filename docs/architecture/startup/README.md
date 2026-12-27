@@ -32,9 +32,15 @@ works with [BrowserApplication](../../reference/browser/README.md#browserapplica
 let engine = make(dataDirectory)
 exit(
     engine.run {
-        ApplicationDelegate.start(engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
+        let opened = ApplicationLaunch.open(engine: engine, recovery: recovery)
+        guard let app = opened.app else { ApplicationLaunch.refuse(opened.launch) }
+        ApplicationDelegate.start(app: app, launch: opened.launch, incognitoDisabled: incognitoDisabled)
     })
 ```
+
+Both executables follow this one launch path. The former candidate switches
+are gone. `sidebar.json` and `windows.json` survive as inputs to the
+[legacy importer](../../features/storage/README.md#importing-the-legacy-files).
 
 The closure is the point at which the app can start using the engine.
 
@@ -53,10 +59,11 @@ then retains the delegate, installs the menu and connects AppKit to the
 application scope. Three things have to come together to restore a window.
 
 1. **The app loads its records.** [BrowserStorage][store] opens the selected
-   generation: one database of saved windows and one tab store per profile.
-   These supply the Spaces, tabs and window IDs. The first launch after an
-   upgrade imports `sidebar.json` and `windows.json` into a new generation
-   once. See [storage](../../features/storage/README.md#launch).
+   generation with an application database and one database per regular
+   context. With no selection or stored generation it creates fresh data
+   or imports legacy files once. A missing selection over existing
+   generations stops launch. A missing profile or unreadable context can
+   be set aside without overwriting it. See [storage](../../features/storage/README.md#launch).
 2. **AppKit asks for windows by ID.** The delegate queues early requests.
    It sets the engine’s session restoration preference before opening
    windows. In `finishLaunching()` it matches queued IDs to saved records
@@ -88,8 +95,8 @@ after the engine’s quit callback fires. The stub replies directly.
 
 Both products target macOS. The stub still relies on AppKit, including
 `NSWindow` in the engine interface and `NSView` on a page. A proposed
-Windows UI would need its own startup and page hosts. Feature rules no
-longer import AppKit: the Space creation draft, [SpaceCreation][creation],
+Windows UI would need its own startup and page hosts. Shared feature rules compile without AppKit. For example,
+the Space creation draft, [SpaceCreation][creation],
 and its [SpaceStyleEditor][style] build into `OdyApplication`, and the
 colour conversion they need sits behind a protocol that `macOS/` answers.
 

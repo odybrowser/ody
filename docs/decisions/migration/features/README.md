@@ -1,5 +1,7 @@
 # Feature migrations
 
+> **Migration record.** These are the original briefs. See [Feature owners](../../../features/feature-owners/README.md) for the implementation.
+
 Each feature can move when its dependencies land. Assign one owner per feature and
 coordinate changes to shared callers.
 

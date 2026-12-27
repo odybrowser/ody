@@ -1,5 +1,8 @@
 # Presentation and native UI
 
+This design record explains the original responsibilities and constraints.
+See [native presentation and page hosts](../../features/presentation/README.md) for the implementation.
+
 The window decides what to show. The content controller manages the page.
 The native host attaches an available page view. Rebuilding a SwiftUI view
 or replacing a split layout must leave the page and its event stream intact.

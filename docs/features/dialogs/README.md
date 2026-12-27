@@ -1,7 +1,7 @@
 # Dialogs and permission prompts
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 A page's JavaScript dialog, its permission request and an extension's install
 or removal question belong to the page that asked. The window that shows the

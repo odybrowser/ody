@@ -1,7 +1,7 @@
 # Downloads
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Chromium downloads the files, as it does in Arc: its own delegate picks the
 name and folder, writes the `.crdownload` file and renames it, quarantines the

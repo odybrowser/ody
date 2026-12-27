@@ -26,13 +26,13 @@ one store.
 
 ```text
 Work
-  favorites(Work) ───── Favorites
-  pinned(Work) ──────── Pinned
-  ordinary(Work, A) ─── Window A's tabs
-  ordinary(Work, B) ─── Window B's tabs
+  favorites(Work)
+  pinned(Work)
+  ordinary(Work, A)
+  ordinary(Work, B)
 Research
-  favorites(Research) ─ Favorites
-  pinned(Research) ──── Pinned
+  favorites(Research)
+  pinned(Research)
   ordinary(Research, A)
   ordinary(Research, B)
 ```

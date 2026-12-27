@@ -1,7 +1,7 @@
 # Settings window
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 The settings window has Arc's five panes. Each pane takes the owners it
 edits: the profile queries, the Space records, the shortcut client, the ad

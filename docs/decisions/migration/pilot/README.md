@@ -1,5 +1,7 @@
 # Pilot and foundations
 
+> **Migration record.** These are the original briefs. See [Downloads](../../../features/downloads/README.md) for the implementation.
+
 Keep legacy storage authoritative. Prove the folder convention and one real feature
 before broad extraction.
 

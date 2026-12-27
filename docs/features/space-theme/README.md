@@ -1,7 +1,7 @@
 # Space theme editor
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 A Space's theme is made in Arc's theme editor. It opens from Spaces ▸ Edit
 Theme…, from Edit Theme Color… in the Space menu (the Space name's and the dock

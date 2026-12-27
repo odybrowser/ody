@@ -169,10 +169,18 @@ the context already had. The app keeps one subscription to each engine
 context's downloads, and the window listens through it to the regular context
 of the profile it was made in; the ✕ cancels through the same context. The ✕
 takes the card away first and cancels after. The listener ends with the
-window. A Little window that reads the application's downloads controller
-instead of the engine's events is left to the Little window redesign.
+window.
 
 ## Saved state
+
+The application database records the window kind. A Little window uses
+a window-scoped Space. [LittleRestoring][restoring] allows a Little
+window to return after an automatic update. Closing the window archives
+its tabs. A window left open at quit and not restored is archived on
+the next launch. See [window recovery](../store-shell/README.md#closed-and-reopened-windows-odys-own).
+
+<details>
+<summary>Former JSON records and Arc observations</summary>
 
 A Little window is a window style, as Arc's: its record in `windows.json` has
 `style.little` where a standard window has `style.standard`, under Arc's keys.
@@ -195,6 +203,10 @@ Ody hasn't. Its record goes at the first save. Its container and pages stay
 until some window closes, then go without an Archive row. The idle sweep runs a
 second after launch and takes such a container's pages into the Archive first
 when they were all inactive for the set time.
+
+</details>
+
+[restoring]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/LittleOdy/LittleRestoring.swift
 
 ## Engine
 

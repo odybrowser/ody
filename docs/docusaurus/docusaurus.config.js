@@ -70,8 +70,8 @@ const config = {
         logo: { alt: "", src: "img/ody.png" },
         items: [
           { to: "/learn/", label: "Get started", position: "left", activeBaseRegex: "^/ody/learn/$" },
-          { to: "/architecture/", label: "Architecture", position: "left" },
-          { to: "/primitives/", label: "Primitives", position: "left", activeBaseRegex: "^/ody/(primitives/|learn/page-ownership/)" },
+          { to: "/architecture/", label: "Architecture", position: "left", activeBaseRegex: "^/ody/(architecture/|decisions/(application|feature-folders)/)" },
+          { to: "/primitives/", label: "Primitives", position: "left", activeBaseRegex: "^/ody/(primitives/|learn/page-ownership/|decisions/(vocabulary|tab-composition)/)" },
           { to: "/programming/state/", label: "Programming", position: "left", activeBasePath: "/programming/" },
           { to: "/guides/", label: "Guides", position: "left" },
           { to: "/reference/", label: "ODK reference", position: "left" },

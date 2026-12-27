@@ -1,7 +1,7 @@
 # Copy URL
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Edit ▸ Copy URL ⇧⌘C copies the address of the page in front, as Arc's does: a
 Peek's while one is up, else the shown tab's page as it is now, so a pinned tab
