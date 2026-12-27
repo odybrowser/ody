@@ -15,6 +15,7 @@ struct LegacyImporter {
 
     let directory: URL
     let layout: StorageLayout
+    var sidebar: URL?
 
     func run(fallback: SidebarState, now: Date = .now) throws -> Staged {
         let staged = try stage(fallback: fallback, now: now)
@@ -22,13 +23,15 @@ struct LegacyImporter {
             staged.staging.discard()
             throw LegacyImportFailure.audit(staged.audit.failures)
         }
+        try PendingImport(generation: staged.staging.id).write(to: layout)
         _ = try staged.staging.commit()
         try StorageSelection(generation: staged.staging.id, selectedAt: now).write(to: layout)
+        PendingImport.clear(layout)
         return staged
     }
 
     func stage(fallback: SidebarState, now: Date = .now) throws -> Staged {
-        let source = try LegacySource.read(directory: directory, fallback: fallback)
+        let source = try LegacySource.read(directory: directory, fallback: fallback, sidebar: sidebar)
         let planner = LegacyImportPlanner(source)
         let plan: LegacyImportPlan
         do throws(InvariantViolation) {
@@ -38,7 +41,9 @@ struct LegacyImporter {
         }
         let accounting = LegacyImportAccounting.counts(source, planner: planner, plan: plan)
         var issues = plan.issues.map { "\($0)" }
+        if let sidebar { issues.append("sidebarFrom(\(sidebar.lastPathComponent))") }
         if source.sessionsUnreadable { issues.append("sessionsUnreadable") }
+        if source.windowsUnreadable { issues.append("windowsUnreadable") }
         let contents = LegacyImportContents(
             record: LegacyImportRecord(
                 importerVersion: Self.version, importedAt: now, sources: source.files, accounting: accounting,

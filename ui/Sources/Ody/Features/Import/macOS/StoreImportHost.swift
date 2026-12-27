@@ -44,6 +44,7 @@ final class StoreImportHost: ImportHost {
 
     func writeStaged() throws {
         guard let app, let staged else { throw ImportError.save }
+        _ = try? app.storage.backup(reason: "import")
         do {
             try ImportTranslation.apply(staged.steps, to: app.stores)
         } catch {

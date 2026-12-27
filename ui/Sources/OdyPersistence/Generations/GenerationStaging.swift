@@ -20,6 +20,7 @@ package final class GenerationStaging {
     package var id: UUID { manifest.id }
 
     package func commit() throws -> GenerationFiles {
+        try FaultProbe.shared.check("generation")
         let destination = layout.generation(manifest.id)
         try StorageFiles.makeDirectory(layout.generations)
         try FileManager.default.moveItem(at: files.directory, to: destination.directory)

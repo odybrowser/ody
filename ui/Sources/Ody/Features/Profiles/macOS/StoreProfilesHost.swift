@@ -20,7 +20,7 @@ final class StoreProfilesHost: ProfilesHost {
     weak var app: ApplicationScope?
     var front: () -> ProfileID? = { nil }
 
-    var defaultProfile: ProfileID { ProfileID(SidebarProfile.defaultID) }
+    var defaultProfile: ProfileID { ProfileID(BrowserProfile.initialID) }
     var frontProfile: ProfileID? { front() }
 
     func deletionFacts(of profile: ProfileID) -> ProfileDeletionFacts {
