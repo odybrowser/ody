@@ -17,7 +17,7 @@ extension TabClosing {
             let favorite = records.isFavorite(single)
             next =
                 referrer.flatMap { records.isSelectable($0, in: space) ? $0 : nil }
-                ?? switching.next(closing: single, deselecting: favorite, in: space)
+                ?? switching.next(closing: single, deselecting: favorite, in: space, alsoClosing: Set(ending))
         }
         let closesWindow = records.ownSpace.map { Set(records.contents(in: $0)) == Set(ending) } ?? false
         hideLiveLinks(of: ending, in: store)
@@ -27,7 +27,10 @@ extension TabClosing {
         } else if (try? closed.record(result, in: context, named: name, focused: focused)) != nil {
             stack.append(contentsOf: Array(repeating: .tabs, count: ending.count))
         }
-        for content in ending where records.content(content) == nil { ended(content) }
+        for content in ending where records.content(content) == nil {
+            dropEverywhere(content)
+            ended(content)
+        }
         if wasSelected, let space { switching.show(next, after: nil, in: space) }
         if wasSelected, let referrer, referrer != next { switching.reveal(referrer) }
         if closesWindow { closeWindow() }

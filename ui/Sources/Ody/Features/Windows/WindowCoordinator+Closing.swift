@@ -2,7 +2,9 @@ import Foundation
 import OdyDomain
 
 extension WindowCoordinator {
-    package func isClosing(_ page: PageID) -> Bool { closingPages[page] != nil }
+    package func settlesClose(of page: PageID) -> Bool {
+        closingPages[page].flatMap { closingGroups[$0]?.finish } != nil
+    }
 
     package func gather(
         _ group: UUID, finish: (@MainActor (ClosingResult) -> Void)? = nil, _ requests: () -> Void

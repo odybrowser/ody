@@ -104,8 +104,9 @@ final class TabClosing {
 
     func pageEnded(_ content: ContentID, session: PageSessionID?) {
         guard let key = records.key(of: content) else { return }
+        let requested = pages.contents[content].map { pages.runtime.settlesClose(of: PageID($0.id)) } ?? false
         pages.release(content)
-        guard !isLeaving(content) else { return }
+        guard !requested, !isLeaving(content) else { return }
         guard !records.keepsAddress(content) else {
             for peer in windows.all { peer.pages.placeholders[content] = nil }
             return records.isFavorite(content) ? switching.deselect(content) : rested(content)
@@ -148,7 +149,7 @@ final class TabClosing {
         if wasSelected { switching.show(next, after: content, in: space) }
     }
 
-    private func dropEverywhere(_ content: ContentID) {
+    func dropEverywhere(_ content: ContentID) {
         for peer in windows.all { peer.pages.drop([content]) }
     }
 
