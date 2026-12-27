@@ -133,9 +133,10 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
-        "LiveEngine.swift", "PendingCreation.swift", "SerialGate.swift", "WindowChromeCommand.swift",
-        "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift",
-        "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift",
+        "LiveEngine.swift", "LiveLifecycle.swift", "PendingCreation.swift", "SerialGate.swift",
+        "WindowChromeCommand.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift",
+        "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift",
+        "WindowCoordinator+Lifecycle.swift", "WindowCoordinator+Quit.swift",
         "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift",
         "WindowLayoutActions.swift", "WindowMembership.swift", "WindowRecords.swift", "WindowRuntime.swift",
         "WindowSelection+Next.swift", "WindowSelection.swift", "WindowState.swift",

@@ -1,0 +1,60 @@
+import Foundation
+import OdyDomain
+
+extension WindowCoordinator {
+    package var liveContents: [ContentKey] {
+        index.contents.compactMap { $0.value.page == nil ? nil : $0.key }
+    }
+
+    package func lifecycle(of key: ContentKey) -> LiveLifecycle? { page(of: key)?.lifecycle }
+
+    package func holdsFreezeVote(_ key: ContentKey) -> Bool { page(of: key)?.holdsFreezeVote ?? false }
+
+    package func isPresented(_ key: ContentKey) -> Bool {
+        let anchor = PeekAnchor(key.content.rawValue)
+        return runtimes.values.contains {
+            $0.host?.presents(key.content) == true || $0.owners[key.context]?.peeks[anchor] != nil
+        }
+    }
+
+    package func discard(_ key: ContentKey) -> LifecycleAnswer {
+        request(key) { $0.discard() }
+    }
+
+    package func freeze(_ key: ContentKey) -> LifecycleAnswer {
+        request(key) { $0.voteToFreeze() }
+    }
+
+    package func releaseFreeze(of key: ContentKey) {
+        page(of: key)?.releaseFreezeVote()
+    }
+
+    func wanted(_ key: ContentKey) {
+        wantedAt[key] = .now
+        releaseFreeze(of: key)
+    }
+
+    private func request(_ key: ContentKey, _ ask: (Engine.Page) -> LifecycleAnswer) -> LifecycleAnswer {
+        guard let entry = index.contents[key], let id = entry.page, let page = page(of: key) else { return .unknown }
+        let holds = holds(on: key, entry: entry, page: id)
+        guard holds.isEmpty else {
+            page.releaseFreezeVote()
+            return .refused(holds)
+        }
+        return ask(page)
+    }
+
+    private func holds(on key: ContentKey, entry: ContentIndex.Entry, page: PageID) -> Set<LifecycleHold> {
+        var holds: Set<LifecycleHold> = []
+        let runtime = runtimes[entry.holder]
+        if entry.phase == .creating || entry.phase == .transferring || deferredHandoffs[key] != nil {
+            holds.insert(.moving)
+        }
+        if entry.phase == .closing || closingPages[page] != nil || runtime?.isClosing != false {
+            holds.insert(.closing)
+        }
+        if isShuttingDown || isLeavingForQuit || runtime?.isAskingToLeave != false { holds.insert(.leaving) }
+        if isPresented(key) { holds.insert(.presented) }
+        return holds
+    }
+}

@@ -6,6 +6,11 @@ package protocol LivePage: AnyObject {
     func move(to window: WindowID) -> Bool
     func requestClose()
     func release()
+    var lifecycle: LiveLifecycle { get }
+    var holdsFreezeVote: Bool { get }
+    func discard() -> LifecycleAnswer
+    func voteToFreeze() -> LifecycleAnswer
+    func releaseFreezeVote()
 }
 
 package struct MadePage<Page> {

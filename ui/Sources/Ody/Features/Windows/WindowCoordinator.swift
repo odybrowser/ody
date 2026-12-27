@@ -16,6 +16,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     var subscriptions: [PageID: Task<Void, Never>] = [:]
     var departures: [PageID: [WindowID: Date]] = [:]
     var deferredHandoffs: [ContentKey: WindowID] = [:]
+    package internal(set) var wantedAt: [ContentKey: Date] = [:]
     var closingGroups: [UUID: ClosingGroup] = [:]
     var closingPages: [PageID: UUID] = [:]
     var delivering: PageID?
@@ -124,7 +125,10 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     package func unbind(_ page: PageID) -> Engine.Page? {
         guard let binding = index.pages[page] else { return nil }
         let held = runtimes[binding.window]?.owners[binding.context]?.relinquish(binding.role)
-        if let key = index.key(of: page) { deferredHandoffs[key] = nil }
+        if let key = index.key(of: page) {
+            deferredHandoffs[key] = nil
+            wantedAt[key] = nil
+        }
         index.unbind(page)
         departures[page] = nil
         resolveClose(of: page, as: .released)

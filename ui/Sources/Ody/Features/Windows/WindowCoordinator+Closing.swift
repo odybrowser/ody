@@ -32,6 +32,7 @@ extension WindowCoordinator {
         joined.members.append(ClosingGroup.Member(role: binding.role, page: page))
         closingGroups[id] = joined
         closingPages[page] = id
+        held.releaseFreezeVote()
         held.requestClose()
         return true
     }
