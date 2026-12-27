@@ -5,7 +5,7 @@ import OdyApplication
 import OdyDomain
 
 @MainActor
-final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {
+final class LegacyApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {
     private let engine: any BrowserApplication
     private let incognitoDisabled: Bool
     private let runtime: PageRuntime
@@ -14,7 +14,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private let candidate: CandidateModel?
     private let downloads: DownloadsController
     private let downloadEvents: EngineDownloadEvents
-    private var windows: [BrowserWindowController] = []
+    private var windows: [LegacyWindowController] = []
     private var mainMenu: MainMenu?
     private weak var importWindow: NSWindow?
     private lazy var restoreData = RestoreDataController(
@@ -45,11 +45,12 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private var pendingLinks: [URL] = []
     private var pendingRestorations:
         [(id: UUID, animation: WindowInitialAnimation?, completion: (NSWindow?, (any Error)?) -> Void)] = []
-    private static var current: ApplicationDelegate?
-    static let restoresWindowsThroughAppKitKey = "restoresWindowsThroughAppKit"
+    private static var current: LegacyApplicationDelegate?
+    static let restoresWindowsThroughAppKitKey = RestoreWindowsPreference.throughAppKitKey
 
     static func start(engine: any BrowserApplication, recovery: ImportRecoveryFiles, incognitoDisabled: Bool) {
-        let delegate = ApplicationDelegate(engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
+        let delegate = LegacyApplicationDelegate(
+            engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
         current = delegate
         let application = NSApplication.shared
         application.setActivationPolicy(.regular)
@@ -97,7 +98,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         guard let current, let id = UUID(uuidString: identifier.rawValue) else { return completionHandler(nil, nil) }
         guard
             LittleRestoring.restores(
-                isLittle: state.decodeBool(forKey: BrowserWindowController.isLittleArcKey),
+                isLittle: state.decodeBool(forKey: WindowRestorationKeys.isLittle),
                 afterAutomaticUpdate: SoftwareUpdate.launchFollowsAutomaticUpdate)
         else {
             NSLog("Ody: Little Ody window %@ will not be restored.", id.uuidString)
@@ -108,7 +109,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     private static func initialAnimation(restoring state: NSCoder) -> WindowInitialAnimation? {
-        let keys = [BrowserWindowController.isMiniaturizedKey, BrowserWindowController.isFullscreenKey]
+        let keys = [WindowRestorationKeys.isMiniaturized, WindowRestorationKeys.isFullscreen]
         return keys.allSatisfy { state.containsValue(forKey: $0) && !state.decodeBool(forKey: $0) } ? .shimmer : nil
     }
 
@@ -145,7 +146,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         engine.finishedRestoringWindows()
         candidate?.storage.sessions.finishRegistration()
         softwareUpdate.quit = { [weak self] in self?.terminateFromRunLoop() }
-        softwareUpdate.relaunch = { ApplicationDelegate.startRelaunchHelper() }
+        softwareUpdate.relaunch = { LegacyApplicationDelegate.startRelaunchHelper() }
         #if DEBUG
             if CandidateConfiguration.rehearsalScript != nil {
                 UpdateRehearsalRig.shared.install(on: softwareUpdate)
@@ -507,7 +508,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         if item.action == #selector(toggleToolbar(_:)) {
             item.title = PageToolbar.isShown ? "Hide Toolbar" : "Show Toolbar"
-            let controller = NSApplication.shared.keyWindow?.windowController as? BrowserWindowController
+            let controller = NSApplication.shared.keyWindow?.windowController as? LegacyWindowController
             return (controller?.model.presentedTabIDs.count ?? 0) < 2
         }
         return true
@@ -666,7 +667,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         let openerSpaceID = (source ?? key?.model).flatMap {
             $0.sidebarContext == .global ? $0.selectedSpaceID : nil
         }
-        let controller = BrowserWindowController(
+        let controller = LegacyWindowController(
             id: id, style: style, engine: engine, store: store, downloads: downloads,
             downloadEvents: downloadEvents,
             spaceID: spaceID ?? openerSpaceID ?? lastFocusedSpaceID, archive: candidate?.archive(for: id),

@@ -23,7 +23,18 @@ package enum AppEngine {
         let engine = make(dataDirectory)
         exit(
             engine.run {
-                ApplicationDelegate.start(engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
+                #if DEBUG
+                    if CandidateConfiguration.storeDirectory != nil {
+                        let opened = ApplicationLaunch.open(
+                            engine: engine, recovery: recovery, profiles: CandidateConfiguration.availableProfiles)
+                        CandidateConfiguration.write(opened.launch, named: "StorageLaunch.report.json")
+                        guard let app = opened.app else { ApplicationLaunch.refuse(opened.launch) }
+                        return ApplicationDelegate.start(
+                            app: app, launch: opened.launch, incognitoDisabled: incognitoDisabled)
+                    }
+                #endif
+                LegacyApplicationDelegate.start(
+                    engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
             })
     }
 
@@ -66,7 +77,7 @@ package enum AppEngine {
         guard existing[marker] == nil else { return }
         for (key, value) in defaults.persistentDomain(forName: legacy) ?? [:] {
             // AppKit starts a new restoration archive for the new bundle ID. Recover the first windows from windows.json.
-            guard key != ApplicationDelegate.restoresWindowsThroughAppKitKey else { continue }
+            guard key != RestoreWindowsPreference.throughAppKitKey else { continue }
             let destination = key.replacingOccurrences(of: legacy, with: domain)
             if existing[destination] == nil { defaults.set(value, forKey: destination) }
         }

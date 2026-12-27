@@ -8,6 +8,7 @@ extension ApplicationScope {
         let profile = ProfileID(id)
         SiteSearchMigrations.seed(engine.browserContext(id: id))
         guard (try? storage.openContext(profile)) != nil else { return nil }
+        recognizeWindows()
         didCreateProfile(profile)
         return profile
     }

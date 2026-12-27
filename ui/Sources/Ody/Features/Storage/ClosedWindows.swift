@@ -51,13 +51,29 @@ package final class ClosedWindows {
         return application.commit(.reopenWindow(window)) ? window : nil
     }
 
+    package func setAside(_ window: WindowID, at date: Date = .now) {
+        guard let saved = application.records.windows[window] else { return }
+        if saved.kind == .regular {
+            guard application.commit(.closeWindow(window, at: date)) else { return }
+            for evicted in application.records.closed.dropLast(Self.limit) { evict(evicted.window.id) }
+        } else if retire(window) {
+            application.commit(.forgetWindow(window))
+        }
+    }
+
     private func evict(_ window: WindowID) {
+        if retire(window) { application.commit(.dropClosed(window)) }
+    }
+
+    private func retire(_ window: WindowID) -> Bool {
         for store in stores.regularStores where store.records.windows.contains(window) {
             let lists = store.records.membership.keys.filter { $0.container?.window == window }
             let tabs = lists.flatMap { store.records.tabs(under: $0) }
-            guard (try? store.commit([.archive(tabs, .auto, at: .now), .retireWindow(window)])) != nil else { return }
+            guard (try? store.commit([.archive(tabs, .auto, at: .now), .retireWindow(window)])) != nil else {
+                return false
+            }
         }
-        application.commit(.dropClosed(window))
+        return true
     }
 
     private func saved(
