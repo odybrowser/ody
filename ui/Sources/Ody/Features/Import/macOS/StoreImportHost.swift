@@ -45,13 +45,11 @@ final class StoreImportHost: ImportHost {
     func writeStaged() throws {
         guard let app, let staged else { throw ImportError.save }
         _ = try? app.storage.backup(reason: "import")
-        do {
-            try ImportTranslation.apply(staged.steps, to: app.stores)
-        } catch {
-            for case .addSpace(let space, _) in staged.steps { _ = try? app.stores.removeSpace(space.id) }
+        guard (try? ImportTranslation.apply(staged.steps, to: app.stores)) != nil, app.storage.coordinator.flush()
+        else {
+            ImportTranslation.revert(staged.steps, in: app.stores)
             throw ImportError.save
         }
-        guard app.storage.coordinator.flush() else { throw ImportError.save }
     }
 
     func adoptStaged() {
