@@ -77,6 +77,7 @@ Ody
 ```
 
 - **OdyDomain** contains identities, values, membership and validation.
+  It stays [one target](../domain-modules/README.md).
 - **OdyApplication** owns context stores, feature behavior, presentation state
   and the commands and queries callers can use.
 - **OdyPersistence** maps validated values and changes to durable records.
