@@ -15,9 +15,12 @@ package final class ClosedWindows {
 
     package var records: [ClosedWindow] { application.records.closed }
 
-    package func capture(_ window: WindowID, kind: WindowKind, membership: WindowMembership) {
+    package func capture(
+        _ window: WindowID, kind: WindowKind, membership: WindowMembership, local: WindowLocalState? = nil
+    ) {
         guard !kind.isPrivate, application.records.closedWindow(window) == nil else { return }
-        application.commit(.putWindow(saved(window, kind: kind, membership: membership)))
+        let saved = saved(window, kind: kind, membership: membership, local: local)
+        if application.records.windows[window] != saved { application.commit(.putWindow(saved)) }
     }
 
     package func forget(_ window: WindowID) {
@@ -41,6 +44,7 @@ package final class ClosedWindows {
     package func reopen(_ id: WindowID) -> SavedWindow? {
         guard var window = application.records.closedWindow(id)?.window else { return nil }
         window.selection = window.selection.filter { isValid($0.value, in: $0.key, of: id) }
+        validate(&window)
         if let shown = window.shownSpace, stores.store(owning: shown)?.space(shown)?.isShared != true {
             window.shownSpace = nil
         }
@@ -56,9 +60,16 @@ package final class ClosedWindows {
         application.commit(.dropClosed(window))
     }
 
-    private func saved(_ id: WindowID, kind: WindowKind, membership: WindowMembership) -> SavedWindow {
+    private func saved(
+        _ id: WindowID, kind: WindowKind, membership: WindowMembership, local: WindowLocalState? = nil
+    ) -> SavedWindow {
         var window = SavedWindow(id: id, kind: kind, shownSpace: membership.shownSpace)
-        window.selection = (application.records.windows[id]?.selection ?? [:]).filter {
+        let earlier = application.records.windows[id]
+        window.expandedFolders = local?.expandedFolders ?? earlier?.expandedFolders ?? []
+        window.collapsedPinned = local?.collapsedPinned ?? earlier?.collapsedPinned ?? []
+        window.recency = local?.recency ?? earlier?.recency ?? [:]
+        validate(&window)
+        window.selection = (earlier?.selection ?? [:]).filter {
             isValid($0.value, in: $0.key, of: id)
         }
         for (space, content) in membership.selection {
@@ -68,6 +79,22 @@ package final class ClosedWindows {
             if isValid(selected, in: space, of: id) { window.selection[space] = selected }
         }
         return window
+    }
+
+    private func validate(_ window: inout SavedWindow) {
+        let regular = stores.regularStores
+        let id = window.id
+        window.expandedFolders = window.expandedFolders.filter { folder in
+            regular.contains { $0.folder(folder) != nil }
+        }
+        window.collapsedPinned = window.collapsedPinned.filter { space in
+            regular.contains { $0.space(space)?.isShared == true }
+        }
+        window.recency = window.recency.filter { entry in
+            regular.contains { store in
+                store.owner(of: entry.key).flatMap(store.placement(of:)).map { $0.window ?? id == id } ?? false
+            }
+        }
     }
 
     private func isValid(_ selected: SavedWindow.Selected, in space: SpaceID, of window: WindowID) -> Bool {
