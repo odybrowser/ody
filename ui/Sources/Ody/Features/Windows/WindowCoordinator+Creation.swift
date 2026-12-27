@@ -10,8 +10,8 @@ extension WindowCoordinator {
         keepingFrame: Bool = true
     ) -> Ensured {
         guard let runtime = runtimes[window] else { return .unavailable }
-        wanted(key)
         if let entry = index.contents[key] {
+            wanted(key)
             if entry.holder == window {
                 if entry.phase == .live { retrievePeek(anchoredAt: key, for: runtime) }
                 return entry.phase == .creating ? .creating : .held
@@ -24,6 +24,7 @@ extension WindowCoordinator {
         }
         guard runtime.accepts(key.context) else { return .unavailable }
         let generation = index.reserve(key, for: window)
+        wanted(key)
         failures[key] = nil
         creations[key] = PendingCreation(generation: generation, maker: window, requesters: [window])
         openBrowser(for: window, in: key.context)

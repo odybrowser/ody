@@ -34,6 +34,11 @@ extension WindowCoordinator {
         releaseFreeze(of: key)
     }
 
+    func forgetEndedWants() {
+        guard wantedAt.keys.contains(where: { index.contents[$0] == nil }) else { return }
+        wantedAt = wantedAt.filter { index.contents[$0.key] != nil }
+    }
+
     private func request(_ key: ContentKey, _ ask: (Engine.Page) -> LifecycleAnswer) -> LifecycleAnswer {
         guard let entry = index.contents[key], let id = entry.page, let page = page(of: key) else { return .unknown }
         let holds = holds(on: key, entry: entry, page: id)
