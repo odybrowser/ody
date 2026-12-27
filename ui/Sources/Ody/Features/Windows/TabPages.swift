@@ -7,6 +7,7 @@ package protocol TabPages: AnyObject {
     func isHeld(_ content: ContentID) -> Bool
     func isLive(_ content: ContentID) -> Bool
     func address(of content: ContentID) -> URL?
+    func liveAddress(of content: ContentID) -> URL?
     @discardableResult
     func ensure(_ content: ContentID, restoring session: ClosedPageSessionID?) -> Ensured?
     func ensurePresented()
