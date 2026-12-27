@@ -1,4 +1,3 @@
-import OdyApplication
 import OdyDomain
 
 package protocol ThemeColorConversion {

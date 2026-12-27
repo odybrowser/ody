@@ -1,6 +1,5 @@
 import AppKit
 import OdyApplication
-import OdyDomain
 
 @MainActor
 struct SpaceMenu {

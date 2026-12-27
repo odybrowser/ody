@@ -1,5 +1,4 @@
 import OdyApplication
-import OdyDomain
 import SwiftUI
 
 struct SplitRowMenu: View {

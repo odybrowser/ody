@@ -1,5 +1,3 @@
-import OdyApplication
-
 package struct CommandState: Equatable, Sendable {
     package var isEnabled: Bool
     package var title: String?

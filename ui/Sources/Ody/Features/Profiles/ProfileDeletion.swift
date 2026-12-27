@@ -1,5 +1,3 @@
-import OdyDomain
-
 package enum ProfileDeletionBlock: String, Equatable, Sendable, Codable {
     case isDefault
     case inUse

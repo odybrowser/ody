@@ -1,5 +1,3 @@
-import OdyDomain
-
 package struct PresentationChange: Equatable, Sendable {
     package enum Reason: String, Sendable, Codable {
         case selection

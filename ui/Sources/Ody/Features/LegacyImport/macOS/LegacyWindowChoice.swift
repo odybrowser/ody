@@ -1,5 +1,4 @@
 import Foundation
-import OdyDomain
 
 struct LegacyWindowChoice {
     let primary: UUID

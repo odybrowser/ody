@@ -1,5 +1,4 @@
 import Foundation
-import OdyDomain
 
 package final class GenerationStaging {
     package let manifest: GenerationManifest

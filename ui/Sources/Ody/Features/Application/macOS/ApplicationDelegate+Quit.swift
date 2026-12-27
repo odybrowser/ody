@@ -2,7 +2,6 @@ import AppKit
 import Network
 import ODK
 import OdyApplication
-import OdyDomain
 
 extension ApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
