@@ -61,7 +61,7 @@ accepts the change and the consumer that displays it. For a tab name, use
 1. Inspect the target ID. A context menu can act on an unselected tab.
 2. Inspect the authoritative record immediately after the mutation. Check
    a second window before assuming the model is wrong.
-3. If only relaunch loses the change, follow [the save](../../programming/persistence/README.md#follow-a-save).
+3. If only relaunch loses the change, follow [the write](../../programming/persistence/README.md#follow-a-write).
    If an engine callback changes the wrong row, check the reporting page
    ID and the current holder after any suspension.
 

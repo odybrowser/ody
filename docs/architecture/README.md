@@ -58,10 +58,10 @@ and the app replies to the caller.
 
 ### How far does a command travel?
 
-- **Create a Space** in an existing profile. `WindowModel` calls
-  `SidebarState.addSpace` to insert the Space and its sidebar roots. The UI
-  owns that edit.
-- **Go Back** in a live page with history. `WindowModel` calls
+- **Create a Space** in an existing profile. `StoreSpaceRecords` asks
+  `ContextStores.addSpace` to commit the Space to that profile's tab store.
+  The UI owns that edit.
+- **Go Back** in a live page with history. `NavigationController` calls
   `Page.goBack()`. `ChromiumPage` forwards it through `ODYPage` to
   `PageImpl::GoBack()`, which calls Chromium's navigation controller.
   On the way back up, `pageDidChangeState` tells `ChromiumPage` to refresh
@@ -96,13 +96,16 @@ ody/
 │  └─ Sources/
 │     ├─ Ody/
 │     │  ├─ AppEngine.swift
-│     │  ├─ ApplicationDelegate.swift
-│     │  ├─ SidebarStore.swift
-│     │  ├─ SidebarState.swift
-│     │  ├─ WindowModel.swift
+│     │  ├─ MainMenu.swift
 │     │  ├─ Features/
-│     │  ├─ LegacyBoundary/
+│     │  │  ├─ Application/
+│     │  │  ├─ Windows/
+│     │  │  ├─ Tabs/
+│     │  │  ├─ Storage/
+│     │  │  └─ …
 │     │  └─ …
+│     ├─ OdyDomain/
+│     ├─ OdyPersistence/
 │     ├─ OdyLive/main.swift
 │     └─ OdyStub/main.swift
 ├─ odk/

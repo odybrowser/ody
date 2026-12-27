@@ -93,9 +93,9 @@ if page.canGoBack != canGoBack {
 ```
 
 There is no “Back completed” event to count. Read `committedURL` to find
-out what committed. [WindowModel.observe][observe] tracks the page, checks
-that the same object still occupies the tab and renews observation after
-the change. The sidebar only adopts a new title once the page has loaded
+out what committed. [PageSaving][observe] tracks each page its window holds,
+checks that the same object still occupies the content and renews
+observation after the change. The sidebar only adopts a new title once the page has loaded
 successfully.
 
 **No breakpoint hit?** [Trace the Back command](../../guides/go-back/README.md)
@@ -236,7 +236,7 @@ its own [response contract](../../programming/events/README.md).
 [observer]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L269
 [delegate]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L435
 [state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L191-L205
-[observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4309-L4359
+[observe]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift
 [swift]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L40-L46
 [bridge]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L764-L769
 [page-header]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.h#L338-L347
@@ -246,6 +246,6 @@ its own [response contract](../../programming/events/README.md).
 [strip]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/window_browser.mm#L555-L580
 [run]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L1266-L1296
 [dialog]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L264-L280
-[holder]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3944-L3965
+[holder]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Events.swift
 [reply]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L437-L448
 [dismiss]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L1425-L1434

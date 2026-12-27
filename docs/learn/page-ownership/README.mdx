@@ -27,9 +27,9 @@ Three things are involved:
 
 | Thing | How many | Where it lives |
 | --- | --- | --- |
-| The pinned tab | One | In the sidebar state both windows share |
-| The selection | One per window | In each window's `WindowModel` |
-| The live page, P | One | In the `pages` of the window that holds it |
+| The pinned tab | One | In the profile's `TabStore`, which both windows read |
+| The selection | One per window | In each window's `WindowSelection` |
+| The live page, P | One | In the `pages` of the window that holds it, as `WindowCoordinator` records |
 
 Selecting a tab says *this window wants to show it*. Holding a page says *this
 window has it*. A and B can both select the map, but only one of them can hold P.
@@ -42,25 +42,28 @@ Try each outcome. Watch which window holds P and where its next dialog goes.
 
 When you select the pin in B, B finds that A already holds P. It doesn't load a
 second map. It asks the engine to move P, in
-[`WindowModel.adopt`][adopt]. Here is the core of that method, shortened:
+[`WindowCoordinator.handOff`][adopt]. Here is the core of that method, shortened:
 
 ```swift
-guard let page = holder.pages[tabID] else { return false }
-if keepingFrame { holder.keepFrame(of: page, for: tabID) }
-
-guard page.move(toWindow: id) else { return false }
-
-holder.release(tabID)
+index.setPhase(.transferring, of: key)
+if keepingFrame { source.host?.willGive(page, as: .content(key.content)) }
+guard page.move(to: receiver) else {
+    index.setPhase(.live, of: key)
+    destination.host?.missed(page, for: key.content)
+    return Handoff(content: .refused)
+}
+relocate(page, as: .content(key.content), in: key.context, from: source, to: destination)
 // …
-install(page, for: tabID)
+destination.host?.took(page, as: .content(key.content), from: source.id)
 ```
 
-Here `holder` is A, and `id` belongs to B. Read it in three steps:
+Here `source` is A, and `receiver` is B. Read it in three steps:
 
 1. **Ask for a picture.** A requests P's last frame while P still draws there.
    The move doesn't wait for the answer.
 2. **Ask for the move.** The engine answers `true` or `false`.
-3. **Update the records.** Only after `true` does A release P and B install it.
+3. **Update the records.** Only after `true` does the coordinator move P from A's
+   runtime to B's, and B install it.
 
 The order matters. If A released P first and the engine then refused, neither
 window's records would hold a page that may still be alive.
@@ -105,12 +108,14 @@ You might expect B to start listening when P arrives. It doesn't. A page gets
 event, that loop looks up the current holder:
 
 ```swift
-for await event in page.events {
-    // A few events are handled separately. The rest go to the holder:
-    if let window = store.windows.first(where: { $0.holds(pageID) }) {
-        window.handle(event, for: pageID)
-    }
-    // …
+subscriptions[id] = Task { [weak self] in
+    for await event in events { self?.route(event, from: page) }
+    self?.finished(id)
+}
+
+// In route, a few events are handled separately. The rest go to the holder:
+if let binding = index.pages[id], let host = runtimes[binding.window]?.host {
+    host.received(event, from: page, as: binding.role)
 }
 ```
 
@@ -190,12 +195,12 @@ Both answers come from the same question: *which window holds this page ID?*
 - **See the wider window model.** [Shared model and window selection][sidebar]
   covers closing windows, Spaces and restored pages.
 - **Try a harder case.** What if B selects the map while A is still *creating*
-  P? There is no page to move yet. Read [`ensurePage`][ensure] and follow
-  `token`. Then compare what happens to P when that later move fails.
+  P? There is no page to move yet. Read [`WindowCoordinator.ensure`][ensure] and
+  follow `join`. Then compare what happens to P when that later move fails.
 
 [move]: ../../reference/page/README.md#pagemovetowindow
 [sidebar]: ../../features/sidebar/README.md#shared-model-and-window-selection
-[adopt]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3766-L3784
-[listen]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3830-L3874
-[ensure]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3708-L3739
+[adopt]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Handoff.swift
+[listen]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Events.swift
+[ensure]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift
 [core-move]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L969-L996

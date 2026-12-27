@@ -1,20 +1,21 @@
 ---
 title: Persistence and recovery
-description: Follow an edit to disk, add a saved field without breaking old files, and understand what recovers after a crash or a bad file.
+description: Follow a commit to disk, add a saved field without breaking old data, and understand what recovers after a crash or a damaged file.
 ---
 
 # Persistence and recovery
 
-Rename a tab and both windows show the change immediately. Relaunch after a
-normal quit and you should see the name again. A crash a second after the edit
-can lose it. What survives depends on *when* the last write happened.
+Rename a tab and both windows show the change immediately. Relaunch and you
+should see the name again, after a normal quit and after most crashes too.
+What survives depends on *whether the write happened*, and a commit is
+written within half a second.
 
 **You will learn**
 
 - which file holds what
-- when a save happens, and what is lost without one
-- how to add a saved field that old files can live without
-- what the app does with a file it can't read
+- when a write happens, and what is lost without one
+- how to add a saved field that old data can live without
+- what the app does with data it can't read
 - how backups, restore and quitting protect the data
 
 ## Know what is saved where
@@ -26,127 +27,118 @@ The files live in the data directory. A release uses
 
 | Data | Where | Written |
 | --- | --- | --- |
-| Profiles, Spaces, tabs, folders, the Archive | `sidebar.json` | 2.8 s after the last edit |
-| Each window's Space, selection and sidebar width | `windows.json` | In the same save |
-| Which engine tab belonged to which sidebar tab | `StorableSessionRestorationData.json` | In the same save |
-| Favicons | `favicons/<tabID>.png` | At once; unused ones go at a save |
+| A profile's Spaces, folders, tabs and Archive | `Storage/generations/<id>/contexts/<profile>.sqlite` | After each commit |
+| The order of Spaces, each window's shown Space, selection and local state, closed windows | `Storage/generations/<id>/application.sqlite` | After each commit, and at a capture 2.8 s after a change |
+| Which generation is in use | `Storage/selection.json` | When a generation is first written or restored |
+| Restore points | `Storage/backups/` | At launch after a change, before a browser import and before a restore |
+| Favicons | `favicons/<contentID>.png` | At once; unused ones go at a capture |
+| Sidebar width and mode, window frames, simple switches | `UserDefaults` | At once, by the feature |
 | Ad-blocker settings | `AdBlockSettings.json` | At once |
-| Simple switches | `UserDefaults` | At once, by the feature |
 | Cookies, history, passwords, page history | Chromium's profile folders | By the engine |
 
-Ody excludes incognito windows from `windows.json` and their private sidebars from `sidebar.json`.
-Window frames belong to AppKit. The [saved state notes](../../features/saved-state/README.md)
-describe every key.
+An incognito context has no database. Nothing an incognito window holds is
+written under `Storage/`. The [storage notes](../../features/storage/README.md)
+describe every file and table.
 
-**Live pages aren't saved.** A tab stores a URL and a title. After a relaunch it
-gets a new page, or one the engine restored from its own session.
+**Live pages aren't saved.** A content stores a URL and a title. After a relaunch
+it gets a new page, or one the engine restored from its own session, matched
+by the session link the content was saved with.
 
-## Follow a save
+`sidebar.json` and `windows.json` are the files of earlier versions. Ody reads
+them once, to make the first generation, and never writes them. See
+[the import](#the-first-generation).
 
-An [edit](../state/README.mdx) ends with `scheduleSave`:
+## Follow a write
+
+A [commit](../state/README.mdx) hands its change to
+[`StorageCoordinator`][coordinator], which puts it on the
+[`WriteQueue`][queue] of that context's database:
 
 ```swift
-private func scheduleSave() {
-    guard !frozen else { return }
-    pendingSave?.cancel()
-    pendingSave = Task { [weak self] in
-        try? await Task.sleep(for: .seconds(2.8))
-        guard !Task.isCancelled else { return }
-        self?.save()
-    }
+package func committed(_ change: TabStoreChange) {
+    guard !change.context.isPrivate else { return }
+    queues[change.context]?.enqueue(ContextBatch(change))
 }
 ```
 
-Each edit cancels the last timer and starts a new one, so a burst of edits
-becomes one write. It also means **steady editing keeps pushing the write
-back**. There is no upper limit.
+A batch is one revision's changes and is written in one transaction, with the
+revision. The queue decides when:
 
-[`save`][store-save] then builds a snapshot of the state as it is *now*, and
-[`SidebarPersistence.write`][write] puts it on disk:
+| Change | Written |
+| --- | --- |
+| Anything that adds, removes or moves a record | At once, on the next turn of the main actor |
+| A change that only replaces a tab's own values, such as a title | After 500 ms without another, and 2 s at the latest |
 
-1. Stop if this file is [disabled](#what-happens-to-an-unreadable-file).
-2. Encode it, and stop if the bytes match the last write.
-3. Before the first `sidebar.json` write of a launch, keep a dated copy.
-4. Write atomically: a new file replaces the old one in one step.
+Changes of the second kind merge while they wait, so a page that sends ten
+titles in a second costs one write. Unlike a timer that restarts on every
+change, the wait has an upper limit.
 
-A crash halfway leaves the old file or the new one, never half of each. That
-promise covers **one file**. `sidebar.json` and `windows.json` are written one
-after the other, so a crash between them can leave a window pointing at a Space
-that doesn't exist. Loading has to cope, and falls back to the first Space.
+A transaction is atomic: a crash halfway leaves the database before it or
+after it. That promise covers **one database**. A change that spans two, such
+as [moving a tab to another profile](#span-more-than-one-database), needs a
+record of its intent.
 
 ### What a crash loses
 
-Assume a regular window, a responsive app, successful writes and no other saves.
+Assume a regular window, a responsive app and successful writes.
 
 | What changed | Survives? |
 | --- | --- |
-| A rename, then no edits for 5 s, then a crash | Yes |
-| A rename, then a crash 1 s later | No |
-| A page's new title or URL, then a crash | Only if something else caused a save in between |
+| A new tab, a move, a close, then a crash | Yes |
+| A rename, then a crash 1 s later | Yes |
+| A page's new title, then a crash 100 ms later | No. The content keeps the title it had |
+| A window's new selection, then a crash 1 s later | No, unless a capture that an earlier change scheduled ran in between |
 | Any of these, after a normal quit | Yes |
 
-Titles and URLs change constantly, so `setSavedPage` updates memory without
-scheduling anything. The values ride on the next save.
+A window's selection, its recency and the session links of live pages are
+gathered by a capture, 2.8 s after a change and at quit.
 
 ### When a write fails
 
-A full disk or missing permission is logged, and the app carries on. Nothing is
-shown and no retry is scheduled. The next save tries again, because the
-last-written bytes are only recorded after a success. Look for
-`Ody: couldn't save` in the log.
+A full disk or a locked file rolls the transaction back. The batch stays at
+the head of its queue and is tried again after 1 s, then at doubling
+intervals up to 30 s. Nothing is dropped: at 256 waiting batches the store
+refuses further commits with `storageBacklog`. A quit that cannot write asks
+whether to try again or keep browsing.
 
 ## Add a saved field
 
-The saved shape is separate from the in-memory one.
-[`SidebarSnapshot`][snapshot] converts between them. That lets the model change
-without changing the file, but it also means a new field may need work here.
-
-`SidebarTab` isn't `Codable`. A new property compiles, works, and is **gone
-after relaunch** until you add it in three places. Take the mute status, in
-[`SidebarSnapshot.Item`][item]:
+The records in memory are separate from the rows on disk.
+[`ContextWriter`][writer] and [`ContextReader`][reader] convert between them,
+so a new property compiles, works, and is **gone after relaunch** until it has
+a column. A Space's theme shows the three places.
 
 ```swift
-// 1. The key
-case container, splitView, customInfo, savedMuteStatus, liveURL, gitHub
-
-// 2. Reading, inside init(from:)
-muteStatus: try values.decodeIfPresent(SidebarTab.MuteStatus.self, forKey: .savedMuteStatus),
-
-// 3. Writing, inside encode(to:)
-try values.encodeIfPresent(tab.muteStatus, forKey: .savedMuteStatus)
-```
-
-`SidebarSpace` is `Codable`, so an **optional** property there is saved without
-extra code. `SidebarProfile` is too, but it lists its `CodingKeys`, so add the key
-as well. A non-optional property isn't safe in either: Swift's
-generated decoder requires the key even if the property has a default value, and
-every existing file would fail to load.
-
-### Keep old files readable
-
-- **Read with `decodeIfPresent`** and pick a default that means "older file".
-- **Don't reuse a key for a new meaning.** The tab's `title` shows the cost.
-  It once held the page's title and now holds the user's name, so
-  [the decoder][title] checks for `savedTitle` to tell the two apart.
-- **Raise `version` only when an older app would misread the file.** An added
-  key with a default doesn't need it. A new value for `type` fails in an older
-  app either way.
-- **Expect older apps to drop your key.** They ignore what they don't know, then
-  save without it.
-
-A rename produces this in `sidebar.json`. The example is shortened:
-
-```json
-{
-  "id": "…",
-  "savedTitle": "Inbox (3)",
-  "title": "Mail",
-  "type": "tab",
-  "url": "https://mail.example.com/"
+// 1. The column, as a new migration in ContextSchema
+migrator.registerMigration("v2") { db in
+    try db.execute(sql: """
+        ALTER TABLE space ADD COLUMN theme TEXT;
+        PRAGMA user_version = 2;
+        """)
 }
+
+// 2. Writing, in ContextWriter
+INSERT INTO space (id, name, icon, scope, scope_window, theme) VALUES (?, ?, ?, ?, ?, ?)
+
+// 3. Reading, in ContextReader
+theme: try StoredTheme.theme(in: row)
 ```
 
-Clear the name and `title` is left out.
+Raise `ContextSchema.version` with the migration. A value that belongs to no
+context goes through `ApplicationSchema` and its reader and writer the same
+way.
+
+### Keep old data readable
+
+- **Add, don't change.** A migration adds a nullable column or a table. Read
+  `NULL` as "written before this field".
+- **Never edit a shipped migration.** GRDB records each by name, so a database
+  that already ran `v2` will not run it again.
+- **An older app refuses a newer database.** It sets a newer context aside
+  untouched and refuses to start on a newer application database, so a field
+  it doesn't know is never dropped by a write.
+- **Backups carry the schema they were made with.** A restore opens them as a
+  launch would, migrations included.
 
 ### Check your field
 
@@ -158,173 +150,168 @@ ODY_DATA_DIRECTORY="$profiles" scripts/run.sh --stub
 ```
 
 1. Start the stub with the commands above. For later launches, repeat only the second line.
-2. Change the value, wait three seconds and read `sidebar.json`.
+2. Change the value, wait a second and read the column with `sqlite3`.
 3. Quit and relaunch. Is it back?
-4. Quit, delete the key by hand and relaunch. Does the default appear, with every
-   tab still there?
+4. Copy a data directory made before your change and launch on the copy. Does
+   the migration run, with every tab still there?
 
-Step 4 is the one that protects people's existing files.
+Step 4 is the one that protects people's existing data.
 
-## What happens to an unreadable file
+## What happens to unreadable data
 
-Loading decodes the version, then the snapshot, then runs
-[`validate`][validate]. Validation checks the tree: each parent and child agree,
-each item is reached once, and each Space points at real containers.
+A launch opens `selection.json`, the application database and then one
+database per profile. Each is checked: its kind, its schema version, SQLite's
+`quick_check`, and that its rows decode into records that pass
+[`validate`][validate].
 
-If any step fails, or the version is newer than this app knows:
+| What can't be read | What happens |
+| --- | --- |
+| One profile's database | That context is **set aside**. The file is not opened for writing, its Spaces keep their place in the order, and the other profiles load. An alert says so once. |
+| The selection or the application database | The launch is **refused**. Nothing is written. An alert offers each backup that verifies, restores the chosen one into a new generation and relaunches. |
+| The default profile's database, with no other Space to show | Refused in the same way. |
+| The profile of a database is missing from the engine | Set aside, and shown again when the profile returns. |
 
-1. The file stays **exactly as it is**.
-2. Its URL goes into `disabled`, so nothing overwrites it this launch.
-3. The app starts with a default sidebar.
-4. The log says `keeping sidebar.json as it is, not saving it this launch`.
+In every case the data that could not be read stays on disk exactly as it is.
+The log has `Ody: storage did not open` with the reason.
 
-Edits in that session work but aren't saved. Imports are refused too, through
-`canImport`.
+`validate` also runs on every commit, so an edit that breaks the records
+fails at once and is never written. A database that fails at launch was
+damaged outside the app or written by a newer one.
 
-:::warning[Only the unreadable file is protected]
+## The first generation
 
-The other files still follow the default sidebar. The next save replaces
-`windows.json` and the session mapping, and removes favicons for tabs that
-aren't in the default sidebar. Copy the whole data directory before you debug a
-bad file.
+A data directory without `Storage/` is either new or an earlier version's.
 
-:::
+- With no `sidebar.json`, [`FirstGeneration`][first] writes one Space named
+  "Personal" with one window.
+- With one, [`LegacyImporter`][importer] reads `sidebar.json`, `windows.json`
+  and the session mapping, writes their records into a staged generation,
+  reads that generation back, compares it with the plan and only then moves it
+  into place and selects it. The old files are left untouched.
 
-`validate` runs when a sidebar is loaded, restored or imported. It doesn't run on
-an ordinary save. A mutation that breaks the tree is therefore written without
-complaint and **refused at the next launch**. If you see that log after your
-change, suspect the mutation before the decoder.
+A file that exists and cannot be read refuses the import and changes nothing.
+Once a selection exists the old files are never imported again.
 
 ## Recover from a backup
 
-Before the first overwrite of each launch, Ody copies `sidebar.json` to
-`sidebar.<date>.json`, named by the time the file was saved. It keeps up to 10
-from today and thins out older ones. There are no copies of `windows.json`.
+A backup is a folder with a copy of every database and a manifest of their
+sizes, digests and revisions. Ody takes one at launch when the stored
+revisions differ from the newest backup, so each launch that follows a change
+leaves a restore point. It keeps up to 10 from today and thins out older ones.
 
-A failed copy is logged and doesn't stop the save.
+**Help ▸ Restore Data…** lists them. Choosing one:
 
-**Help ▸ Restore Data…** lists the copies. Choosing one calls
-[`SidebarStore.restore`][restore]:
+1. verifies the backup and copies it into a staged generation
+2. opens the staged generation as a launch would
+3. takes a `preRestore` backup of the current generation
+4. moves the stage into place and writes `selection.json`
 
-```swift
-func restore(_ backup: SidebarBackup) throws {
-    try importProfiles.prepareForRestore(replacing: persistence.canSaveSidebar ? state : nil)
-    try persistence.restore(backup)
-    pendingSave?.cancel()
-    frozen = true
-}
-```
+Any failure discards the stage and leaves the selection alone. Earlier
+generations are never rewritten.
 
-[`persistence.restore`][persistence-restore] checks that the backup loads before
-it touches anything. It then copies the current **file** and replaces it.
-Edits still waiting for their save aren't in that copy.
-
-The last two lines matter most. Memory still holds the *old* sidebar, so one more
-save would undo the restore. `frozen` blocks every later sidebar save until the
-app relaunches.
-
-If `restore` throws, the store isn't frozen and the app shows the error.
+After a restore the running app holds the records of the generation that was
+replaced. [`StorageCoordinator`][coordinator] is marked superseded and every
+further commit is refused with `storageSuperseded` until the relaunch, so
+nothing from the old session reaches the restored data.
 
 ## Quit in the right order
 
 Quitting closes pages. If those closes were saved as user actions, you would
-come back to an empty sidebar. [`applicationShouldTerminate`][quit] prevents
-that with its order:
+come back to an empty sidebar. [`QuitCoordinator`][quit] prevents that with
+its order:
 
-```swift
-store.quitting = true
-engine.saveSessionsForQuit()
-store.saveSessionRestorationAndFreeze()
-for window in windows { window.model.archivePeeks() }
-store.saveAndFreeze()
-engine.terminate()
-```
+1. **Downloads agree.** A refusal ends the attempt.
+2. **Everything is flushed** while the pages are alive.
+3. **Every page agrees to leave**, through its `beforeunload` handler. A
+   refusal ends the attempt and nothing was frozen.
+4. **The final state is captured and flushed**: Peeks go to the Archive,
+   session links and selections are recorded.
+5. **The quit commits.** The storage is frozen, so the page closes that
+   follow change nothing, and the engine saves its sessions and terminates.
 
-1. **Every page has agreed to leave.** This runs only after downloads and
-   `beforeunload` handlers have allowed the quit. A refusal cancels the quit.
-2. **`quitting` is set**, so later `.closed` events leave the sidebar alone.
-3. **The session mapping is saved** while windows still hold their pages.
-4. **Peeks are archived**, then the last sidebar save runs without the delay.
-5. **Both stores are frozen.** Later sidebar changes aren't saved.
+A flush that fails at step 2 or 4 asks Try Again or Keep Browsing. If your
+feature has state to flush at quit, add it to the capture. A process killed
+with `SIGTERM` skips all of this and behaves like a crash.
 
-If your feature has state to flush at quit, do it before `saveAndFreeze`. A
-process killed with `SIGTERM` skips all of this and behaves like a crash.
+## Span more than one database
 
-## Span more than one file
+Some work touches two databases, or the engine and a database, and no single
+transaction covers both. Moving a tab to another profile removes it from one
+context and adds it to another. A crash in between must not lose the tab or
+leave two.
 
-Some work touches the engine and the sidebar, and no single write covers both.
-An import can create profiles and then add Spaces that use them. A crash in
-between would leave profiles nobody can see.
+[`TabTransfers`][transfers] writes down its intent first:
 
-Ody writes down its intent first:
+1. A hidden `staged` record goes into the destination.
+2. In one source transaction the tab is removed and a `decided` record is
+   kept with the original. **This is the commit point.**
+3. In one destination transaction the tab is inserted and the record becomes
+   `published`.
+4. The records are cleared.
 
-1. [`ImportProfiles.reserve`][reserve] saves the new profile IDs to
-   `PendingImport.json` for the live engine or `StubPendingImport.json` for the stub.
-2. The engine creates the profiles.
-3. [`commitImport`][commit-import] validates the new sidebar, keeps a backup and
-   writes `sidebar.json`. Memory changes only after that succeeds.
-4. The record is deleted.
+At the next launch, recovery reads the records. A stage without a decision is
+discarded. A decision is finished, once, by its move ID.
 
-At the next launch, recovery compares the pending IDs with the saved sidebar.
-It keeps listed profiles and tries to remove uncommitted profiles from the engine.
-If the sidebar is unreadable, recovery defers cleanup. **The atomic sidebar
-write decides which profiles belong to the user.**
+A browser import uses the same shape with the engine:
+[`ImportProfiles.reserve`][reserve] saves the new profile IDs to
+`PendingImport.json` before the engine creates them, and the next launch
+removes the profiles that no committed Space uses.
 
-Use the same shape for your own multi-step work: record the intent, do the work,
-commit with one atomic write, then clear the record. Recovery must be safe to
+Use this shape for your own multi-step work: record the intent, do the work,
+commit with one transaction, then clear the record. Recovery must be safe to
 run twice.
 
 ## Where to make a change
 
 | To change | Go to |
 | --- | --- |
-| The shape of a tab, folder or split on disk | [`SidebarSnapshot.Item`][item] |
-| What a window remembers | [`WindowRecord`][window-record] and `WindowModel.record` |
-| Load rules for the tree | [`SidebarState.validate`][validate] |
-| Writing, backups and pruning | [`SidebarPersistence`][persistence] |
-| When saves happen | `SidebarStore.scheduleSave`, `save` and `saveAndFreeze` |
+| The columns of a tab, folder or Space | [`ContextSchema`][schema], [`ContextWriter`][writer] and [`ContextReader`][reader] |
+| What a window remembers | `ApplicationSchema` and [`SavedWindow`][saved-window] |
+| The rules records must satisfy | [`ContextRecords.validate`][validate] |
+| When writes happen | [`WritePolicy`][policy] and [`WriteQueue`][queue] |
+| Backups, verification and restore | [`BackupStore`][backups] |
 | A feature's own settings | A small store with its own file, as [`AdBlocker`][ad-blocker] |
-
-A window property that should be saved also has to report its change, with
-`store.windowStateChanged()`. Otherwise it waits for some other save.
 
 ## Check your understanding
 
-You add `var note = ""` to `SidebarSpace` and run the app on your existing data.
+You add `var note: String?` to `Space` and a case `.setSpaceNote` to `TabEdit`,
+and run the app on your existing data. You set a note and relaunch.
 **What do you see, and is anything lost?**
 
 <details>
 <summary>Show the answer</summary>
 
-**You see the default sidebar.** `SidebarSpace` uses Swift's generated decoder,
-which requires `note` even though it has a default. Your file has no such key,
-so loading fails.
+**The note is gone and everything else is there.** The commit changed the
+records in memory, and the writer saved the Space's row without the note
+because no column holds it. Nothing was damaged: the existing columns were
+written as before.
 
-**Your tabs are safe in `sidebar.json`**, which isn't written this launch. The
-saved windows and favicons may be replaced if you keep running. Quit, make the
-property optional and relaunch.
+Add the column in a new migration, write it and read it, and the note
+survives. Data from before the migration reads `NULL`, which the optional
+property takes as no note.
 
 </details>
 
 ## What next?
 
-- [Shared state and mutations](../state/README.mdx): how an edit gets here.
+- [Shared state and mutations](../state/README.mdx): how a commit gets here.
 - [Events and concurrency](../events/README.md): cancelling and replacing tasks
-  such as `pendingSave`.
-- [Saved state and recovery](../../features/saved-state/README.md): the full file
-  format and Arc comparisons.
+  such as a queue's timer.
+- [Durable storage](../../features/storage/README.md): the full layout, the
+  import's accounting and the choices made.
 
-[store-save]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L380-L425
-[write]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarPersistence.swift#L110-L123
-[persistence]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarPersistence.swift
-[persistence-restore]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarPersistence.swift#L75-L84
-[snapshot]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarSnapshot.swift#L12-L20
-[item]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarSnapshot.swift#L68-L161
-[title]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarSnapshot.swift#L98-L109
-[validate]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarSnapshot.swift#L212-L248
-[window-record]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarSnapshot.swift#L250-L328
-[restore]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L371-L378
-[quit]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ApplicationDelegate.swift#L212-L230
-[reserve]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ImportFeature/ImportProfiles.swift#L37-L62
-[commit-import]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L352-L367
-[ad-blocker]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BlockListClient/AdBlocker.swift#L113-L128
+[coordinator]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/StorageCoordinator.swift
+[queue]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/WriteQueue.swift
+[policy]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/WritePolicy.swift
+[schema]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyPersistence/Schema/ContextSchema.swift
+[writer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyPersistence/Context/ContextWriter.swift
+[reader]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyPersistence/Context/ContextReader.swift
+[validate]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Records/Invariants.swift
+[first]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/macOS/FirstGeneration.swift
+[importer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/LegacyImport/macOS/LegacyImporter.swift
+[backups]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyPersistence/Backups/BackupStore.swift
+[saved-window]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/SavedWindow.swift
+[quit]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/QuitCoordinator.swift
+[transfers]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Transfers/TabTransfers.swift
+[reserve]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Import/macOS/ImportProfiles.swift
+[ad-blocker]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/BlockListClient/AdBlocker.swift

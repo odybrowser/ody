@@ -2,7 +2,9 @@ import React, { useState } from "react";
 import styles from "./EngineDiagrams.module.css";
 
 const revision = "36c49aafb945f9b9cf6add4b524675eda47a73d6";
-const source = path => "https://github.com/odybrowser/ody/blob/" + revision + "/" + path;
+const source = path =>
+  "https://github.com/odybrowser/ody/blob/" +
+  (path.startsWith("main:") ? "main/" + path.slice(5) : revision + "/" + path);
 
 export function EngineFlow({ label, routes }) {
   const [index, setIndex] = useState(0);
@@ -42,9 +44,9 @@ function Icon({ folder }) {
   );
 }
 
-export function FolderMap({ root, files, groups }) {
+export function FolderMap({ root, files, groups, current }) {
   const fileLink = (dir, [file, note]) => (
-    <a key={file} href={source(dir + "/" + file)}>
+    <a key={file} href={source((current ? "main:" : "") + dir + "/" + file)}>
       <Icon /><code>{file}</code><span>{note}</span>
     </a>
   );

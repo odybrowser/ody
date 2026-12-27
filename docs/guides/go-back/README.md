@@ -15,25 +15,33 @@ Then try opening it in a new ordinary tab with the map as its opener.
 | New ordinary tab with no history and an eligible opener | Requests a tab close and selects the opener if the close completes. |
 | No history and no eligible opener | The window has no Back action. |
 
-[WindowModel.canGoBack][window] checks both paths. The second requires an
-unpinned tab outside a split and an opener that’s still available in the
-window’s sidebar, possibly in another Space.
+[NavigationController.canGoBack][window] checks both paths. The second asks
+the window, through `NavigationHost.canReturnToOpener`, for an unpinned tab
+outside a split whose opener is still available in the window’s sidebar,
+possibly in another Space.
 
 ## 2. Follow the command
 
-The order in [WindowModel.goBack][window] is important.
+The order in [NavigationController.goBack][window] is important.
 
 ```swift
-guard let page else { return }
-if page.canGoBack { return page.goBack() }
-guard let tabID = tabID(of: page.id), canNavigateBackToReferrer(tabID) else { return }
-referrerSelections[tabID] = state.tree.tab(tabID)?.openerID
-close(tabID)
+package func goBack(_ target: (any NavigationTarget)?) {
+    guard let target else { return }
+    if target.canGoBack { return target.perform(.back) }
+    host?.returnToOpener(from: target.page)
+}
 ```
 
 When the page has its own history, the method returns immediately after
-issuing the page command. Otherwise the window records which tab to return
-to and starts the normal close flow. A page can [cancel a close](../../reference/page/README.md#closing-and-teardown).
+issuing the page command. Otherwise [the window][host] records which
+content to return to and starts the normal close flow:
+
+```swift
+scope.selection.referrers[pair.content] = pair.opener
+scope.closing.close(pair.content)
+```
+
+A page can [cancel a close](../../reference/page/README.md#closing-and-teardown).
 
 ## 3. Trace the engine path
 
@@ -59,13 +67,14 @@ two branches. Use a separate live development profile to check redirects,
 real navigation and a page that asks to stay open.
 
 If Back unexpectedly closes the tab, inspect `page.canGoBack` and the
-opener in `WindowModel` first. A breakpoint in Core alone will miss the
+opener in `StoreNavigationHost` first. A breakpoint in Core alone will miss the
 branch that chose to close.
 
-[window]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L430-L454
+[window]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Navigation/NavigationController.swift
 [adapter]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L104
 [bridge]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L1152-L1156
 [core]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L793-L797
 [delegate]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L435
 [state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L191-L204
 [stub]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKStub/StubPage.swift#L193-L201
+[host]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Navigation/macOS/StoreNavigationHost.swift

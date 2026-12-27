@@ -1,6 +1,6 @@
 ---
 title: UI architecture
-description: The current Ody UI package, its shared state, window models, native views and contracts with the engine.
+description: The current Ody UI package, its stores, window scopes, native views and contracts with the engine.
 ---
 
 import { FolderMap } from '@site/src/components/EngineDiagrams';
@@ -15,15 +15,15 @@ browser services and live pages.
   <figcaption>Current macOS architecture</figcaption>
   <a href="#application-and-shared-state">
     <span>Application</span>
-    <strong>ApplicationDelegate · SidebarStore</strong>
-    <small>Shared records, services and open windows</small>
+    <strong>ApplicationScope · ContextStores · BrowserStorage</strong>
+    <small>Shared records, their storage, services and open windows</small>
   </a>
   <div className={styles.window}>
     <span>Per window</span>
     <div>
-      <a href="#window-model">
-        <strong>WindowModel</strong>
-        <small>Selection, command targets and live pages</small>
+      <a href="#window-scope">
+        <strong>WindowScope</strong>
+        <small>Selection, feature owners and live pages</small>
       </a>
       <a href="#native-presentation">
         <strong>AppKit and SwiftUI</strong>
@@ -38,60 +38,67 @@ browser services and live pages.
   </a>
 </figure>
 
-Use the [current folder map](#ui-folder-map) to find these types in the
-checkout. For the redesign, see the [target architecture](../../decisions/application/README.md),
-[planned platform folders](#platform-specific-folders) and
-[Downloads pilot](../../decisions/migration/pilot/README.md).
+Use the [folder map](#ui-folder-map) to find these types in the checkout.
+The [target architecture](../../decisions/application/README.md) and the
+[migration notes](../../decisions/migration/README.md) record how the
+package reached this shape.
 
 <a id="1-own-shared-product-data-and-each-windows-decisions" />
 <a id="where-state-lives" />
 
 ## Application and shared state
 
-[ApplicationDelegate][app] holds the engine, the shared store and the
-open window controllers. It also coordinates application-wide services
-such as downloads. Those services can outlive the window that started
-their work.
+[ApplicationDelegate][app] answers AppKit. [ApplicationScope][scope] holds
+the engine, the stores, the storage and the open windows, and the
+application-wide services such as downloads. Those services can outlive
+the window that started their work.
 
-[SidebarState][state] is the **value** containing profiles, Spaces, the
-item tree and the Archive. [SidebarStore][store] is the **observable
-object** that owns the value, registers window models and coordinates
-persistence. A window’s `state` property reads through to the store.
+Each profile and browsing mode is a **context** with one [TabStore][store].
+A store owns that context's records: Spaces, folders, tabs, their contents
+and the Archive. [ContextStores][stores] holds every store and the
+directory, the ordered list of the Spaces that windows share.
+
+A store changes only through `commit`, which takes [TabEdit][edit] values.
 
 ```swift
-var state: SidebarState { store.state }
+try store.commit(.renameTab(tab, to: name))
 ```
-
-Two store methods illustrate how writes differ.
 
 | Interface | Effect |
 | --- | --- |
-| [`edit(_:)`][edit] | Apply a shared mutation, repair structural invariants, reconcile registered windows and schedule a save. |
-| [`setSavedPage(_:title:url:)`][metadata] | Update eligible page metadata in memory. The next save includes it. |
+| [`TabStore.commit(_:)`][store] | Apply the edits to a copy of the records, check the invariants, replace the records, raise the revision and tell the storage and every window. An edit that breaks a rule throws and changes nothing. |
+| [`ContextStores.addSpace`][stores] and its neighbours | Change a store and the directory together. |
+| [`ApplicationStore.commit(_:)`][application] | Change the records that belong to no context: windows, their selection and local state, and closed windows. |
 
-Both the store and window model run on the main actor. See
-[shared mutations](../../programming/state/README.mdx) for the rules
-inside an edit and [persistence](../../programming/persistence/README.md)
+[StorageCoordinator][coordinator] receives every committed change and
+writes it to the context's database. Stores, scopes and the coordinator
+run on the main actor. See [shared mutations](../../programming/state/README.mdx)
+for the rules inside a commit and [persistence](../../programming/persistence/README.md)
 for the guarantees on disk.
 
-## Window model
+<a id="window-model" />
 
-Each [BrowserWindowController][setup] creates a [WindowModel][model].
-The model holds the state specific to one window and routes commands to
-the shared store or the appropriate ODK object.
+## Window scope
 
-| Property | Meaning |
+[BrowserWindows][windows] makes a [WindowScope][model] for each window and
+a [BrowserWindowController][setup] to show it. The scope is the root of
+one window's owners. It holds what is specific to the window and sends
+shared changes to the stores and engine work to ODK.
+
+| Owner | Holds |
 | --- | --- |
-| `selectedSpaceID` | Space displayed in this window |
-| `selectedTabIDs` | Remembered tab selection keyed by Space ID |
-| `pages` | Primary live pages held here, keyed by tab ID |
-| `placeholders` | Frames retained for tabs whose live page moved elsewhere |
-| `browsers` | ODK browsers for the profiles used by this window |
+| `records` | The window's view of the stores: its kind, its Spaces and lookups by identity |
+| `selection` | The shown Space and the focused content of each Space |
+| `state` | Recency, expanded folders and collapsed pinned sections, saved with a regular window |
+| `pages` | The live pages this window holds, by content, and the frames kept for contents whose page is elsewhere |
+| `presentation` | The panes on screen, their shares and which one has focus |
+| `features` | One owner per feature: command bar, navigation, Peek, Spaces and the rest |
 
 **Selection, page ownership and visibility are independent.** A window
 can retain a background page. It can also select a tab whose page another
-window holds. In a split, `selectedTabID` identifies the focused tab and
-`presentedTabIDs` gives the panes in layout order. The
+window holds. A split is one tab with several contents:
+`selection.current` names the focused content and `selection.presented`
+gives the panes in layout order. The
 [window reference](../../primitives/windows/README.md) lists which
 lookup to use for each responsibility.
 
@@ -109,16 +116,17 @@ directions.
 | [`WindowLayoutController`][mount] | SwiftUI inside an AppKit window | Install `BrowserWindowView` in an `NSHostingView` and coordinate window layout. |
 | [`PageHostView`][host] | An AppKit view inside SwiftUI | Attach the engine’s `NSView` to the current pane, size it and return it safely on teardown. |
 
-[SplitViewContentPanes][panes] resolves a placeholder or a page for
-each pane. [PageContentView][content] supplies the native host or a crash
-view. A host can disappear while its page remains alive. An outgoing
-host may hand a view back only if it still contains that view and the
-previous host still expects it.
+[SplitPanesView][panes] resolves a placeholder or a page for each pane.
+[PageContentView][content] supplies the native host or a crash view. A
+host can disappear while its page remains alive. An outgoing host may
+hand a view back only if it still contains that view and the previous
+host still expects it.
 
 **Keyboard focus** belongs to the native responder system. A focused
 pane can remain the target of navigation commands while an input field
-has keyboard focus. [`activatePresented`][activate] checks the current page
-and competing UI before requesting engine activation.
+has keyboard focus. [FocusArbiter][activate] takes each request to focus a
+page, checks the window and competing UI, and applies it through
+`FocusRouter` only when the page is the current target.
 
 <a id="3-coordinate-engine-decisions-saved-state-and-feature-services" />
 <a id="how-changes-come-back" />
@@ -135,69 +143,83 @@ shows how many instances a window can use.
 
 | Channel | Direction | Contract |
 | --- | --- | --- |
-| Direct call | View or menu → window model | Resolve a target ID in the window. Delegate shared changes to the store and engine work to ODK. |
+| Command | View or menu → feature owner | Resolve the target in the window. Commit shared changes to a store and send engine work to ODK. |
 | Observation | Store or page → readers | Read the current value. Deferred page updates must still match the original page object. |
-| Page events | ODK → current holder | Keep one consumer per page. Resolve the holder when delivering each event. |
+| Page events | ODK → current holder | One consumer per page. The holder is resolved when each event is delivered. |
 | Native attachment | Pane host ↔ page view | Check the current host before reattaching a view. Attachment does not determine page lifetime. |
 
-[Observation][observe] verifies object identity because a tab ID can
-survive a page replacement. A separate selection counter protects focus
-from stale callbacks. The [event loop][events] stays with the page across
-a handoff. The old window releases the page only after
+Views read records through [StoreObservation][observe], which a commit
+invalidates. [WindowCoordinator][events] subscribes to a page's events
+once and routes each to the window that holds the page then, where
+`PageEvents` is the only consumer. The subscription stays with the page
+across a handoff. The old window releases the page only after
 [ODK accepts the move](../../reference/page/README.md#pagemovetowindow).
 
 ## UI folder map
 
-[`ui/Package.swift`][package] defines the library and both executables.
-Expand a directory to open a source file. The `Ody/` group includes
-types that still span several features.
+[`ui/Package.swift`][package] defines the libraries and both executables.
+`OdyDomain` holds the records and edits, `OdyPersistence` the databases,
+`OdyApplication` the portable half of every feature folder and `Ody` the
+native half. Expand a directory to open a source file.
 
-<FolderMap root="ui/Sources" files={[]} groups={[
-  ["Ody", "Window and shared state", [
-    ["AppEngine.swift", "Engine and import recovery configuration"],
-    ["ApplicationDelegate.swift", "App startup, services and window creation"],
+<FolderMap current root="ui/Sources" files={[]} groups={[
+  ["Ody", "Launch and menus", [
+    ["AppEngine.swift", "Engine choice, data directory and import recovery files"],
+    ["MainMenu.swift", "The menu bar"]
+  ]],
+  ["Ody/Features/Application/macOS", "Application", [
+    ["ApplicationDelegate.swift", "AppKit's delegate: startup, reopen and quit"],
+    ["ApplicationLaunch.swift", "Open the storage or refuse to start"],
+    ["ApplicationScope.swift", "Engine, stores, storage and open windows"],
+    ["PageRouting.swift", "Pages the engine made on its own"]
+  ]],
+  ["Ody/Features/Tabs", "Records of one context", [
+    ["TabStore.swift", "Commit, revision and change stream"],
+    ["TabQueries.swift", "Lookups over the records"]
+  ]],
+  ["Ody/Features/Spaces", "Stores and the Space directory", [
+    ["ContextStores.swift", "Every store and the shared Spaces"],
+    ["StoreObservation.swift", "Invalidation for views"]
+  ]],
+  ["Ody/Features/Storage", "Durable writes", [
+    ["StorageCoordinator.swift", "One write queue per database"],
+    ["macOS/BrowserStorage.swift", "The opened generation, backups and transfers"],
+    ["macOS/FirstGeneration.swift", "What a new data directory starts with"]
+  ]],
+  ["Ody/Features/Windows", "Window runtime", [
+    ["WindowCoordinator.swift", "Which window holds each page"],
+    ["WindowRecords.swift", "A window's view of the stores"],
+    ["WindowSelection.swift", "Shown Space and focused content"]
+  ]],
+  ["Ody/Features/Windows/macOS", "One window", [
+    ["WindowScope.swift", "Root of a window's owners"],
+    ["WindowPages.swift", "Live pages held here"],
+    ["PageEvents.swift", "The consumer of a held page's events"],
+    ["BrowserWindows.swift", "Opening, closing and reopening windows"],
     ["BrowserWindowController.swift", "AppKit commands and window lifetime"],
-    ["BrowserWindowView.swift", "SwiftUI composition and PageHostView"],
-    ["WindowModel.swift", "Selection, live pages and routing"],
-    ["SidebarStore.swift", "Shared edits, reconciliation and saves"],
-    ["SidebarState.swift", "Sidebar records and tree mutations"],
-    ["SidebarView.swift", "Rows, titles and mouse interaction"],
-    ["SidebarPersistence.swift", "Snapshot files and recovery"],
-    ["CrashedPageView.swift", "PageContentView and crash handling"],
-    ["CommandBar.swift", "Input and suggestions"],
-    ["DownloadsStore.swift", "Downloads across profiles"]
+    ["BrowserWindowView.swift", "SwiftUI composition"],
+    ["WindowLayoutController.swift", "SwiftUI hosting inside the native window"]
   ]],
-  ["Ody/App", "Window layout and Space navigation", [
-    ["WindowLayoutController.swift", "SwiftUI hosting inside the native window"],
-    ["SidebarPagingContainerView.swift", "Rows for each Space and paging"],
-    ["SidebarResizeState.swift", "Sidebar width during a drag"]
+  ["Ody/Features/Presentation", "Panes and focus", [
+    ["WindowPresentation.swift", "Panes, shares and focus"],
+    ["FocusArbiter.swift", "Who may focus a page"],
+    ["macOS/SplitPanesView.swift", "Geometry and pane surfaces"],
+    ["macOS/PageHostView.swift", "The engine's view in a pane"],
+    ["macOS/PageContentView.swift", "Page, placeholder or crash view"]
   ]],
-  ["Ody/SidebarUI", "Sidebar interaction", [
-    ["InlineRenameField.swift", "Editing a name"],
-    ["SidebarMultiSelection.swift", "Range and multiple selection"],
-    ["SplitViewCellView.swift", "One row for a split"],
-    ["FolderRowView.swift", "Folder presentation"]
+  ["Ody/Features/Sidebar", "Sidebar", [
+    ["SidebarOutline.swift", "Rows of a Space in display order"],
+    ["SidebarCommand.swift", "What a row can ask for"],
+    ["macOS/SidebarView.swift", "Rows, titles and mouse interaction"],
+    ["macOS/WindowSidebarCommands.swift", "Commands performed for this window"]
   ]],
-  ["Ody/SpaceCreation", "Local state and controls", [
-    ["SpaceCreationState.swift", "Draft and validation"],
-    ["SpaceCreationView.swift", "Input, submission and animation"]
+  ["Ody/Features/LegacyImport/macOS", "Import of sidebar.json and windows.json", [
+    ["LegacySource.swift", "Read the old files"],
+    ["LegacyImporter.swift", "Write them as the first generation"]
   ]],
-  ["Ody/BaseModels", "Split membership", [
-    ["SidebarSplitViewData.swift", "Pane order and split operations"]
-  ]],
-  ["Ody/WindowContents", "Page presentation", [
-    ["SplitViewContentPanes.swift", "Geometry, focus and pane surfaces"],
-    ["FullscreenPage.swift", "Native fullscreen transitions"],
-    ["WebContentPlaceholder.swift", "Waiting for a displayable page"],
-    ["FindInPage/FindInPageView.swift", "In-page search controls"]
-  ]],
-  ["Ody/ContextMenus", "Row commands", [
-    ["TabContextMenu.swift", "Actions on a specific tab"],
-    ["FolderContextMenu.swift", "Folder actions"]
-  ]],
-  ["Ody/SharedWindowsFeature", "Cross-window services", [
-    ["SessionRestorationClient.swift", "Engine session associations"],
-    ["SidebarViewPreferences.swift", "Sidebar preferences"]
+  ["OdyDomain", "Records and edits", [
+    ["Edits/TabEdit.swift", "Every change a store accepts"],
+    ["Records/RecordChanges.swift", "What a commit changed"]
   ]],
   ["OdyLive", "Live executable", [["main.swift", "Choose ODKLive"]]],
   ["OdyStub", "Stub executable", [["main.swift", "Choose ODKStub"]]]
@@ -205,26 +227,26 @@ types that still span several features.
 
 ### Platform-specific folders
 
-**Migration plan.** Start with the feature. Keep its behavior and display
-state in the parent folder. Put only native views and platform adapters
-in a child folder. Downloads is the first planned feature to move.
-Today its shared work still lives in [DownloadsStore][downloads].
+Start with the feature. Its behavior and display state are in the
+feature's folder. Only native views and platform adapters are in a child
+folder. Downloads was the first feature laid out this way, in
+[`Features/Downloads/`][downloads].
 
 <figure className={styles.map}>
-  <figcaption>Planned layout for Downloads</figcaption>
+  <figcaption>Layout of Downloads</figcaption>
   <div className={styles.branch}>
     <span>Shared behavior and state</span>
     <code>Features/Downloads/</code>
     <div>
       <code>DownloadsController.swift</code>
-      <code>DownloadsViewModel.swift</code>
+      <code>DownloadsQueries.swift</code>
       <code>DownloadsAction.swift</code>
     </div>
     <small>Progress, filtering, selection and when to open a completed file</small>
   </div>
   <div className={styles.platforms}>
     <div className={styles.branch}>
-      <span>macOS · First migration</span>
+      <span>macOS</span>
       <code>macOS/</code>
       <div>
         <code>DownloadsFlyout.swift</code>
@@ -241,7 +263,7 @@ Today its shared work still lives in [DownloadsStore][downloads].
   </div>
 </figure>
 
-Add `macOS/` with the first native files. Create `Windows/` only when
+A feature gets `macOS/` with its first native files. Create `Windows/` only when
 there is an implementation. See [how files map to targets](../../decisions/feature-folders/README.md#targets-and-packaging)
 and [what a Windows build still needs](../../decisions/platforms/README.mdx#what-prevents-a-windows-build-today).
 
@@ -286,19 +308,22 @@ See the [feature inventory](../../features/README.md) for coverage and verificat
 
 </details>
 
-[downloads]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/DownloadsStore.swift
-[app]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ApplicationDelegate.swift
-[store]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift
-[state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift
-[model]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift
-[host]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowView.swift#L340-L387
-[setup]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowController.swift#L34-L48
-[mount]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/App/WindowLayoutController.swift#L165-L174
-[panes]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowContents/SplitViewContentPanes.swift#L214-L230
-[content]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/CrashedPageView.swift#L34-L52
-[activate]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L1384-L1388
-[observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4309-L4342
-[events]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3831-L3869
-[package]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Package.swift
-[edit]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L129-L139
-[metadata]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarStore.swift#L221-L223
+[downloads]: https://github.com/odybrowser/ody/tree/main/ui/Sources/Ody/Features/Downloads
+[app]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/ApplicationDelegate.swift
+[scope]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/ApplicationScope.swift
+[store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/TabStore.swift
+[stores]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/ContextStores.swift
+[edit]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Edits/TabEdit.swift
+[application]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/ApplicationStore.swift
+[coordinator]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/StorageCoordinator.swift
+[windows]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/BrowserWindows.swift
+[model]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/WindowScope.swift
+[host]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Presentation/macOS/PageHostView.swift
+[setup]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/BrowserWindowController.swift
+[mount]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/WindowLayoutController.swift
+[panes]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Presentation/macOS/SplitPanesView.swift
+[content]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Presentation/macOS/PageContentView.swift
+[activate]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Presentation/FocusArbiter.swift
+[observe]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/StoreObservation.swift
+[events]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Events.swift
+[package]: https://github.com/odybrowser/ody/blob/main/ui/Package.swift

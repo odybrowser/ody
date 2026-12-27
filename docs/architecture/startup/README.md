@@ -47,19 +47,23 @@ The closure is the point at which the app can start using the engine.
 
 ## Who opens the first window?
 
-[ApplicationDelegate.start][delegate] retains the delegate, installs the
-menu and connects AppKit to shared services including `SidebarStore`.
-Three things have to come together to restore a window.
+[ApplicationLaunch][launch] opens the storage before any window exists. A
+launch that cannot open it ends with an alert. [ApplicationDelegate.start][delegate]
+then retains the delegate, installs the menu and connects AppKit to the
+application scope. Three things have to come together to restore a window.
 
-1. **The app loads its records.** [SidebarStore][store] reads the sidebar
-   and saved windows. These supply the Space, tabs and window IDs.
+1. **The app loads its records.** [BrowserStorage][store] opens the selected
+   generation: one database of saved windows and one tab store per profile.
+   These supply the Spaces, tabs and window IDs. The first launch after an
+   upgrade imports `sidebar.json` and `windows.json` into a new generation
+   once. See [storage](../../features/storage/README.md#launch).
 2. **AppKit asks for windows by ID.** The delegate queues early requests.
    It sets the engine’s session restoration preference before opening
    windows. In `finishLaunching()` it matches queued IDs to saved records
    and opens a window if none came back.
 3. **The engine supplies pages.** A [Browser](../../reference/browser/README.md#browserevent)
    reports restored pages for a window and context. The UI matches each
-   previous session ID to a tab. Once the app has opened its windows,
+   previous session ID to a content through its stored session link. Once the app has opened its windows,
    `finishedRestoringWindows()` lets the engine clean up unclaimed windows.
 
 A missing sidebar item and a missing navigation history therefore have
@@ -70,15 +74,14 @@ for the item and the browser’s restore batch for its history.
 
 `applicationShouldTerminate` returns `.terminateLater` and hands the attempt
 to the [quit coordinator](../../features/window-runtime/README.md#quitting),
-one attempt at a time. It first checks for running downloads, saves the
-sidebar and the restoration records, then asks the engine to run the windows’
-unload checks. A refusal, or a save that fails and is not retried, cancels
+one attempt at a time. It first checks for running downloads, flushes the
+stores, then asks the engine to run the windows’ unload checks. A refusal, or a save that fails and is not retried, cancels
 the quit while pages are still present.
 
-After approval, the app archives Peeks and saves again. If that save fails
-and the user keeps browsing, `cancelLeave(windowIDs:)` takes the approval
-back. Otherwise the app freezes its records, the engine saves its sessions
-and the app calls `engine.terminate()`. The live adapter replies to AppKit
+After approval, the app archives Peeks and flushes again. If that write
+fails and the user keeps browsing, `cancelLeave(windowIDs:)` takes the
+approval back. Otherwise the app freezes its storage, the engine saves its
+sessions and the app calls `engine.terminate()`. The live adapter replies to AppKit
 after the engine’s quit callback fires. The stub replies directly.
 
 ## Platform boundary
@@ -102,7 +105,8 @@ Continue to [UI ownership](../ui/README.mdx) or find a type in the
 [live-engine]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumBrowserApplication.swift
 [stub-engine]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKStub/StubBrowserApplication.swift
 [main]: https://github.com/odybrowser/ody/blob/main/core/app/engine.mm
-[delegate]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/ApplicationDelegate.swift
-[store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/SidebarStore.swift
+[delegate]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/ApplicationDelegate.swift
+[launch]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/ApplicationLaunch.swift
+[store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/macOS/BrowserStorage+Launch.swift
 [creation]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/SpaceCreation.swift
 [style]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Themes/SpaceStyleEditor.swift
