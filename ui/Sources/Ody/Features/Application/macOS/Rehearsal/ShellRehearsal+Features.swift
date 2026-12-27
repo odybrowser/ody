@@ -26,6 +26,8 @@
                     throw Failure("no profile \(name)")
                 }
                 return ["removed": "\(app.removeProfile(profile.id))"]
+            case .imports(let action, let file, let space, let index, let name):
+                return try await imports(action, file: file, space: space, index: index, name: name)
             default: return try storage(step)
             }
             return [:]
