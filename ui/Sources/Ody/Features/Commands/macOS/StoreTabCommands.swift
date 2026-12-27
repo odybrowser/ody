@@ -32,9 +32,9 @@ final class StoreTabCommands: CommandHandling {
             return CommandState(
                 isEnabled: true, title: records.isFavorite(selected) ? "Unfavorite Tab" : "Favorite Tab")
         case .duplicate: return .enabled(selected != nil && scope.picks.items.count == scope.picks.tabs.count)
-        case .reset: return .enabled(scope.pageActions.canResetSelected)
+        case .reset: return .enabled(scope.savedAddresses.canResetSelected)
         case .clearUnpinned: return .enabled(scope.closing.canClearTabs)
-        case .resetPinned: return .enabled(scope.pageActions.canResetPinned)
+        case .resetPinned: return .enabled(scope.savedAddresses.canResetPinned)
         case .rename: return .enabled(selected.map { !records.isFavorite($0) } ?? false)
         }
     }
@@ -52,9 +52,9 @@ final class StoreTabCommands: CommandHandling {
         case .togglePin: scope.tabs.togglePin()
         case .toggleFavorite: scope.tabs.toggleFavorite()
         case .duplicate: scope.pageActions.duplicateSelection()
-        case .reset: scope.pageActions.resetSelected()
+        case .reset: scope.savedAddresses.resetSelected()
         case .clearUnpinned: scope.closing.clearTabs()
-        case .resetPinned: scope.pageActions.resetPinned()
+        case .resetPinned: scope.savedAddresses.resetPinned()
         case .rename:
             scope.renameSelectedRow()
             scope.features.layout.revealCurrentTab()

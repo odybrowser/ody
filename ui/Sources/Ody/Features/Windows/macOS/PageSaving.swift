@@ -68,9 +68,7 @@ final class PageSaving {
     }
 
     private func leftAddress(of content: ContentID, page: (any Page)?) -> URL? {
-        guard records.keepsAddress(content), let url = page?.url, records.content(content)?.isAt(url) == false
-        else { return nil }
-        return url
+        records.leftAddress(of: content, at: page?.url)
     }
 
     private func observe(_ page: any Page, for content: ContentID) {

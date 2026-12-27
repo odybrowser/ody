@@ -100,6 +100,11 @@ package final class WindowRecords {
 
     package func keepsAddress(_ content: ContentID) -> Bool { root(of: content)?.keepsAddress ?? false }
 
+    package func leftAddress(of content: ContentID, at url: URL?) -> URL? {
+        guard keepsAddress(content), let url, self.content(content)?.isAt(url) == false else { return nil }
+        return url
+    }
+
     package func isInSplit(_ content: ContentID) -> Bool { tab(holding: content)?.isSplit ?? false }
 
     package func presented(with content: ContentID) -> [ContentID] {

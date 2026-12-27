@@ -93,7 +93,7 @@ struct StoreTabMenu {
                         placeholder: "Enter a URL…", confirmTitle: "Save", width: 393
                     ) { text in
                         dismiss()
-                        if let url = Self.typedURL(text) { scope.pageActions.setAddress(of: content, to: url) }
+                        if let url = Self.typedURL(text) { scope.savedAddresses.setAddress(of: content, to: url) }
                     } onCancel: {
                         dismiss()
                     }

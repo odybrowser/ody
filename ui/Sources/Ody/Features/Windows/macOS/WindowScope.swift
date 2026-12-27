@@ -33,6 +33,7 @@ final class WindowScope {
     let events: PageEvents
     let tabs: TabEditing
     let pageActions: TabPageActions
+    let savedAddresses: SavedAddresses
     let folders: FolderEditing
     let moves: ItemMoves
     let links: LinkCopying
@@ -127,6 +128,7 @@ final class WindowScope {
         pageActions = TabPageActions(
             records: records, selection: selection, state: state, pages: pages, switching: switching, picks: picks,
             favicons: app.favicons, splits: splits)
+        savedAddresses = SavedAddresses(records: records, selection: selection, pages: pages)
         folders = FolderEditing(
             records: records, selection: selection, state: state, picks: picks, switching: switching,
             closing: closing)
