@@ -70,12 +70,8 @@ final class WindowPages {
     func awaits(_ content: ContentID) -> Bool { selection.presented.contains(content) && contents[content] == nil }
 
     @discardableResult
-    func ensure(_ content: ContentID, restoring session: PageSessionID? = nil, keepingFrame: Bool = true) -> Ensured? {
-        records.key(of: content).map {
-            runtime.ensure(
-                $0, for: window, restoring: session.map { ClosedPageSessionID(rawValue: $0.rawValue) },
-                keepingFrame: keepingFrame)
-        }
+    func ensure(_ content: ContentID, restoring session: ClosedPageSessionID? = nil) -> Ensured? {
+        records.key(of: content).map { runtime.ensure($0, for: window, restoring: session) }
     }
 
     func ensurePresented() {
@@ -103,6 +99,7 @@ final class WindowPages {
     }
 
     func handOff(_ content: ContentID) {
+        placeholders[content] = nil
         guard let key = records.key(of: content),
             let heir = peers().first(where: { $0 !== self && $0.awaits(content) })
         else { return }
@@ -111,7 +108,6 @@ final class WindowPages {
 
     func leave(_ content: ContentID) -> Bool {
         guard peers().contains(where: { $0 !== self && $0.presents(content) }) else { return false }
-        placeholders[content] = nil
         handOff(content)
         return true
     }

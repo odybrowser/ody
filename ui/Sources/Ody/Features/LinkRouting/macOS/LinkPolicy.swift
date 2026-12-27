@@ -12,7 +12,7 @@ final class LinkPolicy {
 
     var router: () -> LinkRouter
     var peeksOnShiftClick: () -> Bool = { true }
-    var openRouted: (URL, SpaceID, Bool, (any Page)?) -> Void = { _, _, _, _ in }
+    var openRouted: (URL, SpaceID, Bool, PageID?) -> Void = { _, _, _, _ in }
     private let records: WindowRecords
     private let selection: WindowSelection
     private let pages: WindowPages
@@ -110,7 +110,7 @@ final class LinkPolicy {
     private func routed(_ url: URL, from content: ContentID, background: Bool) -> NavigationPolicy? {
         if routesToLittle(url, from: content) { return .littleWindow }
         guard let route = route(for: url, from: content), !route.inOwnContext else { return nil }
-        let opener = pages.contents[content]
+        let opener = pages.contents[content].map { PageID($0.id) }
         Task { [weak self] in self?.openRouted(url, route.space, background, opener) }
         return .ignore
     }

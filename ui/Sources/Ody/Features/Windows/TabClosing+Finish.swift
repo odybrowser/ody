@@ -1,5 +1,4 @@
 import Foundation
-import OdyApplication
 import OdyDomain
 
 extension TabClosing {
@@ -33,7 +32,7 @@ extension TabClosing {
                 tab.isSplit ? .archiveContent(single, .manual, at: .now) : .archive([tab.id], .manual, at: .now))
         }
         for content in ending where records.content(content) == nil {
-            dropEverywhere(content)
+            pages.dropEverywhere(content)
             ended(content)
         }
         if wasSelected, let space { switching.show(next, after: nil, in: space) }

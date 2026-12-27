@@ -45,7 +45,7 @@ final class CommandBarPerforming {
             scope.state.created(content)
             scope.switching.select(content)
         case .open(let url, background: true) where !isLittle:
-            scope.opening.openInBackground(url, from: scope.front.page)
+            scope.opening.openInBackground(url, from: scope.front.page.map { PageID($0.id) })
         case .runCommand(let command): execute(command)
         case .open(let url, _):
             guard destination == .currentTab, let selected else { return scope.opening.newTab(url) }

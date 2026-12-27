@@ -1,22 +1,20 @@
 import Foundation
-import ODK
-import OdyApplication
 import OdyDomain
 
 @MainActor
-final class TabOpening {
-    var announce: (ContentID, (any Page)?) -> Void = { _, _ in }
-    var leaveLibrary: () -> Void = {}
-    var focus: (PageID) -> Void = { _ in }
+package final class TabOpening {
+    package var announce: (ContentID, PageID?) -> Void = { _, _ in }
+    package var leaveLibrary: () -> Void = {}
+    package var focus: (PageID) -> Void = { _ in }
     private let records: WindowRecords
     private let selection: WindowSelection
     private let state: WindowState
-    private let pages: WindowPages
+    private let pages: any TabPages
     private let switching: TabSwitching
     private let waiting: WindowWaitingNavigations
 
-    init(
-        records: WindowRecords, selection: WindowSelection, state: WindowState, pages: WindowPages,
+    package init(
+        records: WindowRecords, selection: WindowSelection, state: WindowState, pages: any TabPages,
         switching: TabSwitching, waiting: WindowWaitingNavigations
     ) {
         self.records = records
@@ -27,7 +25,7 @@ final class TabOpening {
         self.waiting = waiting
     }
 
-    func make(url: URL?, title: String = "", opener: ContentID? = nil, peekOwner: ContentID? = nil) -> Tab {
+    package func make(url: URL?, title: String = "", opener: ContentID? = nil, peekOwner: ContentID? = nil) -> Tab {
         let id = UUID()
         let before = selection.noteCreation(ContentID(id), opener: opener, peekOwner: peekOwner)
         let content = Content(
@@ -36,13 +34,13 @@ final class TabOpening {
     }
 
     @discardableResult
-    func insert(_ tab: Tab, atTopOf space: SpaceID) -> ContentID? {
+    package func insert(_ tab: Tab, atTopOf space: SpaceID) -> ContentID? {
         guard let list = records.ordinaryList(in: space) else { return nil }
         return insert(tab, into: .container(list), at: 0)
     }
 
     @discardableResult
-    func insert(_ tab: Tab, into parent: ParentID, at index: Int?) -> ContentID? {
+    package func insert(_ tab: Tab, into parent: ParentID, at index: Int?) -> ContentID? {
         guard let space = records.store(holding: parent)?.records.root(of: parent)?.space,
             let store = records.store(owning: space), let content = tab.contents.ids.first,
             (try? store.commit(.insertTab(tab, into: parent, at: index))) != nil
@@ -52,7 +50,7 @@ final class TabOpening {
     }
 
     @discardableResult
-    func insert(_ tab: Tab, after opener: ContentID, in shown: SpaceID) -> ContentID? {
+    package func insert(_ tab: Tab, after opener: ContentID, in shown: SpaceID) -> ContentID? {
         guard let space = records.space(of: opener) ?? Optional(shown), let list = records.ordinaryList(in: space),
             let store = records.store(owning: space)
         else { return nil }
@@ -70,15 +68,15 @@ final class TabOpening {
         return insert(tab, into: .container(list), at: index)
     }
 
-    func newTab(_ url: URL, opener: ContentID? = nil) {
+    package func newTab(_ url: URL, opener: ContentID? = nil) {
         guard let content = insert(make(url: url, opener: opener), atTopOf: selection.shownSpace) else { return }
         switching.select(content)
     }
 
-    func openRouted(_ url: URL, in space: SpaceID, background: Bool = false, from opener: (any Page)? = nil) {
+    package func openRouted(_ url: URL, in space: SpaceID, background: Bool = false, from opener: PageID? = nil) {
         guard !background else {
             guard let content = insert(make(url: url), atTopOf: space) else { return }
-            pages.ensure(content)
+            pages.ensure(content, restoring: nil)
             return announce(content, opener)
         }
         leaveLibrary()
@@ -86,34 +84,21 @@ final class TabOpening {
         newTab(url)
     }
 
-    func openInBackground(_ url: URL, from opener: (any Page)?) {
+    package func openInBackground(_ url: URL, from opener: PageID?) {
         guard let content = insert(make(url: url), atTopOf: selection.shownSpace) else { return }
-        pages.ensure(content)
+        pages.ensure(content, restoring: nil)
         announce(content, opener)
     }
 
-    func place(_ page: any Page, isActive: Bool, in context: ContextID) {
-        let shown = selection.shownSpace
-        let space =
-            records.context(of: shown) == context
-            ? shown : records.spaces.first { records.context(of: $0) == context }
-        guard let space, let content = insert(make(url: page.url), atTopOf: space) else { return page.drop() }
-        pages.install(page, for: content)
-        if isActive { switching.reveal(content) }
-    }
-
-    func openSaved(_ url: URL, in content: ContentID) {
+    package func openSaved(_ url: URL, in content: ContentID) {
         switching.select(content)
         load(url, in: content)
     }
 
-    func load(_ url: URL, in content: ContentID) {
+    package func load(_ url: URL, in content: ContentID) {
         waiting.cancel(content)
-        let ensured = pages.ensure(content)
-        if let page = pages.contents[content] {
-            page.load(url)
-            return focus(PageID(page.id))
-        }
+        let ensured = pages.ensure(content, restoring: nil)
+        if let page = pages.load(url, in: content) { return focus(page) }
         switch ensured {
         case .creating, .joined: waiting.hold(url, for: content, until: .creation)
         case .deferred: waiting.hold(url, for: content, until: .handoff)

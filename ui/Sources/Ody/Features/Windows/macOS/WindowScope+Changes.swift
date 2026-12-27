@@ -56,11 +56,13 @@ extension WindowScope {
         if kind == .regular, window?.isKeyWindow == true { app.lastSpace = selection.shownSpace }
     }
 
-    func announceBackground(_ content: ContentID, from page: (any Page)?) {
+    func announceBackground(_ content: ContentID, from page: PageID?) {
         let home = records.space(of: content).flatMap { $0 == selection.shownSpace ? nil : $0 }
         guard chrome.mode == .noChrome || home != nil else { return }
         let location: Toast.Location =
-            if let page, page.id != pages.shown?.id || presentation.slots.count > 1 { .windowContent(page.id) } else {
+            if let page, page.rawValue != pages.shown?.id || presentation.slots.count > 1 {
+                .windowContent(page.rawValue)
+            } else {
                 .contentCard
             }
         features.toasts.present(
