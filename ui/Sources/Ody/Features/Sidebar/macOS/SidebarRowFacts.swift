@@ -46,7 +46,7 @@ final class SidebarRowFacts {
         let url = page?.url ?? records.content(content)?.address
         let developer = scope.app.developerMode.isEnabled(for: url)
         let shown = state.isInShownSpace
-        let audio = scope.tabs.audio(of: content)
+        let audio = scope.pageActions.audio(of: content)
         state.title = scope.saving.title(of: content)
         state.subtitle =
             developer

@@ -3,7 +3,7 @@ import ODK
 import OdyApplication
 import OdyDomain
 
-extension TabEditing {
+extension TabPageActions {
     func audio(of content: ContentID) -> (isAudible: Bool, isMuted: Bool)? {
         pages.live(content).map { ($0.isAudible, $0.isMuted) }
     }

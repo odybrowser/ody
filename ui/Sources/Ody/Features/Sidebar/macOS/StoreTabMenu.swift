@@ -43,11 +43,11 @@ struct StoreTabMenu {
                 scope.switching.select(content)
                 askName()
             })
-        let audio = scope.tabs.audio(of: content)
+        let audio = scope.pageActions.audio(of: content)
         menu.addItem(
             MenuActionItem(
                 audio?.isMuted == true ? "Unmute" : "Mute", enabled: audio.map { $0.isAudible || $0.isMuted } ?? false
-            ) { [scope, content] in scope.tabs.toggleMuted(content) })
+            ) { [scope, content] in scope.pageActions.toggleMuted(content) })
         if scope.kind != .incognito, let scheme = scope.pages.contents[content]?.url?.scheme,
             scheme == "http" || scheme == "https"
         {
@@ -68,7 +68,7 @@ struct StoreTabMenu {
                     scope.splits.open(content)
                 })
         }
-        menu.addItem(MenuActionItem("Duplicate") { [scope, content] in scope.tabs.duplicate(content) })
+        menu.addItem(MenuActionItem("Duplicate") { [scope, content] in scope.pageActions.duplicate(content) })
         if scope.kind != .incognito { menu.addItem(move(favorite: favorite)) }
         menu.addItem(.separator())
         for item in removal(favorite: favorite, current: current) { menu.addItem(item) }
@@ -81,7 +81,7 @@ struct StoreTabMenu {
         submenu.addItem(
             MenuActionItem(
                 "Replace Pinned URL with Current", enabled: scope.saving.liveLeftAddress(of: content) != nil
-            ) { [scope, content] in scope.tabs.keepCurrentAddress(of: content) })
+            ) { [scope, content] in scope.pageActions.keepCurrentAddress(of: content) })
         submenu.addItem(
             MenuActionItem("Edit…") { [scope, content] in
                 guard let window = scope.window else { return }
@@ -93,7 +93,7 @@ struct StoreTabMenu {
                         placeholder: "Enter a URL…", confirmTitle: "Save", width: 393
                     ) { text in
                         dismiss()
-                        if let url = Self.typedURL(text) { scope.tabs.setAddress(of: content, to: url) }
+                        if let url = Self.typedURL(text) { scope.pageActions.setAddress(of: content, to: url) }
                     } onCancel: {
                         dismiss()
                     }
