@@ -82,8 +82,8 @@ extension TabTransfers {
         let destination = try store(ContextID(profile: decision.peer, mode: .regular))
         guard destination.records.transfers[id] == nil else { throw TransferFailure.outOfOrder(id, .release) }
         try commit([.deleteTransfer(id)], to: source)
-        try save(source.context)
         plans[id] = nil
+        _ = dependencies.flush(source.context)
     }
 
     func decision(_ id: MoveID) throws -> (TransferRecord, TabStore) {
