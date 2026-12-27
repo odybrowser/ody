@@ -3,16 +3,14 @@
 Brief 39 of the [switch and retire plan](../../decisions/migration/activation/README.md)
 built the application and window assembly that runs on the [tab
 stores](../tab-model/README.md) and the [durable storage](../storage/README.md)
-with no legacy owner behind it. This page records what it is, the decisions
-made while building it, what the rehearsal showed and what is still open.
+with no legacy owner behind it. Brief 40 made it the launch of every build.
+This page records what it is, the decisions made while building it, what
+the rehearsals showed and what is still open.
 
-A normal launch does not use it yet. `LegacyApplicationDelegate`,
-`WindowModel`, `SidebarStore` and the JSON writers still run every standard
-launch, and they are the only writers of `sidebar.json` and `windows.json`.
-The new assembly starts only in the [disposable
-configuration](#exercising-it). There it is the only writer: the legacy
-owners are never built, and the legacy files are read once by the importer
-and not written again.
+Every launch starts this assembly. It is the only writer: the legacy owners
+are never built, `sidebar.json` and `windows.json` are read once by the
+importer and not written again, and nothing reads them after a selection
+exists. The legacy assembly still compiles until brief 41 removes it.
 
 ## Where it lives
 
@@ -135,13 +133,48 @@ other window to appear in.
 ### Launch
 
 - Storage that cannot open ends the launch with an alert and leaves every
-  file as it was. Nothing falls back to the JSON files.
+  file as it was. Nothing falls back to the JSON files. The
+  [storage note](../storage/README.md#launch) has the rules.
 - A context database that is newer or unreadable is quarantined alone. The
-  other contexts open.
+  other contexts open. The warning names the cause: a missing profile, a
+  newer version, or data that could not be read. It is shown once for each
+  profile and cause.
 - A directory reference whose context file is gone is dropped and reported
   in the launch report.
 - A new data directory still gets its first generation from the importer
   over an initial legacy state. Brief 41 gives that its own path.
+
+## Activation
+
+Brief 40 switched the launch. What it decided:
+
+- **One selection, no fallback.** `selection.json` names the generation a
+  launch opens. The first import is the only reader of the legacy files. A
+  generation on disk with no selection refuses the launch instead of
+  importing again, because the legacy files can be older than the
+  generation. An import cut short before its selection was written is the
+  exception: its marker lets the next launch discard the unselected
+  generation and import once more.
+- **Legacy files are kept.** Nothing deletes or rewrites `sidebar.json`,
+  `windows.json`, the session file or the dated copies. An older build
+  still reads them, as they were at the upgrade.
+- **A way forward after new edits.** Each launch that follows a change
+  takes a backup, and a browser import takes one first. Help ▸ Restore Data
+  lists them. A launch that cannot open its storage offers the same backups
+  in its alert, so a damaged generation does not need the app running to be
+  replaced. A restore makes a new generation and keeps the old one.
+- **A first import that cannot read its input** offers the current sidebar
+  without its window records, or a dated legacy copy. Ody's own: the legacy
+  app started empty with saving off and listed the copies in Restore Data.
+- **No Space to show.** When every Space is set aside, the launch makes a
+  "Personal" Space in the default profile so the app opens. The Spaces set
+  aside return with their profile. Ody's own.
+- **Native preferences from the import.** Sidebar mode and width per
+  window, the dismissed favorites hint and the imported-Space markers are
+  written to preferences once for each import, with the profile names the
+  engine was still owed.
+- **Private windows** have no saved record, no session link and no row in
+  any file.
 
 ## Exercising it
 
@@ -149,9 +182,12 @@ Debug builds only. A release build has none of it.
 
 | Variable | Effect |
 | --- | --- |
-| `ODY_MODEL=store` | Starts the store-backed assembly. Honoured only with an `ODY_DATA_DIRECTORY` that resolves outside Application Support. |
 | `ODY_MODEL_REHEARSAL=<file>` | Runs the file's steps and writes `ShellRehearsal.report.json`. With it set, a refused launch exits with status 1 and no alert, and the quarantine warning is skipped. |
-| `ODY_STORAGE_PROFILES`, `ODY_STORAGE_FAULT`, `ODY_STUB_RESTORE` | As in the [storage note](../storage/README.md#exercising-it). |
+| `ODY_STORAGE_RECOVERY=<index>` | A refused launch restores that entry of its alert's list and exits 0, or exits 2 when there is none. |
+| `ODY_STORAGE_PROFILES`, `ODY_STORAGE_FAULT`, `ODY_STUB_RESTORE` | As in the [storage note](../storage/README.md#exercising-it). The fault also takes `generation` and `selection`, which fail or end the process before a generation is moved into place and before a selection is written. |
+
+Each is read only with an `ODY_DATA_DIRECTORY` that resolves outside
+Application Support.
 
 `StorageLaunch.report.json` records how the storage opened: the outcome,
 whether it imported, the import's counts, quarantined contexts and dropped
@@ -170,6 +206,7 @@ mouse button.
 | `space`, `createProfile`, `deleteProfile` | Spaces and profiles. |
 | `folderChoices`, `liveFolder` | A Live Folder's choices and fetches. |
 | `engine`, `answerDialog` | The stub's controls and a leave prompt's answer. |
+| `imports` | Read, route and apply an Arc sidebar file, and import a Chromium-family profile folder. |
 | `capture`, `flush`, `backup`, `restoreBackup`, `armFault`, `scriptQuit`, `quit`, `crash` | Storage, faults and the quit. |
 
 Each scenario started from a synthetic legacy data directory made by the
@@ -195,18 +232,28 @@ marked.
 | Live Folders | Create, fetch, hide a repository, toggle a filter, a failed fetch, a second profile's folder, choices kept over a relaunch and a restore, and choices imported from a legacy folder (stub). |
 | Unreadable inputs | A malformed, newer or unreadable `sidebar.json` refused the import. A newer, superseded, truncated or unreadable application database, a bad `selection.json` and a newer manifest refused the launch. Every file was unchanged afterwards. Older schemas migrated. |
 
-## Open before activation
+The activation cases ran after the switch, each from the same legacy
+directory or from a copy already upgraded.
 
-Brief 40 does not switch a normal launch until these are closed.
+| Case | Observed |
+| --- | --- |
+| Killed before the generation is moved into place | The marker and a staged folder were left. The next launch imported, with one generation, no marker and no staged folder. A third launch imported nothing. |
+| Killed before the selection is written | One generation and the marker were left. The next launch removed that generation and imported once. |
+| The selection write fails | The launch was refused. The next one imported once. |
+| Killed inside the import's database write | Only a staged folder was left. The next launch imported. |
+| Selection deleted after use | Refused, files unchanged. The scripted choice restored the newest backup into a second generation and the next launch opened it. |
+| Application database or selection damaged | Refused, files unchanged, then restored the same way. The damaged selection was moved aside. |
+| Every context database damaged | Refused as having no usable context, then restored. |
+| Every profile missing | The launch made a "Personal" Space and set two contexts aside. With the profiles listed again all Spaces were back. |
+| `sidebar.json` damaged with a dated copy beside it | The import was refused, the scripted choice imported the copy and the damaged file was unchanged. |
+| `windows.json` damaged | The import was refused, then imported the current sidebar without window records. |
+| A restore that fails | With the selection write failing, and with the move into place failing, the restore reported the failure, left one generation and no staged folder, and the app kept saving. The next launch opened the original generation with the later tabs. |
+| Browser import | A synthetic Arc sidebar went into an existing profile and a new one, with a backup taken first. A second read offered none of its Spaces again. A Chrome bookmarks fixture was pinned as a folder. All of it was there after a relaunch (stub). |
+| Favorites by Space | A tab dropped on one Space's Favorites did not appear in the other Space of the same profile (stub). |
+| Release builds | A release build of each product, with the rehearsal variables set, imported the legacy directory once, wrote no report, kept one generation over two launches and left the legacy files byte for byte. |
 
-- With generations on disk and `selection.json` gone, the launch imports the
-  legacy files again. That is right while the JSON writers are
-  authoritative and wrong after: it would show stale data.
-- With every regular context quarantined the app runs with no window. It
-  has to refuse the launch.
-- The quarantine alert does not say why a context was set aside.
-- The default profile for a new Space still comes from a legacy constant.
-- The native preferences are not seeded from the legacy files.
+The earlier scenarios were repeated after the switch on both engines with
+the same results.
 
 ## Limits
 
@@ -217,7 +264,13 @@ Brief 40 does not switch a normal launch until these are closed.
 - The stub's controls ask before closing and hold restores. The live engine
   has neither, so the leave prompts and a change during a restore are the
   stub's only.
-- The live engine did not fetch a Live Folder, which would load GitHub.
+- The live engine did not fetch a Live Folder, which would load GitHub, and
+  did not run the browser import.
+- The refused launch's alert and its list were not driven. The scripted
+  choice calls the same restore.
+- No real data directory was opened. Every input was synthetic, so an
+  import that a real sidebar would fail is not ruled out. The author can
+  check by pointing `ODY_DATA_DIRECTORY` at a copy of a real directory.
 - The step that locks the storage directory produced no failed write.
 - The cross-profile move's confirmation and New Folder's name prompt are
   modal and were not part of a script.

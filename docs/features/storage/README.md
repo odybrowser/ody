@@ -74,11 +74,21 @@ reopened into a store that would drop the write.
 
 ## Launch
 
-1. With no `selection.json` the [import](#importing-the-legacy-files) runs. Once
-   a selection exists the legacy files are never imported again.
+1. With no `selection.json` and no stored generation the
+   [import](#importing-the-legacy-files) runs. Once a selection exists the
+   legacy files are never imported again. The importer writes `import.json`
+   naming its generation before it moves the generation into place and
+   removes it after the selection is written. A launch that finds that marker
+   and no selection removes the unselected generation and imports again. A
+   launch that finds a generation, no selection and no marker refuses: the
+   legacy files may be older than what the generation holds.
 2. The selected generation is opened. A selection or application database that
-   is newer, damaged or missing disables storage for the launch (`disabled`):
-   nothing is written, no import replaces it, and the legacy app runs as usual.
+   is newer, damaged or missing refuses the launch (`disabled`): nothing is
+   written, no import replaces it and the app quits after an alert. The alert
+   offers each backup that verifies. Choosing one restores it into a new
+   generation, selects it and relaunches. The data that could not be opened
+   stays on disk, and an unreadable `selection.json` is moved aside under a
+   new name before the new one is written.
 3. Each context database is opened only when its profile exists. A profile the
    engine does not list, a newer schema, a failed `quick_check`, a file of
    another kind or of another profile, or any error while its records are
@@ -88,6 +98,19 @@ reopened into a store that would drop the write.
    database in its place. The other contexts load.
 4. Transfers are [recovered](#moving-a-tab-to-another-profile) before any
    window opens, and the session generation is advanced.
+5. With no Space left to show, a "Personal" Space is made in the default
+   profile. If that profile's own database is the one in quarantine the
+   launch is refused as in step 2.
+6. A backup named `launch` is taken when the stored revisions differ from the
+   newest backup of the generation, so each launch that follows a change
+   leaves a restore point. The legacy app kept a dated copy on the same
+   occasion.
+
+An unreadable `sidebar.json` or `windows.json` refuses the first import
+(`importRefused`) and changes nothing. That alert offers the current sidebar
+without its window records, when it reads, and each dated legacy copy. The
+choice is imported into the first generation. The legacy files stay as they
+were.
 
 `StorageLaunch.report.json` in the data directory records the outcome, the
 quarantined contexts and, after an import, its accounting and audit.
@@ -206,12 +229,15 @@ selects it. Any failure discards the stage and leaves the selection alone. The
 running app is then superseded and has to relaunch.
 
 Help ▸ Restore Data reads a `RestoreDataSource`: the points with their date,
-tab and Space counts and outline, the current summary, and the restore. On a
-standard launch the source is the legacy store's dated `sidebar.json` copies,
-as before. With the candidate active it is the storage's backups, and a backup
-that fails verification is listed as unreadable and cannot be chosen. The
-storage outline also lists each Space's Favorites, which the candidate keeps
-by Space.
+tab and Space counts and outline, the current summary, and the restore. The
+source is the storage's backups. A backup that fails verification is listed
+as unreadable and cannot be chosen. The outline also lists each Space's
+Favorites, which are kept by Space. The dated `sidebar.json` copies the
+legacy app made are not listed. They stay on disk and serve only a refused
+first import.
+
+A browser import takes a backup named `import` before it writes, as the
+legacy app kept the earlier sidebar.
 
 Backups hold no favicons or other assets yet; the manifest has an empty
 `assets` list for them.

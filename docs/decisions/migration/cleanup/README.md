@@ -169,13 +169,16 @@ in `Features/Transfers/`.
   permanent owner outside `LegacyBoundary/`. Drop the readers the importer
   borrowed from `SidebarPersistence` and `SessionRestorationClient` when
   those types go. Verify an upgrade from a legacy fixture twice.
-- [ ] **40 · Decide what activation retains.** The candidate keeps every
-  earlier generation, the saved-window rows of Little and standalone
-  windows the import found, the stored session links of a quarantined
-  context and no assets in backups. A reopened closed window recreates its
-  pages on demand and eviction from the closed list archives ordinary tabs
-  as automatic. Whole-Space moves between profiles are not offered. Settle
-  each with the activation plan and record the owner here.
+- [x] **40 · Decide what activation retains.** Settled with the
+  [activation](../../../features/store-shell/README.md#activation).
+  `BrowserStorage` keeps every earlier generation on disk and deletes none.
+  A Little or standalone window the import found is archived or discarded
+  at the first launch and its saved row retired, by `BrowserWindows`. A
+  quarantined context keeps its stored session links with its file.
+  Backups hold no favicons, which are fetched again. A reopened closed
+  window recreates its pages on demand, and eviction from the closed list
+  archives ordinary tabs as automatic, in `ClosedWindows`. Whole-Space moves
+  between profiles stay off.
 - [ ] **39 · Remove storage fault injection.** `FaultProbe` and
   `StorageFault.injected` in `ui/Sources/OdyPersistence/` fail or kill a
   named database's next write. `CandidateConfiguration.launchFault` and
@@ -259,11 +262,11 @@ the stores are the records.
   the dock and the deletion prompt were not driven by pointer. The
   [sidebar rehearsal](../../../features/sidebar-outline/README.md#exercising-it)
   gave the same reports before and after the move.
-- [ ] **40 · Switch Favorites to the Space's list.** The legacy adapter
-  reports a profile's shared grid as `FavoritesList.Membership.profile`. The
-  store queries report `.space`. The grid pages by whichever it is given, so
-  the switch needs no view change. Verify two Spaces on one profile each
-  show their own Favorites and the grid travels between them.
+- [x] **40 · Switch Favorites to the Space's list.** The store-backed
+  launch reads `StoreSidebarQueries`, which reports `.space`. The import
+  copies a profile's Favorites to each of its Spaces. In the rehearsal a
+  tab dropped on the Favorites of one Space did not appear in the other
+  Space of the same profile. The legacy adapter goes with brief 41.
 - [ ] **41 · Move the drag session's owner.** `WindowModel.sidebarDrag` makes
   the window's `SidebarDrag` and supplies its conditions from the Library
   and the window's kind. Let window assembly own it. Keep the session
@@ -429,12 +432,14 @@ entries above marked for brief 39 that remove rehearsal code, fault
 injection and the stub's controls are done with brief 41, after the
 activation rehearsals have run and their results are in the feature notes.
 
-- [ ] **40 · Remove the launch switch.** `AppEngine.run` starts the
-  store-backed assembly only when `CandidateConfiguration.storeDirectory`
-  is set: a debug build, `ODY_MODEL=store` and a data directory outside
-  Application Support. Brief 40 makes it the standard launch in every
-  build. Verify a release build of each product opens the generation and
-  that neither variable changes which assembly starts.
+- [x] **40 · Remove the launch switch.** `AppEngine.run` starts the
+  store-backed assembly in every build and nothing starts the legacy one.
+  `ODY_MODEL` is not read. A release build of each product imported a
+  legacy directory once, reopened the same generation and left the legacy
+  files unchanged. `LaunchRehearsal` in
+  `Features/Application/macOS/Rehearsal/` reads the script, profile list,
+  fault and recovery variables in debug builds, only for a data directory
+  outside Application Support. It goes with the shell rehearsal below.
 - [ ] **41 · Remove the legacy assembly.** `LegacyApplicationDelegate`,
   `LegacyWindowController`, `LegacyBrowserWindowView` and
   `WindowModel+LayoutHost` in `LegacyBoundary/Assembly/`, and
@@ -457,19 +462,20 @@ activation rehearsals have run and their results are in the feature notes.
   records. Keep the importer for directories that hold legacy files. Verify
   a new directory opens with one Space, one profile and no legacy file
   read.
-- [ ] **40 · Remove the legacy default profile.**
-  `Features/Profiles/macOS/StoreProfilesHost.swift` reads
-  `SidebarProfile.defaultID`. Take the default from the engine's profile
-  list. Verify a new Space lands in the default profile on both engines.
+- [ ] **40–41 · Remove the legacy default profile.** The store-backed
+  owners read `BrowserProfile.initialID` from ODK. `PreferencesFeature/`
+  still reads `SidebarProfile.defaultID`, which is the same value. Point it
+  at the ODK constant when `SidebarState.swift` goes.
 - [ ] **41 · Move the undo titles.** The store-backed owners use
   `UndoStrings`, declared beside `ArcUndoManager` in
   `Features/Windows/macOS/ArcUndoManager.swift`. Keep the titles with
   `WindowUndoRegistrar` and remove the manager with its last legacy caller.
 - [ ] **41 · Remove the shell rehearsal.** `ShellStep`, `ShellRehearsal`,
-  its extensions and `ShellReport` in
+  its extensions, `ShellReport` and `LaunchRehearsal` in
   `Features/Application/macOS/Rehearsal/`, `ApplicationDelegate`'s
-  rehearsal start and `ApplicationLaunch.presentsAlerts` exist for scripted
-  runs. Remove them once the final regression has run and its results are
+  rehearsal start, `ApplicationLaunch.presentsAlerts` and
+  `scriptedRecovery`, and the `generation` and `selection` fault points in
+  `ui/Sources/OdyPersistence/Generations/` exist for scripted runs. Remove them once the final regression has run and its results are
   in the feature note. Keep the alerts. Verify `ODY_MODEL_REHEARSAL` runs
   no step and writes no report.
 
