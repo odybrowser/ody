@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import OdyApplication
 
 /// PNGs in `favicons/<tabID>.png` beside the sidebar file, as Arc keeps its sidebar and archive favicon caches apart
 /// from its sidebar store. Read on demand, written when a page shows a new one, pruned to the tabs that still exist.

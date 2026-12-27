@@ -1,4 +1,5 @@
 import AppKit
+import OdyApplication
 
 private protocol SharingServiceList {
     static func sharingServices(forItems items: [Any]) -> [NSSharingService]

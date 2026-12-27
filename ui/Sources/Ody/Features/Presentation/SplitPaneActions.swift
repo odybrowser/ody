@@ -1,7 +1,7 @@
 import OdyDomain
 
 @MainActor
-protocol SplitPaneActions: AnyObject {
+package protocol SplitPaneActions: AnyObject {
     var canAdd: Bool { get }
 
     func add(at index: Int?, orientation: TabLayout.Orientation)

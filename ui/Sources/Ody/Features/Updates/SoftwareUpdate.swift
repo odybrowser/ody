@@ -1,35 +1,34 @@
 import Foundation
 import Observation
-import OdyApplication
 
 @MainActor
 @Observable
-final class SoftwareUpdate {
-    private(set) var state = UpdateState()
-    private(set) var showsUpdateSummary = false
-    var shouldAutomaticallyUpdate = UserDefaults.standard.bool(forKey: "shouldAutomaticallyUpdateArc") {
+package final class SoftwareUpdate {
+    package private(set) var state = UpdateState()
+    package private(set) var showsUpdateSummary = false
+    package var shouldAutomaticallyUpdate = UserDefaults.standard.bool(forKey: "shouldAutomaticallyUpdateArc") {
         didSet { UserDefaults.standard.set(shouldAutomaticallyUpdate, forKey: "shouldAutomaticallyUpdateArc") }
     }
-    @ObservationIgnored var client: SoftwareUpdaterClient
-    @ObservationIgnored var quit: () -> Void = {}
-    @ObservationIgnored var relaunch: () -> Void = {}
+    @ObservationIgnored package var client: SoftwareUpdaterClient
+    @ObservationIgnored package var quit: () -> Void = {}
+    @ObservationIgnored package var relaunch: () -> Void = {}
 
-    init(client: SoftwareUpdaterClient) { self.client = client }
+    package init(client: SoftwareUpdaterClient) { self.client = client }
 
-    var availableUpdate: AppUpdate? { state.availableUpdate }
-    var isReadyToInstall: Bool { state.isReadyToInstall }
-    var hasUpdater: Bool { !client.isDisabled() }
-    var canRestartUnattended: Bool { state.canRestartUnattended(preferred: shouldAutomaticallyUpdate) }
-    var checkForUpdatesMenuTitle: String { state.checkForUpdatesMenuTitle }
-    var checkForUpdatesMenuItemEnabled: Bool { state.isCheckForUpdatesEnabled(hasUpdater: hasUpdater) }
+    package var availableUpdate: AppUpdate? { state.availableUpdate }
+    package var isReadyToInstall: Bool { state.isReadyToInstall }
+    package var hasUpdater: Bool { !client.isDisabled() }
+    package var canRestartUnattended: Bool { state.canRestartUnattended(preferred: shouldAutomaticallyUpdate) }
+    package var checkForUpdatesMenuTitle: String { state.checkForUpdatesMenuTitle }
+    package var checkForUpdatesMenuItemEnabled: Bool { state.isCheckForUpdatesEnabled(hasUpdater: hasUpdater) }
 
-    var sidebarBanner: UpdateBanner? {
+    package var sidebarBanner: UpdateBanner? {
         state.banner(
             appName: Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody",
             showsSummary: showsUpdateSummary, automatic: shouldAutomaticallyUpdate)
     }
 
-    func setUp() {
+    package func setUp() {
         let followsAutomaticUpdate = Self.launchFollowsAutomaticUpdate
         showsUpdateSummary = Self.launchFollowsUpdate(hasUpdater: hasUpdater) || followsAutomaticUpdate
         guard hasUpdater else { return }
@@ -43,7 +42,7 @@ final class SoftwareUpdate {
         client.setupScheduledUpdateCheck()
     }
 
-    func performUpdate(_ kind: UpdateKind) {
+    package func performUpdate(_ kind: UpdateKind) {
         let isReady = state.isReadyToInstall
         let step = state.perform()
         if isReady, kind == .automatic {
@@ -56,30 +55,30 @@ final class SoftwareUpdate {
         }
     }
 
-    func quitCommitted() {
+    package func quitCommitted() {
         guard state.relaunchesWhenQuitCommits else { return }
         UserDefaults.standard.set(true, forKey: Self.simulatedUpdateKey)
         relaunch()
     }
 
-    func updateRelaunchCancelled() {
+    package func updateRelaunchCancelled() {
         if state.relaunchCancelled() {
             UserDefaults.standard.removeObject(forKey: Self.automaticUpdateWillRelaunchAppKey)
         }
     }
 
-    func dismissUpdateSummary() { showsUpdateSummary = false }
-    func checkForUpdates() { client.checkForUpdates() }
-    func applicationWasAskedToQuit() { client.applicationWasAskedToQuit() }
-    func simulateUpdateAvailable() { state.simulate() }
+    package func dismissUpdateSummary() { showsUpdateSummary = false }
+    package func checkForUpdates() { client.checkForUpdates() }
+    package func applicationWasAskedToQuit() { client.applicationWasAskedToQuit() }
+    package func simulateUpdateAvailable() { state.simulate() }
 
-    static let releasesURL = URL(string: "https://github.com/odybrowser/ody/releases")!
+    package static let releasesURL = URL(string: "https://github.com/odybrowser/ody/releases")!
 
     private static let lastLaunchedBuildKey = "lastLaunchedBundleVersion"
     private static let simulatedUpdateKey = "simulatedUpdateCompleted"
     nonisolated private static let automaticUpdateWillRelaunchAppKey = "automaticUpdateWillRelaunchApp"
 
-    nonisolated static let launchFollowsAutomaticUpdate = takeAutomaticUpdateRelaunch()
+    package nonisolated static let launchFollowsAutomaticUpdate = takeAutomaticUpdateRelaunch()
 
     nonisolated private static func takeAutomaticUpdateRelaunch() -> Bool {
         let follows = UserDefaults.standard.bool(forKey: automaticUpdateWillRelaunchAppKey)
