@@ -101,7 +101,8 @@ let sharedFeatureSources: [String: [String]] = [
     "Spaces": [
         "ContextStores.swift", "DirectoryInvariants.swift", "SpaceCommand.swift", "SpaceCommandHost.swift",
         "SpaceCommands.swift", "SpaceCreation.swift", "SpaceDirectory.swift", "SpaceEditorController.swift",
-        "SpaceEditorHost.swift", "SpaceEntry.swift", "SpaceRecords.swift", "StoreSpaceRecords.swift",
+        "SpaceEditorHost.swift", "SpaceEntry.swift", "SpaceRecords.swift", "StoreObservation.swift",
+        "StoreSpaceRecords.swift",
     ],
     "Storage": [
         "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift",

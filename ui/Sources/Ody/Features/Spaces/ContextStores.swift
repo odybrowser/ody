@@ -3,19 +3,29 @@ import OdyDomain
 
 @MainActor
 package final class ContextStores {
-    package private(set) var stores: [ContextID: TabStore] = [:]
-    package private(set) var directory: SpaceDirectory
+    package let observation = StoreObservation()
+    package var changed: (TabStoreChange) -> Void = { _ in }
+    package var stores: [ContextID: TabStore] {
+        observation.track()
+        return held
+    }
+    package var directory: SpaceDirectory {
+        observation.track()
+        return listed
+    }
     package var directoryJournal: (SpaceDirectory) -> Void = { _ in }
+    private var held: [ContextID: TabStore] = [:]
+    private var listed: SpaceDirectory
     private var followers: [UUID: AsyncStream<SpaceDirectory>.Continuation] = [:]
 
     package init(
         _ records: [ContextRecords], directory: [SpaceReference], revisions: [ContextID: Revision] = [:]
     ) throws {
-        self.directory = SpaceDirectory(directory)
-        if let violation = Self.violations(in: records, directory: self.directory).first { throw violation }
+        listed = SpaceDirectory(directory)
+        if let violation = Self.violations(in: records, directory: listed).first { throw violation }
         for record in records {
-            stores[record.context] = try TabStore(
-                record, revision: revisions[record.context] ?? 0, admission: self)
+            held[record.context] = follow(
+                try TabStore(record, revision: revisions[record.context] ?? 0, admission: self))
         }
     }
 
@@ -32,23 +42,23 @@ package final class ContextStores {
 
     package func addSpace(_ space: Space, in context: ContextID, at index: Int? = nil) throws(EditRejection) {
         guard let store = stores[context] else { throw EditRejection(.targetUnavailable, "\(context)") }
-        var listed = directory
+        var wanted = directory
         if space.isShared, !context.isPrivate {
-            listed.insert(SpaceReference(context: context, space: space.id), at: index)
+            wanted.insert(SpaceReference(context: context, space: space.id), at: index)
         }
-        try commit(.addSpace(space), to: store, listing: listed)
+        try commit(.addSpace(space), to: store, listing: wanted)
     }
 
     package func removeSpace(_ space: SpaceID) throws(EditRejection) {
         guard let store = store(owning: space) else { throw EditRejection(.unknownRecord, "\(space)") }
-        var listed = directory
-        listed.remove(space)
-        try commit(.removeSpace(space), to: store, listing: listed)
+        var wanted = directory
+        wanted.remove(space)
+        try commit(.removeSpace(space), to: store, listing: wanted)
     }
 
     package func moveSpace(_ space: SpaceID, to index: Int) {
-        let previous = directory
-        directory.move(space, to: index)
+        let previous = listed
+        listed.move(space, to: index)
         publish(since: previous)
     }
 
@@ -68,7 +78,8 @@ package final class ContextStores {
         guard let store = try? TabStore(ContextRecords(context: context), admission: self) else {
             throw EditRejection(.targetUnavailable, "\(context)")
         }
-        stores[context] = store
+        held[context] = follow(store)
+        observation.changed()
         return store
     }
 
@@ -76,8 +87,9 @@ package final class ContextStores {
         let context = ContextID(profile: profile, mode: .incognito)
         let store = stores[context] ?? (try? TabStore(ContextRecords(context: context), admission: self))
         guard let store else { throw EditRejection(.targetUnavailable, "\(context)") }
-        try store.commit([.recognizeWindow(window), .addSpace(space)])
-        stores[context] = store
+        try follow(store).commit([.recognizeWindow(window), .addSpace(space)])
+        held[context] = store
+        observation.changed()
         return store
     }
 
@@ -86,25 +98,35 @@ package final class ContextStores {
             _ = try? store.commit(.retireWindow(window))
             guard store.records.windows.isEmpty else { continue }
             store.end()
-            stores[context] = nil
+            held[context] = nil
+            observation.changed()
         }
     }
 
-    private func commit(_ edit: TabEdit, to store: TabStore, listing listed: SpaceDirectory) throws(EditRejection) {
-        let previous = directory
-        directory = listed
+    private func commit(_ edit: TabEdit, to store: TabStore, listing wanted: SpaceDirectory) throws(EditRejection) {
+        let previous = listed
+        listed = wanted
         do throws(EditRejection) {
             try store.commit(edit)
         } catch {
-            directory = previous
+            listed = previous
             throw error
         }
         publish(since: previous)
     }
 
+    private func follow(_ store: TabStore) -> TabStore {
+        store.committed = { [weak self] change in
+            self?.observation.changed()
+            self?.changed(change)
+        }
+        return store
+    }
+
     private func publish(since previous: SpaceDirectory) {
-        guard directory != previous else { return }
-        directoryJournal(directory)
-        for follower in followers.values { follower.yield(directory) }
+        guard listed != previous else { return }
+        observation.changed()
+        directoryJournal(listed)
+        for follower in followers.values { follower.yield(listed) }
     }
 }
