@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyIdentity
+import OdyUpdates
 
 extension ApplicationDelegate {
     @objc func newWindow(_ sender: Any?) { windows.openRegular() }

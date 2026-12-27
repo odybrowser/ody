@@ -1,5 +1,5 @@
 import ODK
-import OdyApplication
+import OdyDialogs
 import OdyIdentity
 
 extension WindowFeatures {

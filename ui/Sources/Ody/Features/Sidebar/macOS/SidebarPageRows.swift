@@ -1,6 +1,7 @@
 import AppKit
 import OdyApplication
 import OdyIdentity
+import OdyProfiles
 import SwiftUI
 
 struct ProfileIndicatorView: View {

@@ -1,6 +1,6 @@
 import AppKit
 import ODK
-import OdyApplication
+import OdyCapture
 
 extension CaptureController {
     func captureFullPage(of page: any Page) {

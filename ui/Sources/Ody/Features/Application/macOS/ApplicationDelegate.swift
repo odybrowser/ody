@@ -1,8 +1,10 @@
 import AppKit
 import ODK
+import OdyAdBlocker
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyUpdates
 
 @MainActor
 final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowRestoration {

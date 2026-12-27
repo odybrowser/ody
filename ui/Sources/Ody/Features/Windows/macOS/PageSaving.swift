@@ -4,6 +4,7 @@ import Observation
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyLinkRouting
 
 @MainActor
 @Observable

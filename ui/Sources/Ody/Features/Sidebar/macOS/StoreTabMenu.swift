@@ -2,6 +2,7 @@ import AppKit
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyProfiles
 
 @MainActor
 struct StoreTabMenu {

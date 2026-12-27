@@ -1,5 +1,5 @@
 import AppKit
-import OdyApplication
+import OdyUpdates
 
 @MainActor
 final class UpdaterWindowView: UpdaterContentView {

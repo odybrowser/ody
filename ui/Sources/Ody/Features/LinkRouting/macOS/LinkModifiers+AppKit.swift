@@ -1,5 +1,5 @@
 import AppKit
-import OdyApplication
+import OdyLinkRouting
 
 extension LinkModifiers {
     init(_ flags: NSEvent.ModifierFlags) {

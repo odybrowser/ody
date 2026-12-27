@@ -1,3 +1,5 @@
+import OdyCapture
+
 package enum WindowCommand: Hashable, Sendable {
     case navigation(NavigationCommand)
     case find(FindCommand)

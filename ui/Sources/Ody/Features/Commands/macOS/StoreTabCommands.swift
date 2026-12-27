@@ -1,6 +1,7 @@
 import AppKit
 import OdyApplication
 import OdyDomain
+import OdySwitcher
 
 @MainActor
 final class StoreTabCommands: CommandHandling {

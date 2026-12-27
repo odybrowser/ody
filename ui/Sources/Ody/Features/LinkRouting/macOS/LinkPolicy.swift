@@ -3,6 +3,7 @@ import ODK
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyLinkRouting
 
 @MainActor
 final class LinkPolicy {

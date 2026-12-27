@@ -3,6 +3,7 @@ import ODK
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdyLinkRouting
 
 extension BrowserWindows {
     func openExternal(_ links: [URL]) {

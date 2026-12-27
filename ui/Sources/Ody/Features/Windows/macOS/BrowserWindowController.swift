@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyIdentity
+import OdySwitcher
 import SwiftUI
 
 @MainActor

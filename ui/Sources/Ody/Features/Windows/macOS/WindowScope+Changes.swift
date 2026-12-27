@@ -3,6 +3,7 @@ import ODK
 import OdyApplication
 import OdyDomain
 import OdyIdentity
+import OdySwitcher
 
 extension WindowScope {
     var theme: WindowTheme { features.spaces.theme(of: selection.shownSpace) }

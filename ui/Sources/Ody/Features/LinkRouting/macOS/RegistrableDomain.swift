@@ -1,6 +1,6 @@
 @preconcurrency import DomainParser
 import Foundation
-import OdyApplication
+import OdyLinkRouting
 
 enum RegistrableDomain {
     private static let parser = try? DomainParser(quickParsing: false)

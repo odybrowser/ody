@@ -2,6 +2,7 @@ import Foundation
 import ODK
 import OdyApplication
 import OdyIdentity
+import OdyLinkRouting
 
 @MainActor
 enum PageRouting {

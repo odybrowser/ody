@@ -1,5 +1,5 @@
 import Foundation
-import OdyApplication
+import OdySidebarPreviews
 
 typealias OutlookCalendar = OutlookPreview<OutlookCalendarAPI>
 

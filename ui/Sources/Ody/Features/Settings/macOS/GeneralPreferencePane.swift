@@ -1,5 +1,6 @@
 import ODK
-import OdyApplication
+import OdyAdBlocker
+import OdyUpdates
 import SwiftUI
 
 struct GeneralPreferencePane: View {

@@ -1,6 +1,6 @@
 import Foundation
 import ODK
-import OdyApplication
+import OdySidebarPreviews
 
 struct GmailAccount: Hashable {
     let number: Int

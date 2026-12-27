@@ -1,5 +1,5 @@
 import Foundation
-import OdyApplication
+import OdyLiveFolders
 
 enum LegacyFileError: Error {
     case newerVersion(Int)
