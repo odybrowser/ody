@@ -47,14 +47,14 @@ extension WindowScope {
 
     private func retire() {
         let stores = app.stores
-        switch kind {
-        case .incognito: stores.closePrivate(window: id)
-        case .standalone, .little:
-            for store in stores.regularStores where store.records.windows.contains(id) {
-                _ = try? store.commit(.retireWindow(id))
-            }
-        case .regular: break
+        guard kind != .incognito else { return stores.closePrivate(window: id) }
+        guard kind != .regular, !app.isQuitting else { return }
+        for store in stores.regularStores where store.records.windows.contains(id) {
+            let lists = store.records.membership.keys.filter { $0.container?.window == id }
+            let tabs = kind == .little ? lists.flatMap { store.records.tabs(under: $0) } : []
+            _ = try? store.commit([.archive(tabs, .manual, at: .now), .retireWindow(id)])
         }
+        app.storage.closedWindows.forget(id)
     }
 
     func archiveLittlePages() {

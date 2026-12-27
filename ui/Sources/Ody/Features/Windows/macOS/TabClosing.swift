@@ -13,6 +13,7 @@ final class TabClosing {
     var toast: (ToastMessage) -> Void = { _ in }
     var closeWindow: () -> Void = {}
     var reopenWindow: () -> Void = {}
+    var canReopenWindow: () -> Bool = { false }
     var cancelsSignIn: (ContentID) -> Bool = { _ in false }
     var reopenPeek: () -> Bool = { false }
     var ended: (ContentID) -> Void = { _ in }
@@ -44,7 +45,8 @@ final class TabClosing {
     }
 
     var canReopen: Bool {
-        records.kind != .little && (selection.reopenable != nil || closed.canReopen || stack.contains(.peek))
+        records.kind != .little
+            && (selection.reopenable != nil || closed.canReopen || stack.contains(.peek) || canReopenWindow())
     }
 
     func close(_ content: ContentID) {
