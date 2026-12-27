@@ -9,6 +9,7 @@ package enum RestoreOperation {
         let store = BackupStore(layout: layout)
         try store.verify(backup)
         let staging = try GenerationStaging(layout: layout, origin: .restore, parent: current, backup: backup.id)
+        var committed: GenerationFiles?
         do {
             for file in backup.manifest.files {
                 try FileManager.default.copyItem(
@@ -32,10 +33,13 @@ package enum RestoreOperation {
             }
             _ = try keepingCurrent()
             let files = try staging.commit()
+            committed = files
             try StorageSelection(generation: staging.id).write(to: layout)
+            committed = nil
             return try GenerationManifest.read(files)
         } catch {
             staging.discard()
+            if let committed { try? FileManager.default.removeItem(at: committed.directory) }
             throw error
         }
     }
