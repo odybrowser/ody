@@ -47,7 +47,7 @@ From `WindowContents/FindInPage/FindInPageView.swift`, now `Features/Navigation/
 - **`FindInPageView.shape`**, at `ShadowView(`: ARCUI's popover NSShadow: PopoverShadow, blur 5, 3 pt down.
 - **`FindInPageView.inputText`**: Arc's `PopoverInputText`.
 - **`FindInPageField`**: The bar's field, an AppKit one as Arc's: its keys as Arc's `FindInPageView` takes them.
-- **`FindInPageTextField`**: On the responder chain while it is edited, with no validation of the Find items, so all of them are on, as Arc's bar leaves them.
+- **`FindInPageTextField`**: On the responder chain while it is edited, with no validation of the Find items, so all of them are on, as Arc's bar leaves them. It answers `performFindCommand` ahead of the window: Find… selects the query, and the others go on to the window, so ⌘G and ⇧⌘G step through the matches while the query is typed.
 
 From `PageToolbar.swift`, now `Features/Navigation/macOS/PageToolbar.swift`.
 
