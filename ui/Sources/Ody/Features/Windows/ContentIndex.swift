@@ -16,7 +16,6 @@ package struct ContentIndex: Sendable {
 
     package private(set) var contents: [ContentKey: Entry] = [:]
     package private(set) var pages: [PageID: Binding] = [:]
-    private var contexts: [ContentID: [ContextID]] = [:]
     private var lastGeneration: UInt64 = 0
 
     package init() {}
@@ -24,10 +23,6 @@ package struct ContentIndex: Sendable {
     package func key(of page: PageID) -> ContentKey? {
         guard let binding = pages[page], let content = binding.role.content else { return nil }
         return ContentKey(context: binding.context, content: content)
-    }
-
-    package func key(of content: ContentID) -> ContentKey? {
-        contexts[content]?.first.map { ContentKey(context: $0, content: content) }
     }
 
     mutating func reserve(_ key: ContentKey, for window: WindowID) -> UInt64 {
@@ -72,13 +67,6 @@ package struct ContentIndex: Sendable {
     }
 
     private mutating func set(_ entry: Entry?, for key: ContentKey) {
-        let known = contents[key] != nil
         contents[key] = entry
-        if entry != nil, !known {
-            contexts[key.content, default: []].append(key.context)
-        } else if entry == nil, known {
-            contexts[key.content]?.removeAll { $0 == key.context }
-            if contexts[key.content]?.isEmpty == true { contexts[key.content] = nil }
-        }
     }
 }
