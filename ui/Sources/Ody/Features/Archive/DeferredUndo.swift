@@ -1,5 +1,4 @@
 import Foundation
-import OdyApplication
 
 @MainActor
 package final class DeferredUndo: UndoRegistering {

@@ -1,5 +1,4 @@
 import Foundation
-import OdyApplication
 
 package struct EditorColor: Hashable, Sendable {
     package var hue: Double

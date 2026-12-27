@@ -1,5 +1,4 @@
 import Foundation
-import OdyApplication
 import OdyDomain
 
 package struct SpaceCreation: Equatable, Sendable {

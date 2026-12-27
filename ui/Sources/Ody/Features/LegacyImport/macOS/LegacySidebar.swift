@@ -1,7 +1,6 @@
 import Foundation
 import ODK
 import OdyApplication
-import OdyDomain
 
 struct LegacyTree {
     private(set) var items: [UUID: LegacyItem] = [:]

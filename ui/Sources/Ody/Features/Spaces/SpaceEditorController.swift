@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import OdyApplication
 import OdyDomain
 
 @MainActor

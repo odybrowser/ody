@@ -1,5 +1,3 @@
-import OdyApplication
-
 package enum CommandGate {
     package static func target(of command: WindowCommand, in situation: WindowSituation) -> WindowCommand {
         situation.surface == .little && command == .peek(.expand) ? .little(.openInDestination) : command

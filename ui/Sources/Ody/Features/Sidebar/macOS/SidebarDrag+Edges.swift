@@ -1,6 +1,5 @@
 import AppKit
 import OdyApplication
-import OdyDomain
 
 extension SidebarDrag {
     func showPrevious() {

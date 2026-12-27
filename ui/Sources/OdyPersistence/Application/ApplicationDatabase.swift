@@ -1,7 +1,6 @@
 import Foundation
 import GRDB
 import OdyApplication
-import OdyDomain
 
 package final class ApplicationDatabase: ApplicationStorage, Sendable {
     package static let name = "application"

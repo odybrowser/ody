@@ -1,7 +1,6 @@
 import AppKit
 import ODK
 import OdyApplication
-import OdyDomain
 import SwiftUI
 
 struct SiteSearchPill: View {

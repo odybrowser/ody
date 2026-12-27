@@ -1,6 +1,5 @@
 import AppKit
 import OdyApplication
-import OdyDomain
 import SwiftUI
 
 extension TextInputDialog {

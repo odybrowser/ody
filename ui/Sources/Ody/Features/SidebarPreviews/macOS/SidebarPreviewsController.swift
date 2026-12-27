@@ -1,7 +1,6 @@
 import Foundation
 import ODK
 import OdyApplication
-import OdyDomain
 
 @MainActor
 protocol SidebarPreviewsHost: AnyObject {

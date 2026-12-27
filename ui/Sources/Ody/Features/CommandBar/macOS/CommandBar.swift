@@ -2,7 +2,6 @@ import AppKit
 import ODK
 import Observation
 import OdyApplication
-import OdyDomain
 
 @MainActor
 @Observable

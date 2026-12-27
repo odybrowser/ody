@@ -1,5 +1,4 @@
 import Foundation
-import OdyDomain
 
 @MainActor
 package final class NavigationController: CommandHandling {
