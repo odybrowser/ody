@@ -485,7 +485,7 @@ change. That is Arc's rule, taken as it is.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -506,11 +506,6 @@ From `ProfilesUI/DeleteProfileDialog.swift`, now `Features/Profiles/macOS/Delete
 - **`DeleteProfileDialog`**: Arc's `DeleteProfileDialog`: Delete stays off until the profile's name is typed, in any case and untrimmed.
 - **`DeleteProfileDialog.delete`**: Returns why the profile can't be deleted now, which the sheet then says.
 
-From `ProfilesUI/ProfileNameInputState.swift`, now `Features/Profiles/macOS/ProfileNameInputState.swift`.
-
-- **`ProfileName.reserved`**: Chromium's own profiles' names, which Arc refuses for a profile.
-- **`ProfileNameInputState`**: Arc's `ProfileNameInputState` for a new profile's name. As it is typed, newlines become spaces and the name is cut at `limit`; no character is refused.
-
 From `ProfilesUI/ProfileDialogUtils.swift`, now `Features/Profiles/macOS/ProfilePrompts.swift`.
 
 - **`ProfileDialogUtils.createProfile`**: Arc's create sheet on the window that asked, with `spaceIDs` ticked. The profile is made, with its Favorites, before the confirm about its Spaces, so cancelling there leaves it unused.
@@ -521,3 +516,10 @@ From `ProfilesUI/ProfileDialogUtils.swift`, now `Features/Profiles/macOS/Profile
 - **`ProfileDialogUtils.confirmMove`**: Arc's confirm before tabs move to a Space of another profile, named in it, or a Favorite to another profile: the sheet on the window, then `proceed` on "Move it" or at once while "Don't ask again" holds.
 - **`ProfileDialogUtils.confirmLittleSwitch`**: Arc's confirm before a Little window changes profile (`changeProfileInLittleWindow`), with its "Don't ask again", setting 46.
 - **`SpaceProfileMenuItems.body`**, at `ForEach(model.profiles.sorted { $0.name < $1.name }) { profile in`: As Arc, by name here, where Settings and Change Profile keep the engine's order.
+
+### Profile rules
+
+From `ProfilesUI/ProfileNameInputState.swift`, now `Features/Profiles/ProfileNameInputState.swift`.
+
+- **`ProfileName.reserved`**: Chromium's own profiles' names, which Arc refuses for a profile.
+- **`ProfileNameInputState`**: Arc's `ProfileNameInputState` for a new profile's name. As it is typed, newlines become spaces and the name is cut at `limit`; no character is refused.

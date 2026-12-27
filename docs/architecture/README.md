@@ -104,15 +104,14 @@ ody/
 │  ├─ Package.swift
 │  └─ Sources/
 │     ├─ Ody/
-│     │  ├─ AppEngine.swift
-│     │  ├─ MainMenu.swift
 │     │  ├─ Features/
 │     │  │  ├─ Application/
+│     │  │  ├─ Commands/
 │     │  │  ├─ Windows/
 │     │  │  ├─ Tabs/
 │     │  │  ├─ Storage/
 │     │  │  └─ …
-│     │  └─ …
+│     │  └─ Resources/
 │     ├─ OdyDomain/
 │     ├─ OdyPersistence/
 │     ├─ OdyLive/main.swift

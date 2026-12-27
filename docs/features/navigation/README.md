@@ -37,7 +37,7 @@ removed the driver.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -96,6 +96,34 @@ From `SharedWindowFeature/WindowModel+Pasteboard.swift`, which is gone. `LinkCop
 - **`WindowModel.copyInfo`**: As Arc's `copyArcInfo`, as seen there: its JSON object as plain text, keys sorted, with its toast. Ody's own: no `memberInfo` or `sentrySearchLink`, as Ody has no account or Sentry, and no `adkInfo`, which the engine doesn't report yet. An extension's entry is as Arc's field names suggest; none was seen.
 - **`WindowModel.copy`**: As Arc's writer: one URL with no title as its `writeURL` does, a URL and the same as text; a title or several make plain text, line by line, and several with titles a Markdown list.
 
+### Presentation views and native code
+
+`Features/Presentation/macOS/StatusTextController.swift` keeps these members.
+
+- **`StatusTextController`**: Arc's `StatusTextController`, one per page view: when the pill shows, widens and hides.
+- **`StatusTextController.content`**: The last text, kept while the pill fades out.
+- **`StatusTextController.container`**: The page's view, whose lower corners the pill sits in.
+- **`StatusTextController.receive`**: As Arc's feed: the first change passes at once, later ones at most every 0.2 s, the latest winning.
+- **`StatusTextController.receive`**, at `modifierFlags = NSEvent.modifierFlags`: A modifier released while another app was active sent no event.
+- **`StatusTextController.update`**, at `visibility?.cancel()`: As Arc: shown or hidden 0.5 s after the last change, so a pointer crossing links shows nothing.
+- **`StatusTextController.update`**, at `expansion = Task { [weak self] in`: As Arc: an address widens 1.5 s after it came, words at once; wide stays wide until the pill has hidden.
+- **`StatusTextController.show`**, at `withAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.25)) {`: AppKit's default animation, which Arc's fade leaves as it is.
+- **`StatusTextController.willShow`**: Arc's `status-pill-mouse-avoidance-enabled`, off in its binary and on from its flag service.
+- **`StatusTextController.avoidPointer`**: As Arc's rule: each zone is the pill's place at that side grown by 10 pt, and a pointer in both, under a wide pill, moves nothing.
+- **`StatusTextController.outcome`**: As Arc: the engine's text read back as an address, elided or not.
+
+### Navigation rules
+
+From `ARCFoundationBase/URL+TextFragment.swift`, now `Features/Navigation/URL+TextFragment.swift`.
+
+- **`URL.withTextFragment`**: Arc's link to a quote, built as its app does and not by Chromium's generator: the whole text up to ten words, else its first and last five, in place of the URL's own fragment.
+
+From `ARCFoundationBase/URL+TrackingRemoval.swift`, now `Features/Navigation/URL+TrackingRemoval.swift`.
+
+- **`URL.TrackingRemovalResult`**: Arc's `URL.TrackingRemovalResult`.
+- **`URL.withTrackingRemoved`**: Arc's `withTrackingRemoved`, with its lists. The URL is put together again from what is left of its query even when nothing was a tracker, so it can come back spelled differently (`%2B` as `+`), as Arc's does.
+- **`URL.removedPath`**, at `components.path = path`: As Arc: the escaped path into `path`, which escapes it again.
+
 ### Files outside the feature folders
 
 From `ARCFoundationBase/ZoomState.swift`, which is gone.
@@ -118,19 +146,5 @@ From `WindowContents/FindInPage/FindInPage.swift`, which is gone.
 - **`WindowModel.beginFindInPage`**: As Arc's `beginFindInPage`: the user's selection on one line becomes the query when it is short enough, and its matches are only highlighted; else an open bar keeps its text, or a closed one takes the window's last query, which is searched again and so steps to the next match.
 - **`WindowModel.useSelectionForFind`**: As Arc's Use Selection to Find: the selection as it is, with the keyboard left on the page.
 - **`WindowModel.dismissFindInPage`**: Esc and ✕ give the keyboard back to the page, as in Arc; a navigation doesn't.
-
-`WindowContents/StatusTextView/StatusTextController.swift` keeps these members.
-
-- **`StatusTextController`**: Arc's `StatusTextController`, one per page view: when the pill shows, widens and hides.
-- **`StatusTextController.content`**: The last text, kept while the pill fades out.
-- **`StatusTextController.container`**: The page's view, whose lower corners the pill sits in.
-- **`StatusTextController.receive`**: As Arc's feed: the first change passes at once, later ones at most every 0.2 s, the latest winning.
-- **`StatusTextController.receive`**, at `modifierFlags = NSEvent.modifierFlags`: A modifier released while another app was active sent no event.
-- **`StatusTextController.update`**, at `visibility?.cancel()`: As Arc: shown or hidden 0.5 s after the last change, so a pointer crossing links shows nothing.
-- **`StatusTextController.update`**, at `expansion = Task { [weak self] in`: As Arc: an address widens 1.5 s after it came, words at once; wide stays wide until the pill has hidden.
-- **`StatusTextController.show`**, at `withAnimation(.timingCurve(0.25, 0.1, 0.25, 1, duration: 0.25)) {`: AppKit's default animation, which Arc's fade leaves as it is.
-- **`StatusTextController.willShow`**: Arc's `status-pill-mouse-avoidance-enabled`, off in its binary and on from its flag service.
-- **`StatusTextController.avoidPointer`**: As Arc's rule: each zone is the pill's place at that side grown by 10 pt, and a pointer in both, under a wide pill, moves nothing.
-- **`StatusTextController.outcome`**: As Arc: the engine's text read back as an address, elided or not.
 
 Return to the [feature inventory](../README.md).

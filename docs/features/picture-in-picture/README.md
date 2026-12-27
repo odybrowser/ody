@@ -230,15 +230,11 @@ Meet with its meeting controls. Of the mini player: the notes on a Favorite's ti
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
 ### Media views and native code
-
-From `MediaControlsFeature/MediaControlsFlags.swift`, now `Features/Media/macOS/MediaControlsFlags.swift`.
-
-- **`MediaControlsFlags`**: Arc's remote flags for the mini player, as user defaults under Arc's names. Each default is what Arc 1.175.0 had on the author's Mac: the recording tabs' mini player on, the scrolling title off.
 
 From `MediaControlsFeature/MediaControlsView.swift`, now `Features/Media/macOS/MediaControlsView.swift`.
 
@@ -309,3 +305,9 @@ From `PictureInPicture.swift`, which is gone. Its members are in `Features/Media
 - **`AutomaticPictureInPicture`**: Arc's key, stored the same way: absent means on.
 - **`PictureInPictureConfiguration`**: Arc's `WebContentBehaviorConfiguration` for picture-in-picture, in its shape and with what Arc 1.175.0 bundles. Arc refreshes it from its server; Ody's is fixed.
 - **`PictureInPictureConfiguration.CustomAttribute`**: Arc's `PIPCustomAttribute`.
+
+### Media rules
+
+From `MediaControlsFeature/MediaControlsFlags.swift`, now `Features/Media/MediaControlsFlags.swift`.
+
+- **`MediaControlsFlags`**: Arc's remote flags for the mini player, as user defaults under Arc's names. Each default is what Arc 1.175.0 had on the author's Mac: the recording tabs' mini player on, the scrolling title off.

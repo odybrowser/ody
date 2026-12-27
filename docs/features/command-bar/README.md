@@ -109,8 +109,9 @@ most visited site shows the favicon Chromium stored for it.
 As Arc's Type Travel, command rows appear in both ⌘T and ⌘L whenever text is
 typed outside Site Search, never on an empty query. They come from two sources:
 
-- **The main menu.** Tagged items in `MainMenu.swift` carry Arc's command ID, SF
-  Symbol, trigger phrases, optional title override and optional ranking bump.
+- **The main menu.** Tagged items in `Features/Commands/macOS/Menus/` carry
+  Arc's command ID, SF Symbol, trigger phrases, optional title override and
+  optional ranking bump.
   Opening the bar snapshots each item validated against the responder chain,
   omitting disabled items as Arc does. Running one closes the bar and sends the
   item's action through `NSApp.sendAction(_:to:from:)`.
@@ -305,7 +306,7 @@ Not done yet, as a later slice: the onboarding rows.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -383,7 +384,26 @@ From `CommandBar.swift`, which is gone. Its members are in `Features/CommandBar/
 - **`CommandBarField.Coordinator.deleting`**: Chromium's rule for a deletion: the text got shorter and the caret didn't move forward.
 - **`CommandBarField.Coordinator.Selector`**: ⌘Return and ⌘Enter on the keypad.
 
-From `CommandBarRanking.swift`, which is gone. Its members are in `Features/CommandBar/macOS/CommandBarPicks.swift`, `Features/CommandBar/TextMatch.swift`, `Features/CommandBar/RankingOrder.swift`, `Features/CommandBar/RankingWeights.swift`.
+From `CommandBarActions.swift`, now `Features/CommandBar/macOS/BuiltInCommandActions.swift`.
+
+- **`TypeTravelMenuInfo`**: Metadata Arc's nib attaches to a `MainMenu` item to expose it as a Type Travel command.
+- **`SettingsPane`**: Settings panes reachable by command, in `SettingsWindowController`'s tab order.
+- **`CommandAction`**: One command row in the command bar, matching Arc's `ASE2.TypeTravelCandidate` (tagged menu items plus built-in dynamic kinds).
+- **`CommandAction.searchableProperties`**: Lowercased title and trigger phrases, as Arc's `TypeTravelSearchableProperty.lowercaseQuery`.
+- **`CommandAction.tokens`**: Space-separated words across `searchableProperties`, as Arc's cached token set.
+- **`CommandAction.matches`**: As Arc's `TypeTravelClientImpl` (1.174.3): either every query word is in the candidate's token set (unordered), or any searchable property contains the whole lowercased query as a substring.
+- **`CommandBarActions`**: Builds a per-window snapshot of enabled commands (tagged `MainMenu` items plus built-in kinds), matching Arc's `TypeTravelMainMenuSnapshot` and `TypeTravelClientImpl`, which omit disabled items.
+- **`CommandBarActions.builtInActions`**, at `actions += [`: Settings panes, as Arc's `openPreferencePane` and direct Settings shortcuts.
+- **`CommandBarActions.builtInActions`**, at `if model.sidebarContext == .global, model.spaceCreation == nil {`: Spaces (focus / move), in global windows only.
+- **`CommandBarActions.builtInActions`**, at `if model.sidebarContext != .incognito {`: Extensions, omitted in incognito windows as Arc's Extensions menu is.
+- **`CommandBarActions.builtInActions`**, at `if let tabID = model.selectedTabID, !model.isLittle {`: Current-tab actions.
+- **`CommandBarActions.livePages`**: Audio across all windows.
+- **`CommandBarActions.builtInActions`**, at `if model.presentedTabIDs.count > 1, let tabID = model.selectedTabID,`: Split View orientation conversion.
+- **`CommandBarActions.builtInActions`**, at `if let undo = model.window?.undoManager {`: Live Undo / Redo from the window's undo manager.
+
+### Command bar rules
+
+From `CommandBarRanking.swift`, which is gone. Its members are in `Features/CommandBar/CommandBarPicks.swift`, `Features/CommandBar/TextMatch.swift`, `Features/CommandBar/RankingOrder.swift`, `Features/CommandBar/RankingWeights.swift`.
 
 - **`CommandBarRanking`**: Arc's ASE2 ranking with its compiled-in constants (Arc 1.172.2): every row gets all of ASE2's features, each is z-normalised over the query's rows, categories are weighted means, and boosts join the final weighted mean. Features Ody has no source for keep ASE2's defaults, which normalise to 0, as in an Arc query without such rows.
 - **`CommandBarRanking.Page`**: A row of the empty bar that opens an address: ⌘L's current page and tabs, and a most visited site.
@@ -421,23 +441,6 @@ From `CommandBarRanking.swift`, which is gone. Its members are in `Features/Comm
 - **`CommandBarProfileStates`**: As Arc's `SearchClientManager.ProfileSpecificState`, by browser context. Ody's own, as Arc's schedule wasn't traced: Chromium is asked when a bar opens or takes another profile, never as it is typed in, and a bar shows the last answer until the next arrives.
 - **`CommandBarProfileStates.states`**: The engine keeps a context for good; holding it keeps its identity from being reused.
 - **`CommandBarProfileStates.refresh`**: `update` gets the sites and scores, then the same with the favicons the profile keeps for new sites.
-
-From `CommandBarActions.swift`, now `Features/CommandBar/macOS/BuiltInCommandActions.swift`.
-
-- **`TypeTravelMenuInfo`**: Metadata Arc's nib attaches to a `MainMenu` item to expose it as a Type Travel command.
-- **`SettingsPane`**: Settings panes reachable by command, in `SettingsWindowController`'s tab order.
-- **`CommandAction`**: One command row in the command bar, matching Arc's `ASE2.TypeTravelCandidate` (tagged menu items plus built-in dynamic kinds).
-- **`CommandAction.searchableProperties`**: Lowercased title and trigger phrases, as Arc's `TypeTravelSearchableProperty.lowercaseQuery`.
-- **`CommandAction.tokens`**: Space-separated words across `searchableProperties`, as Arc's cached token set.
-- **`CommandAction.matches`**: As Arc's `TypeTravelClientImpl` (1.174.3): either every query word is in the candidate's token set (unordered), or any searchable property contains the whole lowercased query as a substring.
-- **`CommandBarActions`**: Builds a per-window snapshot of enabled commands (tagged `MainMenu` items plus built-in kinds), matching Arc's `TypeTravelMainMenuSnapshot` and `TypeTravelClientImpl`, which omit disabled items.
-- **`CommandBarActions.builtInActions`**, at `actions += [`: Settings panes, as Arc's `openPreferencePane` and direct Settings shortcuts.
-- **`CommandBarActions.builtInActions`**, at `if model.sidebarContext == .global, model.spaceCreation == nil {`: Spaces (focus / move), in global windows only.
-- **`CommandBarActions.builtInActions`**, at `if model.sidebarContext != .incognito {`: Extensions, omitted in incognito windows as Arc's Extensions menu is.
-- **`CommandBarActions.builtInActions`**, at `if let tabID = model.selectedTabID, !model.isLittle {`: Current-tab actions.
-- **`CommandBarActions.livePages`**: Audio across all windows.
-- **`CommandBarActions.builtInActions`**, at `if model.presentedTabIDs.count > 1, let tabID = model.selectedTabID,`: Split View orientation conversion.
-- **`CommandBarActions.builtInActions`**, at `if let undo = model.window?.undoManager {`: Live Undo / Redo from the window's undo manager.
 
 Related: [Sidebar state](../sidebar/README.md) · [Peek](../peek/README.md).
 

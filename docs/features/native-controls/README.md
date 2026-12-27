@@ -27,7 +27,7 @@ its owner protocol for the theme.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -205,10 +205,6 @@ From `SharedWindowFeature/WindowInitialAnimation.swift`, now `Features/Windows/m
 - **`WindowInitialAnimation`**: Arc's `WindowInitialAnimation`, a window's entrance. Arc's other case, `slideFromAboveScreen`, follows an update's relaunch, which Ody hasn't.
 - **`NSWindow.shimmer`**: As Arc's: a white border and a band of light climb the window once, on two views over its content that go when the border is through.
 
-From `SharedWindowFeature/WindowLayoutPage.swift`, now `Features/Windows/macOS/WindowLayoutPage.swift`.
-
-- **`WindowLayoutPage`**: The pages of a window's pager, as Arc's: the Library, then one per Space and, while the Create a Space panel is open, its page at the slot the new Space will take.
-
 From `ARCUI/WindowPosition.swift`, now `Features/Windows/macOS/WindowPosition.swift`.
 
 - **`WindowPosition`**: ARCUI's `WindowPosition`, in the JSON its Codable writes: a corner of a screen with the window's size and the screen's index, or a frame of its own.
@@ -223,6 +219,12 @@ From `ARCUI/WindowStandardButtons.swift`, now `Features/Windows/macOS/WindowStan
 - **`WindowStandardButtons.nativeFrame`**: Fit AppKit's native disc (14 pt, or 12 pt in the older appearance) around the 12 pt cover.
 - **`WindowStandardButtons.update`**, at `needsLayout = true`: On macOS 26 the buttons redraw their state in layout, not on `needsDisplay`.
 - **`WindowStandardButtons.Group`**: The buttons ask their superview this before they draw their glyphs, as they ask a title bar.
+
+### Window rules
+
+From `SharedWindowFeature/WindowLayoutPage.swift`, now `Features/Windows/WindowLayoutPage.swift`.
+
+- **`WindowLayoutPage`**: The pages of a window's pager, as Arc's: the Library, then one per Space and, while the Create a Space panel is open, its page at the slot the new Space will take.
 
 ### Files outside the feature folders
 

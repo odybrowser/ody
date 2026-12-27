@@ -259,7 +259,7 @@ page to its opener, which is Arc's rule in every window.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -320,7 +320,9 @@ From `LittleBrowser/ModalWindowLayoutController.swift`, now `Features/LittleOdy/
 - **`ModalWindowLayoutController.spring`**: ARCUI's `CASpringAnimation(dampingRatio:frequencyResponse:)` on Peek's expansion and collapse springs.
 - **`ModalWindowLayoutController.endTransition`**: After a present: the held animations go, with the card where they left it.
 
-From `LittleBrowser/LittleBrowser.swift`, which is gone. Its members are in `Features/LittleOdy/macOS/LittlePreferences.swift`, `Features/LittleOdy/LittleEntryPoint.swift`, `Features/LittleOdy/macOS/LittleBrowserFrame.swift`, `Features/LittleOdy/macOS/LittleWindowState.swift`. The reader of older data keeps the saved shape as `LegacyLittleState`.
+### Little Ody rules
+
+From `LittleBrowser/LittleBrowser.swift`, which is gone. Its members are in `Features/LittleOdy/LittlePreferences.swift`, `Features/LittleOdy/LittleEntryPoint.swift`, `Features/LittleOdy/macOS/LittleBrowserFrame.swift`, `Features/LittleOdy/macOS/LittleWindowState.swift`. The reader of older data keeps the saved shape as `LegacyLittleState`.
 
 - **`LittleBrowserState`**: Arc's `LittleBrowser.State`. What Arc's `PersistedLittleBrowserState` codes is saved with the window, under Arc's keys; the rest is rebuilt.
 - **`LittleBrowserState.ModalState`**: Arc's `ModalContent.PresentationState`: `initial` while the window is its command bar alone.

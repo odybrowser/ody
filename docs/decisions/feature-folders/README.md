@@ -53,7 +53,8 @@ Check that SwiftPM assigns each file to exactly one target. Keep resources
 and the framework runpath intact in both products.
 
 **Exceptions worth knowing.** `Sessions/` and `Transfers/` contain shared
-code only. `Controls/macOS/` and `LegacyImport/macOS/` are native only.
+code only. `Controls/macOS/`, `LegacyImport/macOS/` and `ToolTips/macOS/`
+are native only.
 
 The `macOS/` folders also contain service adapters.
 `Windows/macOS/ODKEngine.swift` adapts ODK to `LiveEngine` and
@@ -61,11 +62,18 @@ The `macOS/` folders also contain service adapters.
 Some product work, including `Tabs/macOS/TabEditing.swift` and
 `Windows/macOS/PageSaving.swift`, also uses ODK and builds into `Ody`.
 
-At [`90cdb73d`](https://github.com/odybrowser/ody/tree/90cdb73d/ui/Sources/Ody),
-41 Swift files in `Sources/Ody/` sit outside `Features/`. Six are at the
-root, including `AppEngine.swift` and `MainMenu.swift`. The others span
-16 code folders, including `PreferencesFeature/` and `WindowContents/`.
-All belong to `Ody`.
+`Sources/Ody/` holds `Features/` and `Resources/` and nothing else. At
+[`90cdb73d`](https://github.com/odybrowser/ody/tree/90cdb73d/ui/Sources/Ody),
+41 Swift files sat outside `Features/`: six at the root, including
+`AppEngine.swift` and `MainMenu.swift`, and the others in 16 code folders,
+including `PreferencesFeature/` and `WindowContents/`. Phase 11 moved each
+into the feature that owns it. A new file starts in a feature folder.
+
+The resources stay in `Sources/Ody/Resources/` and belong to `Ody`, so
+`Bundle.module` is read on the native side only. A portable rule takes the
+bytes: `Tabs/macOS/TidyTitleRules+Bundled.swift` reads
+`web_content_behavior.json` and `Tabs/TidyTitleRules.swift` decodes it and
+applies the rules.
 
 `OdyDomain` and `OdyPersistence` have their own source roots alongside
 `Ody/`. The [target map](../../architecture/README.md#target-dependencies)
@@ -73,6 +81,61 @@ shows the full dependency graph. Shared source placement alone says
 nothing about whether a Windows build works.
 
 [manifest]: https://github.com/odybrowser/ody/blob/main/ui/Package.swift
+
+## What stays under `macOS/`
+
+Phase 11 left 278 files in feature parents and 510 in the 35 `macOS/`
+folders. A file is native for one of four reasons. Only the first is about
+the Mac.
+
+| Reason | Files | What moving one takes |
+| --- | --- | --- |
+| Mac views, controllers and Apple frameworks | 398 | Nothing. Another platform writes its own |
+| ODK calls, with no Mac framework | 55 | A narrow protocol in the feature parent that the `macOS/` file answers with ODK |
+| Persistence wiring | 16 | A storage protocol in the parent. Four of these also call ODK |
+| Foundation only, tied to native files | 41 | The cluster it belongs to moves first |
+
+**ODK calls.** ODK exposes AppKit types, so a file that imports it builds
+into `Ody` whatever else it does. Two owners show the way out.
+`AdBlocker/BlockListEngine.swift` is the two calls the ad blocker needs, and
+`AdBlocker/macOS/EngineBlockLists.swift` answers them. `LiveEngine` does the
+same for page lifecycle through `Windows/macOS/ODKEngine.swift`. The rest
+keep their rules beside the calls: 13 files in `Windows/macOS/`, including
+`TabClosing`, `TabOpening`, `TabSwitching` and `PageLocks`; `TabEditing` in
+`Tabs/macOS/`; the download relays; the import runs; the page request
+centre in `Dialogs/macOS/`. Each needs its owner's engine protocol before
+its rules can move, which is engine integration work and not a change of
+folder.
+
+**Persistence wiring.** `Storage/macOS/` and the legacy importer in
+`LegacyImport/macOS/` open the databases, and
+`Application/macOS/ImportedPreferences.swift` reads imported settings.
+`OdyApplication` depends on `OdyDomain` alone, so they stay.
+
+**Foundation only.** These import nothing native and still name a type that
+does.
+
+- The reader of `sidebar.json` and `windows.json`, ten files in
+  `LegacyImport/macOS/`. It runs once on a Mac that had an older Ody and
+  feeds the importer, which is persistence wiring.
+- The Google and Outlook preview clients, eleven files in
+  `SidebarPreviews/macOS/`. Their credentials use POSIX file calls in
+  `PreviewCredentials.swift`, and sign-in uses CryptoKit and Network.
+- `KeyBinding`, `KeyBindingsClient` and `Settings/macOS/ShortcutDescriptions.swift`.
+  A shortcut holds `NSEvent.ModifierFlags`, so the binding model needs a
+  portable modifier set first.
+- Extensions of native owners, as `TabClosing+Groups`, `SplitEditing+Tabs`
+  and `StoreLiveFolders+Choices`. They follow their owner.
+- Application assembly: `ApplicationFeatures`, `QuitPeekArchive`,
+  `OpenWindows`, `OtherWindows` and `EngineOptimizer` name the application
+  and window scopes.
+- Native lookups by design: `Tabs/macOS/TidyTitleRules+Bundled.swift` reads
+  the bundle, `Library/macOS/LibrarySection+Symbol.swift` names SF Symbols
+  and `Spaces/macOS/SpaceEditorController+Theme.swift` reads a default that
+  holds an `NSColor`.
+
+Three portable files in `LittleOdy/` import CoreGraphics for `CGRect`
+arithmetic. Foundation on other platforms provides the same types.
 
 ## File boundaries
 
@@ -82,7 +145,23 @@ Separate operations that change for different reasons. Moving a large
 controller's methods into extensions while retaining shared mutable state
 leaves its ownership problems in place.
 
-The migration briefs asked contributors to move rationale out of code and
-into design and feature notes. Follow the
+A split has to leave each part with its own state. `MainMenu.swift` became
+one file for each menu in `Commands/macOS/Menus/`, and the Shortcuts pane
+one file for each view in `Settings/macOS/`.
+
+## Comments and tests
+
+Source files carry no comments. A decision and its reason, often "as Arc
+does", go into the feature's note under
+[Decisions that moved with their members](../../features/preferences/README.md#decisions-that-moved-with-their-members),
+or into a decision record. Keep only what a tool or a licence needs: a
+directive such as `// swift-tools-version` or `// swift-format-ignore`, and
+a legal notice. When you refactor a file, remove its comments and carry
+what they say into the note. Files nobody has refactored keep theirs until
+then.
+
+No unit tests for now. Verify a change on the stub and on the live engine
+as [CONTRIBUTING.md](https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md)
+describes. The
 [repository guidance](https://github.com/odybrowser/ody/blob/main/AGENTS.md)
-for changes today.
+has the same rules for agents.

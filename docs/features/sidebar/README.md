@@ -519,7 +519,7 @@ read: not `theme-color`, not the favicon, not the page's background.
 
 | Layer | What it holds |
 | --- | --- |
-| UI | The toolbar's colour, its fade and its foreground; `TopBarColorClient/`: per-page state, the sample rule, the requests and the cache |
+| UI | The toolbar's colour, its fade and its foreground; `Features/Presentation/`: per-page state, the sample rule and the cache, with the requests in `macOS/TopBarColorClient.swift` |
 | ODK | A page's `requestThumbnail()` and `thumbnail` event |
 | Core | The thumbnail request, into Chrome's own tab thumbnail, and an event for every thumbnail Chrome makes of the page |
 | Chromium | `features::kTabHoverCardImages` is turned on, which gives a tab its thumbnail helper; patches 0015 and 0016 give its thumbnails ArcCore's rules ([Recent-tab switcher](../tab-switcher/README.md)) |
@@ -663,11 +663,44 @@ dangling-pointer detector on explicitly, since its default follows DCHECKs.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. Members of files that
 brief 41 retired keep the names they had, and the lists say who holds the
 rule now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
+
+### Sidebar rules
+
+From `BaseModels/SidebarMode.swift`, now `Features/Sidebar/SidebarMode.swift`.
+
+- **`SidebarMode`**: Arc's two saved modes of a window's sidebar: docked beside the page, or hidden.
+- **`SidebarPresentation`**: How a window shows its sidebar, as Arc derives it: a hidden one floats over the page while the pointer or the sidebar itself asks for it. Never saved.
+
+From `SharedWindowsFeature/SidebarViewPreferences.swift`, now `Features/Sidebar/SidebarViewPreferences.swift`.
+
+- **`SidebarViewPreferences`**: As Arc's, at the top of `windows.json`: what a new window's sidebar starts from, which is what the user last set in any window.
+- **`SidebarViewPreferences.defaultWidth`**: The width Arc's sidebar was measured at; its reset width is another, `SidebarResizeState.resetWidth`.
+
+### Archive rules
+
+From `Archive/AutoArchiveThreshold.swift`, now `Features/Archive/AutoArchiveThreshold.swift`.
+
+- **`AutoArchiveInactiveThreshold`**: Arc's `Archive.AutoArchiveInactiveThreshold`, the four it offers for tabs; its `never` and debug cases sit behind flags.
+- **`AutoArchiveThresholds`**: Arc's defaults keys and case names: the profile's entry, else the value for every profile, else 12 hours. Arc keys the entries by its profile value; Ody's are keyed by profile ID.
+- **`AutoArchiveThresholds.set`**: As Arc: the profile's own entry is written first. True when Arc then asks whether the change is for every profile: there are several and the stored entries now disagree. Otherwise the value for every profile is written too, which changes each profile without an entry of its own.
+- **`AutoArchiveThresholds.setForAll`**: Arc's "All Profiles": an entry for each of `profiles` and the value for every profile; other entries stay.
+
+### Tab rules
+
+From `FaviconCache.swift`, split into `Features/Tabs/FaviconFiles.swift`, `Features/Tabs/macOS/FaviconCache.swift`.
+
+- **`FaviconFiles`**: PNGs in `favicons/<tabID>.png` beside the sidebar file, as Arc keeps its sidebar and archive favicon caches apart from its sidebar store. Read on demand, written when a page shows a new one, pruned to the tabs that still exist.
+
+From `TidyTabTitles/TidyTitleConfiguration.swift`, split into `Features/Tabs/TidyTitleConfiguration.swift`, `Features/Tabs/TidyTitleRules.swift`, `Features/Tabs/macOS/TidyTitleRules+Bundled.swift`.
+
+- **`TidyTitleConfiguration`**: Arc's `TidyTitleConfiguration`, in its shape: a site's rules for the title its tabs show.
+- **`TidyTitleRules.bundled`**: What Arc 1.175.0 bundles as `tidyTitles` in its `web_content_behavior.json`, by host.
+- **`TidyTitleRules.tidyTitle`**: As Arc's: the host without its `www.` names the site, whose first rule that matches the address makes the title, and a blank one is none.
 
 ### Files outside the feature folders
 

@@ -78,7 +78,7 @@ darkest colour, as Arc's is.
 
 ## Decisions that moved with their members
 
-Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
+Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
 Members that moved are named where they are now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
@@ -217,6 +217,12 @@ From `WindowTheme.swift`, which is gone. Its members are in `Features/Themes/mac
 - **`WindowTheme.incognito`**: Arc's `WindowTheme.incognito`, with the values its binary builds it from: a basic colour, dark in either appearance, and the palettes of the default theme. Arc leaves its translucency style and content appearance nil, which in a window forced dark resolve to the dark ones.
 - **`WindowTheme.PrimaryColorPalette.init`**: Arc's rule: each entry is the key colour, moved in 1 % steps of HSL lightness until its luminance is in the entry's range. Both are worked on the colour's own components, so a Display P3 key steps in P3.
 - **`WindowTheme.SemanticColorPalette.init`**: Arc's rule: its interface colours are entries of the primary palette, or blends of its darkest and lightest over white or black.
+
+From `SharedAppFeature/AppAppearance.swift`, now `Features/Themes/macOS/AppAppearance.swift`.
+
+- **`AppAppearance`**: Arc's app-wide appearance: its `appearance` default holds Aqua or DarkAqua, and Automatic removes it to follow macOS. `NSApp.appearance` carries it to the windows, menus and pages.
+- **`AppAppearance.set`**: As Arc's `onSetAppAppearance`.
+- **`AppAppearance.current`**: As Arc's menu, from `NSApp.appearance` rather than the default.
 
 ### Files outside the feature folders
 

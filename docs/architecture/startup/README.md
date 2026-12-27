@@ -108,7 +108,7 @@ Continue to [UI ownership](../ui/README.mdx) or find a type in the
 [ui]: https://github.com/odybrowser/ody/blob/main/ui/Package.swift
 [odk]: https://github.com/odybrowser/ody/blob/main/odk/Package.swift
 [build]: https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md#build-and-run
-[app-engine]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/AppEngine.swift
+[app-engine]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/AppEngine.swift
 [live-engine]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumBrowserApplication.swift
 [stub-engine]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKStub/StubBrowserApplication.swift
 [main]: https://github.com/odybrowser/ody/blob/main/core/app/engine.mm
