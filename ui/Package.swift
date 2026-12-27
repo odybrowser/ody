@@ -160,6 +160,9 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowSelection+Next.swift", "WindowSelection.swift", "WindowState.swift",
     ],
 ]
+let featureModules: [(feature: String, dependencies: [Target.Dependency])] = [
+    ("Media", ["OdyIdentity"])
+]
 let nativeFeatureFolders = [
     "AdBlocker/macOS", "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS",
     "Controls/macOS", "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS",
@@ -198,7 +201,7 @@ let package = Package(
             name: "OdyApplication",
             dependencies: ["OdyDomain", "OdyIdentity"],
             path: "Sources/Ody/Features",
-            exclude: nativeFeatureFolders
+            exclude: nativeFeatureFolders + featureModules.map(\.feature)
         ),
         .target(
             name: "OdyPersistence",
@@ -216,7 +219,7 @@ let package = Package(
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
                 .product(name: "Sparkle", package: "Sparkle"),
-            ],
+            ] + featureModules.map { .target(name: "Ody\($0.feature)") },
             exclude: sharedFeatureSources.flatMap { feature, files in files.map { "Features/\(feature)/\($0)" } },
             resources: [
                 .copy("Resources/ThemeTextures"), .copy("Resources/mark-github.svg"),
@@ -234,4 +237,12 @@ let package = Package(
             linkerSettings: frameworksRunpath
         ),
     ]
+        + featureModules.map { feature, dependencies in
+            .target(
+                name: "Ody\(feature)",
+                dependencies: dependencies,
+                path: "Sources/Ody/Features/\(feature)",
+                exclude: ["macOS"]
+            )
+        }
 )
