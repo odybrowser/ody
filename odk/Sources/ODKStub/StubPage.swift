@@ -20,8 +20,8 @@ final class StubPage: Page, MediaSession {
     let tabSessionID = StubPage.nextTabSessionID()
     var profileID: UUID { context.id }
     private(set) var favicon: NSImage?
-    private(set) var fullscreenOrigin: String?
-    func exitFullscreen() { fullscreenOrigin = nil }
+    let fullscreenOrigin: String? = nil
+    func exitFullscreen() {}
     private(set) var rootBackgroundColor: NSColor?
     let isReadyToDisplay = true
     private(set) var navigationResult: NavigationResult?
@@ -131,7 +131,6 @@ final class StubPage: Page, MediaSession {
         self.context = context
         (events, continuation) = AsyncStream<PageEvent>.makeStream()
         stubDevTools.canDock = { [weak self] in self.map { !Self.popupWindowIDs.contains($0.windowID) } ?? true }
-        Self.open[id] = self
         Self.arrive(self)
     }
 
@@ -141,13 +140,7 @@ final class StubPage: Page, MediaSession {
     }
     private static var arrivals: [Arrival] = []
     private(set) static var leavingWindowIDs: Set<UUID> = []
-    private(set) static var open: [UUID: StubPage] = [:]
-    private(set) static var leaveChecks: [UUID: Int] = [:]
-    private(set) static var moves = (accepted: 0, refused: 0)
-    private(set) static var replies = (dialogs: 0, permissions: 0)
-    static var refusesEveryMove = false
-    static var refusedMoves: Set<UUID> = []
-    private(set) var windowID: UUID
+    private var windowID: UUID
 
     private static func arrive(_ page: StubPage) {
         arrivals.removeAll { $0.page == nil || $0.page === page }
@@ -177,7 +170,6 @@ final class StubPage: Page, MediaSession {
 
     static func askToLeave(windowIDs: [UUID]) async -> Bool {
         for windowID in windowIDs where !leavingWindowIDs.contains(windowID) {
-            leaveChecks[windowID, default: 0] += 1
             for page in arrivals.compactMap(\.page) where page.windowID == windowID {
                 guard await page.askToLeave() else { return false }
             }
@@ -300,11 +292,6 @@ final class StubPage: Page, MediaSession {
     @discardableResult
     func move(toWindow windowID: UUID) -> Bool {
         guard windowID != self.windowID else { return true }
-        guard !Self.refusesEveryMove, !Self.refusedMoves.contains(id) else {
-            Self.moves.refused += 1
-            return false
-        }
-        Self.moves.accepted += 1
         if Self.activePages[self.windowID]?.page === self { Self.activePages[self.windowID] = nil }
         closePermissionRequest()
         self.windowID = windowID
@@ -439,31 +426,21 @@ final class StubPage: Page, MediaSession {
         continuation?.finish()
         continuation = nil
         leaveDialog?.dialog.cancel()
-        Self.open[id] = nil
         Self.arrivals.removeAll { $0.page == nil || $0.page === self }
     }
 
-    func openPopup() {
-        if let target = nextOpenedAddress() { context.makeCreatedBrowser(opening: target) }
-    }
-
-    private func nextOpenedAddress() -> URL? {
-        guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+    func open(_ disposition: OpenDisposition, byPage: Bool = true) {
+        guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         StubPage.openedCount += 1
         components.path = "/opened-\(StubPage.openedCount)"
         components.query = nil
-        return components.url
-    }
-
-    func open(_ disposition: OpenDisposition, byPage: Bool = true, asking: Bool = false) {
-        guard let target = nextOpenedAddress() else { return }
+        guard let target = components.url else { return }
         switch navigationPolicy?(target, disposition) {
         case .ignore: return
         case .littleWindow: return context.makeCreatedBrowser(opening: target)
         default: break
         }
         let opened = StubPage(id: UUID(), windowID: windowID, context: context)
-        opened.asksBeforeClosing = asking
         opened.load(target)
         continuation?.yield(.opened(opened, url: target, disposition: .withModifiers(disposition), byPage: byPage))
     }
@@ -618,14 +595,6 @@ final class StubPage: Page, MediaSession {
         return page
     }
 
-    func describe(title: String?, playing: Bool?, symbol: String?) {
-        if let title { self.title = title }
-        if let playing { isPlayingVideo = playing }
-        if let symbol { favicon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
-    }
-
-    func setFullscreen(_ origin: String?) { fullscreenOrigin = origin }
-
     func alert() { ask(.alert, message: "Hello from the stub page") { _ in } }
 
     func confirm() { ask(.confirm, message: "Leave the stub page?") { _ in } }
@@ -655,7 +624,6 @@ final class StubPage: Page, MediaSession {
                 && dialogsShown >= 7
         ) { [weak self] accepted, _, suppress in
             if suppress { self?.suppressesDialogs = true }
-            Self.replies.dialogs += 1
             let wasShown = self?.leaveDialog?.isShown ?? true
             self?.leaveDialog = nil
             reply(accepted)
@@ -745,7 +713,6 @@ final class StubPage: Page, MediaSession {
     }
 
     private func permissionAnswered(_ response: PermissionResponse, host: String, kinds: [PermissionKind]) {
-        Self.replies.permissions += 1
         if response == .allow || response == .deny {
             for type in kinds.compactMap(\.siteSettingType) {
                 Self.siteSettings["\(host) \(type)"] = response == .allow ? .allow : .block

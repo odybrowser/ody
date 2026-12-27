@@ -24,7 +24,7 @@ final class StubBrowser: Browser {
         self.windowID = windowID
         self.context = context
         (events, continuation) = AsyncStream<BrowserEvent>.makeStream()
-        if !StubRestores.holds(self) { continuation.yield(.restoredPages([])) }
+        continuation.yield(.restoredPages([]))
         for page in pages { continuation.yield(.opened(page, isActive: true)) }
     }
 
@@ -64,20 +64,6 @@ final class StubBrowser: Browser {
     }
 
     func closeExtensionPopup() { extensionPopup = nil }
-
-    var profileID: UUID { context.id }
-    var isIncognito: Bool { context.isIncognito }
-    var browserWindowID: UUID { windowID }
-
-    func restore(_ sessions: [Int32]) {
-        var restored: [RestoredPage] = []
-        for session in sessions {
-            let page = StubPage(id: UUID(), windowID: windowID, context: context)
-            if let url = URL(string: "https://restored.stub/\(session)") { page.load(url) }
-            restored.append(RestoredPage(lastSessionID: session, page: page))
-        }
-        continuation.yield(.restoredPages(restored))
-    }
 
     private func openTab(_ path: String, of id: String) {
         guard let url = URL(string: "https://\(id).stub\(path)") else { return }
