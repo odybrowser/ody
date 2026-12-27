@@ -55,7 +55,9 @@ final class PageSaving {
 
     func updateLock(of page: any Page, for content: ContentID) {
         let saved = records.content(content)?.address
-        locks.update(page, initial: saved, saved: records.keepsAddress(content) ? saved : nil)
+        locks.update(
+            PageID(page.id), committed: page.committedURL, initial: saved,
+            saved: records.keepsAddress(content) ? saved : nil)
     }
 
     static func savedTitle(of content: Content) -> String {

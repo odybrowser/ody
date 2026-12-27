@@ -56,7 +56,7 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "LinkRouting": [
         "KnownAuthFlow.swift", "LinkExplainedOutcome.swift", "LinkRouter.swift", "LinkRouting.swift",
-        "LinkRoutingClient.swift", "URLLockState.swift",
+        "LinkRoutingClient.swift", "PageLocks.swift", "URLLockState.swift",
     ],
     "LittleOdy": [
         "LittleArchiving.swift", "LittleCommand.swift", "LittleController.swift", "LittleEntryPoint.swift",

@@ -30,7 +30,7 @@ enum PageRouting {
             DevToolsWindowController.pageClosed(id)
             hosts.readiness.closed(PageID(id))
             hosts.ledger.closed(PageID(id))
-            locks.forget(id)
+            locks.forget(PageID(id))
             media.pageClosed(id)
         }
         runtime.engine.intercept = { event, page in
