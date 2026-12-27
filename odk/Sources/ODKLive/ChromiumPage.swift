@@ -22,6 +22,7 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var rootBackgroundColor: NSColor?
     private(set) var isReadyToDisplay = false
     private(set) var navigationResult: NavigationResult?
+    private(set) var lifecycle = PageLifecycle.active
     private(set) var isCameraOn = false
     private(set) var isMicrophoneOn = false
     private(set) var isRecording = false
@@ -210,6 +211,8 @@ final class ChromiumPage: Page, MediaSession {
         if page.isReadyToDisplay != isReadyToDisplay { isReadyToDisplay = page.isReadyToDisplay }
         let result = NavigationResult(core: page.navigationResult)
         if result != navigationResult { navigationResult = result }
+        let lifecycle = PageLifecycle(core: page.lifecycle)
+        if lifecycle != self.lifecycle { self.lifecycle = lifecycle }
         if page.isCameraOn != isCameraOn { isCameraOn = page.isCameraOn }
         if page.isMicrophoneOn != isMicrophoneOn { isMicrophoneOn = page.isMicrophoneOn }
         if page.isRecording != isRecording { isRecording = page.isRecording }

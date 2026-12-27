@@ -45,7 +45,7 @@ public protocol Page: AnyObject, Observable {
     var loadProgress: Double { get }
     var canGoBack: Bool { get }
     var canGoForward: Bool { get }
-    /// The engine's session ID of the page's tab, kept while the page lives, as Arc's restoration data stores it.
+    /// The engine's session ID of the page's tab, as Arc's restoration data stores it. A discard gives the tab a new one.
     var tabSessionID: Int32 { get }
     /// The profile whose context the page was made in, its own or its incognito one, as ADK's `BrowserContextID`.
     /// A move to another window keeps it.
@@ -134,6 +134,7 @@ public protocol Page: AnyObject, Observable {
     func cast()
     func stopLoading()
     func activate()
+    var lifecycle: PageLifecycle { get }
     /// As ADK's `shareThisTab` and `stopSharingThisTab`: the share switches to this page, or stops. Nothing unless
     /// `canShareThisTab`.
     func shareThisTab()
