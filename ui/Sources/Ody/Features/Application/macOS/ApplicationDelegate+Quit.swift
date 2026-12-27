@@ -7,6 +7,7 @@ extension ApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         quitScheduled = false
         guard !quit.isActive else { return .terminateCancel }
+        storageNotice.dismiss()
         Task {
             if await quit.request() == true {
                 engine.terminate()

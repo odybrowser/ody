@@ -11,7 +11,6 @@ package final class WriteQueue<Batch: DurableBatch> {
     package private(set) var durableRevision: Revision
     package private(set) var failure: WriteFailure?
     package private(set) var isFrozen = false
-    package var acknowledged: (ClosedRange<Revision>) -> Void = { _ in }
     package var changed: () -> Void = {}
     private var pending: [Entry] = []
     private var heldSince: ContinuousClock.Instant?
@@ -83,7 +82,6 @@ package final class WriteQueue<Batch: DurableBatch> {
             pending.removeFirst()
             durableRevision = entry.batch.revisions.upperBound
             failure = nil
-            acknowledged(entry.batch.revisions)
         }
         changed()
     }

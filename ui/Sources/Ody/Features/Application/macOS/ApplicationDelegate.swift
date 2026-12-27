@@ -36,6 +36,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     var quitScheduled = false
     let quitPeeks = QuitPeekArchive()
     let quitFailure = QuitFailurePrompt()
+    let storageNotice = StorageNoticePrompt()
     let quitDownloads = QuitDownloadsPrompt()
     private var isLaunching = true
     private var pendingLinks: [URL] = []
@@ -107,6 +108,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     private func finishLaunching() {
         isLaunching = false
         SiteSearchMigrations.seedOnce(in: engine)
+        connectStorageNotice()
         restoreWindows()
         engine.finishedRestoringWindows()
         app.storage.sessions.finishRegistration()

@@ -28,7 +28,13 @@ package final class TabStore {
 
     @discardableResult
     package func commit(_ edits: [TabEdit]) throws(EditRejection) -> TabStoreChange {
-        let prepared = try prepare(edits)
+        let prepared: (records: ContextRecords, inverse: [TabEdit]?)
+        do throws(EditRejection) {
+            prepared = try prepare(edits)
+        } catch {
+            journal?.refused(edits, with: error)
+            throw error
+        }
         let changes = RecordChanges(from: records, to: prepared.records)
         guard !changes.isEmpty else {
             return TabStoreChange(context: context, revision: revision, changes: changes, inverse: nil)

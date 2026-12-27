@@ -4,6 +4,7 @@ package struct WritePolicy: Equatable, Sendable {
     package var retryDelay: Duration = .seconds(1)
     package var maximumRetryDelay: Duration = .seconds(30)
     package var pendingLimit = 256
+    package var sustainedFailures = 3
 
     package init() {}
 
