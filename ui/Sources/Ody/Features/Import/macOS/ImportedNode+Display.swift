@@ -3,7 +3,7 @@ import OdyApplication
 
 extension ImportedTab {
     var displayTitle: String {
-        customTitle ?? TidyTitleConfiguration.tidyTitle(title.isEmpty ? nil : title, at: url)
+        customTitle ?? TidyTitleRules.bundled.tidyTitle(title.isEmpty ? nil : title, at: url)
             ?? (title.isEmpty ? url.host() ?? "Untitled" : title)
     }
 }

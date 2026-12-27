@@ -44,7 +44,7 @@ final class PageSaving {
         }
         let known = settled[content] ?? Self.settledTitle(of: page)
         let live =
-            custom ?? known.map { TidyTitleConfiguration.tidyTitle($0, at: url) ?? $0 } ?? url.host()
+            custom ?? known.map { TidyTitleRules.bundled.tidyTitle($0, at: url) ?? $0 } ?? url.host()
             ?? url.absoluteString
         return records.isFavorite(content) || tab.isSplit ? live : "/ " + live
     }
@@ -60,7 +60,7 @@ final class PageSaving {
 
     static func savedTitle(of content: Content) -> String {
         content.address.flatMap {
-            TidyTitleConfiguration.tidyTitle(content.title.isEmpty ? nil : content.title, at: $0)
+            TidyTitleRules.bundled.tidyTitle(content.title.isEmpty ? nil : content.title, at: $0)
         }
             ?? (content.title.isEmpty ? content.address?.host() ?? "Untitled" : content.title)
     }

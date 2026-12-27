@@ -62,7 +62,7 @@ final class ApplicationScope {
         home = StorableHome(directory: directory)
         keyBindings = KeyBindingsClient(directory: directory)
         developerMode = DeveloperModeClient(directory: directory)
-        adBlocker = AdBlocker(directory: directory, engine: engine)
+        adBlocker = AdBlocker(directory: directory, engine: EngineBlockLists(engine: engine))
         linkRouting = LinkRoutingClient(directory: directory)
         downloadEvents = EngineDownloadEvents(engine: engine)
         let stores = storage.stores

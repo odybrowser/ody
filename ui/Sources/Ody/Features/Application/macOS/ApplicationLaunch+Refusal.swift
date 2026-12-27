@@ -5,7 +5,7 @@ import OdyPersistence
 extension ApplicationLaunch {
     static func refuse(_ launch: StorageLaunch) -> Never {
         NSLog("Ody: storage did not open (%@): %@", launch.outcome, launch.failure ?? "")
-        let directory = AppEngine.dataDirectory
+        let directory = AppEnvironment.dataDirectory
         let points =
             launch.outcome == "importRefused"
             ? LegacyRecovery.points(in: directory)

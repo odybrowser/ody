@@ -6,12 +6,16 @@ let frameworksRunpath: [LinkerSetting] = [
 ]
 
 let sharedFeatureSources: [String: [String]] = [
+    "AdBlocker": [
+        "AdBlocker.swift", "BlockListCache.swift", "BlockListEngine.swift",
+    ],
     "Application": [
-        "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
+        "AppEnvironment.swift", "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
     ],
     "Archive": [
-        "ArchiveEntry+Record.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift",
-        "DeferredUndo.swift", "Restoration.swift", "UndoRegistering.swift", "UndoStrings.swift", "WindowArchive.swift",
+        "ArchiveEntry+Record.swift", "AutoArchiveThreshold.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift",
+        "ClosedTabs.swift", "DeferredUndo.swift", "Restoration.swift", "UndoRegistering.swift", "UndoStrings.swift",
+        "WindowArchive.swift",
     ],
     "Capture": [
         "CaptureCommand.swift", "CaptureFileName.swift", "CaptureNotice.swift", "CaptureSession.swift",
@@ -27,7 +31,7 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowCommandHandlers.swift", "WindowCommands.swift", "WindowSituation.swift",
     ],
     "Developer": [
-        "DeveloperCommand.swift", "DeveloperController.swift",
+        "DeveloperCommand.swift", "DeveloperController.swift", "DeveloperModeClient.swift",
     ],
     "Dialogs": [
         "PageRequests.swift", "PermissionPrompt.swift",
@@ -48,9 +52,11 @@ let sharedFeatureSources: [String: [String]] = [
         "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
         "LibraryCommand.swift", "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift",
         "LibraryProjections.swift", "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
+        "StorableHome.swift", "WindowLibrary.swift",
     ],
     "LinkRouting": [
-        "LinkExplainedOutcome.swift", "LinkRouter.swift", "LinkRouting.swift", "LinkRoutingClient.swift",
+        "KnownAuthFlow.swift", "LinkExplainedOutcome.swift", "LinkRouter.swift", "LinkRouting.swift",
+        "LinkRoutingClient.swift", "URLLockState.swift",
     ],
     "LittleOdy": [
         "LittleArchiving.swift", "LittleCommand.swift", "LittleController.swift", "LittleEntryPoint.swift",
@@ -66,8 +72,8 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "Navigation": [
         "FindController.swift", "FindSession.swift", "NavigationCommand.swift", "NavigationController.swift",
-        "NavigationHost.swift", "NavigationTarget.swift", "WaitingNavigations.swift", "WindowWaitingNavigations.swift",
-        "ZoomState.swift",
+        "NavigationHost.swift", "NavigationTarget.swift", "URL+TextFragment.swift", "URL+TrackingRemoval.swift",
+        "WaitingNavigations.swift", "WindowWaitingNavigations.swift", "ZoomState.swift",
     ],
     "Optimizer": [
         "BackgroundOptimizer.swift", "BackgroundPolicy.swift", "OptimizerSettings.swift",
@@ -80,25 +86,27 @@ let sharedFeatureSources: [String: [String]] = [
         "FocusArbiter.swift", "FocusIntent.swift", "HostClaim.swift", "LayoutPreview.swift", "PageHostLedger.swift",
         "PageHosts.swift", "PageReadiness.swift", "PaneAvailability.swift", "PaneFocus.swift", "PaneMetrics.swift",
         "PaneRegistry.swift", "PaneSlot.swift", "PresentationChange.swift", "PresentationSource.swift",
-        "PresentedPane.swift", "PresentedTab.swift", "SplitPaneActions.swift", "StorePresentationSource.swift",
-        "TabPresentation.swift", "WindowPresentation+Layout.swift", "WindowPresentation.swift",
+        "PresentedPane.swift", "PresentedTab.swift", "SplitPaneActions.swift", "StatusText.swift",
+        "StorePresentationSource.swift", "TabPresentation.swift", "TopBarColorCache.swift", "TopBarColorSample.swift",
+        "TopBarColorState.swift", "WindowPresentation+Layout.swift", "WindowPresentation.swift",
     ],
     "Profiles": [
         "ProfileDeletion.swift", "ProfileEntry.swift", "ProfileNameInputState.swift", "ProfileNames.swift",
         "ProfilesController.swift",
     ],
     "Sessions": [
-        "RestoreBatch.swift", "SessionClaims.swift", "SessionReconciler.swift",
+        "RestoreBatch.swift", "RestoreWindowsPreference.swift", "SessionClaims.swift", "SessionReconciler.swift",
     ],
     "Settings": [
-        "SearchChoices.swift"
+        "SearchChoices.swift", "SiteSearchSeed.swift",
     ],
     "Sidebar": [
         "DepartingRows.swift", "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift",
         "OutlineCommand.swift", "OutlineFolding.swift", "SidebarCommand.swift", "SidebarDropPlan.swift",
-        "SidebarGrab.swift", "SidebarOutline.swift", "SidebarPager.swift", "SidebarPicks.swift", "SidebarQueries.swift",
-        "SidebarReversals.swift", "SpaceDestination.swift", "SplitRowState.swift", "StoreSidebarCommands.swift",
-        "StoreSidebarQueries.swift", "TabRowState.swift", "WindowSidebar.swift",
+        "SidebarGrab.swift", "SidebarMode.swift", "SidebarOutline.swift", "SidebarPager.swift", "SidebarPicks.swift",
+        "SidebarQueries.swift", "SidebarReversals.swift", "SidebarViewPreferences.swift", "SpaceDestination.swift",
+        "SplitRowState.swift", "SplitTileLayout.swift", "StoreSidebarCommands.swift", "StoreSidebarQueries.swift",
+        "TabRowState.swift", "WindowSidebar.swift",
     ],
     "SidebarPreviews": [
         "CalendarPreviewEvent.swift", "PreviewRefreshGate.swift", "ProfileScoped.swift", "SignInFlows.swift",
@@ -119,8 +127,8 @@ let sharedFeatureSources: [String: [String]] = [
         "RecentSwitcher.swift", "SwitcherController.swift",
     ],
     "Tabs": [
-        "TabCommand.swift", "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift",
-        "WindowOutline.swift",
+        "FaviconFiles.swift", "TabCommand.swift", "TabJournal.swift", "TabQueries.swift", "TabStore.swift",
+        "TabStoreChange.swift", "TidyTitleConfiguration.swift", "TidyTitleRules.swift", "WindowOutline.swift",
     ],
     "Themes": [
         "EditorColor.swift", "SpaceStyleEditor+Gestures.swift", "SpaceStyleEditor+Theme.swift",
@@ -149,12 +157,12 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let nativeFeatureFolders = [
-    "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS",
-    "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "LegacyImport/macOS",
-    "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS",
-    "Optimizer/macOS", "Peek/macOS", "Presentation/macOS", "Profiles/macOS", "Sidebar/macOS", "SidebarPreviews/macOS",
-    "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Tabs/macOS", "Themes/macOS", "Toasts/macOS", "ToolTips/macOS",
-    "Updates/macOS", "Windows/macOS",
+    "AdBlocker/macOS", "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS",
+    "Controls/macOS", "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS",
+    "LegacyImport/macOS", "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS",
+    "Navigation/macOS", "Optimizer/macOS", "Peek/macOS", "Presentation/macOS", "Profiles/macOS", "Settings/macOS",
+    "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS", "Switcher/macOS", "Tabs/macOS",
+    "Themes/macOS", "Toasts/macOS", "ToolTips/macOS", "Updates/macOS", "Windows/macOS",
 ]
 
 let package = Package(

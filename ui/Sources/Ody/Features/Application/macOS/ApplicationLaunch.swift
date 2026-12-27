@@ -11,7 +11,7 @@ enum ApplicationLaunch {
     static func open(engine: any BrowserApplication, recovery: ImportRecoveryFiles) -> (
         app: ApplicationScope?, launch: StorageLaunch
     ) {
-        let directory = AppEngine.dataDirectory
+        let directory = AppEnvironment.dataDirectory
         let runtime = PageRuntime(engine: ODKEngine(engine))
         let opened = BrowserStorage.open(directory: directory, runtime: runtime, engine: engine)
         guard let storage = opened.storage else { return (nil, opened.launch) }
