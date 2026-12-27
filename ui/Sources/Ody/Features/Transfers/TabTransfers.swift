@@ -54,7 +54,15 @@ package final class TabTransfers {
     }
 
     package func transfer(_ request: TransferRequest) async throws -> TransferPlan {
-        let prepared = try prepare(request)
+        do {
+            return try await finish(prepare(request))
+        } catch {
+            if (error as? TransferFailure)?.isStorage == true { dependencies.refused() }
+            throw error
+        }
+    }
+
+    private func finish(_ prepared: TransferPlan) async throws -> TransferPlan {
         do {
             try await approve(prepared.id)
             let plan = try plan(prepared.id)
@@ -69,9 +77,7 @@ package final class TabTransfers {
             let decided = (try? decision(prepared.id)) != nil
             if !decided { try? cancel(prepared.id) }
             finishLater()
-            if decided { throw TransferFailure.interrupted(prepared.id) }
-            if (error as? TransferFailure)?.isStorage == true { dependencies.refused() }
-            throw error
+            throw decided ? TransferFailure.interrupted(prepared.id) : error
         }
     }
 
