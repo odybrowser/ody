@@ -141,9 +141,12 @@ import OdyDomain
             queries.membership = { [weak window] in
                 window?.membership() ?? WindowMembership(shownSpace: nil, selection: [:])
             }
-            queries.expanded = Set(window.expandedFolderIDs.map { FolderID($0) })
-            queries.collapsed = Set(window.collapsedPinnedSpaces.map { SpaceID($0) })
-            queries.selection = window.sidebar.selection
+            let expanded = Set(window.expandedFolderIDs.map { FolderID($0) })
+            queries.expanded = { expanded }
+            let collapsed = Set(window.collapsedPinnedSpaces.map { SpaceID($0) })
+            queries.collapsed = { collapsed }
+            let picked = window.sidebar.selection
+            queries.picked = { picked }
             return queries
         }
 

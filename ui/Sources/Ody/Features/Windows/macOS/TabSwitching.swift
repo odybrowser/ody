@@ -8,11 +8,13 @@ final class TabSwitching {
     var leaveLibrary: () -> Void = {}
     var cancelSpaceCreation: () -> Void = {}
     var bringToFront: () -> Void = {}
-    private let records: WindowRecords
-    private let selection: WindowSelection
-    private let state: WindowState
-    private let pages: WindowPages
-    private let picks: SidebarPicks
+    var openNewTabBar: () -> Void = {}
+    var focused: (Tab) -> ContentID? = { _ in nil }
+    let records: WindowRecords
+    let selection: WindowSelection
+    let state: WindowState
+    let pages: WindowPages
+    let picks: SidebarPicks
     private let departing: DepartingRows
 
     init(

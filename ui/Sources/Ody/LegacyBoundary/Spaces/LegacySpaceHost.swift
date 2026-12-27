@@ -13,6 +13,7 @@ final class LegacySpaceHost: SpaceEditorHost, SpaceCommandHost {
     var windowSpaces: [SpaceID] { model?.spaces.map { SpaceID($0.id) } ?? [] }
 
     var showsSpaceManager: Bool { model?.library == .spaces }
+    var changesProfiles: Bool { true }
 
     func leaveForSpaceCreation() { model?.leaveForSpaceCreation() }
 

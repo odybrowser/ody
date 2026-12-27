@@ -61,11 +61,11 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         windowButtons = [.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
         windowButtons.forEach { $0.isHidden = true }
         super.init(window: window)
-        window.contentViewController = layout ?? LittleWindowViewController(model: model)
+        window.contentViewController = layout ?? LegacyLittleWindowViewController(model: model)
         if !isLittle { window.setContentSize(NSSize(width: 1100, height: 760)) }
         window.delegate = self
         if let little = window as? LittleBrowserWindow,
-            let content = little.contentViewController as? LittleWindowViewController
+            let content = little.contentViewController as? LegacyLittleWindowViewController
         {
             content.loadViewIfNeeded()
             self.little = LittleWindowPresenter(
