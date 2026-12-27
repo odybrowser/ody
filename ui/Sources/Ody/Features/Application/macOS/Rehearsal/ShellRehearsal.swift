@@ -21,6 +21,7 @@
         var outcomes: [Outcome] = []
         var snapshots: [ShellReport.Snapshot] = []
         var backups: [String: String] = [:]
+        var plan = BrowserImport()
         private static var running: ShellRehearsal?
 
         var app: ApplicationScope { delegate.app }

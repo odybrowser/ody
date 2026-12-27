@@ -27,6 +27,7 @@
         case transfer(window: Int, tab: String, space: String, favorites: Bool?)
         case tearOff(window: Int, tab: String)
         case deleteProfile(name: String)
+        case imports(action: String, file: String?, space: String?, index: Int?, name: String?)
         case engine(name: String, arguments: [String: String]?)
         case answerDialog(window: Int, accept: Bool)
         case capture
