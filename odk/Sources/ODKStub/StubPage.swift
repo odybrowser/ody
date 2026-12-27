@@ -443,6 +443,7 @@ final class StubPage: Page, MediaSession {
         continuation = nil
         leaveDialog?.dialog.cancel()
         Self.arrivals.removeAll { $0.page == nil || $0.page === self }
+        hostingView = NSView()
     }
 
     func open(_ disposition: OpenDisposition, byPage: Bool = true) {
