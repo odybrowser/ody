@@ -23,6 +23,7 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var isReadyToDisplay = false
     private(set) var navigationResult: NavigationResult?
     private(set) var lifecycle = PageLifecycle.active
+    private(set) var holdsFreezeVote = false
     private(set) var isCameraOn = false
     private(set) var isMicrophoneOn = false
     private(set) var isRecording = false
@@ -123,6 +124,22 @@ final class ChromiumPage: Page, MediaSession {
     func exitFullscreen() { page?.exitFullscreen() }
     func stopLoading() { page?.stopLoading() }
     func activate() { page?.activate() }
+    func discard() -> LifecycleOutcome { ask { $0.discard(withBlocks: $1) } }
+    func voteToFreeze() -> LifecycleOutcome {
+        defer { holdsFreezeVote = page?.holdsFreezeVote == true }
+        return ask { $0.voteToFreeze(withBlocks: $1) }
+    }
+    func releaseFreezeVote() {
+        page?.releaseFreezeVote()
+        holdsFreezeVote = false
+    }
+    private func ask(
+        _ request: (ODYPage, AutoreleasingUnsafeMutablePointer<NSIndexSet?>) -> ODYPageLifecycleOutcome
+    ) -> LifecycleOutcome {
+        guard let page else { return .unknown }
+        var blocks: NSIndexSet?
+        return LifecycleOutcome(core: request(page, &blocks), blocks: blocks)
+    }
     func shareThisTab() { page?.shareThisTab() }
     func stopSharingThisTab() { page?.stopSharingThisTab() }
     func find(_ text: String, direction: FindDirection, findMatch: Bool) {
@@ -213,6 +230,7 @@ final class ChromiumPage: Page, MediaSession {
         if result != navigationResult { navigationResult = result }
         let lifecycle = PageLifecycle(core: page.lifecycle)
         if lifecycle != self.lifecycle { self.lifecycle = lifecycle }
+        if page.holdsFreezeVote != holdsFreezeVote { holdsFreezeVote = page.holdsFreezeVote }
         if page.isCameraOn != isCameraOn { isCameraOn = page.isCameraOn }
         if page.isMicrophoneOn != isMicrophoneOn { isMicrophoneOn = page.isMicrophoneOn }
         if page.isRecording != isRecording { isRecording = page.isRecording }

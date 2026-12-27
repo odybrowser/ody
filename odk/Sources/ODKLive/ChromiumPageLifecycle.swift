@@ -11,3 +11,14 @@ extension PageLifecycle {
         }
     }
 }
+
+extension LifecycleOutcome {
+    init(core: ODYPageLifecycleOutcome, blocks: NSIndexSet?) {
+        switch core {
+        case .done: self = .done
+        case .refused: self = .refused(Set((blocks ?? NSIndexSet()).compactMap(LifecycleBlock.init(rawValue:))))
+        case .failed: self = .failed
+        default: self = .unknown
+        }
+    }
+}

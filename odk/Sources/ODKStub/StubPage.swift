@@ -33,7 +33,17 @@ final class StubPage: Page, MediaSession {
         }
     }
     private(set) var crash: PageCrash?
-    var lifecycle: PageLifecycle { .active }
+    private var stubLifecycle = StubLifecycle()
+    var lifecycle: PageLifecycle { stubLifecycle.state }
+    var holdsFreezeVote: Bool { stubLifecycle.holdsVote }
+    private var lifecycleFacts: StubLifecycle.Facts {
+        StubLifecycle.Facts(
+            url: url, isShown: hostingView.window != nil, isPlaying: isPlayingVideo || isInPictureInPicture,
+            isCapturing: isCameraOn || isMicrophoneOn, isLoading: isLoading, isCrashed: crash != nil)
+    }
+    func discard() -> LifecycleOutcome { stubLifecycle.discard(lifecycleFacts) }
+    func voteToFreeze() -> LifecycleOutcome { stubLifecycle.vote(lifecycleFacts) }
+    func releaseFreezeVote() { stubLifecycle.release() }
     private(set) var isCameraOn = false
     private(set) var isMicrophoneOn = false
     var isRecording: Bool { isCameraOn && isMicrophoneOn }
@@ -101,8 +111,12 @@ final class StubPage: Page, MediaSession {
     @ObservationIgnored private lazy var hostingView: NSView = {
         let view = StubHostingView(rootView: StubPageView(page: self))
         view.sizingOptions = []
-        view.movedToWindow = { [weak self] in self?.showPendingDialog() }
+        view.movedToWindow = { [weak self, weak view] in
+            if view?.window != nil, self?.stubLifecycle.shown() == true { self?.startLoading() }
+            self?.showPendingDialog()
+        }
         view.leavingWindow = { [weak self] in
+            self?.stubLifecycle.hidden()
             self?.hasFocus = false
             self?.statusText = nil
             self?.makeThumbnail()
@@ -278,6 +292,7 @@ final class StubPage: Page, MediaSession {
     func stopLoading() { finishLoading() }
 
     func activate() {
+        if stubLifecycle.wake() { startLoading() }
         if let previous = Self.activePages[windowID]?.page, previous !== self { previous.closePermissionRequest() }
         Self.activePages[windowID] = Arrival(self)
         showPermissionRequest()
