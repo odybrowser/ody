@@ -11,7 +11,7 @@ blocker, the link routes and the Peek link preferences.
 
 - `PreferencesFeature/` holds the window and its panes.
 - `SettingsClients` lists what the window needs from the application.
-  `LegacyBoundary/Assembly/LegacyApplicationAssembly.swift` fills it.
+  `ApplicationScope` fills it, in `Features/Application/macOS/ApplicationScope+Profiles.swift`.
 - `Features/Settings/SearchChoices.swift` holds the search engine choices a
   profile offers.
 

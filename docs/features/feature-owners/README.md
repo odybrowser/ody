@@ -8,17 +8,24 @@ behavior did change, listed under [Behavior that changed](#behavior-that-changed
 No check sent a real key or pointer event, so the interactions are covered
 only as far as [Limits](#limits) says.
 
-The legacy `WindowModel`, `SidebarStore` and `SidebarState` still hold the
-tabs, Spaces and windows, and the JSON writers still save them. A feature
-reaches them only through a host protocol that an adapter in
-`LegacyBoundary/` answers. No file under `Features/` names a legacy owner.
+A feature reaches the tabs, Spaces and windows only through a host protocol.
+Since brief 40 a store-backed host answers it, a `Store…` file in the
+feature's `macOS/` folder, over the window's
+[`WindowScope`](../store-shell/README.md). Brief 41 removed the adapters in
+`LegacyBoundary/` that answered from `WindowModel`, `SidebarStore` and
+`SidebarState`, with those owners.
+
+The decision lists in the feature notes were taken from the source as it
+stood in briefs 25–38. An entry that names a member of `WindowModel`,
+`SidebarStore` or `SidebarState`, or quotes a line that read `model.`, keeps
+that wording. The rule it records is kept by the owner in the table below.
 
 ## Where it lives
 
 A feature folder holds the rules that need no Mac: commands, state, policies
 and message values, built into `OdyApplication`. Its `macOS/` folder holds
-the views, windows, AppKit interaction and system clients. `LegacyBoundary/`
-holds the adapters, one folder per feature.
+the views, windows, AppKit interaction, system clients and the feature's
+store-backed host.
 
 Two scopes hold the owners.
 
@@ -107,9 +114,11 @@ as Ody's own.
 
 ## Exercising it
 
-The [candidate's rehearsal](../tab-model/README.md#the-disposable-configuration)
-gained feature and service steps. They run in the app's own process against
-real windows of an isolated copy. None presses a key or a mouse button.
+A debug-only [rehearsal](../tab-model/README.md#the-disposable-configuration)
+driver had feature and service steps until brief 41 removed it. They ran in
+the app's own process against real windows of an isolated copy. None pressed
+a key or a mouse button. The steps and what the runs showed are kept as a
+record.
 
 | Step | Does |
 | --- | --- |
@@ -122,10 +131,10 @@ real windows of an isolated copy. None presses a key or a mouse button.
 | `media`, `capture`, `updates` | Drive picture-in-picture, a capture and a scripted updater. |
 | `menu` | Ask AppKit which responder a main menu item reaches from a window or its Developer Tools window, whether that responder enables it, and optionally send it. |
 
-The stub's `popup`, `video` and `holdDocuments` controls stand in for an
+The stub's `popup`, `video` and `holdDocuments` controls stood in for an
 engine-made window, a playing video and a document still loading, and its
-`state` control counts the replies a page's dialog and permission request
-got.
+`state` control counted the replies a page's dialog and permission request
+got. They went with the driver.
 
 What the runs showed, on the stub and on the live engine unless marked:
 
@@ -195,13 +204,11 @@ What the runs showed, on the stub and on the live engine unless marked:
 - In a Little window the host attached before the selection's turn in every
   run, so its focus was applied by the attachment itself. A selection left
   waiting for a host, as regular windows show, did not occur there.
-- `App/WindowLayoutController.swift` still reads `WindowModel`. It is the
-  only file outside the legacy owners, the two assembly controllers and
-  `LegacyBoundary/` that does.
 
 ## Temporary adapters
 
-Every adapter, its replacement and the brief that removes it are in the
+None is left. Every adapter, its replacement and the evidence of its removal
+are in the
 [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-6--feature-migrations).
 
 Related: [Window presentation and page hosts](../presentation/README.md) · [Sidebar outline, rows and drops](../sidebar-outline/README.md) · [Native controls, tooltips and toasts](../native-controls/README.md) · [Navigation, find and site controls](../navigation/README.md).

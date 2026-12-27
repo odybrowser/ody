@@ -16,9 +16,8 @@ are Arc's.
 - `Features/Import/macOS/` holds `ImportController`, the one writer of the
   pending profile and history records, the readers of Arc's files and the
   views.
-- `LegacyBoundary/BrowserImport/LegacyImportHost.swift` stages the placement
-  on the legacy sidebar and saves it. `ImportTranslation` applies the same
-  placement to the stores once they are the records.
+- `Features/Import/macOS/StoreImportHost.swift` takes a backup and applies
+  the placement to the stores through `ImportTranslation`.
 
 ## Decisions that moved with their members
 

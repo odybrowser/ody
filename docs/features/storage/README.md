@@ -1,16 +1,14 @@
-# Durable storage candidate
+# Durable storage
 
 Ody implementation notes. [Persistence and recovery](../../decisions/persistence/README.md)
 describes the intended design and the [storage briefs](../../decisions/migration/storage/README.md)
-the work. This page records what briefs 14–18 built, the choices made while
-building it, and how to run it.
+the work. This page records what briefs 14–18 built, what briefs 40 and 41
+changed when Ody began to run on it, and the choices made on the way.
 
-Nothing here runs on a standard launch. `SidebarStore` is still the only writer
-of `sidebar.json`, `windows.json` and the session mapping, and those files are
-what Ody restores from. The storage is opened only by the
-[disposable configuration](../tab-model/README.md#the-disposable-configuration),
-beside the legacy files and never over them, and holds the
-[candidate](../tab-model/README.md)'s records.
+This is where Ody keeps its Spaces, tabs, folders, Archive and windows. Every
+launch opens it, and the [stores](../tab-model/README.md) are its only writers.
+`sidebar.json`, `windows.json` and the session mapping of earlier versions are
+read once, by the [import](#importing-the-legacy-files), and never written.
 
 ## Where it lives
 
@@ -18,12 +16,11 @@ beside the legacy files and never over them, and holds the
 | --- | --- | --- |
 | `ui/Sources/OdyPersistence` | `OdyPersistence` | The SQLite schemas, the context and application databases, generations, their selection, backups and Restore. The only target that imports GRDB. |
 | `ui/Sources/Ody/Features/Storage` | `OdyApplication` | `StorageCoordinator`, `WriteQueue` and its policy, the application records and store, `ClosedWindows`, backup retention and the Restore Data source. |
-| `ui/Sources/Ody/Features/Storage/macOS` | `Ody` | The Restore Data window. |
+| `ui/Sources/Ody/Features/Storage/macOS` | `Ody` | The Restore Data window and the alert of a launch that was refused. |
 | `ui/Sources/Ody/Features/Sessions` | `OdyApplication` | `SessionReconciler` and its claims. |
 | `ui/Sources/Ody/Features/Transfers` | `OdyApplication` | `TabTransfers`, the cross-profile move. |
-| `ui/Sources/Ody/LegacyBoundary/Import` | `Ody` | The versioned import of the legacy files. |
-| `ui/Sources/Ody/Features/Storage/macOS` | `Ody` | `BrowserStorage`: opens the storage at launch for the [store-backed assembly](../store-shell/README.md) and for the legacy launch's candidate. |
-| `ui/Sources/Ody/LegacyBoundary/Storage` | `Ody` | The legacy backups as a Restore Data source. |
+| `ui/Sources/Ody/Features/LegacyImport/macOS` | `Ody` | The versioned import of the legacy files, with its reader, plan, audit and the recovery choices of a refused import. |
+| `ui/Sources/Ody/Features/Storage/macOS` | `Ody` | `BrowserStorage`, which opens the storage at launch for the [application](../store-shell/README.md), and `FirstGeneration`. |
 
 GRDB is pinned to an exact version in `ui/Package.swift`.
 
@@ -34,13 +31,13 @@ Everything is under `Storage/` in the data directory.
 | Path | Holds |
 | --- | --- |
 | `selection.json` | The generation in use. Written last, by an atomic replace. |
-| `generations/<id>/manifest.json` | The generation's origin (`legacyImport` or `restore`), its parent and the backup it came from. |
+| `generations/<id>/manifest.json` | The generation's origin (`legacyImport`, `firstLaunch` or `restore`), its parent and the backup it came from. |
 | `generations/<id>/application.sqlite` | The ordered Space references, each window with its kind, shown Space and selection by Space, the closed windows, the last Space, the session generation and the import's records. |
 | `generations/<id>/contexts/<profile>.sqlite` | One regular context: Spaces, windows, folders, tabs with their contents in order, membership, Archive and transfer records. |
 | `staging/` | A generation being written. Moved into `generations/` whole, or discarded. |
 | `backups/<UTC time>-<id>/` | A manifest with each file's size, digest, revision and row counts, and a copy of every database. |
 
-Each database carries an `application_id` of its kind, `user_version` 1 and
+Each database carries an `application_id` of its kind, a `user_version` and
 GRDB's migration list, runs with a rollback journal and `synchronous = FULL`,
 and stores its revision in its `meta` table inside the same transaction as the
 rows. Database directories are `0700` and database files `0600`. A private
@@ -48,8 +45,8 @@ context has no file:
 `StorageCoordinator` journals no change of an incognito store, `ClosedWindows`
 records no private window, and transfers refuse a private endpoint.
 
-An earlier generation is never deleted or rewritten. Removing old ones is left
-to activation.
+An earlier generation is never deleted or rewritten. Nothing removes old
+ones yet.
 
 ## Writing
 
@@ -74,12 +71,15 @@ reopened into a store that would drop the write.
 
 ## Launch
 
-1. With no `selection.json` and no stored generation the
-   [import](#importing-the-legacy-files) runs. Once a selection exists the
-   legacy files are never imported again. The importer writes `import.json`
+1. With no `selection.json` and no stored generation, a data directory that
+   holds `sidebar.json` or `windows.json` is [imported](#importing-the-legacy-files),
+   and one that holds neither gets a first generation: a "Personal" Space in
+   the default profile with one tab in one window, origin `firstLaunch`. Once
+   a selection exists the legacy files are never imported again. Either
+   writer writes `import.json`
    naming its generation before it moves the generation into place and
    removes it after the selection is written. A launch that finds that marker
-   and no selection removes the unselected generation and imports again. A
+   and no selection removes the unselected generation and starts again. A
    launch that finds a generation, no selection and no marker refuses: the
    legacy files may be older than what the generation holds.
 2. The selected generation is opened. A selection or application database that
@@ -103,8 +103,8 @@ reopened into a store that would drop the write.
    launch is refused as in step 2.
 6. A backup named `launch` is taken when the stored revisions differ from the
    newest backup of the generation, so each launch that follows a change
-   leaves a restore point. The legacy app kept a dated copy on the same
-   occasion.
+   leaves a restore point. Ody before the migration kept a dated copy of
+   `sidebar.json` on the same occasion.
 
 An unreadable `sidebar.json` or `windows.json` refuses the first import
 (`importRefused`) and changes nothing. That alert offers the current sidebar
@@ -112,8 +112,9 @@ without its window records, when it reads, and each dated legacy copy. The
 choice is imported into the first generation. The legacy files stay as they
 were.
 
-`StorageLaunch.report.json` in the data directory records the outcome, the
-quarantined contexts and, after an import, its accounting and audit.
+A refused launch prints `storage did not open` with the reason to standard
+error. The import's accounting and issues are in the generation's
+`legacy_import` table.
 
 ## Importing the legacy files
 
@@ -127,7 +128,7 @@ the data directory outside `Storage/`.
 | Recorded | Where |
 | --- | --- |
 | Every source record's mapping: kind, source ID, scope, target kind and ID, profile and disposition (`retained`, `copied`, `carried`, `dropped`) | `legacy_mapping` |
-| Values the candidate has no field for: a Space's theme and import origin, a live folder's address, a split pane's name and icon, each window record | `legacy_attribute` |
+| Values the records had no field for when the import was written: a Space's theme and import origin, a live folder's address, a split pane's name and icon, each window record | `legacy_attribute` |
 | Records that could not be placed, with their JSON | `legacy_unplaced` |
 | Source digests, importer version, per-kind accounting and the issues | `legacy_import` |
 
@@ -174,11 +175,10 @@ earlier generation is a claim.
 | A capture | Live pages get a link of the current generation. A pending claim keeps its old link, so an early write cannot lose it. |
 | No batch arrives | The claims stay pending through the quit and are claims again at the next launch. |
 
-One page binds one content and one content binds one page. The legacy window
-still installs the page: `WindowModel.receive` asks the reconciler when the
-candidate is active and its own session mapping otherwise. A claim on a tab
-that exists only in the candidate, such as a window's copy, is `refused` by the
-legacy window until activation.
+One page binds one content and one content binds one page. A window's
+`RestoredPages` hands each batch to the reconciler and installs the pages it
+bound. A page with any other verdict, or one whose content the window cannot
+take any more, is dropped.
 
 ## Moving a tab to another profile
 
@@ -203,7 +203,8 @@ receives an older tab than the one the source gives up. While a record is
 unresolved its Space cannot be removed
 (`transferPending`), its profiles cannot be deleted, and no backup is taken.
 A context that is unavailable at recovery leaves the records in place
-(`deferred`). Moving a whole Space is left to activation.
+(`deferred`). Moving a whole Space to another profile is not built; see the
+[store shell](../store-shell/README.md).
 
 ## Backups and Restore Data
 
@@ -213,7 +214,7 @@ copies each database with `VACUUM INTO` into a staging folder, writes the
 manifest, verifies the set and only then renames it into place and rotates
 older ones. A quarantined context is copied byte for byte with its journal.
 Retention is
-Arc's documented tiers, as for the legacy copies: the newest 10 of today, one
+Arc's documented tiers, as for the dated copies Ody made before: the newest 10 of today, one
 a day for the 10 days before, one a week for the month before that, one a
 month for the year before that.
 
@@ -232,12 +233,12 @@ Help ▸ Restore Data reads a `RestoreDataSource`: the points with their date,
 tab and Space counts and outline, the current summary, and the restore. The
 source is the storage's backups. A backup that fails verification is listed
 as unreadable and cannot be chosen. The outline also lists each Space's
-Favorites, which are kept by Space. The dated `sidebar.json` copies the
-legacy app made are not listed. They stay on disk and serve only a refused
+Favorites, which are kept by Space. The dated `sidebar.json` copies that
+Ody made before the migration are not listed. They stay on disk and serve only a refused
 first import.
 
-A browser import takes a backup named `import` before it writes, as the
-legacy app kept the earlier sidebar.
+A browser import takes a backup named `import` before it writes, as Ody
+kept the earlier sidebar before the migration.
 
 Backups hold no favicons or other assets yet; the manifest has an empty
 `assets` list for them.
@@ -253,8 +254,8 @@ retired and forgotten when it closes.
 
 Reopening consumes the record once, the newest first or one by ID, drops a
 selection whose tab is gone and returns the window under its original ID. The
-pages are made on demand from the saved addresses; an engine browser session
-for a reopened window is left to activation. The eleventh closed window evicts
+pages are made on demand from the saved addresses, not from the engine's
+closed session. The eleventh closed window evicts
 the oldest: its ordinary tabs are archived as automatic entries and the window
 is retired in each profile, and only then is the record dropped. A profile that
 refuses the archive leaves the record in place, one over the limit, and the
@@ -263,8 +264,7 @@ traced.
 
 ## Quitting
 
-The [quit](../window-runtime/README.md#quitting) flushes the legacy store and
-then the storage: a capture of live session links, window selections and the
+The [quit](../window-runtime/README.md#quitting) flushes the storage: a capture of live session links, window selections and the
 last Space, then every queue. A capture that a blocked profile refuses is taken
 again once the queues have drained, and the flush succeeds only with it
 recorded. Either failing shows the same prompt. Try Again
@@ -272,51 +272,22 @@ flushes again; Keep Browsing ends the attempt with nothing frozen, the pages
 alive and the failed batches still queued for the next retry. The storage is
 frozen only when the quit commits, after the final write succeeded.
 
-## Exercising it
-
-Debug builds only, with `ODY_MODEL=candidate` and an `ODY_DATA_DIRECTORY`
-outside Application Support. Three more variables exist for rehearsals:
-
-| Variable | Effect |
-| --- | --- |
-| `ODY_STORAGE_PROFILES=<id>,<id>` | The profiles treated as existing, for the stub, which cannot enumerate them. |
-| `ODY_STORAGE_FAULT=<database>:<fail\|kill>:<times>` | Arms `FaultProbe` before the storage opens. `fail` throws inside the write transaction; `kill` forces the page cache to spill and ends the process inside it, leaving a hot journal. |
-| `ODY_STUB_RESTORE=hold` | The stub holds each browser's restore batch until the `deliverRestore` control sends one. |
-
-The rehearsal file gained storage steps: `storage` (a report), `captureStorage`,
-`flushStorage`, `setWritePolicy`, `armFault`, `lockStorage`, `reimport`,
-`openContext`, `transfer` (one step of a move, or `run`), `recoverTransfers`,
-`crash`, `backup`, `damageBackup`, `restoreBackup` (through the Restore Data
-source, or `direct`) and `reopenClosedWindow`. The stub's controls gained
-`holdRestores` and `deliverRestore`.
-
-On the live engine, give each extra profile in the synthetic `sidebar.json` a
-`name`, so the legacy launch creates it in the engine. Without one the
-missing-profile alert opens a second after launch, and a scripted quit waits
-behind that modal panel. A step after `quit` needs a fixed `wait`: `settle`
-returns as soon as no page is pending, before the quit has begun.
-
-A storage report gives the generation, each queue's durable revision, pending
-count and last failure, each database's revision in memory and on disk and
-whether the stored records equal the ones in memory, the directory, windows,
-closed windows, session claims and outcomes, transfer records, each backup with
-its verification, and `privateLeaks`: how many identifiers of private windows,
-Spaces, tabs and contents occur in any file under `Storage/`.
-
 ## Limits
 
-- The legacy UI does not edit the candidate, so the storage holds the import
-  plus what a rehearsal commits. A tab opened in the sidebar is not in it.
-- A Little or standalone window saved by the legacy app and not reopened at
-  launch stays recorded with its Space and tab. The legacy model prunes such
-  a Space when the next window closes; the candidate does it at activation.
 - A quarantined context keeps the session links it was stored with.
 - A reopened closed window gets fresh pages, not the engine's closed session.
-- The Restore Data window was built and its source exercised by the rehearsal;
-  the window itself was not driven.
+- Old generations are kept, and nothing removes them.
+- The Restore Data window and the alert of a refused launch were built and
+  their source exercised by the rehearsals of briefs 39 and 40. Neither was
+  driven by real input.
 
-## Temporary adapters
+## Retired scaffolding
 
-The candidate's use of `BrowserStorage`, the hooks on `SidebarStore` and `WindowModel`, the import,
-the rehearsal variables, steps and stub controls each have a removal condition.
-See the [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-4--storage-and-migration).
+Briefs 14–18 ran the storage beside the old model, behind `ODY_MODEL=candidate`,
+with a fault probe (`ODY_STORAGE_FAULT`), a profile override, a held restore in
+the stub and a scripted rehearsal that wrote a report. Brief 40 made the
+storage the launch path and brief 41 removed all of those, with the hooks on
+`SidebarStore` and `WindowModel`. The variables are no longer read. The
+[migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-4--storage-and-migration)
+records each removal and what was kept: the import, as a versioned reader with
+a permanent owner.

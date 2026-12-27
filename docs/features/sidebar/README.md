@@ -1,7 +1,8 @@
 # Sidebar state
 
 The sidebar lists what you have open and what you have saved. Standard windows share
-the same Spaces, folders and tabs. Each keeps its own selection.
+the same Spaces with their Favorites, pinned tabs and folders. Each keeps its
+own unpinned tabs and its own selection.
 
 Say two windows are open on the same Space and you select one pinned tab in
 both. Both sidebars mark it as selected, yet it has only one live page. The page
@@ -26,21 +27,26 @@ intended responsibilities.
 
 ## Shared model and window selection
 
-The current app uses an observable `SidebarStore` for shared data and a
-`WindowModel` for each window, composed by `ApplicationDelegate`. Each
-executable, `OdyLive` or `OdyStub`, hands `AppEngine` its ODK implementation.
+`ApplicationScope` keeps the shared data in observable stores: a `TabStore`
+for each profile's regular context and an `ApplicationStore` for the windows
+and what the app keeps for itself. Each window has a `WindowScope` with its
+selection and its pages. Each executable, `OdyLive` or `OdyStub`, hands
+`AppEngine` its ODK implementation. The [tab model](../tab-model/README.md)
+note describes the records and their edits, and
+[State and ownership](../../programming/state/README.mdx) how a feature
+changes them.
 
 ### Profiles, Spaces and tabs
 
-`SidebarState` is the app's source of truth: profiles, Spaces and an item tree.
-A profile owns a favorites root; a Space owns a pinned root and an unpinned
-root. The engine owns the profiles' names and the list of them; see
-[Profiles](../profiles/README.md).
+A context's `TabStore` is the source of truth for its Spaces and their items.
+A Space has a Favorites list and a pinned list, shared by every standard
+window, and one unpinned list for each window that shows it. The engine owns
+the profiles' names and the list of them; see [Profiles](../profiles/README.md).
 
-The tree contains section roots, tabs, folders and split views. A tab entry
-takes its tab's ID, so pinning is a move to the end of the other section and the
-entry keeps its identity. A tab's live page has an ID of its own, a fresh one
-per page as Arc gives its contents, so two pages for one entry stay two.
+An item is a tab or a folder. A tab keeps its ID through every move, so
+pinning is a move to the end of the other list. A split is one tab with two
+to four contents, and each content has an ID of its own that names its live
+page while it has one.
 
 ### Saved titles and addresses
 
@@ -62,21 +68,22 @@ title as it is, and the saved title stays the page's own.
 
 ### Saving changes
 
-One `SidebarStore` holds the state and the open windows. Every change goes
-through `edit`, after which each window reconciles its selection and drops pages
-of tabs or Spaces that are gone, and a save follows 2.8 s later.
+Every change is a `commit` of typed edits on a store. A commit that changes
+the records notifies `ApplicationScope`, each window reconciles its selection
+and drops pages of tabs or Spaces that are gone, and the
+[storage](../storage/README.md) writes the change: a tab or Space added,
+moved or removed at once, a title or address written back by a page within
+2 s. What a window keeps for itself, its frame, selection and open folders,
+is captured 2.8 s after a change, as Arc saves after its 3 s delay.
 
-Write-backs of title and URL change the state without scheduling a save; they
-ride on the next one, and on the save at quit.
-
-SIGTERM, as from `kill` or launchd, ends the process without that save, so
-changes from the last 2.8 s are lost, as Arc loses those younger than its 3 s
-delay. SIGINT and SIGHUP quit as the Dock does.
+SIGTERM, as from `kill` or launchd, ends the process without the quit path,
+so a window's own state from the last 2.8 s and the last titles are lost.
+SIGINT and SIGHUP quit as the Dock does.
 
 ### Which window holds a page
 
-A `WindowModel` holds the window's selected Space, a selected tab per Space, a
-one-step previous tab, and the pages it holds. A page exists only once its tab
+A `WindowScope` holds the window's shown Space, a selected content per Space,
+a one-step previous content, and the pages it holds. A page exists only once its tab
 was shown in some window, and one live page exists per tab across windows.
 
 The page lives in the window that last showed its tab, as in Arc: a window that
@@ -659,12 +666,17 @@ dangling-pointer detector on explicitly, since its default follows DCHECKs.
 ## Decisions that moved with their members
 
 Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
-Members that moved are named where they are now. The
+Members that moved are named where they are now. Members of files that
+brief 41 retired keep the names they had, and the lists say who holds the
+rule now. The
 [feature owners](../feature-owners/README.md) note says who owns each feature.
 
 ### Files outside the feature folders
 
-`SidebarSnapshot.swift` keeps these members.
+`SidebarSnapshot.swift` held these members until brief 41. The shapes live on
+in the reader of older data, as `LegacySidebarFile` and `LegacyWindowRecord`
+in `Features/LegacyImport/macOS/`, which reads `sidebar.json` and
+`windows.json` once on the first launch after an update.
 
 - **`SidebarSnapshot`**: The on-disk shape of `SidebarState`: items in display order, each with its parent and children.
 - **`SidebarSnapshot.Containers`**: Arc's `sidebar.containers` past the global one, which is the rest of the file: an ordered dictionary written as key, value, key, value, as Arc's is. A value holds its Spaces and its items as the global sidebar does.
@@ -675,7 +687,13 @@ Members that moved are named where they are now. The
 - **`WindowRecord.init`**: The dates are by tab ID string, so each is a JSON object; a file from before them has none, and one from before the sidebar's mode and width has a docked sidebar of the default width.
 - **`WindowRecord.init`**, at `style = (try? values.decode(WindowStyle.self, forKey: .style)) ?? .standard(sidebarC …`: As Arc's: a style that doesn't read, as a hot key's Little window's, is a standard window's.
 
-`SidebarState.swift` keeps these members.
+`SidebarState.swift` held these members until brief 41 retired it. The
+reader of older data keeps the record shapes with a `Legacy` prefix. The rules
+are product behaviour, kept now by the edits in `OdyDomain/Edits` and the
+owners the [feature owners](../feature-owners/README.md) note names. Where
+the [tab model](../tab-model/README.md) changed a rule, as for Favorites,
+which belong to a Space, and for unpinned tabs, which belong to a window,
+that note has the current one.
 
 - **`SidebarContainerType`**: Arc's `SidebarContainerType` for a window's own sidebar, by window ID.
 - **`SidebarContainerType.incognito`**: Never saved, as Arc's.

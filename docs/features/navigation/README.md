@@ -17,8 +17,9 @@ pane's page, or a Peek's while one is up, as in Arc.
   sidebar's address field, the Site Controls button and popover, the find
   field and `SiteSettingsController`.
 - `PageChrome` gives those views the front page, its address and the copy
-  actions. `LegacyBoundary/Navigation/` answers it and `NavigationHost` from
-  the legacy window.
+  actions. `StorePageChrome` answers it and `StoreNavigationHost` answers
+  `NavigationHost`, both over the window's scope. `LinkCopying` writes the
+  pasteboard.
 
 ## Waiting navigations
 
@@ -31,7 +32,8 @@ loads once in whichever window gets the page. A closed tab's wait is dropped.
 ## Exercising it
 
 The [feature owners](../feature-owners/README.md#exercising-it) note lists
-the rehearsal's steps and what they showed.
+the steps of the rehearsal that checked this and what they showed. Brief 41
+removed the driver.
 
 ## Decisions that moved with their members
 
@@ -80,9 +82,9 @@ From `SiteControlsView.swift`, which is gone. Its members are in `Features/Navig
 - **`SiteSettingValue.isAllowed`**: As Arc: allowed for the session counts, asking doesn't.
 - **`SiteSettingType.title`**: Chrome's names in title case, as Arc shows them.
 
-### Navigation legacy adapters
+### Copying links
 
-From `SharedWindowFeature/WindowModel+Pasteboard.swift`, now `LegacyBoundary/Navigation/WindowModel+Pasteboard.swift`.
+From `SharedWindowFeature/WindowModel+Pasteboard.swift`, which is gone. `LinkCopying` in `Features/Navigation/macOS/` keeps the rules. The members are named as they stood on `WindowModel`.
 
 - **`WindowModel.copyCurrentURLs`**: As Arc's `copyCurrentURLs`: a Peek's page first, then several selected rows together, else the page in front as it is now, without its trackers and with its toast on that page. As Markdown, as seen in Arc: `[title](URL)` as plain text alone, the title as the page has it.
 - **`WindowModel.copyCurrentURLAsQuote`**: As Arc's Copy URL as Quote up to where its Shared Quote service takes over: the quote, an empty line and the tracker-free URL with a text fragment, as plain text alone. Ody's own: the toast comes with this text, where Arc's waits for the service's link.
@@ -101,7 +103,7 @@ From `ARCFoundationBase/ZoomState.swift`, which is gone.
 - **`ZoomState`**: Arc's `ZoomState`: a cursor on Arc's own presets, Chromium's list but with 0.33 and 0.67 for a third and two thirds.
 - **`ZoomState.init`**: The preset nearest to the factor, the first on a tie, as Arc's.
 
-From `SharedWindowFeature/WindowModel+Zoom.swift`, which is gone.
+From `SharedWindowFeature/WindowModel+Zoom.swift`, which is gone. `NavigationController` keeps the zoom rules.
 
 - **`ZoomActionType`**: Arc's `ZoomActionType`.
 - **`WindowModel.canZoom`**: Arc's cursor is set from each zoom change the engine reports, so it is read here from the page's zoom as it is now. The Peek before its tab's page, as Copy URL.

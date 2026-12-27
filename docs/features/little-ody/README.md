@@ -308,7 +308,7 @@ From `LittleBrowser/ModalWindowLayoutController.swift`, now `Features/LittleOdy/
 - **`ModalWindowLayoutController.spring`**: ARCUI's `CASpringAnimation(dampingRatio:frequencyResponse:)` on Peek's expansion and collapse springs.
 - **`ModalWindowLayoutController.endTransition`**: After a present: the held animations go, with the card where they left it.
 
-From `LittleBrowser/LittleBrowser.swift`, which is gone. Its members are in `Features/LittleOdy/macOS/LittlePreferences.swift`, `Features/LittleOdy/LittleEntryPoint.swift`, `Features/LittleOdy/macOS/LittleBrowserFrame.swift`, `LegacyBoundary/LittleOdy/LittleBrowserState.swift`.
+From `LittleBrowser/LittleBrowser.swift`, which is gone. Its members are in `Features/LittleOdy/macOS/LittlePreferences.swift`, `Features/LittleOdy/LittleEntryPoint.swift`, `Features/LittleOdy/macOS/LittleBrowserFrame.swift`, `Features/LittleOdy/macOS/LittleWindowState.swift`. The reader of older data keeps the saved shape as `LegacyLittleState`.
 
 - **`LittleBrowserState`**: Arc's `LittleBrowser.State`. What Arc's `PersistedLittleBrowserState` codes is saved with the window, under Arc's keys; the rest is rebuilt.
 - **`LittleBrowserState.ModalState`**: Arc's `ModalContent.PresentationState`: `initial` while the window is its command bar alone.
@@ -335,7 +335,7 @@ From `LittleBrowser/LittleBrowser.swift`, which is gone. Its members are in `Fea
 
 ### Files outside the feature folders
 
-From `LittleBrowser/WindowModel+LittleBrowser.swift`, which is gone.
+From `LittleBrowser/WindowModel+LittleBrowser.swift`, which is gone. `LittleController` and `StoreLittleHost` keep the rules. The members are named as they stood.
 
 - **`WindowModel.updateLittleDestination`**: As Arc's: worked out as the window is made and each time it becomes key, and not when its profile changes.
 - **`WindowModel.moveLittlePage`**: Arc's `moveContentToStandardGlobalWindow`: the shown page goes, live, to the top of the Space in the standard window the app picks for it.

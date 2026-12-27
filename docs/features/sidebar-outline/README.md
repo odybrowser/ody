@@ -10,10 +10,10 @@ motion, which did not change.
 
 This code runs on a standard launch. Every tab, split and folder row, every
 Favorite tile and the drag session read a `WindowSidebar`: a set of queries
-and a set of commands for one window. The answers still come from the legacy
-records through [boundary adapters](#the-legacy-boundary), and the legacy
-JSON files are still the only ones written. The store-backed queries and commands answer
-the same protocol over the [candidate](../tab-model/README.md).
+and a set of commands for one window. `StoreSidebarQueries` answers the
+queries from the [tab model](../tab-model/README.md)'s stores and
+`WindowSidebarCommands` performs the commands on them. Until brief 40
+[boundary adapters](#the-legacy-boundary) answered from the legacy records.
 
 ## Where it lives
 
@@ -21,11 +21,10 @@ the same protocol over the [candidate](../tab-model/README.md).
 | --- | --- | --- |
 | `ui/Sources/Ody/Features/Sidebar` | `OdyApplication` | `WindowSidebar`, `SidebarQueries`, `SidebarOutline` and its folding, the row states, `SidebarCommand`, `FavoritesList`, `SidebarPager`, `SidebarGrab`, `DropPlacement`, `SidebarDropPlan`, `SidebarReversals`, and the store-backed queries and commands. |
 | `ui/Sources/Ody/Features/Sidebar/macOS` | `Ody` | The tab, split and folder rows, the Favorites grid and tiles, the folder and split menus, `SidebarDrag`, its drop line, preview and link drop, and `SidebarRowChrome`. |
-| `ui/Sources/Ody/LegacyBoundary/Sidebar` | `Ody` | The adapters over `WindowModel` and the rehearsal steps and reports. |
 
-The Space pager, the header, the dock and the tray stay in `App/` and
-`SidebarUI/` and still read `WindowModel`. They were split into smaller files
-and their rows now come from here.
+The Space pager, the header and the tray are in `Features/Sidebar/macOS/`
+too, and the dock in `Features/Spaces/macOS/`. They read the window's scope
+and their rows come from here.
 
 ## The outline and its rows
 
@@ -61,10 +60,8 @@ extension controls shares one profile. One grid or tray is drawn per run and
 stays in place while the Spaces inside the run page under it. Between runs it
 travels with its Space.
 
-| Source | Favorites membership |
-| --- | --- |
-| Legacy adapter | The profile: Spaces on one profile share one grid, as the legacy records hold them. |
-| Store queries | The Space: each Space has its own list. |
+A Favorites membership is the Space: each Space has its own list. The legacy
+records kept one list for a profile, which every Space on it shared.
 
 A private window has no Favorites and no extension run.
 
@@ -100,56 +97,39 @@ for the whole draft.
 
 ## Commands and undo
 
-| Adapter | Does |
-| --- | --- |
-| `LegacySidebarCommands`, `LegacyDrop` | Call the window model's existing operations. Undo and Redo go to the window's undo manager, which records what it did before: a folder's deletion, closes and Space operations. A drag move registers no undo step, as before. |
-| `StoreSidebarCommands` | Commit the plan's edits to the owning store and keep each step with its inverse for `undo` and `redo`. Folder edits, split naming and separation are handled here; anything else goes to a fallback. Deleting a folder that still holds tabs goes there too, since closing tabs belongs to the window's close group. |
+`WindowSidebarCommands` performs every `SidebarCommand` for one window by
+handing it to the feature that owns it: tabs, folders, splits, Spaces, moves
+and the row selection. `StoreSidebarCommands` is its drop side: it asks
+`SidebarDropPlan` for the edits and commits them to the owning store. A drop
+onto the page area goes through the split owner, which also takes the pages
+the split shows.
 
-The domain derives no inverse for a join, a separation or a removal.
-`SidebarReversals` composes one from the records as they stand before the
-edit.
+Undo and Redo go to the window's undo manager, which holds what registered
+there: a folder's deletion, a move to another Space, closes and Space
+operations. A drag move registers no undo step, as before the migration.
 
-| Change | Its inverse |
-| --- | --- |
-| A drop that joins a tab or inserts a pane | Separate each content into its old tab, restore every place in one edit, put back names and icons, then set the target's layout. A join rebuilds the layout from its orientation alone, so the sizes come from the one kept here. |
-| A pane replaced in a split | Separate the new content, join the replaced one back at its index, then restore the place and the layout. The replaced pane's tab sits in the list until it is joined back, which is why the place comes after it. The replacement keeps the split's orientation. |
-| Separation from the menu | Join the new tab back at the pane's index and set the layout. |
-| A deleted folder | The folder and the folders inside it, inserted where they were. |
-
-Every other change these commands commit has the domain's own inverse,
-[guarded](../tab-model/README.md#edits) by what the change left. That
-includes the first name of a folder that never had one, which Undo makes
-unnamed again, and a move that takes tabs out of a live folder, which Undo
-puts back in their folder, at their positions and with their live links,
-however many were moved at once.
-
-- **Undo and Redo each keep the inverse of what they just replayed.** Undo
-  commits a step's inverse and files the inverse of that commit as the redo,
-  and Redo does the same the other way. So a redo is guarded like an undo: it
-  moves a tab out of its live folder again and drops the link only while the
-  tab is still where the undo put it. Where the replayed edits have no
-  derived inverse, as the composed ones for a join, the step keeps the edits
-  it had.
-- **A refused replay is one press that does nothing.** The step is dropped,
-  nothing is overwritten and the step before stays reachable. An undo is
-  refused when another window has renamed the folder since, moved the tab
-  again, removed the live folder, or when the folder lists the link again.
-- **A commit that changes nothing is no step** and leaves Redo alone, as an
-  empty name on a named folder does.
+The domain derives no inverse for a removal. `SidebarReversals` composes the
+one a deleted folder needs from the records as they stand before the edit:
+the folder and the folders inside it, inserted where they were. Until
+brief 41 it also composed inverses for a join, a replaced pane and a
+separation, for a stack of undo steps that only the rehearsal drove. With no
+reader left they were removed. The domain's own inverses, for a rename, a
+move or an insert, are [guarded](../tab-model/README.md#edits) by what the
+change left.
 
 ## The legacy boundary
 
+Briefs 22–39 answered the queries from the legacy records.
 `LegacySidebarQueries` and `LegacyTabRow` read `SidebarState` and the window
-model and answer in domain IDs. A plain tab's UUID is its tab and content ID,
-a split record's ID is its tab ID, a folder's and a Space's are their own.
-`LegacyRowChrome`, `LegacyUnreadBadge` and `LegacyLiveFolderMenu` supply the
-chrome whose owners move later. `WindowModel` owns the window's `SidebarDrag`
-so that a rehearsal can reach the same session a pointer drives.
+model and answered in domain IDs, with `LegacyRowChrome`, `LegacyUnreadBadge`
+and `LegacyLiveFolderMenu` for the chrome. Brief 41 removed them. `StoreRowChrome`,
+`StoreTabMenu`, `StoreSelectionMenu` and `StoreLiveFolderMenu` supply the
+chrome now, and the window's `WindowScope` owns its `SidebarDrag`.
 
 ## Exercising it
 
-The [candidate's rehearsal](../tab-model/README.md#the-disposable-configuration)
-gained sidebar steps.
+A debug-only rehearsal driver exercised the sidebar through the steps below
+until brief 41 removed it. They are kept as a record of what was checked.
 
 | Step | Does |
 | --- | --- |
@@ -160,8 +140,8 @@ gained sidebar steps.
 | `drag`, `release` | Begin or move a drag at a point described against the window's real frames (a row's band and side, an indent, a tile, a page edge, a dock item, the header) and report the target, the line and the proposal. `release` drops. |
 | `drop` | Asks for a placement directly, on the legacy commands or with `stored` on the store's, and reports whether it was accepted and applied. |
 
-The stub's `describe` control sets a page's title, icon and playback, which
-stands in for a page changing them.
+The stub's `describe` control set a page's title, icon and playback, which
+stood in for a page changing them. It went with the driver.
 
 ## Limits
 
@@ -170,20 +150,17 @@ stands in for a page changing them.
   hover timer were not exercised from a pointer.
 - The swipe between Spaces was not driven. Its runs and the shift each run
   applies are reported.
-- A link dragged from another app was not exercised. The store-backed `open`
-  takes no link.
-- `StoreSidebarCommands` keeps its steps on its own stack, and the window's
-  closes are on the window's undo manager. The two are not yet one order.
-- A stored drop into a Space of another profile is refused. That move belongs
-  to the [transfer](../storage/README.md#moving-a-tab-to-another-profile).
-- The header's address controls, the tab menu and the extension grid keep
-  their legacy readers until briefs 30, 27 and 32.
+- A link dragged from another app was not exercised.
+- A tab dropped into a Space of another profile goes through the
+  [transfer](../storage/README.md#moving-a-tab-to-another-profile). A folder
+  cannot move there.
 
 ## Temporary adapters
 
-The adapters in `LegacyBoundary/Sidebar/`, the legacy views that still read
-`WindowModel` and the drag session's owner each have a removal condition. See
-the [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-5--presentation-and-sidebar).
+None is left. The adapters, the views that read `WindowModel` and the drag
+session's old owner went in brief 41, as the
+[migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-5--presentation-and-sidebar)
+records.
 
 ## Decisions that moved with their members
 
@@ -401,7 +378,7 @@ From `SidebarUI/FolderRowView.swift`, now `Features/Sidebar/macOS/FolderRowView.
 
 ### Previews and the folder menu
 
-`Features/SidebarPreviews/macOS/SidebarPreviewAnchor.swift` and `App/WindowLayoutController.swift` keep the first two. The folder menu was `ContextMenus/FolderContextMenu.swift` and is `Features/Sidebar/macOS/FolderRowMenu.swift`.
+`Features/SidebarPreviews/macOS/SidebarPreviewAnchor.swift` and `Features/Windows/macOS/WindowLayoutController.swift` keep the first two. The folder menu was `ContextMenus/FolderContextMenu.swift` and is `Features/Sidebar/macOS/FolderRowMenu.swift`.
 
 - **`SidebarPreviewAnchor.body`**: Ody uses the same deliberate hover for a folder, pinned row and Favorite.
 - **`WindowLayoutController.tabPreviewMaxHeight`**: Arc's StandardPreviewConfiguration.contentHeight: the list grows to it, then scrolls.
@@ -449,7 +426,7 @@ From `SidebarUI/FolderPreviewView.swift`, now `Features/Sidebar/macOS/FolderPrev
 - **`FolderPreviewView.results`**, at `return model.state.tree.tabs(under: folder.id)`: Ody searches descendants and uses sidebar order to break ties in visit time.
 - **`FolderPreviewSearchField`**: AppKit's field editor consumes the arrow keys before SwiftUI receives them.
 
-From `SidebarUI/SidebarMultiSelection.swift`, now `Features/Sidebar/macOS/SidebarMultiSelection.swift`.
+From `SidebarUI/SidebarMultiSelection.swift`, which is gone. `SidebarPicks` in `Features/Sidebar/` keeps the selection and `Features/Sidebar/macOS/SidebarResizeState.swift` the region. The members are named as they stood.
 
 - **`SidebarMultiSelection`**: Arc's `multiSelectedItems`, which its tab list keeps as AppKit's outline view does: the rows ⌘-clicked, and the last ⇧-click's range from the anchor, besides the window's selected tab. The window's own, not saved.
 - **`SidebarMultiSelection.anchorID`**: The last row ⌘-clicked in, where a ⇧-click's range starts; else it starts at the selected tab.
@@ -471,9 +448,9 @@ From `App/SidebarResizeState.swift`, now `Features/Sidebar/macOS/SidebarResizeSt
 - **`SidebarResizeState.width`**: The width a drag asks for, or nil for a docked sidebar dragged narrow enough to hide.
 - **`SidebarResizeRegion`**: Arc's resize region: 8 pt across the sidebar's trailing edge, 11 pt short of the window's top and bottom.
 
-### Sidebar legacy adapters
+### The tab menu
 
-From `ContextMenus/TabContextMenu.swift`, now `LegacyBoundary/Sidebar/LegacyTabMenu.swift`.
+From `ContextMenus/TabContextMenu.swift`, which is gone. `StoreTabMenu` and `StoreSelectionMenu` in `Features/Sidebar/macOS/` build the menu now. The members are named as they stood.
 
 - **`TabContextMenu`**: Arc's tab menu (`SidebarMenu+TabContextMenu`) for one tab: a row, pinned or not, in a folder or not, or a Favorite's tile; or, as Arc's `menu(clickedItem:)`, for every selected row when the row clicked is one of them. AppKit's, as Arc's is: a SwiftUI menu can't show a submenu disabled.
 - **`TabContextMenu.rename`**: A row's inline field; a Favorite's tile has the dialog instead.

@@ -56,9 +56,9 @@ From `SidebarUI/PreviewCredentials.swift`, now `Features/SidebarPreviews/macOS/P
 
 - **`PreviewCredentials.template`**: mkstemp creates the file with mode 0600 before any token bytes are written.
 
-### Live Folder legacy adapters
+### Live Folder rows
 
-From `LiveFolders/GitHubLiveFolder.swift`, which is gone. Its members are in `LegacyBoundary/LiveFolders/SidebarState+LiveFolders.swift`, `Features/LiveFolders/LiveFolderRows.swift`, `Features/LiveFolders/GitHubLiveFolder.swift`, `Features/LiveFolders/macOS/LiveFolderRefreshes.swift`.
+From `LiveFolders/GitHubLiveFolder.swift`, which is gone. Its members are in `Features/LiveFolders/macOS/StoreLiveFolders.swift`, where the entries named on `SidebarState` went, `Features/LiveFolders/LiveFolderRows.swift`, `Features/LiveFolders/GitHubLiveFolder.swift`, `Features/LiveFolders/macOS/LiveFolderRefreshes.swift`.
 
 - **`SidebarState.cachedPullRequests`**, at `return tree.tabs(under: folderID).compactMap { tab in`: Older snapshots hold the last results only in the managed tabs.
 - **`SidebarState.pullRequest`**: The PR behind a Live Folder's row.

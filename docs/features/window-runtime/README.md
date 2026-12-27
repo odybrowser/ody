@@ -4,13 +4,12 @@ Ody implementation notes. The [lifecycle contract](../../decisions/lifecycle/REA
 describes the intended behavior and the [runtime
 briefs](../../decisions/migration/runtime/README.md) the work. This page records
 what briefs 09–13 built, the choices made while building it, the decisions that
-left the source with their members, and how to exercise it.
+left the source with their members, and how it was exercised.
 
-Unlike the [tab model candidate](../tab-model/README.md), this runtime is what
-both products run on. Every page is made, bound, moved, closed and released
-through one `WindowCoordinator`. `WindowModel` still decides what a window
-shows, and `SidebarState` and `SidebarStore` are still the only writers of the
-saved state.
+Both products run on this runtime. Every page is made, bound, moved, closed
+and released through one `WindowCoordinator`. A window's
+[`WindowScope`](../store-shell/README.md) decides what the window shows, and
+the [stores](../tab-model/README.md) are the only writers of the saved state.
 
 ## Where it lives
 
@@ -21,32 +20,32 @@ saved state.
 | `ui/Sources/Ody/Features/Application` | `OdyApplication` | `QuitCoordinator`. |
 | `ui/Sources/Ody/Features/Application/macOS` | `Ody` | `QuitDownloadsPrompt` and `QuitFailurePrompt`. |
 | `ui/Sources/Ody/Features/Archive` | `OdyApplication` | `ClosedTabs.record(_:in:named:focused:)`, which files a settled closing group. |
-| `ui/Sources/Ody/LegacyBoundary/Runtime` | `Ody` | `LegacyPageRouting`, `WindowStyle.kind`, `PeekArchiveCapture` and the rehearsal's runtime steps. |
+| `ui/Sources/Ody/Features/Application/macOS` | `Ody` | `PageRouting`, which answers the engine about a page by the window that holds it, and `QuitPeekArchive`. |
+| `ui/Sources/Ody/Features/Windows/macOS` | `Ody` | `WindowHosting`, a window's `WindowHost`, with `WindowPages` and `PageEvents`. |
 
-The portable files name no ODK, AppKit or SwiftUI type and none of
-`WindowModel`, `SidebarStore` or `SidebarState`. They reach the engine through
-`LiveEngine` and a window through `WindowHost`.
+The portable files name no ODK, AppKit or SwiftUI type. They reach the
+engine through `LiveEngine` and a window through `WindowHost`.
 
 ## Owners
 
-`ApplicationDelegate` makes one `PageRuntime`, a `WindowCoordinator<ODKEngine>`,
-before the store. Native window creation and AppKit's restoration callbacks stay
-in `ApplicationDelegate` and `BrowserWindowController`; a `WindowModel`
-registers its window with the coordinator as it is made and is its
-`WindowHost`.
+`ApplicationLaunch` makes one `PageRuntime`, a `WindowCoordinator<ODKEngine>`,
+before the storage opens. Native window creation and AppKit's restoration
+callbacks stay in `ApplicationDelegate` and `BrowserWindowController`. A
+`WindowScope` registers its window with the coordinator as it is made, and
+its `WindowHosting` is the `WindowHost`.
 
 | State | Its one writer |
 | --- | --- |
 | Which window holds a content's page, its generation and phase | `WindowCoordinator`, in `ContentIndex` |
 | The pages and Peeks a window holds in a context, and that context's engine browser | `WindowContextController`, through the coordinator |
-| `WindowModel.pages`, `peeks` and `browsers` | Projections, assigned only in `runtimeChanged()` |
-| What a window shows: selection, Space, panes, placeholders, the dialogs and requests it presents | `WindowModel` |
-| The saved sidebar, windows and session mapping | `SidebarStore` |
-| Closed-window records | Reported once through `windowClosed`; the [storage](../storage/README.md#closed-windows) keeps them when it is open |
+| A window's pages and Peeks as its views read them | `WindowPages`, a projection of the window's runtime |
+| What a window shows: selection, Space, panes, placeholders | `WindowSelection` and `WindowPresentation`, in the window's `WindowScope` |
+| The saved Spaces, tabs, windows and session links | The stores, written by the [storage](../storage/README.md) |
+| Closed-window records | Reported once through `windowClosed`; the [storage](../storage/README.md#closed-windows) keeps them |
 | The quit attempt | `QuitCoordinator` |
 
-A `WindowKind` is regular, standalone, incognito or little, from
-`WindowStyle.kind`. Only regular windows share pages. A context is a profile and
+A `WindowKind` is regular, standalone, incognito or little, saved with the
+window. Only regular windows share pages. A context is a profile and
 a mode, so one window has a separate owner, with its own engine browser, for
 each profile it shows a Space of, and an incognito window's owner never accepts
 a regular context. Giving a Space another profile makes its pages anew in that
@@ -60,9 +59,8 @@ events. An Archive preview opened before its Space changed profile is such a
 page: it is held in the old context until that profile is deleted. Each
 released page's consumer ends with its stream.
 
-The bridge to the legacy model is by identity: a legacy tab ID is the content
-ID, and `WindowModel.key(for:)` adds the context of the tab's profile and the
-window's mode. Nothing is written twice.
+A page is named by its content: the coordinator's key is the `ContentID`
+with the context of the store that holds it.
 
 ## Creation
 
@@ -166,17 +164,16 @@ every member has an outcome:
 content without a page as closed. A content whose page is already closing is
 `busy`, never closed, so nothing is filed for it before its own "Leave site?"
 is answered. `ClosedTabs.record` files the settled result
-with the [candidate](../tab-model/README.md#closing-undo-and-reopen): one close
+with the [tab model](../tab-model/README.md#closing-undo-and-reopen): one close
 group and one undo step for the tabs that closed whole, with their handles, and
 nothing for a group that was cancelled, which is one where no page closed or
 was released and at least one was kept or busy. A split that lost only some panes files
 each lost pane as its own group, because a close group holds whole tabs or one
 pane.
 
-The legacy paths (`WindowModel.close`, `closeTogether`, the Archive and
-`restoreLastClosed`) keep their own steps and rows. They ask through the
-coordinator and react to the same `closed` and `closeCancelled` events as
-before.
+`TabClosing` is the window's caller: ⌘W, a close of several rows and a
+closed pane all go through it and react to the `closed` and `closeCancelled`
+events.
 
 ## Closing a window
 
@@ -227,8 +224,7 @@ tab appearing twice.
 
 1. `applicationWasAskedToQuit` is passed to the updater, then running downloads
    are asked about. Keeping them ends the attempt.
-2. The store is flushed, and with the candidate active the
-   [storage](../storage/README.md#quitting) after it. A failed write of either
+2. The [storage](../storage/README.md#quitting) is flushed. A failed write
    shows `QuitFailurePrompt`: Try Again repeats the write and Keep Browsing
    ends the attempt before any page was asked.
 3. `askToLeaveForQuit` has the engine run the leave checks window by window
@@ -291,18 +287,20 @@ there.
 
 Kept from `WindowModel.swift`, `ApplicationDelegate.swift`, `SidebarStore.swift`
 and `SessionRestorationClient.swift`, where they stood as comments or as entries
-of the [window model notes](../window-model/README.md).
+of the [window model notes](../window-model/README.md). Brief 41 retired the
+first, the third and the last of those files. Their entries keep the names
+they had and say who holds the rule now.
 
 - **One consumer** (`WindowCoordinator.subscribe`, was `listen`): The stream has one consumer, so a page gets one loop for its life, delivering to whichever window holds it.
-- **`LegacyPageRouting`**, at `page.canNavigateExternally`: As Arc's `webContentCanExternallyNavigate`: only back, by the page's tab in the window that holds it.
-- **`LegacyPageRouting`**, at `page.navigationPolicy`: As Arc's `decidePolicyForWebContentFrameNavigation`: by the window that holds the page.
-- **`LegacyPageRouting`**, at `.pictureInPicture`: The app's one window for it, whichever window holds the page, or none any more.
-- **`LegacyPageRouting`**, at `.webDialogClosed`: The engine closes a page's dialog after the page, when no window holds it any more.
+- **`PageRouting`** (was `LegacyPageRouting`), at `page.canNavigateExternally`: As Arc's `webContentCanExternallyNavigate`: only back, by the page's tab in the window that holds it.
+- **`PageRouting`** (was `LegacyPageRouting`), at `page.navigationPolicy`: As Arc's `decidePolicyForWebContentFrameNavigation`: by the window that holds the page.
+- **`PageRouting`** (was `LegacyPageRouting`), at `.pictureInPicture`: The app's one window for it, whichever window holds the page, or none any more.
+- **`PageRouting`** (was `LegacyPageRouting`), at `.webDialogClosed`: The engine closes a page's dialog after the page, when no window holds it any more.
 - **`WindowCoordinator.route`**, at `if case .closed = signal, isShuttingDown { return }`: As Arc's quit recording: pages that unload on quit leave the sidebar as it is.
 - **`ensure`** (was `hasPage` and `adopt`): As Arc's ingest, in one step: the last window to select a tab takes its page from the window that holds it, or the page still being made from the window making it.
 - **`handOff`** (was `adopt`): The tab's Peek comes along, as Arc's does. Ody's own, where Arc drops `takeOwnership`'s status: a page the engine didn't move stays with its holder, and so does its Peek.
 - **`WindowRuntime.accepts`** (was `ensurePage`, at `if askingToClose…`): Ody's own, as Arc's wasn't seen: a closing window that is shown a page to ask about takes none back.
-- **`WindowModel.took`** (was `takeExtensionRequests`): The engine's question isn't tied to the window that showed it, so it goes where its page goes.
+- **`PageRequestCenter`** (was `WindowModel.took`, before that `takeExtensionRequests`): The engine's question isn't tied to the window that showed it, so it goes where its page goes.
 - **`departures`** (now the coordinator's): By page and window, when the page last left that window for another, as the creation date of Arc's placeholder content.
 - **`WindowRuntime.isClosing`** (was `askingToClose`): From the eject before the window asks its pages until it closes or a page keeps it.
 - **`eject`** (was `ejectPagesForClose`): As Arc's `tryToEjectWindowContentsForClosing`, before the window asks: a closing global window hands each page to the global window whose placeholder for its tab is the newest, else to the first one. A page with no window to go to, or that the engine didn't move, stays to be asked. Ody's own, where Arc's weren't seen: the order of windows without a placeholder, and a page still being made goes to a window that presents its tab, else stays. A window with a sidebar of its own neither gives nor takes: as seen in Arc, its pages end with it, a Peek's with no Archive entry.
@@ -310,16 +308,15 @@ of the [window model notes](../window-model/README.md).
 - **`QuitCoordinator.request`** (was `applicationShouldTerminate`): As Arc: running downloads are asked about first, then the pages; a page whose `beforeunload` handler stays cancels the quit.
 - **`QuitDownloadsPrompt`**: Arc's words and keys: Return closes, Esc keeps browsing. Arc draws its own panel over the key window; a sheet there is Ody's, as for its quit warning. Closing lets the engine cancel them and delete their partial files, Ody's own: Arc's stay behind.
 - **`QuitFailurePrompt`**: Ody's own. Arc's quit was not seen to report a failed write.
-- **`SidebarStore.flush`**: Writes the session mapping and the pending sidebar and windows now, and says whether every write succeeded, so a quit can wait for them. The mapping is as Arc's, written before quitting unloads pages.
-- **`SidebarStore.freeze`**: After the final write nothing is written: the mapping is frozen before the windows let go of their pages.
+- **`ApplicationScope.flushForQuit`** (was `SidebarStore.flush`): Captures the session links, the windows and the last Space and writes every queue now, and says whether every write succeeded, so a quit can wait for them. The links are written before quitting unloads pages, as Arc's mapping is.
+- **`ApplicationScope.freeze`** (was `SidebarStore.freeze`): After the final write nothing is written: the links are frozen before the windows let go of their pages.
 
 ## Exercising it
 
-The [candidate's rehearsal](../tab-model/README.md#the-disposable-configuration)
-drives the runtime too. Its conditions are unchanged: a debug build,
-`ODY_MODEL=candidate`, a data directory outside Application Support and a steps
-file inside it. Runtime steps go through `WindowModel` and the application
-delegate, the paths a click takes, and not around them.
+A debug-only rehearsal driver drove the runtime through the steps below, in
+the app's own process, until brief 41 removed it with the stub's controls.
+The steps went through the window and the application delegate, the paths a
+click takes. They are kept as a record of what was checked.
 
 | Step | Does |
 | --- | --- |
@@ -328,10 +325,10 @@ delegate, the paths a click takes, and not around them.
 | `enterAddress` | Opens the command bar on the selected tab and performs its open action, the path an entered address takes, so it also works before the tab's page is in the window. |
 | `previewArchived` | Shows Library ▸ Archive and opens an entry's preview. |
 | `closeTab`, `closeTabs`, `restoreLastClosed` | ⌘W, a close of several and ⇧⌘T. |
-| `closeThroughRuntime` | Closes candidate tabs as one coordinator group and files the result with `ClosedTabs.record`. |
-| `requestWindowClose` | `performClose`, which asks. The candidate's `closeWindow` step closes without asking. |
+| `closeThroughRuntime` | Closed the stores' tabs as one coordinator group and files the result with `ClosedTabs.record`. |
+| `requestWindowClose` | `performClose`, which asks. The `closeWindow` step closed without asking. |
 | `quit`, `scriptQuit` | A quit through `terminateFromRunLoop()`, and the answers the two quit prompts give in place of their alerts. `holding` keeps the failure prompt up for that many milliseconds before it answers, so a later step acts while it is up. |
-| `reopenClosedWindow` | A [storage step](../storage/README.md#exercising-it): opens the window a closed-window record names, through the delegate's restoring path. |
+| `reopenClosedWindow` | A storage step: opened the window a closed-window record names, through the delegate's restoring path. |
 | `answerDialog`, `answerPermission` | Answer what a window presents. |
 | `lockDirectory` | Makes the data directory read-only or writable, so a write fails. |
 | `engine` | A control of the stub, below. Refused on the live engine. |
@@ -350,7 +347,7 @@ and a stub page that ended, sits in another window or has no holder. `ending`
 says whether the steps completed or the application terminated first.
 
 An incognito window is written by counts only, as an incognito context is in
-the [candidate's report](../tab-model/README.md#the-disposable-configuration).
+the [model's report](../tab-model/README.md#the-disposable-configuration).
 Its projection is its `counts` of presented contents, pages, Peeks,
 placeholders, browsers, dialogs, permission requests and waiting navigations,
 and whether it can undo and reopen. Its context gives `contentCount` and `peekCount`; its index
@@ -364,7 +361,7 @@ where an ID would stand. A step that names a page it does not hold fails with
 window's surface and each index entry's context, and the stub's state also
 leaves out a page whose window is not an open regular one.
 
-`StubControls` gives the stub what a live engine cannot be asked for:
+`StubControls` gave the stub what a live engine cannot be asked for:
 
 | Control | Effect |
 | --- | --- |
@@ -375,8 +372,8 @@ leaves out a page whose window is not an open regular one.
 | `holdRestores`, `deliverRestore` | Hold each new browser's restore batch, and send a held or repeated one with the session IDs given. |
 | `state` | Counts of creations, moves, refusals, closes, leave checks, cancelled leaves, saved sessions, terminations and held and delivered restore batches, and each open page's window. |
 
-Run it on a renamed copy of the bundle with its own data directory, never on an
-Ody in use. On the live engine a page shows a "Leave site?" only after a real
+The runs used a renamed copy of the bundle with its own data directory, never
+an Ody in use. On the live engine a page shows a "Leave site?" only after a real
 click in it, so prompts are a stub scenario; a `beforeunload` handler that only
 takes time still delays the live leave check long enough to act during it, and
 one that sends a beacon to a local server shows in its log whether a leave
@@ -398,15 +395,13 @@ that no click caused.
 - An address waiting for a page is dropped with its window. When the window
   that entered it closes before the page is made, the tab's saved address
   loads.
-- The legacy undo of a close brings a reopen handle back only for the tab it
-  selects again. The other tabs of the group return as rows and load fresh.
 - An alert raised by a page in a window the engine does not count as last
   active is held by Chromium until that window is active, in any Ody. A dialog
   already shown moves with its page.
 
 ## Temporary adapters
 
-The coordinator stays. The legacy host, ID conversions, event routing and
-shutdown adapters retire as their consumers move. See the
+None is left. The coordinator stays. The legacy host, the ID conversions, the
+event routing and the shutdown adapters went in brief 41, as the
 [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-3--window-and-page-runtime)
-and its [rehearsal code](../../decisions/migration/cleanup/README.md#all-phases--rehearsal-code) section.
+and its [rehearsal code](../../decisions/migration/cleanup/README.md#all-phases--rehearsal-code) section record.
