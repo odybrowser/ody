@@ -37,7 +37,7 @@ package struct BackupStore: Sendable {
                 version: BackupManifest.version)
             return manifest.map { StoredBackup(url: folder, manifest: $0) }
         }
-        .sorted { $0.date > $1.date }
+        .sorted { ($0.date, $0.id) > ($1.date, $1.id) }
     }
 
     package func unreadable() -> [String] {
