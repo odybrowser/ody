@@ -23,6 +23,7 @@ struct StorageLaunch: Codable {
     var generation: UUID?
     var origin: String?
     var imported = false
+    var fresh = false
     var audit: LegacyImportAudit?
     var accounting: [String: [String: Int]]?
     var issues: [String] = []

@@ -738,12 +738,12 @@ final class WindowModel: WindowHost {
                 NSApp.sendAction(action, to: item.target, from: item)
             }
         case .openPreferencePane(let pane):
-            (NSApp.delegate as? ApplicationDelegate)?.showSettingsPane(pane)
+            (NSApp.delegate as? LegacyApplicationDelegate)?.showSettingsPane(pane)
         case .openChromiumSettings(let page):
-            (NSApp.delegate as? ApplicationDelegate)?.openChromiumSettings(
+            (NSApp.delegate as? LegacyApplicationDelegate)?.openChromiumSettings(
                 page, in: shownProfileID ?? SidebarProfile.defaultID)
         case .openAirTrafficControl:
-            (NSApp.delegate as? ApplicationDelegate)?.showSettingsPane(.links, showAirTrafficControl: true)
+            (NSApp.delegate as? LegacyApplicationDelegate)?.showSettingsPane(.links, showAirTrafficControl: true)
         case .focusSpace(let spaceID):
             selectSpace(spaceID)
         case .moveToSpace(let spaceID):

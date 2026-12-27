@@ -12,6 +12,7 @@ final class TabClosing {
 
     var toast: (ToastMessage) -> Void = { _ in }
     var closeWindow: () -> Void = {}
+    var reopenWindow: () -> Void = {}
     var cancelsSignIn: (ContentID) -> Bool = { _ in false }
     var reopenPeek: () -> Bool = { false }
     var ended: (ContentID) -> Void = { _ in }
@@ -95,7 +96,7 @@ final class TabClosing {
             case .tabs: if closed.reopenLast() != nil { return }
             }
         }
-        closed.reopenLast()
+        if closed.reopenLast() == nil { reopenWindow() }
     }
 
     func pageEnded(_ content: ContentID, session: PageSessionID?) {

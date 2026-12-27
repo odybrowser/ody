@@ -5,14 +5,15 @@ import OdyDomain
 import SwiftUI
 
 @MainActor
-final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
+final class LegacyWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, WindowCommandResponder {
     private static let frameName = "\(Bundle.main.bundleIdentifier ?? "Ody").mainWindowAutosaveFrame"
 
     let model: WindowModel
+    var features: WindowFeatures { model.features }
     private let layout: WindowLayoutController?
     private let engine: any BrowserApplication
     private let store: SidebarStore
-    private let didClose: (BrowserWindowController) -> Void
+    private let didClose: (LegacyWindowController) -> Void
     private var asking = false
     private var isClosing = false
     private let filePreview = WindowPreviewPanel()
@@ -29,7 +30,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         id: UUID, style: WindowStyle, engine: any BrowserApplication, store: SidebarStore,
         downloads: DownloadsController, downloadEvents: EngineDownloadEvents,
         spaceID: UUID, archive: WindowArchive? = nil,
-        restoring record: WindowRecord? = nil, didClose: @escaping (BrowserWindowController) -> Void
+        restoring record: WindowRecord? = nil, didClose: @escaping (LegacyWindowController) -> Void
     ) {
         self.engine = engine
         self.store = store
@@ -61,7 +62,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         window.titlebarAppearsTransparent = true
         if !isLittle { window.contentMinSize = NSSize(width: 640, height: 320) }
         window.identifier = NSUserInterfaceItemIdentifier(id.uuidString)
-        window.restorationClass = ApplicationDelegate.self
+        window.restorationClass = LegacyApplicationDelegate.self
         window.isRestorable = model.sidebarContext != .incognito
         windowButtons = [.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
         windowButtons.forEach { $0.isHidden = true }
@@ -123,14 +124,10 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         }
     }
 
-    static let isLittleArcKey = "isLittleArc"
-    static let isMiniaturizedKey = "isMiniaturized"
-    static let isFullscreenKey = "isFullscreen"
-
     func window(_ window: NSWindow, willEncodeRestorableState state: NSCoder) {
-        state.encode(model.isLittle, forKey: Self.isLittleArcKey)
-        state.encode(window.isMiniaturized, forKey: Self.isMiniaturizedKey)
-        state.encode(window.styleMask.contains(.fullScreen), forKey: Self.isFullscreenKey)
+        state.encode(model.isLittle, forKey: WindowRestorationKeys.isLittle)
+        state.encode(window.isMiniaturized, forKey: WindowRestorationKeys.isMiniaturized)
+        state.encode(window.styleMask.contains(.fullScreen), forKey: WindowRestorationKeys.isFullscreen)
     }
 
     func windowDidMove(_ notification: Notification) { little?.saveFrame() }

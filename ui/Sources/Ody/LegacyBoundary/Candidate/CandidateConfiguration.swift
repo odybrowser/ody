@@ -2,15 +2,22 @@
     import Foundation
 
     enum CandidateConfiguration {
-        static var dataDirectory: URL? {
-            guard AppEngine.environment("MODEL") == "candidate", let path = AppEngine.environment("DATA_DIRECTORY"),
+        static var dataDirectory: URL? { AppEngine.environment("MODEL") == "candidate" ? disposableDirectory : nil }
+
+        static var storeDirectory: URL? { AppEngine.environment("MODEL") == "store" ? disposableDirectory : nil }
+
+        static var disposableDirectory: URL? {
+            guard ["candidate", "store"].contains(AppEngine.environment("MODEL")),
+                let path = AppEngine.environment("DATA_DIRECTORY"),
                 let directory = canonical(URL(fileURLWithPath: path, isDirectory: true))
             else { return nil }
             return applicationSupport.contains { contains($0, directory) } ? nil : directory
         }
 
         static var rehearsalScript: URL? {
-            guard let directory = dataDirectory, let path = AppEngine.environment("MODEL_REHEARSAL") else { return nil }
+            guard let directory = disposableDirectory, let path = AppEngine.environment("MODEL_REHEARSAL") else {
+                return nil
+            }
             return inside(URL(fileURLWithPath: path, relativeTo: directory))
         }
 
@@ -27,7 +34,7 @@
         }
 
         static func write<Report: Encodable>(_ report: Report, named name: String) {
-            guard let directory = dataDirectory, let destination = inside(directory.appendingPathComponent(name))
+            guard let directory = disposableDirectory, let destination = inside(directory.appendingPathComponent(name))
             else { return }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -36,7 +43,7 @@
         }
 
         static func inside(_ url: URL) -> URL? {
-            guard let directory = dataDirectory, let resolved = canonical(url), contains(directory, resolved)
+            guard let directory = disposableDirectory, let resolved = canonical(url), contains(directory, resolved)
             else { return nil }
             return resolved
         }

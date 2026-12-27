@@ -172,6 +172,14 @@ final class ApplicationScope {
         }
     }
 
+    func recognizeWindows() {
+        for window in windows.regular {
+            for store in stores.regularStores where !store.records.windows.contains(window.id) {
+                _ = try? store.commit(.recognizeWindow(window.id))
+            }
+        }
+    }
+
     private func storesChanged() {
         guard !reconciling else { return reconcileAgain = true }
         reconciling = true
@@ -184,6 +192,7 @@ final class ApplicationScope {
                     .context.profile.rawValue
             }
             liveFolders.prune()
+            recognizeWindows()
             for window in windows.all { window.reconcile() }
         } while reconcileAgain
         scheduleCapture()

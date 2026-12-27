@@ -6,7 +6,7 @@ import OdyDomain
 @MainActor
 @Observable
 final class LittleWindowState {
-    let session: LittleBrowserSession
+    var session: LittleBrowserSession
     var profile: ProfileID
     let showsProfileIndicators: Bool
     var isPresented = false

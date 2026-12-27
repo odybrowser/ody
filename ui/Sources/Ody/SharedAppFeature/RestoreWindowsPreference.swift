@@ -2,6 +2,7 @@ import Foundation
 
 enum RestoreWindowsPreference {
     static let key = "arc_quitAlwaysKeepsWindows"
+    static let throughAppKitKey = "restoresWindowsThroughAppKit"
     private static let systemKey = "NSQuitAlwaysKeepsWindows"
 
     static func registerAtLaunch() {

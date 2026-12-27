@@ -17,6 +17,7 @@ extension BrowserStorage {
                 let staged = try LegacyImporter(directory: directory, layout: layout).run(fallback: fallback)
                 launch.imported = true
                 launch.audit = staged.audit
+                launch.fresh = !staged.contents.record.sources.contains { $0.name == "sidebar.json" && $0.bytes != nil }
                 selection = try StorageSelection.read(layout)
             }
             guard let selection else { throw StorageFault.missing("selection.json") }
