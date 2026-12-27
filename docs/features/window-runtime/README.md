@@ -43,6 +43,7 @@ its `WindowHosting` is the `WindowHost`.
 | The saved Spaces, tabs, windows and session links | The stores, written by the [storage](../storage/README.md) |
 | Closed-window records | Reported once through `windowClosed`; the [storage](../storage/README.md#closed-windows) keeps them |
 | The quit attempt | `QuitCoordinator` |
+| A page's freeze vote and a discard | `WindowCoordinator`, asked by `BackgroundOptimizer` only |
 
 A `WindowKind` is regular, standalone, incognito or little, saved with the
 window. Only regular windows share pages. A context is a profile and
@@ -298,6 +299,19 @@ framework, and stops with the missing ones and the rebuild command. So
 `scripts/run.sh` and `scripts/package.sh` assemble no app around such an
 engine, and the live adapter calls the method without asking whether it is
 there.
+
+## Freeze and discard
+
+Briefs 42–44 added `WindowCoordinator+Lifecycle.swift`. `freeze(_:)` and
+`discard(_:)` are the only callers of a page's `voteToFreeze()` and
+`discard()`. Each answers from the index before it asks the engine: a content
+that is presented in any window or anchors a Peek, is being made or moved, is
+closing, or sits in a window that is closing, leaving or part of a quit is
+refused, and loses any vote it held. `ensure` and `handOff` record that the
+content was wanted and release its vote, and `requestClose` releases it before
+the page is asked to close. A discarded page keeps its entry, holder,
+generation and consumer, so every other path here treats it as live. The
+[page lifecycle notes](../page-lifecycle/README.md) have the rest.
 
 ## Decisions that moved with their members
 

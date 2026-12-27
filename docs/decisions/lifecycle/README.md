@@ -106,8 +106,28 @@ bundle scripts stop on an engine that lacks the method.
 ## Resource policy
 
 Releasing an Ody page destroys that runtime association. Chromium can freeze
-or discard a renderer under a different contract. Keep proactive policy off
-until [discard recovery](../migration/optimizer/README.md) works on activation.
-Ody supplies user intent and protects visible panes, activity, capture,
-unsaved input and pending requests. The engine decides whether a request is
-safe and reports the actual outcome. Unknown eligibility means skip.
+or discard a renderer under a different contract: the page, its holder, its
+consumer and its history stay.
+
+| Event | What ends | What stays |
+| --- | --- | --- |
+| Freeze | The page's tasks, until it is shown or something blocks | The renderer and everything in it |
+| Discard | The renderer and what only it held: form values, scroll position, script state | The Ody page, its identity, holder, consumer and history. The tab gets a new engine session ID |
+| Release | The Ody page | The saved tab and its session link |
+| Crash | The renderer, unasked | The page, in its crashed state until the user reloads |
+| Close | The page and, for an ordinary tab, its row | An Archive entry |
+| Auto-archive | A tab's row once it is old enough | An Archive entry. It is unrelated to memory |
+
+Ody supplies user intent: how long a page has gone unwanted, and that a page
+presented in any window, moving, closing or being asked to leave is never
+touched. The engine decides whether a request is safe and reports the actual
+outcome: done, refused with what protects the page, unknown or failed. Unknown
+eligibility means skip. Activation and showing a page load a discarded one
+again. Memory pressure stays Chromium's own and uses the same recovery.
+
+The idle policy never closes or archives a tab. It ships disabled:
+[discard recovery](../migration/optimizer/README.md) and the protections were
+verified on the live engine, but typed form input, a request still in flight
+and focus after recovery were not. The
+[lifecycle notes](../../features/page-lifecycle/README.md) record what was
+built, measured and left open.

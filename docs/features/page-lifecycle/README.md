@@ -1,0 +1,385 @@
+# Page lifecycle and background optimizer
+
+Ody implementation notes. The [resource policy](../../decisions/lifecycle/README.md#resource-policy)
+describes the intended behavior and the [optimizer
+briefs](../../decisions/migration/optimizer/README.md) the work. This page
+records what briefs 42–44 built, the choices made while building it, what was
+measured and what stayed unverified.
+
+A background page can be frozen or discarded by the engine while its Ody page
+stays. The app says which pages it no longer wants and for how long. The
+engine says whether touching one is safe, does it, and reports what actually
+happened. The proactive policy that would ask on its own
+[ships disabled](#the-decision-to-ship-it-disabled).
+
+## Where it lives
+
+| Files | Layer | Holds |
+| --- | --- | --- |
+| `core/public/page.h` | Core | `Lifecycle`, `LifecycleBlock`, `LifecycleAnswer` and the page's five lifecycle members. |
+| `core/browser/page_lifecycle.h`, `.cc` | Core | The reading of Chromium's state, the eligibility checks and the discard. |
+| `core/browser/page_impl.mm` | Core | The page's freeze vote and the reload of a discarded page. |
+| `core/objc/ODYCore.h`, `.mm` | Core | `ODYPageLifecycle`, `ODYPageLifecycleOutcome` and the same members on `ODYPage`. |
+| `odk/Sources/ODK/PageLifecycle.swift`, `Page.swift` | ODK | `PageLifecycle`, `LifecycleBlock`, `LifecycleOutcome` and the protocol members. |
+| `odk/Sources/ODKLive/ChromiumPage.swift`, `ChromiumPageLifecycle.swift` | Live adapter | The mapping from Core. |
+| `odk/Sources/ODKStub/StubLifecycle.swift`, `StubPage.swift` | Stub | A [stand-in](../engine-stub/README.md#stub-lifecycle) that refuses and recovers. |
+| `ui/Sources/Ody/Features/Windows/LiveLifecycle.swift`, `WindowCoordinator+Lifecycle.swift` | `OdyApplication` | The app's own holds and the one path to a page's requests. |
+| `ui/Sources/Ody/Features/Optimizer` | `OdyApplication` | `OptimizerSettings`, `BackgroundPolicy` and `BackgroundOptimizer`. |
+| `ui/Sources/Ody/Features/Optimizer/macOS` | `Ody` | `EngineOptimizer`, which reads the preferences and runs the sweeps. |
+
+## Six different endings
+
+| Event | Who decides | What ends | What stays |
+| --- | --- | --- | --- |
+| Freeze | The engine, while the app's vote stands and nothing blocks | The page's tasks | The renderer and everything in it. Showing the page thaws it |
+| Discard | The engine, when the app asks or under memory pressure | The renderer and what only it held: form values, scroll position, script state | The Ody page, its ID, holder, consumer, history and tab. The tab gets a new engine session ID |
+| Release | `WindowCoordinator` | The Ody page | The saved tab and its session link |
+| Crash | Nobody | The renderer | The page, with `crash` set |
+| Close | The user, and the page's own leave check | The page and an ordinary tab's row | An Archive entry |
+| Auto-archive | `AutoArchive`, by a tab's age | A tab's row | An Archive entry |
+
+The optimizer performs the first two only. It never releases, closes or
+archives. Arc's optimizer also closes tabs after 36 hours. Ody does not, as
+closing is destructive and belongs to Auto-archive, whose rule the user sets.
+
+## State
+
+`Page.lifecycle` is `.active`, `.frozen` or `.discarded`, and a change arrives
+as an ordinary state change of the page.
+
+- **Discarded** comes from Chromium's tab lifecycle unit, which also reports
+  the change.
+- **Frozen** comes from the page's own node in Chromium's performance manager.
+  The lifecycle unit keeps the frozen state of a renderer that a discard took,
+  so a page that was frozen, discarded and loaded again read as frozen there
+  while it was running and on screen. Seen on the live engine. Core observes
+  the node for the same reason: the unit reports no change when its stale
+  value happens to match.
+
+In Chromium 159 a discard replaces the tab's `WebContents` with an empty one
+that keeps the history. Core rebinds the same page to it, so `Page.id`, the
+holder in the content index and the event stream are unchanged. The engine's
+session ID changes. The app reads `tabSessionID` only when it captures the
+session links, so the saved link follows.
+
+### Recovery
+
+Brief 42 found two defects on the live engine at `751ba6d8` and fixed both in
+Core.
+
+1. **A discarded page never loaded again.** Chromium reloads one when its tab
+   strip focuses the tab, which Ody's windows do not go through. Selecting the
+   tab, in its own window or after a handoff to a second one, left a blank
+   page with `lifecycle` still `.discarded`. Only an explicit Back loaded it.
+   `activate()` now loads a discarded page, and so does the page becoming
+   visible, for a pane that is shown without being activated and for a page
+   Chromium discarded under pressure in a window that was covered.
+2. **The reloaded page stayed hidden.** The replacement view starts hidden,
+   so the page loaded and reported `visibilityState` as `hidden`: no paint,
+   no timers at full rate. The rebind shows the view.
+
+`isReadyToDisplay` is cleared by a discard, so the window shows its
+placeholder until the reloaded page paints, as for any page that has not
+painted.
+
+## Requests
+
+`discard()` and `voteToFreeze()` answer with a `LifecycleOutcome`.
+
+| Outcome | Meaning | The policy's next step |
+| --- | --- | --- |
+| `done` | The renderer is gone, or the vote stands | Nothing |
+| `refused` | Something protects the page, and the answer names it | Ask again after `retryAfter` |
+| `unknown` | The engine has no node, no live state or no policy for the page, or its answer names no reason | Skip, and ask again after `retryAfter` |
+| `failed` | Nothing was against a discard and the engine still did not do it | The same |
+
+A freeze is a vote, not a command. Chromium freezes a page when every page it
+shares a browsing instance with has a vote and none has a reason against it,
+and thaws it when one appears. `holdsFreezeVote` says the vote stands and
+`lifecycle` says whether the page is frozen yet. A discard ends the vote with
+the renderer.
+
+### What the engine protects
+
+| Block | Chromium's reasons behind it | Freeze | Discard |
+| --- | --- | --- | --- |
+| `visible` | Visible, or the active tab of its browser | ✓ | ✓ |
+| `recentlyVisible` | Hidden for less than five minutes | ✓ | |
+| `playback` | Audible now or in the last minutes, picture-in-picture | ✓ | ✓ |
+| `capture` | Camera, microphone, window or display capture, mirroring | ✓ | ✓ |
+| `connection` | WebRTC, USB, Bluetooth, HID, serial | ✓ | ✓ |
+| `unsavedInput` | Form interaction, user edits, a `beforeunload` handler | | ✓ |
+| `pendingWork` | A Web Lock or IndexedDB lock, loading, title or icon updates while hidden | ✓ | ✓ |
+| `notifications` | The site may show notifications | ✓ | ✓ |
+| `devTools` | Developer tools are attached | | ✓ |
+| `optedOut` | The site is on the engine's exception list, an origin trial opt-out, an extension | ✓ | ✓ |
+| `unsupported` | Not a tab, no main frame, a PDF, an internal or invalid address | ✓ | ✓ |
+| `discarded` | Already discarded | ✓ | ✓ |
+| `discardAttempted` | A discard was tried on this document before | | ✓ |
+
+Choices made here, each Ody's own where Arc's engine policy was not traced:
+
+- **A discard asks as Chromium's Memory Saver does**: a proactive discard that
+  ignores how recently the page was visible, since the caller owns the idle
+  rule. Core first collects every reason, so a refusal names all of them.
+- **Reasons that stop a freeze because the page is doing work also stop a
+  discard.** Chromium's discard check does not look at WebRTC, HID and serial
+  connections, Web Locks, IndexedDB locks or loading. A page holding one is
+  refused.
+- **A `beforeunload` handler stops a discard.** A discard runs no unload
+  handlers, and a page that registered one has said it may have something to
+  lose. This is wider than Chromium, which looks only at form interaction.
+- **Freezing skips Chromium's most-recently-used exemption.** The app decides
+  which pages are recent.
+- **No in-flight request check.** See [limits](#limits).
+
+### What the app protects
+
+`WindowCoordinator.freeze(_:)` and `discard(_:)` are the only callers. They
+answer from the content index before the engine is asked.
+
+| Hold | When |
+| --- | --- |
+| `presented` | Any window presents the content, as a pane or the selected tab, or a Peek is anchored at it |
+| `moving` | The page is being made, transferred, or a handoff is waiting |
+| `closing` | The page or its window is closing |
+| `leaving` | A quit is in progress, or the page's window is asking its pages to leave |
+
+A page under an app hold is refused and loses any vote. `ensure` and `handOff`
+release the vote and stamp the content as wanted, and `requestClose` releases
+it before the leave check, so a frozen page can answer. Requests and the index
+are read and written on the main actor in one turn, so a request cannot
+interleave with a handoff. What changes later is covered by the engine: it
+never freezes a visible page and loads a discarded one when shown.
+
+## Policy
+
+`BackgroundPolicy` is a value that turns a list of pages into actions.
+`BackgroundOptimizer` builds that list from the coordinator on each sweep and
+performs the actions through it. `EngineOptimizer` owns the timer and belongs
+to `ApplicationScope`, started after the windows open and stopped when a quit
+commits.
+
+| Setting | Default | Preference | Source |
+| --- | --- | --- | --- |
+| `isEnabled` | `false` | `optimizerEnabled` | Ody's own |
+| `interval` | 300 s | `optimizerInterval` | Arc's optimizer tick |
+| `freezeAfter` | 30 min | `optimizerFreezeAfter` | Arc |
+| `discardAfter` | 4 h | `optimizerDiscardAfter` | Arc |
+| `keptRecent` | 10 | `optimizerKeptRecent` | Arc keeps its ten most recent tabs from a discard |
+| `retryAfter` | 15 min | `optimizerRetryAfter` | Ody's own |
+
+The Arc values are from a static read of its optimizer. They were not tuned
+against Ody and are development overrides only: no setting shows them. The
+preferences are read once at launch.
+
+- A page's idle time starts when it was last presented or last wanted by a
+  window, to the resolution of one sweep.
+- A presented page and a discarded page get no action.
+- A page idle for `discardAfter` that is not among the `keptRecent` most
+  recently used is asked to discard.
+- Otherwise a page idle for `freezeAfter` without a vote is asked to vote.
+- A page whose last answer was not `done` waits `retryAfter` before it is
+  asked again.
+- Turning the policy off releases every vote.
+
+### Memory pressure
+
+Pressure handling stays Chromium's and is not driven by the app. Chromium 159
+discards the least important eligible tab when the system reports critical
+pressure, and discards a frozen page whose memory keeps growing. Both use the
+engine's own eligibility, and the pressure path protects a page hidden for
+less than ten minutes. Both arrive as a `lifecycle` change and recover through
+the same load on activation and on becoming visible. They were not provoked in
+a run.
+
+## Decisions kept from the source
+
+The sources carry no comments. What would stand beside a member is kept here.
+
+- **`PageImpl::LoadIfDiscarded`**: Chromium reloads a discarded tab from its tab strip's focus, which an Ody window never calls. `SetNeedsReload` and `LoadIfNecessary` are the navigation controller's own reload of an entry it kept.
+- **`PageImpl::Rebind`**, at `hidden = NO`: The empty `WebContents` of a discard is created hidden, and its view with it. Ody attaches the view itself and nothing else shows it.
+- **`PageImpl::Rebind`**, at `ready_to_display_ = false`: The replacement has painted nothing.
+- **`PageImpl::Unbind`**, at `freeze_vote_.reset()`: A vote belongs to the `WebContents` it was made for.
+- **`GetPageLifecycle`**: Frozen is read from the page node, as the tab lifecycle unit keeps the frozen state of the renderer a discard took.
+- **`LifecycleRelay::OnPageLifecycleStateChanged`**: Posted, as Chromium's own observer does, so the app is not called from inside a graph notification.
+- **`DiscardPage`**, at `KeepsWorkAlive`: Ody's own, above.
+- **`HasBeforeUnloadHandler`**: Ody's own, above. Every frame of the page is asked.
+- **`ODYPage discardWithBlocks:`**: The blocks come back as an index set of `ody::LifecycleBlock` values. The framework exports its Objective-C classes by an explicit list, and an enum with an out-parameter adds none.
+- **`LifecycleBlock`** in ODK: Raw values in the order of Core's enum.
+- **`LiveLifecycle`, `LifecycleHold`, `LifecycleAnswer`**: The portable target names no ODK type, so it has its own. `LifecycleHold` adds the app's four holds to the engine's blocks.
+- **`WindowCoordinator.isPresented`**: Every window is asked, not only the holder: a shared tab can be selected in a window that shows its placeholder.
+- **`WindowCoordinator.wantedAt`**: When a window last asked for the content. A sweep sees only whether a page is presented at that moment, and this catches a page shown and left between two sweeps.
+- **`BackgroundPolicy.actions`**, at `keptRecent`: Counted over every page, presented ones too, as Arc's most recent tabs are.
+
+## Exercising it
+
+Every run used a renamed copy of the bundle with its own data directory, the
+mock keychain and pages served from a local server on `*.localhost`, which
+Chromium treats as a secure context. A debug-only probe, compiled into scratch
+builds and never committed, performed the steps through the window scopes and
+the coordinator and wrote each page's state after them. Each test page sent a
+beacon on load, on a visibility change and on a timer with its own load count
+in `sessionStorage`, `document.wasDiscarded`, `visibilityState`,
+`document.hasFocus()` and its history length, so the server's log gave the
+page's side.
+
+The live engine was this worktree's own build of Chromium 159.0.8154.113 with
+the branch's Core. `OdyStub` and `OdyLive` build in debug and release. The
+probe is debug-only, so the release builds were only started: each ran on
+scratch data with the policy enabled and short thresholds, the live one for
+52 s with its selected page loaded, visible and still running, the stub for
+20 s, and both were stopped from outside.
+
+### Brief 42
+
+Two background tabs with two history entries each, both holding 40 MB.
+
+| Check | Before the fixes | After |
+| --- | --- | --- |
+| Discard two background pages | 7 renderers to 5, renderer footprint 317 MB to 119 MB | 313 MB to 116 MB |
+| Select one in its own window | Blank and `.discarded` until the 17 s wait ran out | Loading within 62 ms, `.active`, painted |
+| Back, then forward | The Back was the first thing that loaded the page | Both work, both entries kept |
+| Select the other in a second window | Blank and `.discarded` | Handed off, loading within 92 ms |
+| The reloaded page's own view | Not reached | `wasDiscarded` true, one more load, `visibilityState` `visible` after the second fix and `hidden` before it |
+| Focus | Not reached | In a key window the page is first responder, `hasFocus` is true and the document reports focus, in the original window and after a handoff |
+| Page ID, content count, Archive | Unchanged | Unchanged, nothing closed or archived |
+| Discard it again while discarded | Answered `unsupported` | `refused: discarded` |
+| Quit with a tab discarded, relaunch | Not run | The tab came back with both history entries, as an undiscarded one beside it did |
+
+The stub ran the same steps for the paths it has: refusal of a presented
+page, discard, a second discard, and recovery in the same window and after a
+handoff.
+
+### Brief 43
+
+On the live engine, every page in the background of one window unless noted:
+
+| Page | Discard | Freeze vote |
+| --- | --- | --- |
+| Playing audio | `refused: playback` | `refused: playback` after five minutes hidden |
+| `getUserMedia` with fake devices | `refused: connection` | `refused: connection` |
+| An open `RTCPeerConnection` | `refused: connection` | `refused: connection` |
+| Holding a Web Lock | `refused: pendingWork` | `refused: pendingWork` |
+| Updating its title while hidden | `refused: pendingWork` | — |
+| A scripted edit in a text field | `refused: unsavedInput` | — |
+| A `beforeunload` handler | `refused: unsavedInput` | — |
+| A fetch that never completes | **`done`** | — |
+| Selected in this window | App `refused: presented`, engine `refused: visible` | App `refused: presented` |
+| Selected in a second window | App `refused: presented`, engine `refused: visible` | App `refused: presented` |
+| Either pane of the selected split | App `refused: presented`, engine `refused: visible` | App `refused: presented` |
+| Both panes of a split in the background, then the split selected | `done` for each, and both loaded again when shown | — |
+| Plain, hidden for under five minutes | `done`, then recovered in the second window in 55 ms | `refused: recentlyVisible` |
+| Plain, hidden for over five minutes | `done` | `done`, frozen within 20 s |
+| Frozen, then selected | — | Thawed and its vote released |
+| Frozen, then discarded, then selected | `done`, loaded again, `.active` | The vote ended with the discard |
+| Discarded | `refused: discarded` | `refused: discarded` |
+
+Under five minutes hidden each vote also named `recentlyVisible`. The capture page answered `connection` and not `capture`: with fake devices in
+a background page the engine reported no camera or microphone in use, and the
+stream's connection protected it. The cause was not followed further.
+
+On the stub: presented in its own and in another window, both panes of a
+split, `busy.`, `form.` and `unknown.` hosts, a vote, its release on show,
+discard, a repeated discard, recovery after a handoff and of both panes of a
+discarded split.
+
+### Brief 44
+
+The stub ran a sweep with short thresholds: eligible pages were frozen, then
+discarded, refused and unknown ones were kept and asked again after the retry
+time, presented ones were untouched, and a discarded one loaded when selected.
+
+The live comparison used one workload: eight background tabs that each hold
+60 MB, one each playing audio, capturing with fake devices, holding an
+`RTCPeerConnection` and holding a Web Lock, the tab the launch opens and one
+selected tab. After loading it sat for eight minutes, then every tab was
+selected in turn. The baseline is the build at `751ba6d8`. The candidate is
+this branch with the policy enabled by launch arguments and thresholds short
+enough for the run: a sweep every 20 s, a vote after 60 s, a discard after
+360 s, a retry after 60 s and seven recent pages kept.
+
+| Measure | Baseline `751ba6d8` | Branch, policy enabled, default thresholds | Branch, policy enabled, short thresholds |
+| --- | --- | --- | --- |
+| Footprint after loading | 1136 MB, 17 renderers at 803 MB | 1146 MB, 17 at 801 MB | 1143 MB, 17 at 801 MB |
+| Footprint after eight minutes | 1095 MB, 15 renderers at 788 MB | 1100 MB, 15 at 784 MB | 574 MB, 8 at 263 MB |
+| State after eight minutes | Every page running | Every page active, no request made | Six 60 MB tabs and the launch tab discarded, two 60 MB tabs frozen, the four protected tabs and the selected tab active |
+| Selecting a running tab | 38–60 ms, no load | 34–73 ms | 36–59 ms |
+| Selecting a frozen tab | — | — | 61 and 67 ms, thawed, no load |
+| Selecting a discarded tab | — | — | 64–84 ms until loaded and painted, one load each with `wasDiscarded` true |
+| Footprint after selecting every tab | 1181 MB | 1191 MB | 1132 MB, the launch tab still discarded |
+| Protected tabs | One load each | One load each | One load each, never frozen or discarded |
+| Tabs, Archive | 14, empty | 14, empty | 14, empty |
+
+Footprint is the sum of `phys_footprint` over the app's processes. The
+selection time is from the select to the page being loaded and ready to
+display, from a local server, so a discarded tab's time is not what a real
+site would take. A discarded page kept its `sessionStorage` and its history
+and lost its script state, which for these pages is the 60 MB block they
+allocate again on load.
+
+An earlier candidate run stamped every page as first seen at the first sweep,
+so which pages counted as recent was arbitrary among them: four of the eight
+were discarded and four frozen, at 628 MB. A page's idle time now starts from
+when a window last wanted it, and the run above is after that change. The
+same earlier run happened to have its window covered from the third minute
+on, and its discarded pages still loaded when selected, through `activate()`.
+
+The first attempt at the candidate did nothing for a different reason: the
+thresholds given as launch arguments arrive as strings and were read as
+numbers only. That run became the middle column. The reader now takes both.
+
+## The decision to ship it disabled
+
+Brief 44 allows enabling the policy only after live evidence verifies recovery
+and eligibility. Recovery is verified. Eligibility is not, in three places:
+
+1. **Typed input.** Browser automation cannot attach to an Ody copy, so no
+   real key reached a form. The scripted edit proves the path from Chromium's
+   signal to a refusal, not that typing raises the signal in Ody.
+2. **A request in flight.** A page waiting on a fetch is discarded.
+3. **Peeks.** A tab under an open Peek is protected through `isPresented`,
+   which was exercised for selected tabs in two windows and for both panes of
+   a split, and not with a Peek open.
+
+So `OptimizerSettings.isEnabled` is `false`, `EngineOptimizer.start()` returns
+at once, and no freeze vote or discard is ever requested in a default build.
+The recovery fixes are always on, because Chromium's pressure handling can
+discard a page with or without the policy.
+
+## Limits
+
+- No real pointer or key event was sent. The session's browser automation
+  starts its own Chrome and cannot attach to an Ody copy, and nothing else was
+  used in its place. Typed form input, a granted notification permission and
+  attached developer tools were therefore not exercised. Their blocks are
+  mapped from Chromium's reasons and were not seen live.
+- A page with only a request in flight is not protected. Chromium 159 keeps
+  such pages eligible for its back-forward cache, so it records no feature for
+  them, and no other signal was found at the browser side.
+- A discard loses what only the renderer held. A page that keeps a draft in
+  script without a form field, an edit or a `beforeunload` handler has nothing
+  the engine can see.
+- No Peek was opened in a run. A Peek's own page is outside the content
+  index and gets no request.
+- Chromium's pressure discards and its discard of a growing frozen page were
+  not provoked.
+- A freeze was observed on plain pages only. What a frozen page with timers,
+  workers or a service worker misses was not studied.
+- Idle time has the resolution of one sweep and restarts at launch: a page
+  restored at launch counts as wanted then.
+- The thresholds are Arc's and untuned. `keptRecent` counts pages in every
+  window and profile together.
+- Measurements are from one machine, one run each, on synthetic pages that
+  hold a fixed block of memory.
+
+## Temporary code
+
+None. The probe and the switch that turned the reload off for the before and
+after runs existed only in scratch builds. The
+[cleanup checklist](../../decisions/migration/cleanup/README.md#phase-8--engine-optimizer)
+has the searches.
+
+Related: [Window and page runtime](../window-runtime/README.md) · [Engine stub decisions](../engine-stub/README.md) · [Store-backed application and windows](../store-shell/README.md#closed-window-scopes).
+
+Return to the [feature inventory](../README.md).

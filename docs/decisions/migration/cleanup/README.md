@@ -1,9 +1,11 @@
 # Migration cleanup checklist
 
 This list tracked what depended on the old application model while the
-[migration](../README.md) ran. Brief 41 closed it: every item is checked,
-with what replaced the code, where the evidence is and what was kept on
-purpose. Use it now as the record of the retirement.
+[migration](../README.md) ran. Brief 41 closed it: every item of briefs 01–41
+is checked, with what replaced the code, where the evidence is and what was
+kept on purpose. Use it now as the record of the retirement. The optional
+[engine optimizer](#phase-8--engine-optimizer) added one open decision and no
+temporary code.
 
 Paths start at `ui/Sources/Ody/` unless marked otherwise. **One writer per
 record and one event consumer per page** held throughout the switch: the
@@ -357,6 +359,34 @@ Their owners under `Features/` are permanent.
   and `scriptedRecovery`, and the `generation` and `selection` fault points
   are gone. The alerts stay. Search 1. Final run: `ODY_MODEL_REHEARSAL`
   ran no step and wrote no report.
+
+## Phase 8 · Engine optimizer
+
+Briefs 42–44 added the page lifecycle across Core, ODK, the live adapter and
+the stub, the coordinator's freeze and discard requests and the
+[background policy](../../../features/page-lifecycle/README.md). None of it is
+temporary and nothing was retired.
+
+- [x] **42–44 · Keep the driving probe out of the source.** The runs were
+  driven by a debug-only probe compiled into scratch builds: two files in
+  `Features/Application/macOS/` and one call in `ApplicationDelegate`. It was
+  never committed. `rg -n 'P8Probe|ODY_P8' ui odk core scripts` finds
+  nothing, and both products build in debug and release without it.
+- [x] **42 · Leave no switch for the old behavior.** A discarded page loads
+  again on activation and when shown, in every build. The environment
+  variable that turned the reload off for the before and after runs existed
+  only in a scratch engine build. `rg -n 'getenv' core/browser/page_impl.mm
+  core/browser/page_lifecycle.cc` finds nothing.
+- [x] **43 · Remove the in-flight request check that did not work.** A check
+  through `RenderFrameHostImpl`'s back-forward cache features never reported
+  a pending fetch on the live engine and was removed before the first
+  commit. The gap is listed in the
+  [limits](../../../features/page-lifecycle/README.md#limits).
+- [ ] **44 · Decide whether to enable the policy.** `OptimizerSettings.isEnabled`
+  is false and no setting shows it. The `optimizerEnabled` preference and its
+  thresholds are permanent development overrides, not an adapter. Enabling
+  by default waits for the checks named in the
+  [decision](../../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled).
 
 ## All phases · Rehearsal code
 

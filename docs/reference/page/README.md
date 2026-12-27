@@ -105,6 +105,38 @@ routing a dialog. Moving a page leaves that consumer in place.
 - `.dialogDismissed` means the engine withdrew the dialog. Dismiss its UI
   without sending a reply.
 
+## Freeze and discard
+
+The engine can stop a background page's tasks or drop its renderer while the
+`Page` stays. Its `id`, its holder and its event consumer are unchanged.
+
+| Member | What it does |
+| --- | --- |
+| `lifecycle` | `.active`, `.frozen` (tasks stopped, memory kept) or `.discarded` (no renderer, history kept). |
+| `voteToFreeze()` | Places a vote the page holds until `releaseFreezeVote()`. The engine freezes the page once nothing blocks it and thaws it when something does. `lifecycle` says when. |
+| `holdsFreezeVote` | Whether the vote stands. A discard ends it with the renderer. |
+| `discard()` | Drops the renderer now if the engine finds nothing the page would lose. |
+| `activate()` | Also loads a discarded page again. So does showing its view. |
+
+Both requests return a `LifecycleOutcome`. Act only on `.done`.
+
+- **`.done`** — The vote stands, or the renderer is gone.
+- **`.refused(blocks)`** — The engine named what protects the page: `visible`,
+  `recentlyVisible`, `playback`, `capture`, `connection`, `unsavedInput`,
+  `pendingWork`, `notifications`, `devTools`, `optedOut`, `unsupported`,
+  `discarded` or `discardAttempted`. Ask again later.
+- **`.unknown`** — The engine could not tell whether the page is safe to
+  touch. Skip it.
+- **`.failed`** — The engine found nothing against a discard and still did not
+  perform it.
+
+A discard gives the tab a new `tabSessionID` and clears `isReadyToDisplay`
+until the reloaded page paints. In-page state such as form values, scroll
+position and script state is lost with the renderer, which is why the engine
+refuses when it sees unsaved input. The
+[lifecycle notes](../../features/page-lifecycle/README.md) list what each block
+covers and what the engine cannot see.
+
 ## Closing and teardown
 
 Use `close()` for a user request. Unload handlers can keep the page open.
