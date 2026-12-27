@@ -44,7 +44,7 @@ extension LegacyImportPlanner {
         }
     }
 
-    private func carryState(of record: WindowRecord, into window: inout SavedWindow, plan: LegacyImportPlan) {
+    private func carryState(of record: LegacyWindowRecord, into window: inout SavedWindow, plan: LegacyImportPlan) {
         let folders = Set(plan.records.flatMap { $0.folders.keys })
         let shared = Set(plan.records.flatMap { $0.spaces.values.filter(\.isShared).map(\.id) })
         window.expandedFolders = Set(record.expandedItems.map(FolderID.init)).intersection(folders)

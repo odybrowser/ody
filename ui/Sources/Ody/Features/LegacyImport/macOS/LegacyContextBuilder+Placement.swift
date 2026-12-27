@@ -3,7 +3,7 @@ import OdyDomain
 import OdyPersistence
 
 extension LegacyContextBuilder {
-    mutating func placeOrdinary(_ item: SidebarItem, in space: SidebarSpace) {
+    mutating func placeOrdinary(_ item: LegacyItem, in space: LegacySpace) {
         let choice = source.windowChoice(for: item, in: space)
         let id = SpaceID(space.id)
         if choice.isRecoverable, windows.insert(WindowID(choice.primary)).inserted {
@@ -17,7 +17,7 @@ extension LegacyContextBuilder {
     }
 
     mutating func place(
-        _ item: SidebarItem, in parent: ParentID, as kind: String, window: UUID? = nil,
+        _ item: LegacyItem, in parent: ParentID, as kind: String, window: UUID? = nil,
         copiedFor scope: UUID? = nil, folders allowed: Bool = false, managed: Bool = false
     ) {
         guard let folder = item.folder else {
@@ -55,7 +55,7 @@ extension LegacyContextBuilder {
     }
 
     mutating func placeTab(
-        _ item: SidebarItem, in parent: ParentID, as kind: String, window: UUID?, copiedFor scope: UUID?,
+        _ item: LegacyItem, in parent: ParentID, as kind: String, window: UUID?, copiedFor scope: UUID?,
         managed: Bool
     ) {
         let panes = item.tab == nil ? children(of: item.id).filter { $0.tab != nil } : []

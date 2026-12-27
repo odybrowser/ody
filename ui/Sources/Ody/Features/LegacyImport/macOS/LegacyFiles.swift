@@ -1,7 +1,7 @@
 import Foundation
 
 enum LegacyFiles {
-    private struct Versioned: Decodable {
+    private struct LegacyFileVersion: Decodable {
         let version: Int
     }
 
@@ -11,12 +11,12 @@ enum LegacyFiles {
         return decoder
     }()
 
-    static func sidebar(from data: Data) throws -> SidebarState {
-        try decode(SidebarSnapshot.self, from: data, version: SidebarSnapshot.version).state()
+    static func sidebar(from data: Data) throws -> LegacySidebar {
+        try decode(LegacySidebarFile.self, from: data, version: LegacySidebarFile.version).state()
     }
 
-    static func windows(from data: Data) throws -> WindowsSnapshot {
-        try decode(WindowsSnapshot.self, from: data, version: WindowsSnapshot.version)
+    static func windows(from data: Data) throws -> LegacyWindowsFile {
+        try decode(LegacyWindowsFile.self, from: data, version: LegacyWindowsFile.version)
     }
 
     static func sessions(from data: Data) -> [LegacySessionKey: Int32]? {
@@ -26,8 +26,8 @@ enum LegacyFiles {
     private static func decode<Snapshot: Decodable>(
         _ type: Snapshot.Type, from data: Data, version supported: Int
     ) throws -> Snapshot {
-        let version = try decoder.decode(Versioned.self, from: data).version
-        guard version <= supported else { throw SnapshotError.newerVersion(version) }
+        let version = try decoder.decode(LegacyFileVersion.self, from: data).version
+        guard version <= supported else { throw LegacyFileError.newerVersion(version) }
         return try decoder.decode(Snapshot.self, from: data)
     }
 }

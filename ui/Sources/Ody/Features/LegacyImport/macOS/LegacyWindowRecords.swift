@@ -1,7 +1,7 @@
 import Foundation
 import OdyApplication
 
-struct WindowRecord: Codable {
+struct LegacyWindowRecord: Codable {
     let id: UUID
     var selectedSpaceID: UUID
     var sidebarMode: SidebarMode
@@ -11,7 +11,7 @@ struct WindowRecord: Codable {
     var collapsedPinnedSpaces: Set<UUID>
     var expandedItems: Set<UUID>
     var selectedTabID: UUID?
-    var style: WindowStyle
+    var style: LegacyWindowStyle
 
     private enum Key: String, CodingKey {
         case id, selectedSpaceID, sidebarMode, sidebarWidth, lastActiveDates, createdDates, selectedTabID, style
@@ -20,7 +20,7 @@ struct WindowRecord: Codable {
     }
 
     init(
-        id: UUID, style: WindowStyle, selectedSpaceID: UUID, sidebarMode: SidebarMode,
+        id: UUID, style: LegacyWindowStyle, selectedSpaceID: UUID, sidebarMode: SidebarMode,
         sidebarWidth: CGFloat, lastActiveDates: [UUID: Date], createdDates: [UUID: Date],
         collapsedPinnedSpaces: Set<UUID>, expandedItems: Set<UUID> = [], selectedTabID: UUID?
     ) {
@@ -52,7 +52,7 @@ struct WindowRecord: Codable {
         collapsedPinnedSpaces = try values.decodeIfPresent(Set<UUID>.self, forKey: .collapsedPinnedSpaces) ?? []
         expandedItems = try values.decodeIfPresent(Set<UUID>.self, forKey: .expandedItems) ?? []
         selectedTabID = try values.decodeIfPresent(UUID.self, forKey: .selectedTabID)
-        style = (try? values.decode(WindowStyle.self, forKey: .style)) ?? .standard(sidebarContext: .global)
+        style = (try? values.decode(LegacyWindowStyle.self, forKey: .style)) ?? .standard(sidebarContext: .global)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -76,11 +76,11 @@ struct WindowRecord: Codable {
     }
 }
 
-struct WindowsSnapshot: Decodable {
+struct LegacyWindowsFile: Decodable {
     static let version = 1
 
-    var version = WindowsSnapshot.version
+    var version = LegacyWindowsFile.version
     var sidebarViewPreferences: SidebarViewPreferences?
-    var windows: [WindowRecord]
+    var windows: [LegacyWindowRecord]
     var lastFocusedSpaceID: UUID?
 }

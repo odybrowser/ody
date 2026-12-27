@@ -51,7 +51,7 @@ enum LegacyImportAccounting {
         }
     }
 
-    private static func kind(of item: SidebarItem, in state: SidebarState) -> String {
+    private static func kind(of item: LegacyItem, in state: LegacySidebar) -> String {
         var root = item
         var seen: Set<UUID> = []
         while let parent = root.parentID.flatMap({ state.tree[$0] }), seen.insert(parent.id).inserted {

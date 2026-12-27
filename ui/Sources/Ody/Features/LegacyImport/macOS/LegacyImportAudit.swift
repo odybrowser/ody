@@ -20,7 +20,7 @@ struct LegacyImportAudit: Codable, Equatable {
 }
 
 extension LegacyImportAudit {
-    init(state: SidebarState, records: [ContextRecords]) {
+    init(state: LegacySidebar, records: [ContextRecords]) {
         let converted = LegacyRecordComparison(state: state, records: records)
         let legacyTabs = Set(state.tree.items.values.compactMap { $0.tab == nil ? nil : TabID($0.id) })
         for item in state.tree.items.values.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {

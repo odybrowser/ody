@@ -2,12 +2,12 @@ import Foundation
 import OdyDomain
 
 struct LegacyRecordComparison {
-    let state: SidebarState
+    let state: LegacySidebar
     let records: [ContextRecords]
     let tabs: [TabID: Tab]
     let archive: Set<ArchiveEntryID>
 
-    init(state: SidebarState, records: [ContextRecords]) {
+    init(state: LegacySidebar, records: [ContextRecords]) {
         self.state = state
         self.records = records
         tabs = Dictionary(
@@ -15,7 +15,7 @@ struct LegacyRecordComparison {
         archive = Set(records.flatMap { $0.archive.ids })
     }
 
-    func differences(of legacy: SidebarTab, in item: SidebarItem) -> [String]? {
+    func differences(of legacy: LegacyTab, in item: LegacyItem) -> [String]? {
         let parent = item.parentID.flatMap { state.tree[$0] }
         let panes = parent.map { $0.childIDs.filter { state.tree.tab($0) != nil } } ?? []
         let isPane = parent.map { if case .splitView = $0.kind { panes.count > 1 } else { false } } ?? false
@@ -42,7 +42,7 @@ struct LegacyRecordComparison {
         return checks.filter { !$0.1 }.map { "\(legacy.id) \($0.0)" }
     }
 
-    func differences(of legacy: SidebarSplitViewData, in item: SidebarItem) -> [String]? {
+    func differences(of legacy: LegacySplit, in item: LegacyItem) -> [String]? {
         let panes = item.childIDs.filter { state.tree.tab($0) != nil }
         guard panes.count > 1, let tab = tabs[TabID(item.id)] else { return nil }
         let shares = zip(tab.shares, legacy.shares(of: panes).map(Double.init))
@@ -55,7 +55,7 @@ struct LegacyRecordComparison {
         return checks.filter { !$0.1 }.map { "\(item.id) \($0.0)" }
     }
 
-    func differences(of legacy: SidebarFolder, in item: SidebarItem) -> [String]? {
+    func differences(of legacy: LegacyFolder, in item: LegacyItem) -> [String]? {
         let id = FolderID(item.id)
         guard let holder = records.first(where: { $0.folders[id] != nil }), let folder = holder.folders[id] else {
             return nil
@@ -68,7 +68,7 @@ struct LegacyRecordComparison {
         return checks.filter { !$0.1 }.map { "\(item.id) \($0.0)" }
     }
 
-    func orderDifferences(under root: SidebarItem) -> [String] {
+    func orderDifferences(under root: LegacyItem) -> [String] {
         let all = records.flatMap { record in record.membership.map { (record, $0.key, Array($0.value)) } }
         if let space = state.allSpaces.first(where: { $0.pinnedRootID == root.id }) {
             let held = all.first { $0.1 == .container(.pinned(SpaceID(space.id))) }?.2
@@ -87,7 +87,7 @@ struct LegacyRecordComparison {
         return ordered && placed.map(\.count).reduce(0, +) == expected.count ? [] : ["\(root.id) ordinary order"]
     }
 
-    private func expected(under item: SidebarItem, folders: Bool) -> [ItemID] {
+    private func expected(under item: LegacyItem, folders: Bool) -> [ItemID] {
         item.childIDs.compactMap { state.tree[$0] }.flatMap { child -> [ItemID] in
             switch child.kind {
             case .tab: return [.tab(TabID(child.id))]

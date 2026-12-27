@@ -1,5 +1,6 @@
 import AppKit
 import OdyApplication
+import OdyDomain
 
 @MainActor
 final class MainMenu {
@@ -333,7 +334,7 @@ final class MainMenu {
                 .typeTravel(
                     "expandSplitViewPane", icon: "arrow.up.left.and.arrow.down.right",
                     triggers: ["Expand", "Expand Split View", "Maximize"]))
-        var panes = (1...SidebarSplitViewData.maxNumberSplit).map { position in
+        var panes = (1...Tab.contentLimit).map { position in
             let pane = item(
                 "Switch to Split View \(position)", .panes(.focus(position - 1)),
                 key: "\(position)", modifiers: [.control, .shift], id: "switchToWindowPane\(position)")
