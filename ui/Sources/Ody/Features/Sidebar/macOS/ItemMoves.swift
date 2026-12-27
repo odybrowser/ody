@@ -54,8 +54,10 @@ final class ItemMoves {
             return carry(items, in: source, to: space, of: destination, closingWindow: closingWindow)
         }
         if isStandalone { destination.bringToFront() }
+        let closing = closingWindow || records.kind == .little
         ProfilePrompts.confirmMove(tabCount: tabs.count, to: name, on: destination.window) { [weak self] in
-            self?.transfer(tabs, from: source, to: .ordinary(space, destination.id), of: destination)
+            self?.transfer(
+                tabs, from: source, to: .ordinary(space, destination.id), of: destination, closingWindow: closing)
         }
     }
 
@@ -78,27 +80,34 @@ final class ItemMoves {
         }
     }
 
-    func transfer(_ tabs: [TabID], from source: TabStore, to container: ContainerKey, of destination: WindowScope) {
+    func transfer(
+        _ tabs: [TabID], from source: TabStore, to container: ContainerKey, of destination: WindowScope,
+        closingWindow: Bool = false
+    ) {
         let focused = selection.current.flatMap { current in
             tabs.contains { source.tab($0)?.contents[id: current] != nil } ? current : nil
         }
         guard let target = target(container.space)?.context else { return }
         picks.clear()
-        Task { [transfers, weak destination] in
+        Task { [transfers, weak self, weak destination] in
             var arrived: [ContentID: ContentID] = [:]
+            var moved = 0
             for tab in tabs.reversed() {
                 let kept = container.window != nil && source.placement(of: tab).map { $0.window == nil } == true
                 let request = TransferRequest(
                     tab: tab, source: source.context, destination: target,
                     container: kept ? .pinned(container.space) : container, index: kept ? nil : 0)
                 guard let plan = try? await transfers.transfer(request) else { continue }
+                moved += 1
                 for (old, new) in zip(plan.original.tab.contents.ids, plan.recreated.contents.ids) {
                     arrived[old] = new
                 }
             }
-            guard let destination, let content = focused.flatMap({ arrived[$0] }) else { return }
-            destination.switching.selectSpace(container.space)
-            destination.switching.select(content)
+            if let destination, let content = focused.flatMap({ arrived[$0] }) {
+                destination.switching.selectSpace(container.space)
+                destination.switching.select(content)
+            }
+            if closingWindow, moved == tabs.count { self?.closeWindow() }
         }
     }
 
