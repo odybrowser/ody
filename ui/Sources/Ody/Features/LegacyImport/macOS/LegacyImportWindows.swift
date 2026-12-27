@@ -38,6 +38,10 @@ extension LegacyImportPlanner {
                 plan.attributes.append(LegacyAttribute(source: record.id, name: "windowRecord", value: text))
             }
         }
+        if let text = sidebarPreferences.flatMap(LegacySource.text) {
+            plan.attributes.append(
+                LegacyAttribute(source: UUID(uuid: UUID_NULL), name: "sidebarPreferences", value: text))
+        }
     }
 
     private func carryState(of record: WindowRecord, into window: inout SavedWindow, plan: LegacyImportPlan) {
