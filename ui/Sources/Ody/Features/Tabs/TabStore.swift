@@ -11,6 +11,7 @@ package final class TabStore {
     package private(set) var records: ContextRecords
     package private(set) var revision: Revision
     package weak var journal: (any TabJournal)?
+    package var committed: (TabStoreChange) -> Void = { _ in }
     private var observers: [UUID: AsyncStream<TabStoreChange>.Continuation] = [:]
     private weak var admission: (any RecordAdmission)?
 
@@ -37,6 +38,7 @@ package final class TabStore {
         let change = TabStoreChange(
             context: context, revision: revision, changes: changes, inverse: prepared.inverse)
         journal?.committed(change)
+        committed(change)
         for observer in observers.values { observer.yield(change) }
         return change
     }
