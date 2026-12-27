@@ -55,6 +55,18 @@ extension TabEdit {
     }
 }
 
+extension [TabEdit] {
+    package var isBookkeeping: Bool {
+        allSatisfy(\.isBookkeeping)
+            || contains {
+                switch $0 {
+                case .putTransfer, .deleteTransfer: true
+                default: false
+                }
+            }
+    }
+}
+
 extension ApplicationEdit {
     package var isBookkeeping: Bool {
         if case .reopenWindow = self { false } else { true }
