@@ -18,7 +18,6 @@ package struct StorageSelection: Codable, Equatable, Sendable {
     }
 
     package func write(to layout: StorageLayout) throws {
-        try FaultProbe.shared.check("selection")
         try StorageFiles.write(self, to: layout.selection)
     }
 }

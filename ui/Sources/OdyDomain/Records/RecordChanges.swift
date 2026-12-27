@@ -31,10 +31,6 @@ package struct RecordChanges: Equatable, Sendable, Codable {
     package var removedTransfers: Set<MoveID> = []
     package var mutations: [RecordMutation] = []
 
-    package var isStructural: Bool {
-        !parents.isEmpty || !removedTabs.isEmpty || !removedFolders.isEmpty || !removedSpaces.isEmpty
-    }
-
     package var isEmpty: Bool { mutations.isEmpty }
 }
 

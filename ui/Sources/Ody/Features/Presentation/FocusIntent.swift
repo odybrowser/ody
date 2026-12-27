@@ -69,12 +69,5 @@ package enum FocusOutcome: Equatable, Sendable, Codable {
     case blocked(FocusBlocker)
     case notTheTarget
     case noTarget
-    case replaced
-    case cancelled
     case windowClosed
-}
-
-package struct FocusDecision: Equatable, Sendable, Codable {
-    package let intent: FocusIntent
-    package let outcome: FocusOutcome
 }

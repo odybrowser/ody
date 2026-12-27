@@ -16,10 +16,6 @@ package struct DirectoryViolation: Error, Hashable, Sendable, Codable {
 }
 
 extension ContextStores: RecordAdmission {
-    package func directoryViolations() -> [DirectoryViolation] {
-        Self.violations(in: stores.values.map(\.records), directory: directory)
-    }
-
     package func rejection(of records: ContextRecords) -> EditRejection? {
         var all = stores.mapValues(\.records)
         all[records.context] = records

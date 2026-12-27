@@ -47,12 +47,9 @@ package final class ContextDatabase: ContextStorage, Sendable {
     }
 
     package func write(_ batch: ContextBatch) throws {
-        let name = name
         try queue.write { db in
-            try FaultProbe.shared.prepare(name, db)
             try MetaTable.advance(to: batch.revisions, in: db)
             for mutation in batch.mutations { try ContextWriter.apply(mutation, to: db) }
-            try FaultProbe.shared.check(name)
         }
     }
 

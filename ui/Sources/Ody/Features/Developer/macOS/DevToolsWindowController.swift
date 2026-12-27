@@ -6,7 +6,6 @@ import OdyApplication
 @MainActor
 final class DevToolsWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private static var windows: [UUID: DevToolsWindowController] = [:]
-    static var openPages: [UUID] { Array(windows.keys) }
     private static let frameName = "\(Bundle.main.bundleIdentifier ?? "Ody").devToolsWindowAutosaveFrame"
 
     private let page: any Page

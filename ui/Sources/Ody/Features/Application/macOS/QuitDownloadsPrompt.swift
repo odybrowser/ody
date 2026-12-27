@@ -2,14 +2,7 @@ import AppKit
 
 @MainActor
 final class QuitDownloadsPrompt {
-    #if DEBUG
-        var scripted: [Bool] = []
-    #endif
-
     func confirms() async -> Bool {
-        #if DEBUG
-            if !scripted.isEmpty { return scripted.removeFirst() }
-        #endif
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
         let alert = NSAlert()
         alert.messageText = "Downloads in progress"

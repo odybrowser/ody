@@ -18,15 +18,7 @@ package enum AppEngine {
         let engine = make(dataDirectory)
         exit(
             engine.run {
-                var profiles: Set<UUID>?
-                #if DEBUG
-                    LaunchRehearsal.prepare()
-                    profiles = LaunchRehearsal.availableProfiles
-                #endif
-                let opened = ApplicationLaunch.open(engine: engine, recovery: recovery, profiles: profiles)
-                #if DEBUG
-                    LaunchRehearsal.write(opened.launch, named: "StorageLaunch.report.json")
-                #endif
+                let opened = ApplicationLaunch.open(engine: engine, recovery: recovery)
                 guard let app = opened.app else { ApplicationLaunch.refuse(opened.launch) }
                 ApplicationDelegate.start(app: app, launch: opened.launch, incognitoDisabled: incognitoDisabled)
             })
@@ -49,10 +41,6 @@ package enum AppEngine {
         }
         return current
     }()
-
-    #if DEBUG
-        @MainActor package static var engineControl: ((String, [String: String]) -> [String: String]?)?
-    #endif
 
     package static func environment(_ name: String) -> String? {
         let values = ProcessInfo.processInfo.environment

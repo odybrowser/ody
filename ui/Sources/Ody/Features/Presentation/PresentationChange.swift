@@ -23,6 +23,4 @@ package struct PresentationChange: Equatable, Sendable {
         let known = Set(previous?.panes.map(\.id) ?? [])
         return current?.panes.filter { !known.contains($0.id) } ?? []
     }
-
-    package var focusMoved: Bool { previous?.focusedContent != current?.focusedContent }
 }

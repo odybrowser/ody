@@ -31,10 +31,6 @@ final class AccountPreviews {
         gmail.value(for: account, in: ProfileID(profile)) { GmailInbox(account: account) }
     }
 
-    func knownGmailInbox(for account: GmailAccount, profile: UUID) -> GmailInbox? {
-        gmail.value(for: account, in: ProfileID(profile))
-    }
-
     func outlookInbox(for mailbox: OutlookMailbox, profile: UUID) -> OutlookInbox {
         outlookMail.value(for: mailbox, in: ProfileID(profile)) {
             OutlookInbox(mailbox: mailbox, profile: profile, credentials: outlookCredentials)

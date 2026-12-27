@@ -30,10 +30,8 @@ package final class ApplicationDatabase: ApplicationStorage, Sendable {
 
     package func write(_ batch: ApplicationBatch) throws {
         try queue.write { db in
-            try FaultProbe.shared.prepare(Self.name, db)
             try MetaTable.advance(to: batch.revisions, in: db)
             for mutation in batch.mutations { try ApplicationWriter.apply(mutation, to: db) }
-            try FaultProbe.shared.check(Self.name)
         }
     }
 

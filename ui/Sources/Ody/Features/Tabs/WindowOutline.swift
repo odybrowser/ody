@@ -17,10 +17,6 @@ package struct WindowOutline: Equatable, Sendable, Codable {
         let roots: [ContainerKey] = [.favorites(space), .pinned(space), .ordinary(space, window)]
         return Set(roots.map(ParentID.container) + pinned.compactMap { $0.item.folder.map(ParentID.folder) })
     }
-
-    package func isAffected(by changes: RecordChanges) -> Bool {
-        !parents.isDisjoint(with: changes.parents) || changes.removedSpaces.contains(space)
-    }
 }
 
 extension TabStore {

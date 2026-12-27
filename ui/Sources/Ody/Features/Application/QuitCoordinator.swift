@@ -56,9 +56,6 @@ package struct QuitDependencies {
 @MainActor
 package final class QuitCoordinator {
     package private(set) var phase: QuitPhase = .idle
-    package private(set) var attempts = 0
-    package private(set) var leaveChecks = 0
-    package private(set) var failures: [QuitFailure] = []
     private let dependencies: QuitDependencies
 
     package init(dependencies: QuitDependencies) {
@@ -69,7 +66,6 @@ package final class QuitCoordinator {
 
     package func request() async -> Bool? {
         guard phase == .idle else { return nil }
-        attempts += 1
         phase = .deciding
         dependencies.quitRequested()
         guard await dependencies.confirmsCancellingDownloads() else { return stay() }
@@ -77,7 +73,6 @@ package final class QuitCoordinator {
         guard await writes(dependencies.flush, or: .beforeLeaveChecks) else { return stay() }
         repeat {
             phase = .asking
-            leaveChecks += 1
             guard await dependencies.askToLeave() else { return stay() }
             phase = .finalizing
             dependencies.captureFinalState()
@@ -100,7 +95,6 @@ package final class QuitCoordinator {
 
     private func writes(_ write: () -> Bool, or failure: QuitFailure) async -> Bool {
         while !write() {
-            failures.append(failure)
             guard await dependencies.resolve(failure) == .retry else { return false }
         }
         return true

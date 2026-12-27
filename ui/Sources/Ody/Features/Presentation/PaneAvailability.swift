@@ -19,11 +19,4 @@ package enum PaneAvailability: Hashable, Sendable, Codable {
     package var holder: WindowID? {
         if case .held(let window) = self { window } else { nil }
     }
-
-    package var hostsPage: Bool {
-        switch self {
-        case .live, .loading: true
-        case .crashed, .creating, .held, .unloaded, .failed: false
-        }
-    }
 }

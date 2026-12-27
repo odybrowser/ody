@@ -108,7 +108,7 @@ let sharedFeatureSources: [String: [String]] = [
         "ApplicationChange.swift", "ApplicationEdit.swift", "ApplicationRecords.swift", "ApplicationStore.swift",
         "BackupRetention.swift", "ClosedWindows.swift", "DurableBatch.swift", "HeldReferences.swift",
         "RestoreData.swift", "RestoreOutline.swift", "SavedWindow.swift", "StorageCoordinator.swift",
-        "StorageInterfaces.swift", "StorageStatus.swift", "WritePolicy.swift", "WriteQueue.swift",
+        "StorageInterfaces.swift", "WriteFailure.swift", "WritePolicy.swift", "WriteQueue.swift",
     ],
     "Switcher": [
         "RecentSwitcher.swift", "SwitcherController.swift",
@@ -133,13 +133,12 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
-        "LiveEngine.swift", "PendingCreation.swift", "RuntimeSnapshot.swift", "SerialGate.swift",
-        "WindowChromeCommand.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift",
-        "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift",
-        "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift",
-        "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowLayoutActions.swift",
-        "WindowMembership.swift", "WindowRecords.swift", "WindowRuntime.swift", "WindowSelection+Next.swift",
-        "WindowSelection.swift", "WindowState.swift",
+        "LiveEngine.swift", "PendingCreation.swift", "SerialGate.swift", "WindowChromeCommand.swift",
+        "WindowContextController.swift", "WindowCoordinator+Closing.swift", "WindowCoordinator+Creation.swift",
+        "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift", "WindowCoordinator+Quit.swift",
+        "WindowCoordinator+WindowClose.swift", "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift",
+        "WindowLayoutActions.swift", "WindowMembership.swift", "WindowRecords.swift", "WindowRuntime.swift",
+        "WindowSelection+Next.swift", "WindowSelection.swift", "WindowState.swift",
     ],
 ]
 let nativeFeatureFolders = [

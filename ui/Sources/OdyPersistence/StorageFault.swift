@@ -11,7 +11,6 @@ package enum StorageFault: Error, Equatable, Sendable {
     case unsupported(String)
     case digest(String)
     case missing(String)
-    case injected
 
     package var name: String {
         switch self {
@@ -25,7 +24,6 @@ package enum StorageFault: Error, Equatable, Sendable {
         case .unsupported: "unsupported"
         case .digest: "digest"
         case .missing: "missing"
-        case .injected: "injected"
         }
     }
 }

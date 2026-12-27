@@ -2,8 +2,6 @@ import Foundation
 import OdyDomain
 
 extension WindowCoordinator {
-    package var openClosingGroups: Int { closingGroups.count }
-
     package func isClosing(_ page: PageID) -> Bool { closingPages[page] != nil }
 
     package func gather(

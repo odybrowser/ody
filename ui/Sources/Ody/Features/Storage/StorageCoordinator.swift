@@ -7,7 +7,6 @@ package final class StorageCoordinator: TabJournal {
     package let application: ApplicationStore
     package private(set) var isFrozen = false
     package private(set) var isSuperseded = false
-    package private(set) var unjournaled = 0
     package var changed: () -> Void = {}
     private var queues: [ContextID: WriteQueue<ContextBatch>] = [:]
     private let applicationQueue: WriteQueue<ApplicationBatch>
@@ -28,8 +27,7 @@ package final class StorageCoordinator: TabJournal {
         self.policy = policy
         self.makeContext = makeContext
         self.retireContext = retireContext
-        applicationQueue = WriteQueue(
-            name: "application", durableRevision: application.revision, policy: policy, write: storage.write)
+        applicationQueue = WriteQueue(durableRevision: application.revision, policy: policy, write: storage.write)
         applicationQueue.changed = { [weak self] in self?.applicationChanged() }
         for storage in contexts {
             guard let store = stores.store(storage.context) else { continue }
@@ -51,11 +49,7 @@ package final class StorageCoordinator: TabJournal {
 
     package func committed(_ change: TabStoreChange) {
         guard !change.context.isPrivate else { return }
-        guard let queue = queues[change.context] else {
-            unjournaled += 1
-            return
-        }
-        queue.enqueue(ContextBatch(change))
+        queues[change.context]?.enqueue(ContextBatch(change))
     }
 
     package func openContext(_ profile: ProfileID) throws -> TabStore {
@@ -109,20 +103,8 @@ package final class StorageCoordinator: TabJournal {
         freeze()
     }
 
-    package var status: StorageStatus {
-        StorageStatus(
-            queues: [applicationQueue.status] + contexts.compactMap { queues[$0]?.status }, isFrozen: isFrozen,
-            unjournaled: unjournaled)
-    }
-
-    package func setPolicy(_ policy: WritePolicy) {
-        applicationQueue.policy = policy
-        for queue in queues.values { queue.policy = policy }
-    }
-
     private func attach(_ store: TabStore, to storage: any ContextStorage) {
-        let queue = WriteQueue<ContextBatch>(
-            name: "\(storage.context.profile)", durableRevision: store.revision, policy: policy, write: storage.write)
+        let queue = WriteQueue<ContextBatch>(durableRevision: store.revision, policy: policy, write: storage.write)
         queue.changed = { [weak self] in self?.changed() }
         queues[storage.context] = queue
         store.journal = self
