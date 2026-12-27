@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-final class LittleWindowViewController: NSViewController {
+final class LegacyLittleWindowViewController: NSViewController {
     private let model: WindowModel
 
     init(model: WindowModel) {

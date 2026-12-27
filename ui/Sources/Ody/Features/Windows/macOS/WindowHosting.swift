@@ -1,0 +1,69 @@
+import ODK
+import OdyApplication
+import OdyDomain
+
+@MainActor
+final class WindowHosting: WindowHost {
+    typealias Engine = ODKEngine
+
+    private unowned let scope: WindowScope
+
+    init(scope: WindowScope) {
+        self.scope = scope
+    }
+
+    func runtimeChanged() { scope.pages.refresh() }
+
+    func claim(for context: ContextID) -> CreatedBrowser.ID? {
+        guard let claimed = scope.claimed, claimed.profileID == context.profile.rawValue else { return nil }
+        scope.claimed = nil
+        return claimed.id
+    }
+
+    func received(_ event: BrowserEvent, in context: ContextID) {
+        switch event {
+        case .opened(let page, let isActive): scope.opening.place(page, isActive: isActive, in: context)
+        case .restoredPages(let pages): scope.restored.receive(pages, in: context)
+        }
+    }
+
+    func wants(_ content: ContentID, in context: ContextID) -> Bool {
+        scope.records.key(of: content)?.context == context
+    }
+
+    func presents(_ content: ContentID) -> Bool { scope.selection.presented.contains(content) }
+
+    func created(_ page: EnginePage, for content: ContentID, restored: Bool, requesters: [WindowID]) {
+        guard let record = scope.records.content(content) else { return }
+        if let context = scope.records.key(of: content)?.context {
+            scope.app.storage.sessions.fallback(content, in: context)
+        }
+        if record.mute == .muted { page.page.isMuted = true }
+        scope.pages.installed(page.page, content)
+        let waiting = scope.features.navigation.waiting.created(content, requesters: requesters)
+        if let url = waiting ?? (restored ? nil : record.address) { page.page.load(url) }
+    }
+
+    func received(_ event: PageEvent, from page: EnginePage, as role: PageRole) {
+        scope.events.received(event, from: page.page)
+    }
+
+    func willGive(_ page: EnginePage, as role: PageRole) {
+        if let content = role.content { scope.pages.keepFrame(of: page.page, for: content) }
+    }
+
+    func took(_ page: EnginePage, as role: PageRole, from source: WindowID) {
+        guard let content = role.content else { return }
+        scope.app.windows.scope(source)?.pages.forgot(content)
+        scope.pages.placeholders[content] = nil
+        scope.pages.installed(page.page, content)
+        if let url = scope.features.navigation.waiting.took(content) { page.page.load(url) }
+    }
+
+    func missed(_ page: EnginePage, for content: ContentID) {
+        scope.features.navigation.waiting.forget(content)
+        scope.pages.keepFrameLater(of: page.page, for: content)
+    }
+
+    func membership() -> WindowMembership { scope.selection.membership }
+}

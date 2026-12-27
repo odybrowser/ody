@@ -95,13 +95,19 @@ final class FolderEditing {
         _ = try? store.commit(copies(of: .folder(folder), in: store, into: parent, at: index + 1))
     }
 
+    func managed(in space: SpaceID) -> FolderID? {
+        guard let store = records.store(owning: space) else { return nil }
+        return store.records.descendants(of: .container(.pinned(space))).compactMap(\.folder)
+            .first { store.folder($0)?.isManaged == true }
+    }
+
+    func hasManaged(in space: SpaceID) -> Bool { managed(in: space) != nil }
+
     func toggleManaged(in space: SpaceID) {
         guard records.kind == .regular, let store = records.store(owning: space),
             store.space(space)?.isShared == true
         else { return }
-        let managed = store.records.descendants(of: .container(.pinned(space))).compactMap(\.folder)
-            .first { store.folder($0)?.isManaged == true }
-        if let managed { return confirmDeletion(of: [managed]) }
+        if let managed = managed(in: space) { return confirmDeletion(of: [managed]) }
         leaveLibrary()
         if space != selection.shownSpace { switching.selectSpace(space) }
         let folder = Folder(

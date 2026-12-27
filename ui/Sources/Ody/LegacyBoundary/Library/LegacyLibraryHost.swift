@@ -62,5 +62,3 @@ extension ArchiveEntry {
             reason: tab.reason == .auto ? .auto : .manual, source: source)
     }
 }
-
-extension CaptureLibrary: LibraryCaptures {}

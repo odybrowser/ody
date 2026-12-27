@@ -17,14 +17,16 @@ package final class SpaceCommands: CommandHandling {
         case .renameSpace(let space), .editThemeOf(let space): return .enabled(editor.space(space)?.isShared == true)
         case .newProfile: return CommandState(isEnabled: true, isHidden: false)
         case .rename, .editTheme, .changeProfile:
-            return CommandState(isEnabled: host.shownSpace != nil, isHidden: command == .changeProfile ? false : nil)
+            return CommandState(
+                isEnabled: host.shownSpace != nil && (command != .changeProfile || host.changesProfiles),
+                isHidden: command == .changeProfile ? false : nil)
         case .toggleManager: return .enabled(host.windowSpaces.count > 1)
         case .show(let index):
             let spaces = host.windowSpaces
             return CommandState(
                 isEnabled: true, isOn: spaces.indices.contains(index) && spaces[index] == host.shownSpace)
         case .setProfile(let profile, let space):
-            guard let entry = editor.space(space), entry.isShared else { return .disabled }
+            guard host.changesProfiles, let entry = editor.space(space), entry.isShared else { return .disabled }
             return CommandState(isEnabled: true, isOn: entry.profile == profile)
         case .export(let space, let destination):
             return .enabled(editor.space(space)?.isShared == true && space != destination)

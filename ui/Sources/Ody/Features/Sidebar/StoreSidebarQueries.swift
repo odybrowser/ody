@@ -6,11 +6,14 @@ package final class StoreSidebarQueries: SidebarQueries {
     private let window: WindowID
     private let stores: ContextStores
     package var membership: () -> WindowMembership = { WindowMembership(shownSpace: nil, selection: [:]) }
-    package var selection: [ItemID] = []
-    package var expanded: Set<FolderID> = []
-    package var collapsed: Set<SpaceID> = []
+    package var picked: () -> [ItemID] = { [] }
+    package var expanded: () -> Set<FolderID> = { [] }
+    package var collapsed: () -> Set<SpaceID> = { [] }
     package var departing: (SpaceID) -> Set<TabID> = { _ in [] }
+    package var invites: (ProfileID) -> Bool = { _ in false }
     package var refine: (inout TabRowState) -> Void = { _ in }
+    package var refineFolder: (inout FolderRowState) -> Void = { _ in }
+    package var refineSplit: (inout SplitRowState, SpaceID) -> Void = { _, _ in }
 
     package init(window: WindowID, stores: ContextStores) {
         self.window = window
@@ -19,14 +22,19 @@ package final class StoreSidebarQueries: SidebarQueries {
 
     package var shownSpace: SpaceID? { membership().shownSpace }
 
+    package var selection: [ItemID] { picked() }
+
     package func outline(of space: SpaceID) -> SidebarOutline? {
+        outline(of: space, collapsing: collapsed().contains(space))
+    }
+
+    package func outline(of space: SpaceID, collapsing isCollapsed: Bool) -> SidebarOutline? {
         guard let store = stores.store(owning: space), let outline = store.outline(of: space, in: window) else {
             return nil
         }
-        let isCollapsed = collapsed.contains(space)
         let shown = Set([current(in: space).flatMap(store.owner(of:))].compactMap { $0 })
         let folding = OutlineFolding(
-            expanded: expanded, kept: isCollapsed ? shown : shown.union(departing(space)),
+            expanded: expanded(), kept: isCollapsed ? shown : shown.union(departing(space)),
             isPinnedCollapsed: isCollapsed)
         return SidebarOutline(outline, folding: folding, allowsPinning: store.space(space)?.isShared == true) {
             store.tab($0)?.contents.ids.elements ?? []
@@ -77,6 +85,7 @@ package final class StoreSidebarQueries: SidebarQueries {
                 SpaceDestination(space: reference.space, name: $0.name)
             }
         }
+        refineFolder(&state)
         return state
     }
 
@@ -99,6 +108,7 @@ package final class StoreSidebarQueries: SidebarQueries {
                 space: reference.space, name: target.name,
                 isAllowed: reference.context == store.context && store.canMove([.tab(tab)], to: list))
         }
+        refineSplit(&state, space)
         return state
     }
 
@@ -110,7 +120,7 @@ package final class StoreSidebarQueries: SidebarQueries {
             membership: .space(space), profile: store.context.profile,
             tiles: outline.favorites.map { tab in
                 .init(tab: tab, contents: store.tab(tab)?.contents.ids.elements ?? [])
-            })
+            }, invitesFirst: invites(store.context.profile))
     }
 
     package func accepts(_ payload: DropPayload, at placement: DropPlacement) -> Bool {

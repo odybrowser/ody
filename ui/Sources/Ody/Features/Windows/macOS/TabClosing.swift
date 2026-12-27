@@ -15,6 +15,7 @@ final class TabClosing {
     var cancelsSignIn: (ContentID) -> Bool = { _ in false }
     var reopenPeek: () -> Bool = { false }
     var ended: (ContentID) -> Void = { _ in }
+    var unhide: (URL, FolderID) -> Void = { _, _ in }
     var stack: [Reopenable] = []
     let records: WindowRecords
     let selection: WindowSelection
@@ -147,7 +148,13 @@ final class TabClosing {
     }
 
     private func reopened(_ reopened: Reopened) {
-        for content in reopened.contents { state.created(content) }
+        for content in reopened.contents {
+            state.created(content)
+            guard let tab = records.tab(holding: content), let link = tab.liveLink,
+                case .folder(let folder) = records.store(holding: content)?.records.parent(of: .tab(tab.id))
+            else { continue }
+            unhide(link, folder)
+        }
         guard let focused = reopened.focused ?? reopened.contents.first, let space = records.space(of: focused)
         else { return }
         switching.selectSpace(space)
