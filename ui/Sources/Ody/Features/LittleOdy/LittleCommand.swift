@@ -1,1 +1,1 @@
-package enum LittleCommand: Hashable, Sendable, Codable { case showMoveMenu, openInDestination }
+package enum LittleCommand: Hashable, Sendable { case showMoveMenu, openInDestination }

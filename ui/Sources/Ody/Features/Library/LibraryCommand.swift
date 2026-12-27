@@ -1,3 +1,3 @@
-package enum LibraryCommand: Hashable, Sendable, Codable {
+package enum LibraryCommand: Hashable, Sendable {
     case toggle, toggleArchive, toggleDownloads, viewMedia, clearArchive
 }

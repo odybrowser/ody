@@ -1,6 +1,6 @@
 import OdyDomain
 
-package enum OutlineCommand: Hashable, Sendable, Codable {
+package enum OutlineCommand: Hashable, Sendable {
     case focusSidebar, revealCurrentTab, toggleSidebar, togglePinnedSection
     case newFolder
     case newFolderIn(SpaceID)

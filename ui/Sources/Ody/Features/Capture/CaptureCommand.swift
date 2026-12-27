@@ -1,1 +1,1 @@
-package enum CaptureCommand: Hashable, Sendable, Codable { case region, fullPage, portrait }
+package enum CaptureCommand: Hashable, Sendable { case region, fullPage, portrait }
