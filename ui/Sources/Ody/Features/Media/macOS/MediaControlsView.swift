@@ -1,6 +1,6 @@
 import ODK
-import OdyApplication
 import OdyDomain
+import OdyMedia
 import SwiftUI
 
 struct MediaControlsView: View {
