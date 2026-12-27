@@ -84,20 +84,25 @@ from every refused commit, and nothing else writes to it.
 | A move to another profile is refused before its decision because a write failed or a queue is full, the check at `prepare` included | The same sheet. The tab stays where it was. | The same. |
 
 Try Again calls `flush()`; if that fails the sheet comes back. A quit closes
-the sheet first, so the quit's own prompt is the only one up. A failure with
-no window to attach to is announced at the next change.
+the sheet when it is requested (`QuitDependencies.quitRequested`) and no
+notice opens while `QuitCoordinator.isActive`, so the quit's own prompts are
+the only ones up; before review of PR #346 a failure that became sustained
+while a quit was asking a page opened the sheet under it. A failure that
+became sustained during a quit the person then cancelled is announced at the
+next change, as is a failure with no window to attach to.
 
 The refusal reaches `StorageHealth` from the stores, not from the 61 call
 sites: `TabStore.commit` tells its journal about a commit it refused, and
 `ApplicationStore.commit` does the same for a refused admission. A dry run
 through `rejection(of:)` tells nobody. Whether a refusal deserves the
 person's attention is decided by what the edit is, in one place
-(`TabEdit.isBookkeeping`, `ApplicationEdit.isBookkeeping`):
+(`TabEdit.isBookkeeping`, `ApplicationEdit.isBookkeeping`, and for a batch
+`[TabEdit].isBookkeeping`):
 
 | Kind | Edits | A storage refusal |
 | --- | --- | --- |
 | The person's own edit | Insert, move, remove, restore, rename, icons, themes, Spaces, splits, mute, manual archive, reopen, clear the Archive, a reopened window | Announced |
-| Bookkeeping the app repeats or derives | `expect`, `recognizeWindow`, `retireWindow`, `reportPage`, `linkSession`, `markViewed`, automatic archive, `putArchive`, the transfer records, and every application edit but a reopened window | Quiet; the next pass writes it again |
+| Bookkeeping the app repeats or derives | `expect`, `recognizeWindow`, `retireWindow`, `reportPage`, `linkSession`, `markViewed`, automatic archive, `putArchive`, any batch that writes a transfer record (every step of a move, the tab `publish` inserts included), and every application edit but a reopened window | Quiet; the next pass writes it again. `TabTransfers` announces a move refused before its decision itself, once. |
 
 A rejection for any other reason, such as an unknown record or a cycle, is
 still dropped where it was: the edit was not valid and nothing changed. A
@@ -267,10 +272,12 @@ that blocked profile deletion and backups for the rest of the session (run:
 0 records, 1 plan, `unresolved` 1). `release` now drops both together.
 
 `ItemMoves` counts an interrupted move as made, shows "Still moving the tab…"
-in the window it started from, and waits on `settled(_:)`. The toast stays
-until the move finishes and then goes; the selection and a Little window's
-close follow as they do for a move that finished at once. Another toast in
-that window replaces it. A failure before the decision cancels as before; a
+in the window it started from, and waits on `settled(_:)`. The toast counts
+every move still pending from that window, so a second interrupted move makes
+it "Still moving 2 tabs…" and the first one finishing brings it back to one
+instead of taking it away. It goes when the last one finishes; the selection
+and a Little window's close follow as they do for a move that finished at
+once. Another toast in that window replaces it until the count next changes. A failure before the decision cancels as before; a
 stage that could not be cleared is discarded by the same loop.
 
 ## Backups and Restore Data
@@ -348,7 +355,10 @@ frozen only when the quit commits, after the final write succeeded.
   failure that lasts, a full queue, recovery, a quit while failing, and for a
   move a failure before the decision, at the source's own save, at
   publication once and for 8 s, at the last save of `release`, a destination
-  queue already full at `prepare`, and a process ended with the move pending. A
+  queue already full at `prepare` and one that fills while the move is
+  pending, two moves pending at once, and a process ended with the move
+  pending. A failure that becomes sustained while a quit is asking a page was
+  run on the stub only: the live engine asks only after a real click. A
   full disk or a database that cannot be opened was not produced. No sheet or
   toast was looked at on screen: the runs read the sheet's text and the
   toast's message from the app.
