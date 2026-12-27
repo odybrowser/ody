@@ -9,12 +9,19 @@ final class WindowScope {
     let selection: WindowSelection
     let state: WindowState
     let pages: WindowPages
+    let switching: TabSwitching
+    weak var window: NSWindow?
+    var bringToFront: () -> Void = {}
 
-    init(records: WindowRecords, selection: WindowSelection, state: WindowState, pages: WindowPages) {
+    init(
+        records: WindowRecords, selection: WindowSelection, state: WindowState, pages: WindowPages,
+        switching: TabSwitching
+    ) {
         self.records = records
         self.selection = selection
         self.state = state
         self.pages = pages
+        self.switching = switching
     }
 
     var id: WindowID { records.window }

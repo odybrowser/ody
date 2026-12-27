@@ -18,4 +18,9 @@ package final class DeferredUndo: UndoRegistering {
     package func remove(id: UUID) { target?.remove(id: id) }
 
     package func removeAll() { target?.removeAll() }
+
+    package func grouped(_ body: () -> Void) {
+        guard let target else { return body() }
+        target.grouped(body)
+    }
 }

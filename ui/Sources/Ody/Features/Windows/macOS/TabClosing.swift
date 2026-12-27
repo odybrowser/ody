@@ -22,11 +22,12 @@ final class TabClosing {
     let pages: WindowPages
     let switching: TabSwitching
     let closed: ClosedTabs
+    let undo: any UndoRegistering
     private let windows: OpenWindows
 
     init(
         records: WindowRecords, selection: WindowSelection, state: WindowState, pages: WindowPages,
-        switching: TabSwitching, closed: ClosedTabs, windows: OpenWindows
+        switching: TabSwitching, closed: ClosedTabs, undo: any UndoRegistering, windows: OpenWindows
     ) {
         self.records = records
         self.selection = selection
@@ -34,6 +35,7 @@ final class TabClosing {
         self.pages = pages
         self.switching = switching
         self.closed = closed
+        self.undo = undo
         self.windows = windows
         closed.shownSpace = { [selection] in selection.shownSpace }
         closed.onReopen = { [weak self] in self?.reopened($0) }
@@ -110,13 +112,16 @@ final class TabClosing {
 
     func archive(
         _ contents: [ContentID], named name: String, focused: ContentID? = nil, grouped: Bool = false,
-        announcing: Bool = false
+        announcing: Bool = false, then after: @escaping (ClosingResult) -> Void = { _ in }
     ) {
         let keyed = contents.compactMap { content in records.key(of: content) }
         for (context, keys) in Dictionary(grouping: keyed, by: \.context) {
             let ordered = contents.filter { content in keys.contains { $0.content == content } }
             pages.runtime.close(ordered, in: context) { [weak self] result in
-                self?.finished(result, in: context, named: name, focused: focused, grouped: grouped)
+                self?.undo.grouped {
+                    self?.finished(result, in: context, named: name, focused: focused, grouped: grouped)
+                    after(result)
+                }
                 if announcing, !result.closedContents.isEmpty { self?.toast(.undo("Cleared Tabs")) }
             }
         }
