@@ -77,16 +77,18 @@ class, follow [Extend Core or patch Chromium](../chromium/README.md).
 ## 4. Make the caller own the fallback
 
 The [menu action][menu] passes a content ID to [TabPageActions.duplicate][caller].
-It looks up the window that holds the page and commits an
-[`insertTab`][record] edit for the copy. Only after the record exists does
-it try to duplicate the page.
+It looks up the window that holds the page and gives the page's address and
+title to [TabDuplication][copy], which commits an [`insertTab`][record] edit
+for the copy. Only after the record exists does it try to duplicate the
+page.
 
 ```swift
+guard let copy = copies.copy(content, at: page?.url, titled: page?.title) else { return }
 guard let holder, let clone = page?.duplicate() else {
-    pages.ensure(ContentID(id))
+    pages.ensure(copy)
     return
 }
-holder.install(clone, for: ContentID(id))
+holder.install(clone, for: copy)
 ```
 
 If the tab has no live page, or cloning fails, the app still has a valid
@@ -121,4 +123,5 @@ paths you exercised.
 [live]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L134-L136
 [menu]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/StoreTabMenu.swift
 [caller]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabPageActions.swift
+[copy]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/TabDuplication.swift
 [record]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Edits/TabEdit.swift
