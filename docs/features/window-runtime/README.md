@@ -12,16 +12,17 @@ the [stores](../tab-model/README.md) are the only writers of the saved state.
 
 | Folder | Target | Holds |
 | --- | --- | --- |
-| `ui/Sources/Ody/Features/Windows` | `OdyApplication` | The coordinator, its content index, a runtime for each window, an owner for each window and context, pending creations, handoffs, closing groups, leave checks, the closed-window record and the snapshot. |
+| `ui/Sources/Ody/Features/Windows` | `OdyApplication` | The coordinator, its content index, a runtime for each window, an owner for each window and context, pending creations, handoffs, closing groups, leave checks, the closed-window record and the snapshot. The [tab owners](#tab-owners) `TabOpening`, `TabSwitching` and `TabClosing`, with `TabPages`. |
 | `ui/Sources/Ody/Features/Windows/macOS` | `Ody` | `ODKEngine` and `EnginePage`, the only conformers of `LiveEngine` and `LivePage`. |
 | `ui/Sources/Ody/Features/Application` | `OdyApplication` | `QuitCoordinator`. |
 | `ui/Sources/Ody/Features/Application/macOS` | `Ody` | `QuitDownloadsPrompt` and `QuitFailurePrompt`. |
 | `ui/Sources/Ody/Features/Archive` | `OdyApplication` | `ClosedTabs.record(_:in:named:focused:)`, which files a settled closing group. |
 | `ui/Sources/Ody/Features/Application/macOS` | `Ody` | `PageRouting`, which answers the engine about a page by the window that holds it, and `QuitPeekArchive`. |
-| `ui/Sources/Ody/Features/Windows/macOS` | `Ody` | `WindowHosting`, a window's `WindowHost`, with `WindowPages` and `PageEvents`. |
+| `ui/Sources/Ody/Features/Windows/macOS` | `Ody` | `WindowHosting`, a window's `WindowHost`, with `WindowPages`, which answers `TabPages`, and `PageEvents`. |
 
 The portable files name no ODK, AppKit or SwiftUI type. They reach the
-engine through `LiveEngine` and a window through `WindowHost`.
+engine through `LiveEngine`, a window through `WindowHost` and a window's
+pages through `TabPages`.
 
 ## Owners
 
@@ -303,6 +304,69 @@ content was wanted and release its vote once the request goes ahead, and `reques
 the page is asked to close. A discarded page keeps its entry, holder,
 generation and consumer, so every other path here treats it as live. The
 [page lifecycle notes](../page-lifecycle/README.md) have the rest.
+
+## Tab owners
+
+`TabOpening`, `TabSwitching` and `TabClosing` decide what a window opens,
+shows and closes: where a new tab goes and whether it comes forward, which
+tab follows a close, what a selection hands to another window, and which
+close is archived, undone or reopened. They build into `OdyApplication` and
+hold `any TabPages`, the page operations in
+`Features/Windows/TabPages.swift`. Its arguments and results are a
+`ContentID`, a `ContextID`, a `PageID`, a `ClosedPageSessionID`, a `URL`, an
+`Ensured` and a `ClosingResult`. No page object, image or window scope
+crosses it.
+
+`WindowPages` answers it in `Features/Windows/macOS/WindowPages+TabPages.swift`.
+Each answer is a lookup in the window's projection or a call to the
+coordinator, so the coordinator is still the one writer of who holds a page
+and the one consumer of its events.
+
+| Asked by the tab owners | Answered with |
+| --- | --- |
+| `hasPage`, `isHeld`, `isLive`, `address` | The window's projection and the coordinator's index |
+| `ensure(_:restoring:)`, `ensurePresented` | `WindowCoordinator.ensure`, with the reopen handle of a closed page |
+| `load(_:in:)` | The held page's `load`, answering its `PageID` so the caller can ask for focus |
+| `handOff`, `leave` | The peer that waits for the page, found among the open windows |
+| `settlesClose`, `close(_:in:finish:)` | `WindowCoordinator.settlesClose` and its closing group, which answers one `ClosingResult` |
+| `unbind`, `dropEverywhere`, `forgetFrames` | Release here, a drop in every window, and every window's kept frame |
+
+What stays in `macOS/` beside it:
+
+- **Pages the engine made.** `PagePlacement` takes the `any Page` of a link,
+  a script or a popup, asks `TabOpening` for the tab and its place, installs
+  the page and asks `TabSwitching` to reveal it.
+- **Openers.** `LinkPolicy`, the command bar and `PagePlacement` turn the
+  opening page into a `PageID` before they call `openRouted`,
+  `openInBackground` or `announce`.
+- **Kept frames.** The placeholder images are `WindowPages`'s. A handoff
+  drops the frame of the content that leaves.
+- **Other windows.** `dropEverywhere` and `forgetFrames` reach the peers
+  inside `WindowPages`. A closed row's pending creation is forgotten in
+  every window through `TabClosing.forgetCreation`, a closure set in
+  `WindowScope+Wiring.swift`.
+- **Page locks.** `PageLocks`, in `Features/LinkRouting/`, keeps a
+  `URLLockState` for each `PageID`. `PageSaving` reports each committed
+  address, `LinkPolicy` asks whether the page is unlocked and `PageRouting`
+  forgets a page that ended. The registrable-domain lookup is passed in by
+  `ApplicationScope`, as `RegistrableDomain.of`.
+- **Actions on a live page.** `TabPageActions`, in `Features/Tabs/macOS/`,
+  duplicates, mutes, shares, separates a pane and resets a pinned tab or a
+  Favorite, all of which read the page. `TabEditing`, in `Features/Tabs/`,
+  keeps the edits that only write a record: icon, name, pin and Favorite.
+
+Decided with the move, all Ody's own, as the behaviour is unchanged:
+
+- The interface takes the `ClosedPageSessionID` a closing group filed, not
+  a `TabSessionID`. `LiveEngine.makePage` reopens by that handle, and a tab
+  session ID names a live tab for [session matching](../storage/README.md#matching-restored-pages),
+  which the tab owners do not do.
+- One interface of fourteen operations for the three owners and no generic
+  engine parameter. Each owner uses `ensure` or `load` and its own few of
+  the rest, and a `WindowPages` conformance keeps
+  `WindowCoordinator<ODKEngine>` out of their types.
+- `WindowScope` and `OpenWindows` are not named in shared code. A peer is
+  reached inside the native conformer or through a closure.
 
 ## Decisions that moved with their members
 

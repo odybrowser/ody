@@ -412,6 +412,8 @@ From `WebContentLifecycleOptimization/URLLockState.swift`, now `Features/LinkRou
 - **`URLLockState`**: Arc's `URLLockState` of a web content: while a sign-in has it unlocked, a pinned tab's links all navigate in place.
 - **`URLLockState.updated`**: As Arc's `onWebContentURLUpdated` works it out, from the address the page leaves. `savedURL` is a pinned tab's or a Favorite's.
 
+`PageLocks` keeps one state for each page, in `Features/LinkRouting/PageLocks.swift` since Phase 13. It is keyed by `PageID` and is given the registrable-domain lookup, so it names no engine type.
+
 ### Peek views and native code
 
 From `PeekDismissSwipe.swift`, now `Features/Peek/macOS/PeekDismissSwipe.swift`.

@@ -76,7 +76,7 @@ class, follow [Extend Core or patch Chromium](../chromium/README.md).
 
 ## 4. Make the caller own the fallback
 
-The [menu action][menu] passes a content ID to [TabEditing.duplicate][caller].
+The [menu action][menu] passes a content ID to [TabPageActions.duplicate][caller].
 It looks up the window that holds the page and commits an
 [`insertTab`][record] edit for the copy. Only after the record exists does
 it try to duplicate the page.
@@ -120,5 +120,5 @@ paths you exercised.
 [bridge]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L1356-L1364
 [live]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L134-L136
 [menu]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/StoreTabMenu.swift
-[caller]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift
+[caller]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabPageActions.swift
 [record]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Edits/TabEdit.swift

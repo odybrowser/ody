@@ -18,7 +18,7 @@ window has its own ordinary tabs.
     steps: [
       ["TabRow", "press()", "main:ui/Sources/Ody/Features/Sidebar/macOS/TabRow.swift"],
       ["WindowSidebarCommands", "perform(.select)", "main:ui/Sources/Ody/Features/Sidebar/macOS/WindowSidebarCommands.swift"],
-      ["TabSwitching", "select(content)", "main:ui/Sources/Ody/Features/Windows/macOS/TabSwitching.swift"],
+      ["TabSwitching", "select(content)", "main:ui/Sources/Ody/Features/Windows/TabSwitching.swift"],
       ["WindowPages", "ensurePresented()", "main:ui/Sources/Ody/Features/Windows/macOS/WindowPages.swift"],
       ["Pane", "PageContentView", "main:ui/Sources/Ody/Features/Presentation/macOS/SplitPanesView.swift"],
       ["Native host", "Attach page.view", "main:ui/Sources/Ody/Features/Presentation/macOS/PageHostView.swift"]
@@ -30,7 +30,7 @@ window has its own ordinary tabs.
     steps: [
       ["Main menu", "Pin/Unpin Tab", "main:ui/Sources/Ody/Features/Commands/macOS/Menus/TabsMenu.swift"],
       ["Window controller", "performWindowCommand(_:)", "main:ui/Sources/Ody/Features/Windows/macOS/BrowserWindowController.swift"],
-      ["TabEditing", "togglePin()", "main:ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift"],
+      ["TabEditing", "togglePin()", "main:ui/Sources/Ody/Features/Tabs/TabEditing.swift"],
       ["TabStore", "commit(.moveItems)", "main:ui/Sources/Ody/Features/Tabs/TabStore.swift"],
       ["ApplicationScope", "Reconcile each window", "main:ui/Sources/Ody/Features/Application/macOS/ApplicationScope.swift"],
       ["Sidebar", "Read rows for this Space", "main:ui/Sources/Ody/Features/Sidebar/macOS/SidebarPagingContainerView.swift"]

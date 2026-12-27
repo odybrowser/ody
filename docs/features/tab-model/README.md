@@ -11,7 +11,7 @@ format survives in the [legacy importer](#converting-the-legacy-state).
 | Folder | Target | Holds |
 | --- | --- | --- |
 | `ui/Sources/OdyDomain` | `OdyDomain` | Identities, tab values, the records of one context, invariants and typed edits. Imports Foundation, OrderedCollections and IdentifiedCollections only. |
-| `ui/Sources/Ody/Features/Tabs` | `OdyApplication` | `TabStore`, its change values, queries and the window outline. |
+| `ui/Sources/Ody/Features/Tabs` | `OdyApplication` | `TabStore`, its change values, queries and the window outline, and `TabEditing`, a window's edits of a tab's icon, name, pin and Favorite. |
 | `ui/Sources/Ody/Features/Spaces` | `OdyApplication` | `ContextStores` and the ordered `SpaceDirectory`. |
 | `ui/Sources/Ody/Features/Archive` | `OdyApplication` | Close groups, `ClosedTabs`, the undo interface and `WindowArchive`, the Library's reader. |
 | `ui/Sources/Ody/Features/Archive/macOS` | `Ody` | `WindowUndoRegistrar`, over the window's AppKit undo manager. |

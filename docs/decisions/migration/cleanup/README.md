@@ -492,6 +492,45 @@ top bar colour rules on fixed inputs. Not reached: real pointer and keyboard
 input, a recorded shortcut, a thumbnail the engine made, and menu validation
 with a key window, since the copies ran in the background.
 
+## Phase 13 · Tab owners
+
+Phase 13 moved the tab owners and the page locks into `OdyApplication`
+behind `TabPages`. It changes no behaviour and introduced no temporary
+code. The [window runtime note](../../../features/window-runtime/README.md#tab-owners)
+has the interface and what stays native.
+
+- [x] **Move the owners and keep the lists exact.** `TabOpening`,
+  `TabSwitching`, `TabClosing` with their extensions, `TabPages`,
+  `PageLocks` and the record edits of `TabEditing` are in
+  `sharedFeatureSources`, which lists 287 files. `Ody` builds 504 files in
+  the 35 `macOS/` folders. `swift package describe` assigns each of the 791
+  to one target, and `swift build --target OdyApplication` builds alone
+  with `OdyDomain` as its only dependency.
+- [x] **Leave no adapter behind.** `WindowPages` answers `TabPages`
+  directly in `WindowPages+TabPages.swift`. No wrapper, forwarding type or
+  second copy of an owner was added, and `rg -n 'P13' ui odk core scripts`
+  finds nothing.
+
+`OdyStub` and `OdyLive` build in debug and release. A debug-only probe,
+compiled into scratch copies of the trees before and after the phase and
+never in the working tree, drove renamed copies on their own data
+directories and wrote the selection, rows, held pages, kept frames, waiting
+navigations, close stack, toasts and the coordinator's index after each
+step. The stub gave the same 116 snapshots before and after, and the live
+engine the same 113 against a local page server: foreground, background and
+routed opens with and without an opener, pages the engine opened, switching
+by row, position and Space, splits, closes of each kind with their undo and
+reopen, archive and clear, a "Leave site?" that kept a page, a second close
+while it asked and a group that closed in part, the sign-in lock of a
+pinned tab through unlock, relock and close, two windows handing a page
+over with a waiting address, a page that ended by itself in both, and a
+window closed and reopened. A relaunch on the same data then gave the same
+four snapshots in each product. Not reached: real pointer and keyboard
+input; on the live engine a "Leave site?" that stays, since Chromium shows
+it only after a click in the page, so the live run saw the page's
+`beforeunload` handler run and the close go ahead; a launch that restores
+its windows through AppKit, which the copies had turned off.
+
 ## All phases · Rehearsal code
 
 The scripts ran until the last regression of brief 41 and were removed
