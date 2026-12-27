@@ -22,7 +22,7 @@ final class WindowHosting: WindowHost {
 
     func received(_ event: BrowserEvent, in context: ContextID) {
         switch event {
-        case .opened(let page, let isActive): scope.opening.place(page, isActive: isActive, in: context)
+        case .opened(let page, let isActive): scope.placement.place(page, isActive: isActive, in: context)
         case .restoredPages(let pages): scope.restored.receive(pages, in: context)
         }
     }

@@ -7,7 +7,7 @@ import OdyDomain
 final class PagePlacement {
     var peeksFromKeptTabs: () -> Bool = { true }
     var toast: (ToastMessage, Toast.Location) -> Void = { _, _ in }
-    var announce: (ContentID, (any Page)?) -> Void = { _, _ in }
+    var announce: (ContentID, PageID?) -> Void = { _, _ in }
     private let records: WindowRecords
     private let selection: WindowSelection
     private let pages: WindowPages
@@ -77,7 +77,7 @@ final class PagePlacement {
         if let routed {
             guard opening.insert(tab, atTopOf: routed) != nil else { return page.drop() }
             pages.install(page, for: content)
-            return background ? announce(content, pages.contents[opener]) : switching.reveal(content)
+            return background ? announce(content, pageID(of: opener)) : switching.reveal(content)
         }
         let split = asksSplit && space == selection.shownSpace
         let full = split && records.presented(with: opener).count >= Tab.contentLimit
@@ -91,9 +91,25 @@ final class PagePlacement {
         if full { return toast(.splitViewFull, .window) }
         if moved { return switching.reveal(content) }
         guard records.isSelectable(content, in: selection.shownSpace) else { return }
-        if background { announce(content, insidePeek ? peeks.page(over: opener) : pages.contents[opener]) }
+        if background {
+            announce(content, insidePeek ? peeks.page(over: opener).map { PageID($0.id) } : pageID(of: opener))
+        }
         if inWindow { others.tearOff(content) } else if !background { switching.select(content) }
     }
+
+    func place(_ page: any Page, isActive: Bool, in context: ContextID) {
+        let shown = selection.shownSpace
+        let space =
+            records.context(of: shown) == context
+            ? shown : records.spaces.first { records.context(of: $0) == context }
+        guard let space, let content = opening.insert(opening.make(url: page.url), atTopOf: space) else {
+            return page.drop()
+        }
+        pages.install(page, for: content)
+        if isActive { switching.reveal(content) }
+    }
+
+    private func pageID(of content: ContentID) -> PageID? { pages.contents[content].map { PageID($0.id) } }
 
     private func move(_ content: ContentID, toSpaceRoutedFor url: URL?, from opener: ContentID) -> Bool {
         guard let url, policy.navigation(for: opener, to: url) == .newPage,

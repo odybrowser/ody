@@ -101,7 +101,7 @@ final class WindowScope {
         archive = WindowArchive(window: window, stores: stores)
         closing = TabClosing(
             records: records, selection: selection, state: state, pages: pages, switching: switching,
-            closed: closed, undo: features.undo, windows: app.windows)
+            closed: closed, undo: features.undo)
         peeks = WindowPeeks(
             records: records, selection: selection, pages: pages, library: library, controller: features.peek,
             transition: features.peekTransition, requests: app.features.requests, switching: switching,
