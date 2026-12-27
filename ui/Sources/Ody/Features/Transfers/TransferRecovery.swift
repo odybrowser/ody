@@ -5,7 +5,9 @@ extension TabTransfers {
     package func recover() -> [TransferResolution] {
         var moves: Set<MoveID> = []
         for store in stores.regularStores { moves.formUnion(store.records.transfers.keys) }
-        return moves.sorted { "\($0)" < "\($1)" }.map { recover($0) }
+        let resolutions = moves.sorted { "\($0)" < "\($1)" }.map { recover($0) }
+        settle()
+        return resolutions
     }
 
     private func recover(_ id: MoveID) -> TransferResolution {

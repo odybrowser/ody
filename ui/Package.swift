@@ -128,8 +128,8 @@ let sharedFeatureSources: [String: [String]] = [
         "ToastCenter.swift", "ToastMessage.swift",
     ],
     "Transfers": [
-        "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferPlan.swift", "TransferRecovery.swift",
-        "TransferStep.swift",
+        "TabTransfers+Steps.swift", "TabTransfers.swift", "TransferCompletion.swift", "TransferPlan.swift",
+        "TransferRecovery.swift", "TransferStep.swift",
     ],
     "Updates": [
         "AppUpdate.swift", "UpdateBanner.swift", "UpdateRelaunchPolicy.swift", "UpdateState.swift",

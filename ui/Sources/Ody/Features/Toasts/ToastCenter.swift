@@ -41,6 +41,10 @@ package final class ToastCenter {
         dismissed()
     }
 
+    package func dismiss(_ message: ToastMessage) {
+        if toast?.message == message { dismiss() }
+    }
+
     package func pressed(_ toast: Toast) {
         switch toast.message {
         case .tabUnarchived(let content, _), .itemsMoved(let content): host?.reveal(content)

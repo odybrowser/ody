@@ -21,7 +21,16 @@ package enum TransferFailure: Error, Hashable, Sendable {
     case unsaved(ContextID)
     case unknown(MoveID)
     case committed(MoveID)
+    case interrupted(MoveID)
     case outOfOrder(MoveID, TransferStep)
+
+    package var isStorage: Bool {
+        switch self {
+        case .unsaved: true
+        case .rejected(let rejection): rejection.reason == .storageBacklog
+        default: false
+        }
+    }
 }
 
 package struct TransferResolution: Hashable, Sendable, Codable {

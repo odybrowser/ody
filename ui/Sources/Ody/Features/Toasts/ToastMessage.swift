@@ -6,6 +6,7 @@ package enum ToastMessage: Equatable, Sendable {
     case undo(String)
     case tabUnarchived(UUID, location: String)
     case itemsMoved(UUID)
+    case movePending(count: Int)
     case zoomChanged(String)
     case capture(String)
     case backgroundTabCreated(UUID, space: String?)
@@ -15,7 +16,13 @@ package enum ToastMessage: Equatable, Sendable {
     case copiedQuote
     case screenshotCopied(URL)
 
-    package var visibilityDuration: Double { self == .importSucceeded ? 2.5 : 5 }
+    package var visibilityDuration: Double {
+        switch self {
+        case .importSucceeded: 2.5
+        case .movePending: 86_400
+        default: 5
+        }
+    }
 
     package var staysWhileHovered: Bool {
         if case .backgroundTabCreated = self { true } else { false }
@@ -32,6 +39,7 @@ package enum ToastMessage: Equatable, Sendable {
             }
         case .tabUnarchived(_, let location): "Tab restored to \(location). Click to view."
         case .itemsMoved: "Tab moved! Click to go there."
+        case .movePending(let count): count == 1 ? "Still moving the tab…" : "Still moving \(count) tabs…"
         case .zoomChanged(let text), .capture(let text): text
         case .splitViewFull: "Cannot Add New Pane"
         case .backgroundTabCreated(_, let space): space.map { "New Tab Created in \($0)" } ?? "New Tab Created"

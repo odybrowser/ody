@@ -70,8 +70,10 @@ final class BrowserStorage {
                             continuation.resume(returning: result.kept.isEmpty && result.busy.isEmpty)
                         }
                     }
-                }, flush: { coordinator.flush($0) }))
+                }, flush: { coordinator.flush($0) },
+                refused: { coordinator.health.refused(isBookkeeping: false) }))
         _ = transfers.recover()
+        transfers.finishLater()
         sessions = SessionReconciler(stores: stores, application: application)
         closedWindows = ClosedWindows(application: application, stores: stores)
     }

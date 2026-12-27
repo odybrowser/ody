@@ -7,20 +7,28 @@ package final class TabTransfers {
         package var closePages: @MainActor ([ContentID], ContextID) async -> Bool
         package var flush: @MainActor (ContextID) -> Bool
         package var now: @MainActor () -> Date
+        package var retryDelay: @MainActor (Int) -> Duration
+        package var refused: @MainActor () -> Void
 
         package init(
             closePages: @escaping @MainActor ([ContentID], ContextID) async -> Bool,
-            flush: @escaping @MainActor (ContextID) -> Bool, now: @escaping @MainActor () -> Date = { .now }
+            flush: @escaping @MainActor (ContextID) -> Bool, now: @escaping @MainActor () -> Date = { .now },
+            retryDelay: @escaping @MainActor (Int) -> Duration = { WritePolicy().retryDelay(after: $0) },
+            refused: @escaping @MainActor () -> Void = {}
         ) {
             self.closePages = closePages
             self.flush = flush
             self.now = now
+            self.retryDelay = retryDelay
+            self.refused = refused
         }
     }
 
     let stores: ContextStores
     let dependencies: Dependencies
     package internal(set) var plans: [MoveID: TransferPlan] = [:]
+    var completion: Task<Void, Never>?
+    var waiters: [(moves: Set<MoveID>, continuation: CheckedContinuation<Void, Never>)] = []
 
     package init(stores: ContextStores, dependencies: Dependencies) {
         self.stores = stores
@@ -58,7 +66,11 @@ package final class TabTransfers {
             try release(plan.id)
             return plan
         } catch {
-            try? cancel(prepared.id)
+            let decided = (try? decision(prepared.id)) != nil
+            if !decided { try? cancel(prepared.id) }
+            finishLater()
+            if decided { throw TransferFailure.interrupted(prepared.id) }
+            if (error as? TransferFailure)?.isStorage == true { dependencies.refused() }
             throw error
         }
     }
