@@ -50,9 +50,7 @@ final class ApplicationScope {
         features = ApplicationFeatures(
             imports: ImportController(
                 profiles: ImportProfiles(
-                    file: directory.appendingPathComponent(recovery.profiles),
-                    otherFile: directory.appendingPathComponent(recovery.otherEngineProfiles), engine: engine,
-                    defaultProfile: initial),
+                    file: directory.appendingPathComponent(recovery.profiles), engine: engine, defaultProfile: initial),
                 history: ImportHistory(file: directory.appendingPathComponent(recovery.history)), engine: engine,
                 defaultProfile: initial), liveFolders: LiveFolderRefreshes(engine: engine),
             accounts: AccountPreviews(directory: directory), captures: CaptureLibrary(directory: directory))

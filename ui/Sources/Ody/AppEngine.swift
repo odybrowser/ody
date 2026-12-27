@@ -1,18 +1,13 @@
 import Foundation
 import ODK
 
-/// The stub can share a data directory and its sidebar with Chromium, but each owns a separate profile store, so
-/// each executable names its own import records.
 package struct ImportRecoveryFiles {
     let profiles: String
-    let otherEngineProfiles: String
     let history: String
 
-    package static let live = ImportRecoveryFiles(
-        profiles: "PendingImport.json", otherEngineProfiles: "StubPendingImport.json", history: "PendingHistory.json")
+    package static let live = ImportRecoveryFiles(profiles: "PendingImport.json", history: "PendingHistory.json")
     package static let stub = ImportRecoveryFiles(
-        profiles: "StubPendingImport.json", otherEngineProfiles: "PendingImport.json",
-        history: "StubPendingHistory.json")
+        profiles: "StubPendingImport.json", history: "StubPendingHistory.json")
 }
 
 package enum AppEngine {
@@ -42,7 +37,6 @@ package enum AppEngine {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        // A development or test build uses a different encryption key, even when launched directly.
         if let identifier = Bundle.main.bundleIdentifier, identifier.hasPrefix("org.odybrowser.Ody.") {
             return support.appendingPathComponent(identifier, isDirectory: true)
         }
@@ -75,7 +69,6 @@ package enum AppEngine {
         let existing = defaults.persistentDomain(forName: domain) ?? [:]
         guard existing[marker] == nil else { return }
         for (key, value) in defaults.persistentDomain(forName: legacy) ?? [:] {
-            // AppKit starts a new restoration archive for the new bundle ID. Recover the first windows from windows.json.
             guard key != RestoreWindowsPreference.throughAppKitKey else { continue }
             let destination = key.replacingOccurrences(of: legacy, with: domain)
             if existing[destination] == nil { defaults.set(value, forKey: destination) }

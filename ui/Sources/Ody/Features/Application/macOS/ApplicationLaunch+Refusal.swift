@@ -7,7 +7,7 @@ extension ApplicationLaunch {
         let directory = AppEngine.dataDirectory
         let points =
             launch.outcome == "importRefused"
-            ? LegacyRecovery.points(in: directory, fallback: SidebarState.initial())
+            ? LegacyRecovery.points(in: directory)
             : StorageRecovery.points(in: directory)
         if let scriptedRecovery {
             guard points.indices.contains(scriptedRecovery), (try? points[scriptedRecovery].restore()) != nil else {

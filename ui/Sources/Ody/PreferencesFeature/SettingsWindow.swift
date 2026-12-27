@@ -45,12 +45,12 @@ final class SettingsWindowController: NSWindowController {
         }
         add("Shortcuts", symbol: "keyboard") {
             ShortcutsPane(keyBindings: clients.keyBindings, state: state) {
-                openSettings(.extensionShortcuts, frontProfile() ?? SidebarProfile.defaultID)
+                openSettings(.extensionShortcuts, frontProfile() ?? BrowserProfile.initialID)
             }
         }
         add("Advanced", symbol: "slider.horizontal.3") {
             AdvancedPreferencePane(setRestoresLastSession: engine.setRestoresLastSession) {
-                openSettings(.settings, frontProfile() ?? SidebarProfile.defaultID)
+                openSettings(.settings, frontProfile() ?? BrowserProfile.initialID)
             }
         }
         let window = NSWindow(contentViewController: tabs)
@@ -67,7 +67,7 @@ final class SettingsWindowController: NSWindowController {
         if window?.isVisible != true {
             tabs.selectedTabViewItemIndex = 0
             state.selectedKeyBindableActionIdentifier = nil
-            state.currentProfileID = SidebarProfile.defaultID
+            state.currentProfileID = BrowserProfile.initialID
             state.reload()
         }
         super.showWindow(sender)
@@ -104,7 +104,7 @@ final class SettingsWindowController: NSWindowController {
                 dismiss()
                 guard block == nil else { return nil }
                 state.reload()
-                state.currentProfileID = profiles.shownAfterDeletion?.rawValue ?? SidebarProfile.defaultID
+                state.currentProfileID = profiles.shownAfterDeletion?.rawValue ?? BrowserProfile.initialID
                 return nil
             } cancel: {
                 dismiss()
@@ -165,7 +165,7 @@ struct ProfileState: Identifiable, Equatable {
 @MainActor
 @Observable
 final class PreferencesState {
-    var currentProfileID = SidebarProfile.defaultID
+    var currentProfileID = BrowserProfile.initialID
     var selectedKeyBindableActionIdentifier: String?
     var showsAirTrafficControl = false
     private(set) var profiles: [ProfileState] = []

@@ -180,9 +180,9 @@ struct EditProfilesFooterView: View {
             Button(action: add) { Image(systemName: "plus").padding(8).contentShape(Rectangle()) }
             Divider().padding(.vertical, 4)
             Button(action: delete) { Image(systemName: "minus").padding(8).contentShape(Rectangle()) }
-                .disabled(inUse || selectedProfile == SidebarProfile.defaultID)
+                .disabled(inUse || selectedProfile == BrowserProfile.initialID)
                 .accessibilityHint(
-                    selectedProfile == SidebarProfile.defaultID
+                    selectedProfile == BrowserProfile.initialID
                         ? "The Default Profile cannot be deleted."
                         : inUse ? "Only Profiles not assigned to any Spaces can be deleted." : "")
             Divider().padding(.vertical, 4)

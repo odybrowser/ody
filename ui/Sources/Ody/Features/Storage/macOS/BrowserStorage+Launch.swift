@@ -6,13 +6,12 @@ import OdyPersistence
 
 extension BrowserStorage {
     static func open(
-        directory: URL, fallback: SidebarState, runtime: PageRuntime, engine: any BrowserApplication,
-        profiles: Set<UUID>?
+        directory: URL, runtime: PageRuntime, engine: any BrowserApplication, profiles: Set<UUID>?
     ) -> (storage: BrowserStorage?, launch: StorageLaunch) {
         var launch = StorageLaunch()
         let layout = StorageLayout(dataDirectory: directory)
         do {
-            let selection = try select(in: layout, directory: directory, fallback: fallback, launch: &launch)
+            let selection = try select(in: layout, directory: directory, launch: &launch)
             let listed = profiles ?? (engine.listsEveryProfile ? Set(engine.allProfiles()) : nil)
             let available = listed.map { Set(($0 + [BrowserProfile.initialID]).map(ProfileID.init)) }
             let generation = try OpenedGeneration.open(layout.generation(selection.generation), available: available)
@@ -45,7 +44,7 @@ extension BrowserStorage {
     }
 
     private static func select(
-        in layout: StorageLayout, directory: URL, fallback: SidebarState, launch: inout StorageLaunch
+        in layout: StorageLayout, directory: URL, launch: inout StorageLaunch
     ) throws -> StorageSelection {
         if let selection = try StorageSelection.read(layout) {
             PendingImport.clear(layout)
@@ -54,10 +53,13 @@ extension BrowserStorage {
         PendingImport.settle(layout)
         guard layout.storedGenerations().isEmpty else { throw StorageFault.missing("selection.json") }
         try? FileManager.default.removeItem(at: layout.staging)
-        let staged = try LegacyImporter(directory: directory, layout: layout).run(fallback: fallback)
-        launch.imported = true
-        launch.audit = staged.audit
-        launch.fresh = !staged.contents.record.sources.contains { $0.name == "sidebar.json" && $0.bytes != nil }
+        if LegacySource.isPresent(in: directory) {
+            launch.audit = try LegacyImporter(directory: directory, layout: layout).run().audit
+            launch.imported = true
+        } else {
+            try FirstGeneration.write(to: layout)
+            launch.fresh = true
+        }
         guard let selection = try StorageSelection.read(layout) else { throw StorageFault.missing("selection.json") }
         return selection
     }
@@ -66,7 +68,7 @@ extension BrowserStorage {
 
     private func seedFirstSpace() -> Bool {
         guard let store = try? openContext(ProfileID(BrowserProfile.initialID)),
-            (try? stores.addSpace(Space(id: .fresh(), name: "Personal"), in: store.context)) != nil
+            (try? stores.addSpace(Space(id: .fresh(), name: FirstGeneration.name), in: store.context)) != nil
         else { return false }
         launch.seededSpace = true
         return true

@@ -7,11 +7,6 @@ package enum ImportRecovery {
         pending.filter { $0 != defaultProfile && !adopted.contains($0) && listed.contains($0) }
     }
 
-    package static func clearsBeforeRestore(pending: Set<UUID>, adopted: Set<UUID>?) -> Bool {
-        guard !pending.isEmpty else { return false }
-        return adopted?.isDisjoint(with: pending) != true
-    }
-
     package static func survives(
         destination: UUID, awaitingSpace: UUID?, profiles: Set<UUID>, spaces: Set<UUID>
     ) -> Bool {
