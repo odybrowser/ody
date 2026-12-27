@@ -68,6 +68,9 @@ let sharedFeatureSources: [String: [String]] = [
         "NavigationHost.swift", "NavigationTarget.swift", "WaitingNavigations.swift", "WindowWaitingNavigations.swift",
         "ZoomState.swift",
     ],
+    "Optimizer": [
+        "BackgroundOptimizer.swift", "BackgroundPolicy.swift", "OptimizerSettings.swift",
+    ],
     "Peek": [
         "PeekAnchorage.swift", "PeekCommand.swift", "PeekController.swift", "PeekDismissal.swift",
         "PeekExpansion.swift",
@@ -146,7 +149,8 @@ let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS",
     "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "LegacyImport/macOS",
     "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS",
-    "Peek/macOS", "Presentation/macOS", "Profiles/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS",
+    "Optimizer/macOS", "Peek/macOS", "Presentation/macOS", "Profiles/macOS", "Sidebar/macOS", "SidebarPreviews/macOS",
+    "Spaces/macOS",
     "Storage/macOS", "Switcher/macOS", "Tabs/macOS", "Themes/macOS", "Toasts/macOS", "ToolTips/macOS", "Updates/macOS",
     "Windows/macOS",
 ]

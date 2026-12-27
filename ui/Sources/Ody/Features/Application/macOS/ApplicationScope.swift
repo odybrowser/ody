@@ -7,6 +7,7 @@ import OdyDomain
 final class ApplicationScope {
     let engine: any BrowserApplication
     let runtime: PageRuntime
+    let optimizer: EngineOptimizer
     let storage: BrowserStorage
     let windows = OpenWindows()
     let features: ApplicationFeatures
@@ -45,6 +46,7 @@ final class ApplicationScope {
     ) {
         self.engine = engine
         self.runtime = runtime
+        optimizer = EngineOptimizer(runtime: runtime)
         self.storage = storage
         let initial = BrowserProfile.initialID
         features = ApplicationFeatures(
