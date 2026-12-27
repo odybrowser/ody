@@ -6,6 +6,8 @@ import OdyPersistence
 
 @MainActor
 enum ApplicationLaunch {
+    static var presentsAlerts = true
+
     static func open(engine: any BrowserApplication, recovery: ImportRecoveryFiles, profiles: Set<UUID>?)
         -> (app: ApplicationScope?, launch: StorageLaunch)
     {
@@ -31,6 +33,7 @@ enum ApplicationLaunch {
 
     static func refuse(_ launch: StorageLaunch) -> Never {
         NSLog("Ody: storage did not open (%@): %@", launch.outcome, launch.failure ?? "")
+        guard presentsAlerts else { exit(1) }
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
         let alert = NSAlert()
         alert.alertStyle = .critical
@@ -46,7 +49,7 @@ enum ApplicationLaunch {
     }
 
     static func warn(about quarantined: [ContextQuarantine]) {
-        guard !quarantined.isEmpty else { return }
+        guard !quarantined.isEmpty, presentsAlerts else { return }
         let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody"
         let alert = NSAlert()
         alert.alertStyle = .warning

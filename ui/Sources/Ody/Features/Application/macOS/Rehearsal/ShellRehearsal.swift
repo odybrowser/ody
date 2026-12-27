@@ -62,6 +62,7 @@
             }
             outcomes.append(outcome)
             write()
+            try? await Task.sleep(for: .milliseconds(60))
         }
 
         func scope(_ index: Int) throws -> WindowScope {

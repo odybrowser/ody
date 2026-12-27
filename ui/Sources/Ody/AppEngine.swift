@@ -25,6 +25,7 @@ package enum AppEngine {
             engine.run {
                 #if DEBUG
                     if CandidateConfiguration.storeDirectory != nil {
+                        ApplicationLaunch.presentsAlerts = CandidateConfiguration.rehearsalScript == nil
                         let opened = ApplicationLaunch.open(
                             engine: engine, recovery: recovery, profiles: CandidateConfiguration.availableProfiles)
                         CandidateConfiguration.write(opened.launch, named: "StorageLaunch.report.json")
