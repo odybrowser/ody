@@ -17,7 +17,12 @@ are Arc's.
   pending profile and history records, the readers of Arc's files and the
   views.
 - `Features/Import/macOS/StoreImportHost.swift` takes a backup and applies
-  the placement to the stores through `ImportTranslation`.
+  the placement to the stores through `ImportTranslation`. The import counts
+  as saved only once the storage has flushed. If a step is rejected or the
+  flush fails, `ImportTranslation.revert` removes the Spaces it added and the
+  Favorites it placed in the Spaces that were already there, so the stores
+  match the message that the sidebar hasn't changed and the history jobs
+  that were dropped with it.
 
 ## Decisions that moved with their members
 

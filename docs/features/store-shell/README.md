@@ -105,6 +105,10 @@ other window to appear in.
 - "Move favorite to profile" transfers into the Favorites of that profile's
   first Space, since Favorites are per Space.
 - A Little window that changes profile recreates its tab in the new context.
+- A Little window closes once its tab has moved to a Space of another
+  profile, and so does a standalone window that sent all of its tabs to a
+  regular window, as each does after a move within one profile. A window
+  with a tab that did not move stays.
 - Tearing a tab off moves it to the new window's ordinary list of the same
   Space.
 
@@ -115,6 +119,10 @@ other window to appear in.
   a "Today" folder inside it. Another window's ordinary tabs of that Space
   move to its ordinary list of the destination Space. Undo brings the Space
   back.
+- Undo of Delete Space puts each tab back where it was with the `reopen`
+  edit, which takes its contents out of the Archive, and plants the folders
+  around them. Ody's own: in Arc the brought-back tab keeps its Archive row,
+  and here a content is either open or archived, never both.
 - Drag and drop registered no Undo in the legacy app and registers none
   here.
 - Auto-archive treats a split as one tab: it is archived when none of its
@@ -293,6 +301,34 @@ product:
 | A damaged application database | The process stayed up on its alert, every file was unchanged and standard error named the refusal. |
 | Every retired variable set | A plain launch: the import ran, no report was written and the process did not end where the fault once would have ended it. |
 
+### After review
+
+The first review of the pull request found that a page's `closed` event
+archived its tab before the group that asked for the close settled, that
+Undo of Delete Space brought back an empty Space, that a failed import
+stayed in the stores, that a move to another profile left its Little window
+open and empty, and that the sidebar queries held their window's scope. A
+probe compiled into a scratch build of the stub, and never committed, called
+the same owners the menus call and wrote the window's rows, the Archive and
+the closed-tabs list after each step. It ran on the commit before each fix
+and on the fixed tree:
+
+| Step | Before | After |
+| --- | --- | --- |
+| Close a live split, then ⇧⌘T once | One pane came back as a tab, the other stayed archived | The split came back whole |
+| Clear five rows, then one Undo | Each tab reopened and loaded in turn, the selection moved | All rows back in place, unloaded, the selection kept |
+| Delete a Space holding a live, an unloaded, a pinned and a foldered tab, then Undo | The Space came back with the live ordinary tab only | Pinned tab, folder, its tab and both ordinary tabs back in place, the Archive empty; redo and a second Undo the same |
+| Auto-archive with a live tab that is not shown | Archived as manual and filed with the window's closed tabs | Archived as auto, the closed tabs untouched |
+| A page closes itself, alone and as a pane of a split | Filed with the window's closed tabs, with an undo step | Archived, the closed tabs untouched |
+| Archive a live pinned tab, delete a folder holding a live tab, each then Undo | Not reached, the restored Space had neither | Back in place, the folder with its tab |
+| Move a Little window's tab to a Space of another profile, the confirmation switched off by its own preference | The tab arrived and the empty Little window stayed open | The tab arrived and the window closed |
+| Apply an import's steps (a Space with a pinned folder, pinned and ordinary tabs, and a Favorite for an existing Space), then take them back; the same after only two of three steps | Not run | The context's records and the Space list equal to the ones before |
+| Close a second regular window, then list what still refers to its scope | Its sidebar queries' closures among them | No closure of the sidebar queries |
+
+The scope of a closed window was still alive seconds after the close in both
+runs, held by the window's own views, which AppKit and SwiftUI had not let go
+of yet. Whether it is freed later was not followed.
+
 ## Limits
 
 - No real key or pointer event reached a window. Browser automation cannot
@@ -310,6 +346,12 @@ product:
   prompt and every pointer path were last exercised on the commit before the
   driver was removed. The commits after it remove code and add the developer
   tools fix above, which was compiled and not driven.
+- The review fixes were driven only on the stub's debug build, by the probe
+  described under [After review](#after-review). The live engine delivers
+  each page's `closed` event on its own, so a group there settles over
+  several turns of the main thread; that timing was read, not run.
+- No write was made to fail, so an import was never taken back by a failed
+  flush itself: the probe called the same step directly.
 - No real data directory was opened. Every input was synthetic, so an
   import that a real sidebar would fail is not ruled out. The author can
   check by pointing `ODY_DATA_DIRECTORY` at a copy of a real directory.
