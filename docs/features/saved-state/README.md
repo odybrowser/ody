@@ -71,8 +71,8 @@ Help ▸ Restore Data lists the copies newest first, each with its date and time
 the second and its tab and Space counts, and once one is chosen whether it can
 be read and a preview of its Spaces and tabs. The window reads them through a
 `RestoreDataSource`, anew each time it is shown, so the list is the folder as
-it is; the legacy store's copies are that source until the
-[storage](../storage/README.md#backups-and-restore-data) is activated. Arc's
+it is; the source is the
+[storage](../storage/README.md#backups-and-restore-data)'s backups. Arc's
 rows carry only a short date and time, and its preview is one flat list of
 URLs. Restore asks for a confirmation that names the copy and the current
 sidebar; Arc asks nothing.

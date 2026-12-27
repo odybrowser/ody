@@ -8,11 +8,10 @@ which native view may hold a page, and who may take the keyboard.
 
 This code runs on a standard launch. The page area of every regular window is
 drawn from a `WindowPresentation`, pages are attached through the host ledger
-and focus goes through the arbiter. The records behind them are still the
-legacy ones: `SidebarStore` writes `sidebar.json`, `windows.json` and the
-session mapping as before, and a [boundary adapter](#the-legacy-boundary)
-reads them. The same presentation
-runs over the [candidate](../tab-model/README.md)'s stores in a rehearsal.
+and focus goes through the arbiter. The records behind them are the
+[tab model](../tab-model/README.md)'s, read through
+[`StorePresentationSource`](#the-source). Until brief 40 a boundary adapter
+read the legacy records in its place.
 
 ## Where it lives
 
@@ -20,7 +19,7 @@ runs over the [candidate](../tab-model/README.md)'s stores in a rehearsal.
 | --- | --- | --- |
 | `ui/Sources/Ody/Features/Presentation` | `OdyApplication` | `WindowPresentation`, its snapshot and pane values, the layout preview, `PageHostLedger`, `PageReadiness`, the focus intents and `FocusArbiter`, and `StorePresentationSource`. |
 | `ui/Sources/Ody/Features/Presentation/macOS` | `Ody` | `PageHostContainer` and `PageHostView`, placeholders, the page and crashed-page views, the split panes and their handles, `FullscreenPage` and `FocusRouter`. |
-| `ui/Sources/Ody/LegacyBoundary/Presentation` | `Ody` | `LegacyPresentationSource`, the pane views that still read `WindowModel`, and the rehearsal steps and report. |
+| `ui/Sources/Ody/Features/Windows/macOS` | `Ody` | `WindowPageArea`, which composes the panes with their chrome for one window. |
 
 ## What a window shows
 
@@ -132,29 +131,29 @@ asked for focus a turn before its host attached, and on the live engine the
 keyboard often stayed on the window, after the tab opened and again after the
 command bar closed over it.
 
-## The legacy boundary
+## The source
 
-`LegacyPresentationSource` answers from `SidebarState`: a plain tab is a tab
-of one content with the same ID, a split record is a tab whose contents are
-its panes. `LegacyPaneView`, `LegacyPageCard` and `LegacyPaneSurfaces` supply
-the chrome that still reads `WindowModel`: the pane's top bar, find, toasts
-and developer mode. `WindowModel` answers the source through `presentedTab`,
-`paneAvailability` and `commitPaneProportions`.
+`StorePresentationSource` reads a tab from the `ContextStores` and
+availability from the coordinator's content index, with the tab's real
+context and embedded content IDs. `WindowPageArea` gives each pane its
+chrome: the top bar, find, toasts and developer mode, each from its feature's
+owner.
 
-`StorePresentationSource` is the replacement. It reads a tab from the
-`ContextStores` and availability from the coordinator's content index, with
-the tab's real context and embedded content IDs.
+Briefs 19–39 ran the presentation over the legacy records through
+`LegacyPresentationSource`, where a plain tab was a tab of one content with
+the same ID and a split record a tab whose contents were its panes. Brief 41
+removed it with the pane views that read `WindowModel`.
 
 ## Exercising it
 
-The [candidate's rehearsal](../tab-model/README.md#the-disposable-configuration)
-gained presentation steps. Its conditions are unchanged.
+A debug-only rehearsal driver exercised this through the steps below until
+brief 41 removed it. The steps and what they checked are kept as a record.
 
 | Step | Does |
 | --- | --- |
-| `presentation` | Reports each window's snapshot, legacy and stored, its slots, the changes and focus decisions since the last report, the front page, the blockers, the window's first responder, how many pages report focus without holding it, every host claim and the claims waiting under one. |
+| `presentation` | Reported each window's snapshot, legacy and stored, its slots, the changes and focus decisions since the last report, the front page, the blockers, the window's first responder, how many pages report focus without holding it, every host claim and the claims waiting under one. |
 | `previewPanes`, `commitPanes`, `cancelPanes`, `expandPane` | The layout preview, on the legacy presentation or with `stored` on the store's. |
-| `showStored`, `settleStored` | Drive a presentation over the candidate's stores. |
+| `showStored`, `settleStored` | Drove a presentation over the stores while the legacy records were still shown. |
 | `commandBar`, `focusPane`, `requestFocus`, `closePeek` | Open or close the command bar, select a pane, state a focus reason, close the window's Peek. |
 
 A report's `checks` list what must never hold: a tab shown with no focused
@@ -165,9 +164,10 @@ bar is open, a page that reports focus without holding the keyboard, and a
 key window with no blocker whose hosted front page does not hold the
 keyboard.
 
-The stub's `fullscreen` control sets or clears a page's fullscreen origin,
-which stands in for a page entering and leaving fullscreen and drives the
-real `FullscreenPage`.
+The stub's `fullscreen` control set or cleared a page's fullscreen origin,
+which stood in for a page entering and leaving fullscreen and drove the
+real `FullscreenPage`. The control went with the driver, so a stub page
+never reports fullscreen now.
 
 On the live engine a page can report on itself. A local page that writes its
 visibility, size and focus into its title is read back through the sidebar
@@ -177,22 +177,21 @@ between windows.
 ## Limits
 
 - Peek, Little Ody, the Library and the Archive preview host their pages
-  through the ledger but keep their own layout. They move in briefs 28, 29
-  and 35.
+  through the ledger but keep their own layout.
 - A Peek's claim names no window or pane.
-- Find in page, DevTools and the developer toolbar still activate their page
-  themselves, and Little Ody keeps its own calls, which can still ask a page
-  with no host for focus. They move with briefs 30, 32 and 29.
+- Find in page, DevTools and the developer toolbar activate their page
+  themselves. Docked tools do so only while the page's view is in a window.
 - A live page enters fullscreen only from a user gesture, so fullscreen was
   exercised on the stub alone, through its control.
 - The sidebar resize and the split handles were not driven by a pointer. The
-  rehearsal calls the same preview and commit.
+  rehearsal called the same preview and commit.
 
 ## Temporary adapters
 
-The boundary source, the pane chrome that reads `WindowModel`, the forwards on
-`WindowModel` and `SidebarStore.pageHosts` each have a removal condition. See
-the [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-5--presentation-and-sidebar).
+None is left. The boundary source, the pane chrome that read `WindowModel`,
+its forwards and `SidebarStore.pageHosts` went in brief 41, as the
+[migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-5--presentation-and-sidebar)
+records. `ApplicationScope` owns the page hosts.
 
 ## Decisions that moved with their members
 
@@ -231,7 +230,7 @@ From `BrowserWindowView.swift`, which keeps these members. `PlaceholderView` is 
 
 ### Split panes
 
-From `WindowContents/SplitViewContentPanes.swift`, which is gone. Members are named as they stood there. The layout is `SplitPanesView`, the measures are `PaneMetrics` and `PaneGeometry`, the handle is `PaneHandle`, a pane is `PanePageView` inside `LegacyPaneView` with `PaneCardStyle`, the drop slot is `PaneDropSlot`, and `ContentPanelTopBar` with the empty pane's placeholder moved to `WindowContents/ContentPanelTopBar.swift`.
+From `WindowContents/SplitViewContentPanes.swift`, which is gone. Members are named as they stood there. The layout is `SplitPanesView`, the measures are `PaneMetrics` and `PaneGeometry`, the handle is `PaneHandle`, a pane is `PanePageView` inside `WindowPageArea` with `PaneCardStyle`, the drop slot is `PaneDropSlot`, and `ContentPanelTopBar` with the empty pane's placeholder moved to `Features/Presentation/macOS/ContentPanelTopBar.swift`.
 
 - **`SplitViewContentPanes`**: Arc's split view in the page's place, as measured: the panes share the card's area by their factors, side by side or stacked, 10 pt apart and none under 220 pt, so panes that don't fit run past the window's edge.
 - **`SplitViewContentPanes.draggerHandleWidth`**: Arc's `defaultDraggerHandleWidth` and `defaultMinimumPaneWidth`.
@@ -295,7 +294,7 @@ From `WindowContents/WebContentPlaceholder.swift`, which is gone. `WebContentRea
 
 ### The layout controller
 
-`App/WindowLayoutController.swift` keeps these members.
+`Features/Windows/macOS/WindowLayoutController.swift` and its extensions beside it keep these members.
 
 - **`WindowLayoutController`**: Arc's window layout controller, the window's content: it derives how the sidebar is shown from its mode, the pointer and what the sidebar is in the middle of, and lays the sidebar, the Library and the page out by where its pager is. The Library is the pager's first page, 417 pt of travel from the Space beside it.
 - **`Hold`**: What keeps a floating sidebar out with the pointer elsewhere, as Arc's does for its menus, drags and popovers. Ody's own: an inline rename does too.
@@ -400,7 +399,7 @@ From `WindowContents/WebContentPlaceholder.swift`, which is gone. `WebContentRea
 
 ### The legacy split record
 
-`BaseModels/SidebarSplitViewData.swift` keeps these members until activation.
+`BaseModels/SidebarSplitViewData.swift` held these members until brief 41. A split is one tab with several contents now, limited by `Tab.contentLimit`, and the record's shape lives on as `LegacySplit` in the reader of older data. The entries keep the names they had.
 
 - **`SidebarSplitViewData`**: Arc's `SidebarSplitViewData`, on a sidebar item whose children are its tabs in pane order.
 - **`SidebarSplitViewData.maxNumberSplit`**: Arc's `maxNumberSplit`.

@@ -113,7 +113,7 @@ scrollbar would take (0016).
 
 | Layer | Holds |
 | --- | --- |
-| UI | `Features/Switcher/`: the cards' state and `SwitcherController`, with the window controller, the key monitor and the panel view in `macOS/`; the list, commit and close reach `WindowModel` through `LegacyBoundary/Switcher/`; `ContentSnapshotClient/`: a page's last thumbnail |
+| UI | `Features/Switcher/`: the cards' state and `SwitcherController`, with the window controller, the key monitor and the panel view in `macOS/`; the list, commit and close reach the window through `StoreSwitcherHost`; `ContentSnapshotClient/`: a page's last thumbnail |
 | ODK | A page's `startObservingThumbnails()`, `stopObservingThumbnails()` and `requestThumbnail()` |
 | Core | Observing a page's thumbnails, which subscribes to Chrome's tab thumbnail; the request, through Chrome's own copy |
 | Chromium | Patches 0015 and 0016: ArcCore's readiness rule and whole-view copy |

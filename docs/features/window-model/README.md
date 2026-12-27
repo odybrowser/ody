@@ -1,12 +1,17 @@
 # Window model decisions
 
-Ody implementation notes. `WindowModel` holds one window's selection over the
-shared sidebar state and the pages the window shows. A page exists only once
-its tab was shown in a window; there is one live page per tab across windows,
-and it moves to the window that shows it.
+Ody implementation notes. `WindowModel` held one window's selection over the
+shared sidebar state and the pages the window showed, until brief 41 retired
+it. A window's [`WindowScope`](../store-shell/README.md) and the
+[feature owners](../feature-owners/README.md) hold those responsibilities
+now. The behavior below is unchanged unless one of those notes says
+otherwise: a page exists only once its tab was shown in a window, there is
+one live page per tab across windows, and it moves to the window that shows
+it.
 
 The source carries no comments, so the decisions, Arc observations and
-workarounds that stood beside its members are kept here, by member name. They
+workarounds that stood beside its members are kept here, by the names the
+members had on `WindowModel`. They
 were moved out of `ui/Sources/Ody/WindowModel.swift` on December 25, 2026 with
 their wording unchanged, and grouped by the feature the member serves. "As
 Arc's" names the Arc type or member a decision mirrors, "as seen in Arc" a live

@@ -2,9 +2,13 @@
 
 Ody implementation notes. `ApplicationDelegate` opens and restores windows,
 routes links from other apps and starts the quit. `BrowserWindowController` is
-one window's AppKit side. `SidebarStore` holds the sidebar state, the open
-windows and their saves, and `SessionRestorationClient` keeps the engine tab
-each sidebar item had.
+one window's AppKit side. `SidebarStore` held the sidebar state, the open
+windows and their saves, and `SessionRestorationClient` kept the engine tab
+each sidebar item had. Brief 41 retired those two:
+[`ApplicationScope`](../store-shell/README.md) holds the stores and the open
+windows, and a content's session link is saved with it by the
+[storage](../storage/README.md#matching-restored-pages). Their entries below
+keep the names they had.
 
 Since briefs 09–13 these four hand the pages, a window's close and the quit to
 the [window runtime](../window-runtime/README.md) and its quit coordinator, and
@@ -21,7 +25,7 @@ feature's notes and delete it here.
 
 ## Application delegate
 
-`ui/Sources/Ody/ApplicationDelegate.swift`
+`ui/Sources/Ody/Features/Application/macOS/ApplicationDelegate.swift`, where it moved
 
 - **`incognitoDisabled`**: As ADK's `incognitoDisabled`: the app's `IncognitoModeAvailability` default is 1, as read at launch.
 - **`pendingRestorations`**: The windows AppKit asked back before the app was ready for them.
@@ -74,7 +78,7 @@ feature's notes and delete it here.
 
 ## Browser window controller
 
-`ui/Sources/Ody/BrowserWindowController.swift`
+`ui/Sources/Ody/Features/Windows/macOS/BrowserWindowController.swift`, where it moved
 
 - **`frameName`**: Arc's name, less the `Optional(…)` its key has around the bundle ID: the frame the last window closed at, which a window opened with none open cascades from.
 - **`layout`**: None in a Little window, which has no sidebar to lay out.
@@ -137,7 +141,7 @@ feature's notes and delete it here.
 
 ## Sidebar store
 
-`ui/Sources/Ody/SidebarStore.swift`
+`ui/Sources/Ody/SidebarStore.swift`, retired in brief 41
 
 - **`SidebarStore`**: Holds the sidebar state and the open windows. Every edit goes through it, so windows reconcile and a save follows 2.8 s later. Title and URL write-backs ride on the next save.
 - **`lastFocusedSpaceID`**: As Arc's: the Space of the last key global window, kept with none open for the next window to open on.
@@ -168,7 +172,7 @@ feature's notes and delete it here.
 
 ## Session restoration client
 
-`ui/Sources/Ody/SharedWindowsFeature/SessionRestorationClient.swift`
+`ui/Sources/Ody/SharedWindowsFeature/SessionRestorationClient.swift`, retired in brief 41
 
 - **`SessionRestorationClient`**: Arc's `SessionRestorationClient`: the engine tab each sidebar item had in each window and profile, so the pages the engine restores from the last session find their items. Kept in Arc's `StorableSessionRestorationData.json`, with Ody's profile ID where Arc's context ID is.
 - **`lastSession`**: As read at launch: the last session's tabs.

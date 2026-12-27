@@ -3,14 +3,15 @@
 Brief 39 of the [switch and retire plan](../../decisions/migration/activation/README.md)
 built the application and window assembly that runs on the [tab
 stores](../tab-model/README.md) and the [durable storage](../storage/README.md)
-with no legacy owner behind it. Brief 40 made it the launch of every build.
-This page records what it is, the decisions made while building it, what
-the rehearsals showed and what is still open.
+with no legacy owner behind it. Brief 40 made it the launch of every build
+and brief 41 removed the legacy owners. This page records what it is, the
+decisions made while building it, what the rehearsals showed and what is
+still open.
 
-Every launch starts this assembly. It is the only writer: the legacy owners
-are never built, `sidebar.json` and `windows.json` are read once by the
-importer and not written again, and nothing reads them after a selection
-exists. The legacy assembly still compiles until brief 41 removes it.
+Every launch starts this assembly, and it is the only one. `WindowModel`,
+`SidebarStore` and the `SidebarState` tree are gone. `sidebar.json` and
+`windows.json` are read once by the importer and not written again, and
+nothing reads them after a selection exists.
 
 ## Where it lives
 
@@ -20,11 +21,12 @@ exists. The legacy assembly still compiles until brief 41 removes it.
 | `Features/Windows/` | `WindowRecords`, `WindowSelection` and `WindowState`: a window's view of the stores, its selection per Space and its local state. No AppKit. |
 | `Features/Windows/macOS/` | `WindowScope`, the root of one window's owners, and `WindowHosts`, which answers every feature's host protocol. Pages (`WindowPages`, `PageEvents`, `RestoredPages`), tabs (`TabOpening`, `TabSwitching`, `TabClosing`), `BrowserWindows`, the registry that opens, closes and reopens windows, and `BrowserWindowController` with the composition views. |
 | `Features/<feature>/macOS/Store*.swift` | One host per feature over the window's scope: commands, command bar, navigation, Spaces, sidebar rows and menus, Peek, Little Ody, Library, Live Folders, profiles, import, extensions, capture and media. |
-| `Features/Storage/macOS/` | `BrowserStorage`, moved out of the candidate's folder. It opens the generation, owns the coordinator, session links, transfers, closed windows and backups. |
-| `Features/Application/macOS/Rehearsal/` | The debug driver described under [Exercising it](#exercising-it). |
+| `Features/Storage/macOS/` | `BrowserStorage`. It opens the generation, owns the coordinator, session links, transfers, closed windows and backups. `FirstGeneration` writes a new data directory's first one. |
+| `Features/LegacyImport/macOS/` | The reader of `sidebar.json` and `windows.json` with its `Legacy` records, the import's plan, audit and the choices of a refused import. |
 
-`ui/Sources/Ody/App/WindowLayoutController.swift` now reads a
-`WindowLayoutHost` and serves both assemblies.
+`WindowLayoutController` is in `Features/Windows/macOS/`, in one file for
+each responsibility: the sidebar, presentation, paging between Spaces, themes
+and Space creation. It reads a `WindowLayoutHost`.
 
 The store, through its `StorageCoordinator` queue, is the one writer of each
 record. `WindowCoordinator` delivers a page's events to the one window that
@@ -114,7 +116,7 @@ other window to appear in.
   move to its ordinary list of the destination Space. Undo brings the Space
   back.
 - Drag and drop registered no Undo in the legacy app and registers none
-  here. `StoreSidebarCommands` keeps its own stack unwired.
+  here.
 - Auto-archive treats a split as one tab: it is archived when none of its
   contents is shown.
 
@@ -139,10 +141,11 @@ other window to appear in.
   other contexts open. The warning names the cause: a missing profile, a
   newer version, or data that could not be read. It is shown once for each
   profile and cause.
-- A directory reference whose context file is gone is dropped and reported
-  in the launch report.
-- A new data directory still gets its first generation from the importer
-  over an initial legacy state. Brief 41 gives that its own path.
+- A directory reference whose context file is gone is dropped.
+- A new data directory gets its first generation from `FirstGeneration`: a
+  "Personal" Space in the default profile with one tab in one window. It
+  writes the same marker as the importer, so a launch cut short starts
+  again.
 
 ## Activation
 
@@ -176,26 +179,49 @@ Brief 40 switched the launch. What it decided:
 - **Private windows** have no saved record, no session link and no row in
   any file.
 
+## Retirement
+
+Brief 41 removed what the switch left behind. What it decided:
+
+- **The reader stays, under its own name.** The shapes of `sidebar.json` and
+  `windows.json` are `LegacySidebarFile`, `LegacyWindowRecord` and the
+  `Legacy` records beside them, owned by `Features/LegacyImport/macOS/`. They
+  decode and never encode. A data directory from any earlier version still
+  upgrades.
+- **Nothing else reads the old shapes.** The pane limit, the folder depth and
+  the default profile's ID come from `OdyDomain` and ODK.
+- **A build with a suffixed bundle identifier keeps its own data
+  directory**, named by that identifier. A development or test build uses
+  another encryption key than a release build, also when launched directly.
+- **The stub names its own import records** (`StubPendingImport.json`,
+  `StubPendingHistory.json`). It can share a data directory with the live
+  engine, but each has a profile store of its own.
+- **Preferences taken over from the `Oa` bundle identifier leave out the key
+  that hands window restoration to AppKit.** AppKit starts a new restoration
+  archive for the new identifier, so the first launch brings the windows
+  back from the saved records.
+- **The rehearsal driver, the storage fault probe and the stub's controls are
+  removed**, with the members only they read: the runtime snapshot and its
+  violations, queue metrics, the focus journal, the quit counters, the
+  commands' coding, and the stack of undo steps that `StoreSidebarCommands`
+  kept for scripted drops with the inverses composed for it. `ODY_MODEL`, `ODY_MODEL_REHEARSAL`, `ODY_STORAGE_FAULT`,
+  `ODY_STORAGE_PROFILES`, `ODY_STORAGE_RECOVERY` and `ODY_STUB_RESTORE` are
+  not read by any build.
+- **Two dialogs are kept without a caller**: Change Profile and Switch
+  Profile, for the whole-Space profile change that is not built.
+- **A Little window's undocked developer tools close** as Open in moves its
+  page to a window, as before the switch. The store-backed move had lost
+  that.
+
 ## Exercising it
 
-Debug builds only. A release build has none of it.
+Briefs 39 and 40 were checked by a debug-only driver that ran a JSON file of
+steps in the app's own process, against real windows of a renamed copy with
+scratch storage and the mock keychain, and wrote a report. None of its steps
+pressed a key or a mouse button. Brief 41 removed it after the last run, so
+the tables below are a record and cannot be run again from this source.
 
-| Variable | Effect |
-| --- | --- |
-| `ODY_MODEL_REHEARSAL=<file>` | Runs the file's steps and writes `ShellRehearsal.report.json`. With it set, a refused launch exits with status 1 and no alert, and the quarantine warning is skipped. |
-| `ODY_STORAGE_RECOVERY=<index>` | A refused launch restores that entry of its alert's list and exits 0, or exits 2 when there is none. |
-| `ODY_STORAGE_PROFILES`, `ODY_STORAGE_FAULT`, `ODY_STUB_RESTORE` | As in the [storage note](../storage/README.md#exercising-it). The fault also takes `generation` and `selection`, which fail or end the process before a generation is moved into place and before a selection is written. |
-
-Each is read only with an `ODY_DATA_DIRECTORY` that resolves outside
-Application Support.
-
-`StorageLaunch.report.json` records how the storage opened: the outcome,
-whether it imported, the import's counts, quarantined contexts and dropped
-references.
-
-The steps run in the app's own process against real windows of a renamed
-copy with scratch storage and the mock keychain. None presses a key or a
-mouse button.
+The steps it had:
 
 | Step | Does |
 | --- | --- |
@@ -210,7 +236,7 @@ mouse button.
 | `capture`, `flush`, `backup`, `restoreBackup`, `armFault`, `scriptQuit`, `quit`, `crash` | Storage, faults and the quit. |
 
 Each scenario started from a synthetic legacy data directory made by the
-legacy app in the same rig: three Spaces over two profiles, two Favorites,
+legacy app in the same rig, while it still existed: three Spaces over two profiles, two Favorites,
 pinned tabs, a folder, a split, ordinary tabs, an archived tab and one
 window. Each line below ran on the stub and on the live engine unless
 marked.
@@ -253,7 +279,19 @@ directory or from a copy already upgraded.
 | Release builds | A release build of each product, with the rehearsal variables set, imported the legacy directory once, wrote no report, kept one generation over two launches and left the legacy files byte for byte. |
 
 The earlier scenarios were repeated after the switch on both engines with
-the same results.
+the same results, and once more after the legacy owners were removed, on the
+commit before the driver went.
+
+With the driver gone, the final source was checked from outside the process,
+by what each launch left on disk, on a debug and a release build of each
+product:
+
+| Case | Observed |
+| --- | --- |
+| New data directory, then a relaunch | One generation of origin `firstLaunch` with one Space, one tab and one window. The relaunch opened the same generation and added a `launch` backup. |
+| A legacy directory, killed with `-9` after the import, then a relaunch | One generation of origin `legacyImport` with every Space, tab and content of the fixture, one import record and no marker. The relaunch opened the same generation and imported nothing. The legacy files were byte for byte the same. |
+| A damaged application database | The process stayed up on its alert, every file was unchanged and standard error named the refusal. |
+| Every retired variable set | A plain launch: the import ran, no report was written and the process did not end where the fault once would have ended it. |
 
 ## Limits
 
@@ -267,7 +305,11 @@ the same results.
 - The live engine did not fetch a Live Folder, which would load GitHub, and
   did not run the browser import.
 - The refused launch's alert and its list were not driven. The scripted
-  choice calls the same restore.
+  choice called the same restore.
+- The final source ran no scripted step. A quit, a cancelled quit, a leave
+  prompt and every pointer path were last exercised on the commit before the
+  driver was removed. The commits after it remove code and add the developer
+  tools fix above, which was compiled and not driven.
 - No real data directory was opened. Every input was synthetic, so an
   import that a real sidebar would fail is not ruled out. The author can
   check by pointing `ODY_DATA_DIRECTORY` at a copy of a real directory.
@@ -277,10 +319,10 @@ the same results.
 
 ## Temporary code
 
-The legacy assembly, the rehearsal driver and the launch switch each have a
-removal condition in the [migration cleanup
-checklist](../../decisions/migration/cleanup/README.md#phase-7--switch-and-retire).
+None is left from this phase. The [migration cleanup
+checklist](../../decisions/migration/cleanup/README.md#phase-7--switch-and-retire)
+has each removal with its evidence and the code that was kept on purpose.
 
-Related: [Durable storage candidate](../storage/README.md) · [Tab model candidate](../tab-model/README.md) · [Feature owners](../feature-owners/README.md) · [App shell decisions](../app-shell/README.md).
+Related: [Durable storage](../storage/README.md) · [Tab model](../tab-model/README.md) · [Feature owners](../feature-owners/README.md) · [App shell decisions](../app-shell/README.md).
 
 Return to the [feature inventory](../README.md).

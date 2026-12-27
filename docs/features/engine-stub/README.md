@@ -1,9 +1,9 @@
 # Engine stub decisions
 
 Ody implementation notes. `ODKStub` is the engine without a web engine: its
-pages are placeholders, and UI work and the
-[runtime's rehearsal](../window-runtime/README.md#exercising-it) run on it
-without a Chromium build. `StubPage` is one placeholder page and
+pages are placeholders, and UI work runs on it without a Chromium build. The
+[runtime's rehearsal](../window-runtime/README.md#exercising-it) ran on it
+too, until brief 41 removed the driver. `StubPage` is one placeholder page and
 `StubBrowserApplication` is the application and its contexts.
 
 Briefs 09–13 changed how both answer a leave check and how long a page lives,
@@ -28,21 +28,21 @@ pages they asked with the pages that exist before anything ends. A window
 already marked is skipped until `cancelLeave(windowIDs:)` or its close clears
 the mark. `terminate()` answers AppKit and asks no page.
 
-`StubControls` counts the checks, the cancelled ones and the closes, and can
-hold page creations, arm a page to ask before closing, have a page open one
-that asks too, refuse moves, and hold and deliver restore batches. It is
-reached only through the rehearsal's `engine` step.
+Until brief 41 `StubControls` counted the checks, the cancelled ones and the
+closes, and could hold page creations, arm a page to ask before closing, have
+a page open one that asks too, refuse moves, and hold and deliver restore
+batches, all through the rehearsal's `engine` step. It went with the driver.
+The stub page's own "Ask before closing" switch still arms a page.
 
 ## Restore batches
 
 A `StubBrowser` sends an empty `restoredPages` batch as it is made: the stub
-keeps no session. With `ODY_STUB_RESTORE=hold`, or after the `holdRestores`
-control, a new browser sends nothing and `StubRestores` keeps it until the
-`deliverRestore` control names its window and profile and the session IDs to
-send. Each ID becomes a page at `https://restored.stub/<id>` with that last
-session ID; an empty list sends the empty batch. A window can be sent a second
-batch. The [session matching rehearsal](../storage/README.md#matching-restored-pages)
-uses this for delayed, empty, repeated and wrong-profile results.
+keeps no session. Until brief 41 `StubRestores` could hold a browser's batch
+and deliver one with chosen session IDs, which the
+[session matching rehearsal](../storage/README.md#matching-restored-pages)
+used for delayed, empty, repeated and wrong-profile results. That went with
+the driver, so on the stub a relaunch always makes its pages from the saved
+addresses.
 
 ## Stub browser
 

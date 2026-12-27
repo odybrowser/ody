@@ -1,15 +1,16 @@
-# Tab model candidate
+# Tab model
 
 Ody implementation notes. The [tab domain](../../decisions/domain/README.md)
 describes the intended model and the [product model
 briefs](../../decisions/migration/model/README.md) the work. This page records
-what briefs 05–08 built, the choices made while building it, and how to run it.
+what briefs 05–08 built and the choices made while building it.
 
-The candidate is not what Ody runs on. `SidebarState` and `SidebarStore` are
-still the only writers of `sidebar.json` and `windows.json`, and a standard
-launch never builds the candidate. It exists in a disposable configuration,
-imported once from the legacy files into [its own storage](../storage/README.md)
-and loaded from there at each later launch.
+Ody runs on this model since brief 40: the stores below are the only writers
+of Spaces, tabs, folders and the Archive, saved in [the storage](../storage/README.md).
+"Legacy" on this page names the model before it, `SidebarState` with
+`sidebar.json` and `windows.json`, which brief 41 retired. Only its reader is
+left, for the [one import](#converting-the-legacy-state) of an older data
+directory.
 
 ## Where it lives
 
@@ -20,7 +21,7 @@ and loaded from there at each later launch.
 | `ui/Sources/Ody/Features/Spaces` | `OdyApplication` | `ContextStores` and the ordered `SpaceDirectory`. |
 | `ui/Sources/Ody/Features/Archive` | `OdyApplication` | Close groups, `ClosedTabs`, the undo interface and `WindowArchive`, the Library's reader. |
 | `ui/Sources/Ody/Features/Archive/macOS` | `Ody` | `WindowUndoRegistrar`, over the window's AppKit undo manager. |
-| `ui/Sources/Ody/LegacyBoundary` | `Ody` | The versioned import of the legacy files with its audit (`Import/`), and the candidate's assembly, storage adapter and rehearsal port. |
+| `ui/Sources/Ody/Features/LegacyImport/macOS` | `Ody` | The versioned import of the legacy files with its reader, plan and audit. |
 
 `swift-collections` and `swift-identified-collections` are pinned to exact
 versions in `ui/Package.swift`.
@@ -134,8 +135,8 @@ Choices worth knowing:
   a refiled entry.
 
 Every commit validates all records and compares them with the previous ones,
-so its cost grows with the context. That is accepted for the candidate and has
-to be measured before it runs a real profile.
+so its cost grows with the context. It has not been measured on a large
+profile.
 
 ## Stores and the directory
 
@@ -291,15 +292,11 @@ Ody's own, and open:
 
 - A removed Favorite is filed under its Space. The legacy Archive files it
   under no Space, and converted entries keep that.
-- Restore doesn't apply link routing. Peek on an archived row is off while
-  the Library shows the candidate's Archive: the legacy Peek would read and
-  edit the legacy Archive, which those rows are not from. Both belong to the
-  Peek and routing briefs, and how the Archive is finally presented to its
-  own.
+- Restore doesn't apply link routing.
 
 ## Converting the legacy state
 
-`LegacyImportPlanner` reads `SidebarState`, the saved window records and the
+`LegacyImportPlanner` reads the legacy sidebar, the saved window records and the
 last session's tab associations, and returns the records of each context, the
 directory, the saved windows, a mapping for every source record and a list of
 issues. It writes nothing; [`LegacyImporter`](../storage/README.md#importing-the-legacy-files)
@@ -307,7 +304,7 @@ stores the plan once, in a new generation. The policy is the
 [proposed conversion](../../decisions/persistence/README.md#proposed-legacy-conversion),
 as brief 15 validated it on synthetic directories:
 
-| Legacy | Candidate |
+| Legacy | Now |
 | --- | --- |
 | A tab | A tab and a content with the tab's ID. |
 | A split with two to four tabs | A tab with the split's ID; each child tab is a content with its ID, in pane order, with orientation, width factors, the split's name and icon. |
@@ -318,7 +315,7 @@ as brief 15 validated it on synthetic directories:
 | A window's own sidebar | A Space scoped to that window. |
 | The Archive | The context of the entry's Space, else the default profile's. |
 
-A split's panes have no name or icon of their own in the candidate. A pane
+A split's panes have no name or icon of their own. A pane
 that has one is reported as `paneNameDropped` with its ID and the value is
 kept as an import attribute, as are a Space's theme and a live folder's
 settings, so nothing is lost silently. A window's selection is carried into
@@ -331,70 +328,14 @@ per-kind accounting and a comparison of what it wrote with the plan.
 
 ## The disposable configuration
 
-Debug builds only. `CandidateConfiguration`, the activation and everything
-under `Rehearsal/` compile under `#if DEBUG`; a release build has none of it,
-ignores both variables and never builds the candidate.
+Until brief 40 the model ran only in debug builds, beside the legacy one,
+behind `ODY_MODEL=candidate` and a data directory outside Application Support.
+A JSON file named by `ODY_MODEL_REHEARSAL` drove typed edits, closes, undo,
+Archive actions and Space and window changes through the stores and wrote a
+report, with an incognito context reported by counts only. That is how briefs
+05–39 were checked without real input.
 
-| Variable | Effect |
-| --- | --- |
-| `ODY_MODEL=candidate` | Builds the candidate at launch. Honoured only with an explicit `ODY_DATA_DIRECTORY` that resolves outside Application Support; otherwise the launch is a standard one. |
-| `ODY_MODEL_REHEARSAL=<file>` | With the candidate active, runs the file's steps after the windows are back and writes `<file>.report.json` beside it. The file is absolute or relative to the data directory and has to resolve inside it. |
-
-Paths are compared after links are resolved, the last component included.
-Application Support is the process's and the account's. A rehearsal file that
-resolves outside the data directory, or can't be resolved, isn't run and the
-log says so; a report path that resolves outside isn't written.
-
-With the candidate active:
-
-- the legacy sidebar, pages and files work as usual, on the legacy state;
-- each window is recognized by the stores: a standard window in every regular
-  store, a Blank or Little window with its own Space, an incognito window in
-  its profile's incognito store;
-- Library ▸ Archive reads `WindowArchive`, and its Restore and Delete edit the
-  candidate. A restored tab is in the candidate only, so it doesn't appear in
-  the sidebar;
-- the candidate is saved to `Storage/` in the data directory, never to the
-  legacy files. The next launch loads it from there and does not import again.
-
-Nothing in the legacy UI edits the candidate yet, so the rehearsal file is how
-edits reach it. It is a JSON array of steps, each an object with one key:
-`commit` and `revert` (typed edits and a change's inverse; `"as"` names a
-commit and `"of"` picks the commit to revert), `close`, `closeContent`,
-`reopenLast`, `undo` and `redo` (through the window's own `ClosedTabs` and
-undo manager), `restoreArchived` and `deleteArchived` (through the Library's
-reader), `addSpace`, `removeSpace`, `moveSpace`, `openWindow`, `closeWindow`
-and `snapshot`. The [runtime's steps](../window-runtime/README.md#exercising-it)
-run from the same file, and `closeThroughRuntime` closes candidate tabs through
-the window coordinator before it files them. Edits are written as `TabEdit` encodes. After `openWindow` the
-strings `$window0`, `$space0` and `$profile0` stand for the new window,
-counting from zero. The driver posts an application-defined event after each
-step, so AppKit ends the step's undo group as it does after a key press.
-
-The report lists the storage launch with the import's issues and audit, each step's revision,
-rejection or result, the changes an observer received and how often the
-directory was published, and for a snapshot the directory, every regular
-store's records and outlines, and each window's Library rows, Space filters
-and undo state. An incognito context is reported by counts only:
-how many Spaces, tabs, contents and windows it holds, how many records a
-change touched and how many tabs a reopen brought back. Its names, addresses
-and reopen handles are never written: a close through the runtime gives the
-number of handles and a rejection's reason, a name bound from an incognito
-window is counted and not listed, and its window is written without the undo
-label.
-
-The legacy model's auto-archive sweep first runs at launch, after the
-candidate was converted, and then every fifteen minutes. The candidate doesn't
-follow the legacy model, so a tab the sweep archives stays open in the
-candidate for that run. Use recent `viewedAt` dates in rehearsal data; the
-launch order is not changed for the rehearsal.
-
-Run it on a renamed copy of the bundle with its own data directory, never on
-an Ody in use.
-
-## Temporary adapters
-
-The import, optional Archive reader, undo registration and disposable assembly
-each have a separate removal condition. See the
+Brief 40 made the stores the launch path and brief 41 removed the
+configuration, the driver and the report. Neither variable is read now. The
 [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-2--tab-model)
-and its [rehearsal code](../../decisions/migration/cleanup/README.md#all-phases--rehearsal-code) section.
+records each removal.
