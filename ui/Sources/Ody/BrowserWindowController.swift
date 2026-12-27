@@ -40,7 +40,12 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
             spaceID: spaceID, archive: archive)
         if let record { model.restore(record) }
         let isLittle = model.isLittle
-        layout = isLittle ? nil : WindowLayoutController(model: model)
+        layout =
+            isLittle
+            ? nil
+            : WindowLayoutController(host: model) { [model] in
+                AnyView(LegacyBrowserWindowView(model: model, layout: $0))
+            }
         let window: NSWindow =
             isLittle
             ? LittleBrowserWindow()

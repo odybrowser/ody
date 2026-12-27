@@ -16,7 +16,8 @@ final class WindowLayoutController: NSViewController {
     static let lockAnimation = Animation.easeInOut(duration: 0.18)
     private static let hoverAnimation = Animation.spring(response: 0.17, dampingFraction: 0.8)
 
-    @ObservationIgnored private let model: WindowModel
+    @ObservationIgnored private let model: any WindowLayoutHost
+    @ObservationIgnored private let content: (WindowLayoutController) -> AnyView
     private(set) var size = CGSize.zero
     private(set) var sidebarPresentation: SidebarPresentation
     private var resizingWidth: CGFloat?
@@ -58,8 +59,9 @@ final class WindowLayoutController: NSViewController {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var appAppearance: NSKeyValueObservation?
 
-    init(model: WindowModel) {
-        self.model = model
+    init(host: any WindowLayoutHost, content: @escaping (WindowLayoutController) -> AnyView) {
+        model = host
+        self.content = content
         sidebarPresentation = model.sidebarMode == .anchored ? .locked : .hidden
         super.init(nibName: nil, bundle: nil)
         hover.needsUpdate = { [weak self] in self?.updatePresentation() }
@@ -78,7 +80,7 @@ final class WindowLayoutController: NSViewController {
             let previousProgress = libraryProgress
             pagerPosition = position
             if pager.isTracking, model.features.commandBar.bar != nil, libraryProgress > previousProgress,
-                model.library == nil, model.lastLibrarySection == .spaces
+                model.librarySection == nil, model.lastLibrarySection == .spaces
             {
                 model.features.commandBar.close()
             }
@@ -89,9 +91,9 @@ final class WindowLayoutController: NSViewController {
             guard let self else { return }
             switch page {
             case .home:
-                guard model.library == nil else { return }
+                guard model.librarySection == nil else { return }
                 model.viewLibrary()
-                if model.library == .spaces { model.features.commandBar.close() }
+                if model.librarySection == .spaces { model.features.commandBar.close() }
             case .space(let id):
                 guard model.features.spaces.creation == nil else { return pendingSpaceSelection = id }
                 model.exitLibrary()
@@ -133,7 +135,7 @@ final class WindowLayoutController: NSViewController {
     required init?(coder: NSCoder) { fatalError() }
 
     override func loadView() {
-        let content = NSHostingView(rootView: BrowserWindowView(model: model, layout: self))
+        let content = NSHostingView(rootView: content(self))
         content.sizingOptions = []
         content.autoresizingMask = [.width, .height]
         view = KeyboardShortcutInterceptionView(keyBindings: model.keyBindings)
@@ -167,7 +169,7 @@ final class WindowLayoutController: NSViewController {
     private func isOverPeekContent(_ event: NSEvent) -> Bool {
         guard !isOverSidebar(event) else { return false }
         if model.showingArchive || libraryProgress == 0 { return true }
-        let libraryWidth = libraryWidth(for: model.library ?? model.lastLibrarySection)
+        let libraryWidth = libraryWidth(for: model.librarySection ?? model.lastLibrarySection)
         return event.locationInWindow.x >= libraryWidth * libraryProgress
     }
 
@@ -192,7 +194,7 @@ final class WindowLayoutController: NSViewController {
     }
 
     var sidebarPages: [WindowLayoutPage] {
-        var pages = model.spaces.map { WindowLayoutPage.space($0.id) }
+        var pages = model.spaceIDs.map(WindowLayoutPage.space)
         if let index = model.features.spaces.creationIndex { pages.insert(.spaceCreation, at: index) }
         return pages
     }
@@ -247,10 +249,11 @@ final class WindowLayoutController: NSViewController {
     var libraryProgress: CGFloat { max(Self.homeWidth - pagerPosition, 0) / Self.homeWidth }
 
     private var spaceTheme: WindowTheme {
-        if model.library == .spaces, homeOrder != nil, let beside = model.spaces.dropFirst(leadingSpace).first {
-            return model.features.spaces.theme(of: beside)
+        if model.librarySection == .spaces, homeOrder != nil, let beside = model.spaceIDs.dropFirst(leadingSpace).first
+        {
+            return model.features.spaces.theme(of: SpaceID(beside))
         }
-        return model.space.map(model.features.spaces.theme(of:)) ?? .default
+        return theme(of: .space(model.selectedSpaceID))
     }
 
     private func spaceCreationTheme(_ creation: SpaceCreation?) -> WindowTheme {
@@ -292,7 +295,7 @@ final class WindowLayoutController: NSViewController {
 
     private func theme(of page: WindowLayoutPage) -> WindowTheme {
         switch page {
-        case .space(let id): model.state.space(id).map(model.features.spaces.theme(of:)) ?? .default
+        case .space(let id): model.holdsSpace(id) ? model.features.spaces.theme(of: SpaceID(id)) : .default
         case .spaceCreation: spaceCreationTheme(model.features.spaces.creation)
         case .home: .default
         }
@@ -300,7 +303,7 @@ final class WindowLayoutController: NSViewController {
 
     var backgroundThemes: (base: WindowTheme, blend: (theme: WindowTheme, progress: CGFloat)?) {
         if let fade = spaceCreationFade { return (fade.themes.from, (fade.themes.to, fade.theme)) }
-        if libraryProgress > 0, model.library != nil || !pager.isTracking { return (spaceTheme, nil) }
+        if libraryProgress > 0, model.librarySection != nil || !pager.isTracking { return (spaceTheme, nil) }
         return spaceThemes
     }
 
@@ -330,12 +333,12 @@ final class WindowLayoutController: NSViewController {
     }
 
     private func updatePages() {
-        let spaces = model.spaces
+        let spaces = model.spaceIDs
         let sidebarPages = sidebarPages
         let index = sidebarPages.firstIndex(of: .space(model.selectedSpaceID)) ?? 0
         if model.features.spaces.creation == nil { pendingSpaceSelection = nil }
         let target: WindowLayoutPage =
-            model.library != nil
+            model.librarySection != nil
             ? .home
             : model.features.spaces.creation == nil
                 ? .space(model.selectedSpaceID) : pendingSpaceSelection.map { .space($0) } ?? .spaceCreation
@@ -343,9 +346,9 @@ final class WindowLayoutController: NSViewController {
         let throughHome = target == .home || pager.selectedPageID == .home
         if pager.selectedPageID != target {
             leadingSpace = throughHome ? index : 0
-            if target == .home { homeOrder = spaces.map(\.id) }
+            if target == .home { homeOrder = spaces }
         } else if target == .home, !pager.isTracking {
-            let order = spaces.map(\.id)
+            let order = spaces
             if homeOrder == nil { homeOrder = order } else if homeOrder != order { leadingSpace = 0 }
         } else if target != .home, !pager.isTracking, !pager.isAnimating {
             leadingSpace = 0
@@ -417,9 +420,9 @@ final class WindowLayoutController: NSViewController {
     private func trackPull() {
         guard !pager.isTracking else {
             if pullAllowed == nil {
-                let last = model.spaces.last.map { WindowLayoutPage.space($0.id) }
+                let last = model.spaceIDs.last.map(WindowLayoutPage.space)
                 pullAllowed =
-                    model.features.spaces.creation == nil && model.sidebarContext == .global
+                    model.features.spaces.creation == nil && model.isRegular
                     && pager.selectedPageID == last
             }
             return
@@ -470,7 +473,7 @@ final class WindowLayoutController: NSViewController {
         monitor = NSEvent.addLocalMonitorForEvents(matching: events) { [weak self] event in
             guard let self, !trackingSidebarPreviewMenu else { return event }
             if event.type == .keyDown, event.keyCode == 53, event.window === view.window,
-                let preview = sidebarPreview, model.state.tree.tab(preview.id) != nil
+                let preview = sidebarPreview, model.holdsTab(preview.id)
             {
                 dismissSidebarPreview()
                 return nil
@@ -553,7 +556,7 @@ final class WindowLayoutController: NSViewController {
     var sidebarWidth: CGFloat { resizingWidth ?? model.sidebarWidth }
 
     func libraryWidth(for section: LibrarySection) -> CGFloat {
-        let content = section == .spaces ? SpaceManagementSpacesPage.contentWidth(for: model.spaces.count) : 0
+        let content = section == .spaces ? SpaceManagementSpacesPage.contentWidth(for: model.spaceIDs.count) : 0
         return max(417, min(size.width - 56, content))
     }
 
@@ -585,14 +588,15 @@ final class WindowLayoutController: NSViewController {
     }
 
     var allowsTabPreview: Bool {
-        !isPaging && sidebarPresentation != .hidden && model.features.spaces.creation == nil && model.library == nil
+        !isPaging && sidebarPresentation != .hidden && model.features.spaces.creation == nil
+            && model.librarySection == nil
             && model.peek == nil && !model.coversWindow && holds.subtracting([.sidebarPreview]).isEmpty
     }
 
     func showSidebarPreview(_ id: UUID, at anchor: CGRect) {
         guard sidebarPreview?.id != id, let window = view.window, window.isKeyWindow,
             holds.subtracting([.sidebarPreview]).isEmpty, !isPaging, sidebarPresentation != .hidden,
-            !model.coversWindow, model.library == nil
+            !model.coversWindow, model.librarySection == nil
         else { return }
         if sidebarPreview == nil { model.focus.keepResponder(of: window) }
         sidebarPreviewExit?.cancel()
@@ -706,7 +710,7 @@ final class WindowLayoutController: NSViewController {
         trackPointer()
         guard let spaceID = presentation, let window = view.window else { return }
         let popover = SpaceStyleEditorPopover(
-            hidesArrow: true, pageView: { [weak model] in model?.frontPage?.view },
+            hidesArrow: true, pageView: { [weak model] in model?.features.chrome.frontPage?.view },
             onClose: { [weak self] in
                 self?.spaceStyleEditorPopover = nil
                 self?.model.features.spaces.dismissStyleEditor()
@@ -724,9 +728,11 @@ final class WindowLayoutController: NSViewController {
 
     private func observeModel() {
         withObservationTracking {
-            _ = (model.sidebarMode, model.library, model.selectedTabID, model.selectedSpaceID, model.sidebarWidth)
+            _ = (
+                model.sidebarMode, model.librarySection, model.selectedTabID, model.selectedSpaceID, model.sidebarWidth
+            )
             _ = model.permissionRequest
-            _ = model.spaces
+            _ = model.spaceIDs
             _ = model.features.spaces.creation
             _ = (model.features.commandBar.bar, model.dialog, model.extensionRequest, model.peek)
         } onChange: { [weak self] in
