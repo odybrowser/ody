@@ -761,6 +761,7 @@ final class StubPage: Page, MediaSession {
     }
 
     private func startLoading() {
+        _ = stubLifecycle.wake()
         statusText = nil
         load?.cancel()
         isCameraOn = false
