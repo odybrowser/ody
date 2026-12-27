@@ -36,7 +36,8 @@ to a replacement owner.
 
 Briefs 01–44 are implemented. Briefs 42–44 added the engine optimizer with
 its proactive policy disabled, as the [lifecycle
-notes](../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled) explain. After brief 41 no file under `ui/Sources` or
+notes](../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled) explain. Brief 45 measured the domain's
+consumers and [kept one domain target](../domain-modules/README.md). After brief 41 no file under `ui/Sources` or
 `odk/Sources` mentions `WindowModel`, `SidebarStore` or `SidebarState`. The
 [cleanup checklist](cleanup/README.md) has the evidence for each removal and
 the compatibility code that was kept.
@@ -101,3 +102,9 @@ store owners, saved formats and [platform boundaries](../feature-folders/README.
 Check for cycles and new public API. If a split proceeds, build both products
 and rehearse split edits, moving tabs between Spaces, undo and session restoration with
 isolated data.
+
+**Outcome** — One target. `OdyApplication`, `OdyPersistence` and `Ody` each
+use every model, so no split removes a dependency from a target. The
+[domain modules decision](../domain-modules/README.md) has the measured
+graph, the splits considered and what would reopen the question. No source
+changed, so nothing was rehearsed.

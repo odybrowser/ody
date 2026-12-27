@@ -5,7 +5,8 @@ This list tracked what depended on the old application model while the
 is checked, with what replaced the code, where the evidence is and what was
 kept on purpose. Use it now as the record of the retirement. The optional
 [engine optimizer](#phase-8--engine-optimizer) added one open decision and no
-temporary code.
+temporary code. The optional [domain modules](#phase-9--domain-modules) review
+changed no source.
 
 Paths start at `ui/Sources/Ody/` unless marked otherwise. **One writer per
 record and one event consumer per page** held throughout the switch: the
@@ -387,6 +388,23 @@ temporary and nothing was retired.
   thresholds are permanent development overrides, not an adapter. Enabling
   by default waits for the checks named in the
   [decision](../../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled).
+
+## Phase 9 · Domain modules
+
+Brief 45 reviewed `ui/Sources/OdyDomain` after the legacy owners were gone.
+It introduced and retired no code.
+
+- [x] **45 · Keep one domain target.** `OdyApplication`, `OdyPersistence`
+  and `Ody` each reference every group of the domain, so
+  [no split](../../domain-modules/README.md) lets a target depend on less.
+  `ui/Package.swift` is unchanged: `swift package describe` shows the same
+  three edges into `OdyDomain` and no cycle. The counts are from the
+  compiler's index of both products' debug builds.
+- [ ] **45 · Tidy the imports.** 31 files import `OdyDomain` without
+  referencing it. 16 files that moved into `OdyApplication` still import it,
+  which the compiler reports on every build. Both are
+  [listed with the decision](../../domain-modules/README.md#left-as-it-is)
+  and change no target's dependencies.
 
 ## All phases · Rehearsal code
 
