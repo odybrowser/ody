@@ -11,8 +11,8 @@ extension WindowCoordinator {
     ) -> Ensured {
         guard let runtime = runtimes[window] else { return .unavailable }
         if let entry = index.contents[key] {
-            wanted(key)
             if entry.holder == window {
+                wanted(key)
                 if entry.phase == .live { retrievePeek(anchoredAt: key, for: runtime) }
                 return entry.phase == .creating ? .creating : .held
             }
@@ -51,6 +51,7 @@ extension WindowCoordinator {
         guard var pending = creations[key], let previous = index.contents[key]?.holder else { return .unavailable }
         if !pending.requesters.contains(window) { pending.requesters.append(window) }
         creations[key] = pending
+        wanted(key)
         index.setHolder(window, of: key)
         notify(previous)
         notify(window)
