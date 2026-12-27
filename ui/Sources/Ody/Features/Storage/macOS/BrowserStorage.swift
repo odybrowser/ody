@@ -54,7 +54,12 @@ final class BrowserStorage {
         let blocked = Set(generation.quarantined.map(\.profile))
         coordinator = StorageCoordinator(
             stores: stores, application: application, storage: generation.application,
-            contexts: generation.contexts.map(\.database), held: held
+            contexts: generation.contexts.map(\.database), held: held,
+            retireContext: { context in
+                for database in databases.all where database.context == context { try? database.close() }
+                databases.all.removeAll { $0.context == context }
+                generation.removeContext(context)
+            }
         ) { context in
             guard !blocked.contains(context.profile) else { throw StorageFault.exists("\(context.profile)") }
             let database = try generation.makeContext(context)
