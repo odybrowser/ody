@@ -21,6 +21,12 @@ pane's page, or a Peek's while one is up, as in Arc.
   `NavigationHost`, both over the window's scope. `LinkCopying` writes the
   pasteboard.
 
+`SiteSettingsController` stays native. It holds the front page and its
+browser context and reads and writes ODK's `SiteSetting` values directly.
+Phase 13B weighed a portable owner for its four rules and
+[deferred it](../../decisions/feature-folders/README.md#what-stays-under-macos):
+the rules are shorter than a copy of ODK's enums would be.
+
 ## Waiting navigations
 
 An address entered before a tab's page reaches a window waits in

@@ -11,10 +11,10 @@ format survives in the [legacy importer](#converting-the-legacy-state).
 | Folder | Target | Holds |
 | --- | --- | --- |
 | `ui/Sources/OdyDomain` | `OdyDomain` | Identities, tab values, the records of one context, invariants and typed edits. Imports Foundation, OrderedCollections and IdentifiedCollections only. |
-| `ui/Sources/Ody/Features/Tabs` | `OdyApplication` | `TabStore`, its change values, queries and the window outline, and `TabEditing`, a window's edits of a tab's icon, name, pin and Favorite. |
+| `ui/Sources/Ody/Features/Tabs` | `OdyApplication` | `TabStore`, its change values, queries and the window outline, `TabEditing`, a window's edits of a tab's icon, name, pin and Favorite, `TabDuplication`, what a tab's copy holds and where it goes, and `SavedAddresses`, the reset of a pinned tab or a Favorite to its address. |
 | `ui/Sources/Ody/Features/Spaces` | `OdyApplication` | `ContextStores` and the ordered `SpaceDirectory`. |
-| `ui/Sources/Ody/Features/Archive` | `OdyApplication` | Close groups, `ClosedTabs`, the undo interface and `WindowArchive`, the Library's reader. |
-| `ui/Sources/Ody/Features/Archive/macOS` | `Ody` | `WindowUndoRegistrar`, over the window's AppKit undo manager. |
+| `ui/Sources/Ody/Features/Archive` | `OdyApplication` | Close groups, `ClosedTabs`, the undo interface, `WindowArchive`, the Library's reader, and `AutoArchive` with its `AutoArchiveHost`. |
+| `ui/Sources/Ody/Features/Archive/macOS` | `Ody` | `WindowUndoRegistrar`, over the window's AppKit undo manager, and `StoreAutoArchiveHost`, the open windows and live pages the sweep asks about. |
 | `ui/Sources/Ody/Features/LegacyImport/macOS` | `Ody` | The versioned import of the legacy files with its reader, plan and audit. |
 
 `swift-collections` and `swift-identified-collections` are pinned to exact
@@ -295,6 +295,49 @@ Ody's own, and open:
 - A removed Favorite is filed under its Space. The legacy Archive files it
   under no Space, and converted entries keep that.
 - Restore doesn't apply link routing.
+
+### Automatic archiving
+
+`AutoArchive` runs the two sweeps: unpinned tabs at launch and every 15
+minutes, Little windows a second after launch and every 300 seconds. It
+builds into `OdyApplication` since Phase 13B. The
+[sidebar note](../sidebar/README.md#automatic-archiving) has what the user
+sees and the [Little Ody note](../little-ody/README.md#saved-state) the
+window's side.
+
+It reads the stores, the profile's interval and the storage's freeze itself,
+and asks `AutoArchiveHost` for what only the running windows know.
+
+| Asked of the host | Answered by `StoreAutoArchiveHost` with |
+| --- | --- |
+| `presented` | Every content some open window presents, a split's other panes included |
+| `isLive(_:in:)` | Whether the coordinator has a page for the content, in any window |
+| `close(_:in:finish:)` | `WindowCoordinator.close`, one closing group for the tab, which answers one `ClosingResult` |
+| `archiveLittleWindows(where:)` | Each Little window's tabs as `LittleIdleTab` values, and its pages archived when the rule passed in says so |
+
+The rules the sweep keeps:
+
+- Nothing is read or written once the storage is frozen for a quit.
+- A tab of a shared Space's ordinary list is due when it was last viewed
+  longer ago than its profile's interval and no window presents any of its
+  contents. A tab without a date, and a tab some window presents, is stamped
+  with the sweep's time and not archived.
+- A due tab without a live page is archived at once. One with a live page
+  is closed first, and archived only when every page closed: a page that
+  stayed, or one that was already closing for someone else, leaves the tab
+  as it was.
+- A Little window is archived when every tab was last active before its
+  interval and none is live and in use. The host reports a page that is
+  audible, or has the camera or the microphone on, as in use.
+
+The host answers the Little sweep window by window, so a window's tabs are
+read after the windows before it were archived, as they were when the loop
+stood in one native file.
+
+Open: the sidebar note says a tab whose page stayed counts as viewed and is
+not asked again for another interval. The sweep stamps no date for it, so
+the next sweep asks again. Phase 13B kept what the code did and left the
+rule to its own change.
 
 ## Converting the legacy state
 

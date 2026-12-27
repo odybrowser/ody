@@ -85,16 +85,17 @@ nothing about whether a Windows build works.
 ## What stays under `macOS/`
 
 Phase 11 left 278 files in feature parents and 510 in the 35 `macOS/`
-folders. Phase 13 moved the tab owners and the page locks, which leaves 287
-and 504. A file is native for one of four reasons. Only the first is about
-the Mac.
+folders. Phase 13 moved the tab owners and the page locks, which left 287
+and 504. Phase 13B moved split editing, the auto-archive sweep and two tab
+rules, which leaves 293 and 502. A file is native for one of four reasons.
+Only the first is about the Mac.
 
 | Reason | Files | What moving one takes |
 | --- | --- | --- |
 | Mac views, controllers and Apple frameworks | 398 | Nothing. Another platform writes its own |
-| ODK calls, with no Mac framework | 52 | A narrow protocol in the feature parent that the `macOS/` file answers with ODK |
+| ODK calls, with no Mac framework | 51 | A narrow protocol in the feature parent that the `macOS/` file answers with ODK |
 | Persistence wiring | 16 | A storage protocol in the parent. Four of these also call ODK |
-| Foundation only, tied to native files | 38 | The cluster it belongs to moves first |
+| Foundation only, tied to native files | 37 | The cluster it belongs to moves first |
 
 **ODK calls.** ODK exposes AppKit types, so a file that imports it builds
 into `Ody` whatever else it does. Two owners show the way out.
@@ -118,6 +119,36 @@ record, and `Tabs/macOS/TabPageActions.swift` keeps the actions that read or
 change a live page. The [window runtime note](../../features/window-runtime/README.md#tab-owners)
 has the interface and what stays native beside it.
 
+**Split editing, auto-archive and two tab rules.** Phase 13B moved four
+more owners the same way.
+
+| Owner, in its feature parent | What it asks for | Answered in `macOS/` by |
+| --- | --- | --- |
+| `Presentation/SplitEditing.swift` and `SplitEditing+Tabs.swift` | `TabPages`, with `liveAddress(of:)` added | `WindowPages` |
+| `Archive/AutoArchive.swift` | `AutoArchiveHost`, four members in `Archive/AutoArchiveHost.swift` | `Archive/macOS/StoreAutoArchiveHost.swift` |
+| `Tabs/SavedAddresses.swift` | `TabPages`, with `loadLive(_:in:)` added | `WindowPages` |
+| `Tabs/TabDuplication.swift` | Nothing. The caller passes the page's address and title | `Tabs/macOS/TabPageActions.swift` |
+
+`TabPageActions` keeps what reads or changes a page object: the clone of a
+duplicated tab, the favicon of a replaced pinned address, a pane's page
+moved to a new tab, mute and sharing. The notes on
+[split editing](../../features/presentation/README.md#editing-a-split),
+[automatic archiving](../../features/tab-model/README.md#automatic-archiving)
+and the [tab owners](../../features/window-runtime/README.md#tab-owners)
+have each interface.
+
+**Site settings stay native.** `Navigation/macOS/SiteSettingsController.swift`
+is 33 lines. Its rules are four: the popover is offered on `http`, `https`
+and `chrome` pages, a page that is not secure lists no setting, automatic
+picture-in-picture is always listed and reads as allowed unless it was
+blocked, and a toggle writes `block` over an allowed value and `allow` over
+any other. Every value in them is ODK's: `SiteSetting`, the 37 cases of
+`SiteSettingType`, `SiteSettingValue` and the page's `SecurityLevel`. A
+boundary would be a portable copy of those enums with a mapping in each
+direction, more code than the rules, and a second list to keep in step with
+ODK at each Chromium update. It moves when ODK's values can be imported
+without AppKit, which is a change to ODK's modules.
+
 **Persistence wiring.** `Storage/macOS/` and the legacy importer in
 `LegacyImport/macOS/` open the databases, and
 `Application/macOS/ImportedPreferences.swift` reads imported settings.
@@ -135,8 +166,8 @@ does.
 - `KeyBinding`, `KeyBindingsClient` and `Settings/macOS/ShortcutDescriptions.swift`.
   A shortcut holds `NSEvent.ModifierFlags`, so the binding model needs a
   portable modifier set first.
-- Extensions of native owners, as `SplitEditing+Tabs` and
-  `StoreLiveFolders+Choices`. They follow their owner.
+- Extensions of native owners, as `StoreLiveFolders+Choices`. They follow
+  their owner, as `SplitEditing+Tabs` did in Phase 13B.
 - Application assembly: `ApplicationFeatures`, `QuitPeekArchive`,
   `OpenWindows`, `OtherWindows` and `EngineOptimizer` name the application
   and window scopes.

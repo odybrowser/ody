@@ -312,7 +312,9 @@ shows and closes: where a new tab goes and whether it comes forward, which
 tab follows a close, what a selection hands to another window, and which
 close is archived, undone or reopened. They build into `OdyApplication` and
 hold `any TabPages`, the page operations in
-`Features/Windows/TabPages.swift`. Its arguments and results are a
+`Features/Windows/TabPages.swift`. Since Phase 13B
+[`SplitEditing`](../presentation/README.md#editing-a-split) and
+`SavedAddresses` hold it too. Its arguments and results are a
 `ContentID`, a `ContextID`, a `PageID`, a `ClosedPageSessionID`, a `URL`, an
 `Ensured` and a `ClosingResult`. No page object, image or window scope
 crosses it.
@@ -325,8 +327,10 @@ and the one consumer of its events.
 | Asked by the tab owners | Answered with |
 | --- | --- |
 | `hasPage`, `isHeld`, `isLive`, `address` | The window's projection and the coordinator's index |
+| `liveAddress(of:)` | The address of the tab's page in whichever window holds it, a pending one included |
 | `ensure(_:restoring:)`, `ensurePresented` | `WindowCoordinator.ensure`, with the reopen handle of a closed page |
 | `load(_:in:)` | The held page's `load`, answering its `PageID` so the caller can ask for focus |
+| `loadLive(_:in:)` | The same load in the tab's page wherever it is held. Nothing without a page |
 | `handOff`, `leave` | The peer that waits for the page, found among the open windows |
 | `settlesClose`, `close(_:in:finish:)` | `WindowCoordinator.settlesClose` and its closing group, which answers one `ClosingResult` |
 | `unbind`, `dropEverywhere`, `forgetFrames` | Release here, a drop in every window, and every window's kept frame |
@@ -351,9 +355,22 @@ What stays in `macOS/` beside it:
   forgets a page that ended. The registrable-domain lookup is passed in by
   `ApplicationScope`, as `RegistrableDomain.of`.
 - **Actions on a live page.** `TabPageActions`, in `Features/Tabs/macOS/`,
-  duplicates, mutes, shares, separates a pane and resets a pinned tab or a
-  Favorite, all of which read the page. `TabEditing`, in `Features/Tabs/`,
-  keeps the edits that only write a record: icon, name, pin and Favorite.
+  clones the page of a duplicated tab, mutes, shares, moves a pane's page to
+  a new tab and replaces a pinned address with the page's, favicon included.
+  They take the page object. `TabEditing`, in `Features/Tabs/`, keeps the
+  edits that only write a record: icon, name, pin and Favorite.
+- **Two rules that left it in Phase 13B.** `TabDuplication` decides what a
+  copy holds and where it goes: beside its tab, or at the top of the shown
+  Space's list for a Favorite or a Live Folder's row, with the page's
+  address and title in place of the saved ones when a pinned tab or a
+  Favorite has left its address, and then without its custom name. It takes
+  the page's address and title as values, and `TabPageActions` finds the
+  holder, asks the page for its clone and installs it there.
+  `SavedAddresses` answers Reset, Reset Pinned Tabs and a typed pinned
+  address through `liveAddress` and `loadLive`. A tab has left when it keeps
+  its address and its page is elsewhere, one rule in
+  `WindowRecords.leftAddress(of:at:)` that `PageSaving` reads for the row's
+  title too.
 
 Decided with the move, all Ody's own, as the behaviour is unchanged:
 
@@ -361,10 +378,15 @@ Decided with the move, all Ody's own, as the behaviour is unchanged:
   a `TabSessionID`. `LiveEngine.makePage` reopens by that handle, and a tab
   session ID names a live tab for [session matching](../storage/README.md#matching-restored-pages),
   which the tab owners do not do.
-- One interface of fourteen operations for the three owners and no generic
-  engine parameter. Each owner uses `ensure` or `load` and its own few of
-  the rest, and a `WindowPages` conformance keeps
+- One interface for the owners, sixteen operations since Phase 13B, and no
+  generic engine parameter. Each owner uses `ensure` or `load` and its own
+  few of the rest, and a `WindowPages` conformance keeps
   `WindowCoordinator<ODKEngine>` out of their types.
+- Two lookups of a tab's address stay apart. `address(of:)` reads this
+  window's own pages, which is what a Favorite's close compares with its
+  saved address. `liveAddress(of:)` also finds the page another window
+  holds, which a shared copy, Reset and Reset Pinned Tabs need. Folding them
+  into one would change one of those.
 - `WindowScope` and `OpenWindows` are not named in shared code. A peer is
   reached inside the native conformer or through a closure.
 
