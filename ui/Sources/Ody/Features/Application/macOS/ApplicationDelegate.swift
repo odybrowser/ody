@@ -161,8 +161,9 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
                 windows.open(WindowRequest(restoring: window))
             }
         }
-        for window in saved.keys where app.windows.scope(window) == nil {
-            app.storage.closedWindows.setAside(window)
+        let latest: (SavedWindow) -> Date = { $0.recency.values.compactMap(\.latest).max() ?? .distantPast }
+        for window in saved.values.sorted(by: { latest($0) < latest($1) }) where app.windows.scope(window.id) == nil {
+            app.storage.closedWindows.setAside(window.id)
         }
         if windows.controllers.isEmpty { windows.openRegular(WindowRequest(isEmpty: true))?.switching.showFirst() }
         defaults.set(true, forKey: RestoreWindowsPreference.throughAppKitKey)

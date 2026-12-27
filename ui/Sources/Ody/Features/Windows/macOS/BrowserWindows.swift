@@ -106,5 +106,6 @@ final class BrowserWindows {
         others.openLittle = { [weak self] entryPoint, profile in self?.openLittle(entryPoint, profile: profile) }
         others.regular = { [weak self] space in self?.regular(for: space) }
         scope.closing.reopenWindow = { [weak self] in self?.reopenClosed() }
+        scope.closing.canReopenWindow = { [app] in !app.storage.closedWindows.records.isEmpty }
     }
 }
