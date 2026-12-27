@@ -88,6 +88,7 @@ extension WindowScope {
         closing.reopenPeek = { [peeks] in peeks.reopenLast() }
         closing.ended = { [weak self] in self?.contentEnded($0) }
         closing.unhide = { [app] link, folder in _ = app.liveFolders.unhide(link, in: folder) }
+        closing.isLeaving = { [app] in app.storage.transfers.reserves($0) }
         peeks.window = window
         peeks.noted = { [features] in features.commandBar.selectionChanged() }
         peeks.returned = { [features] page in features.focus.request(.peekReturn, page: page) }

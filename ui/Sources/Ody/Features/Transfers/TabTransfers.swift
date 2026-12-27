@@ -47,15 +47,24 @@ package final class TabTransfers {
 
     package func transfer(_ request: TransferRequest) async throws -> TransferPlan {
         let prepared = try prepare(request)
-        try await approve(prepared.id)
-        let plan = try plan(prepared.id)
-        try stage(plan.id)
-        try decide(plan.id)
-        try publish(plan.id)
-        try acknowledge(plan.id)
-        try retire(plan.id)
-        try release(plan.id)
-        return plan
+        do {
+            try await approve(prepared.id)
+            let plan = try plan(prepared.id)
+            try stage(plan.id)
+            try decide(plan.id)
+            try publish(plan.id)
+            try acknowledge(plan.id)
+            try retire(plan.id)
+            try release(plan.id)
+            return plan
+        } catch {
+            try? cancel(prepared.id)
+            throw error
+        }
+    }
+
+    package func reserves(_ content: ContentID) -> Bool {
+        plans.values.contains { $0.original.tab.contents[id: content] != nil }
     }
 
     package func prepare(_ request: TransferRequest) throws -> TransferPlan {
