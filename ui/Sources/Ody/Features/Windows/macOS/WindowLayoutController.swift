@@ -61,6 +61,9 @@ final class WindowLayoutController: NSViewController {
     var spaceCreationSwiped = false
     @ObservationIgnored let dockTicker = DisplayLinkTicker()
     @ObservationIgnored var dockEase: (from: CGFloat, to: CGFloat, start: CFTimeInterval)?
+    @ObservationIgnored var hosting: NSView?
+    @ObservationIgnored var isObserving = false
+    @ObservationIgnored var hasEnded = false
 
     init(host: any WindowLayoutHost, content: @escaping (WindowLayoutController) -> AnyView) {
         model = host
@@ -143,6 +146,7 @@ final class WindowLayoutController: NSViewController {
         content.autoresizingMask = [.width, .height]
         view = KeyboardShortcutInterceptionView(keyBindings: model.keyBindings)
         view.addSubview(content)
+        hosting = content
     }
 
     override func viewDidLayout() {
@@ -158,7 +162,7 @@ final class WindowLayoutController: NSViewController {
 
     override func viewDidAppear() {
         super.viewDidAppear()
-        guard monitor == nil, let window = view.window else { return }
+        guard !hasEnded, monitor == nil, let window = view.window else { return }
         toolTipController.window = window
         window.acceptsMouseMovedEvents = true
         let events: NSEvent.EventTypeMask = [
@@ -218,9 +222,7 @@ final class WindowLayoutController: NSViewController {
             if !$0.trackingSidebarPreviewMenu { $0.setHold(.menu, $0.view.window?.isKeyWindow == true) }
         }
         observe(NSMenu.didEndTrackingNotification, nil) { $0.setHold(.menu, false) }
-        observeModel()
-        observeSpaceStyleEditor()
-        observeWindowAppearance()
+        startObserving()
         appAppearance = NSApplication.shared.observe(\.effectiveAppearance) { [weak self] _, _ in
             MainActor.assumeIsolated { self?.updateWindowAppearance() }
         }
@@ -228,13 +230,6 @@ final class WindowLayoutController: NSViewController {
 
     override func viewDidDisappear() {
         super.viewDidDisappear()
-        peekSwipe.cancel()
-        dismissSidebarPreview()
-        toolTipController.tearDown()
-        monitor.map(NSEvent.removeMonitor)
-        monitor = nil
-        appAppearance = nil
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
+        stopTrackingWindow()
     }
 }

@@ -90,11 +90,7 @@ extension WindowLayoutController {
     }
 
     func observeWindowAppearance() {
-        withObservationTracking {
-            updateWindowAppearance()
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observeWindowAppearance() }
-        }
+        follow({ updateWindowAppearance() }) { $0.observeWindowAppearance() }
     }
 
     func updateWindowAppearance() {

@@ -59,8 +59,8 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
                 session: { [weak scope] in scope?.little?.session },
                 isPresented: { [weak scope] in scope?.little?.isPresented == true })
         }
-        scope.bringToFront = { [weak window, little] in
-            if let little { little.show(isNew: false) } else { window?.makeKeyAndOrderFront(nil) }
+        scope.bringToFront = { [weak window, weak little] in
+            if isLittle { little?.show(isNew: false) } else { window?.makeKeyAndOrderFront(nil) }
         }
         scope.window = window
         if !isLittle { scope.features.undo.target = WindowUndoRegistrar(window.undoManager) }
@@ -152,6 +152,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         viewTimer?.cancel()
         features.switcher.dismiss()
         surfaces.end()
+        layout?.end()
         if let window, scope.kind != .little, !window.styleMask.contains(.fullScreen) {
             window.saveFrame(usingName: Self.frameName)
         }

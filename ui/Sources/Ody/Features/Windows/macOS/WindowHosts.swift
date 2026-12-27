@@ -131,7 +131,7 @@ final class WindowHosts {
 
     private func attachCommandBar(to scope: WindowScope) {
         commandBarSource.membership = { [selection = scope.selection] in selection.membership }
-        commandBarSource.focused = { [presentation = scope.presentation] in presentation.focusedContent(of: $0.id) }
+        commandBarSource.focused = { [weak scope] in scope?.presentation.focusedContent(of: $0.id) }
         commandBarSource.facts = { [weak scope] content in
             guard let scope else { return CommandBarPageFacts() }
             return CommandBarPageFacts(
