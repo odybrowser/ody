@@ -27,6 +27,7 @@ package struct GenerationManifest: Codable, Equatable, Sendable {
     package enum Origin: String, Codable, Sendable {
         case legacyImport
         case restore
+        case firstLaunch
     }
 
     package static let version = 1

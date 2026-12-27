@@ -16,10 +16,11 @@ enum ApplicationLaunch {
     {
         let directory = AppEngine.dataDirectory
         let runtime = PageRuntime(engine: ODKEngine(engine))
-        let opened = BrowserStorage.open(
-            directory: directory, fallback: SidebarState.initial(), runtime: runtime, engine: engine,
-            profiles: profiles)
+        let opened = BrowserStorage.open(directory: directory, runtime: runtime, engine: engine, profiles: profiles)
         guard let storage = opened.storage else { return (nil, opened.launch) }
+        if opened.launch.fresh {
+            engine.browserContext(id: BrowserProfile.initialID).setUserVisibleName(FirstGeneration.name)
+        }
         if let imported = try? storage.generation.application.lastImport(),
             ImportedPreferences.claim(imported.record.importedAt)
         {

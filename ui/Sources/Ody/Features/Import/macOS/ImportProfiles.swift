@@ -5,14 +5,12 @@ import OdyApplication
 @MainActor
 final class ImportProfiles {
     private let file: URL
-    private let otherFile: URL
     private let engine: any BrowserApplication
     private let defaultProfile: UUID
     private(set) var pending: Set<UUID> = []
 
-    init(file: URL, otherFile: URL, engine: any BrowserApplication, defaultProfile: UUID) {
+    init(file: URL, engine: any BrowserApplication, defaultProfile: UUID) {
         self.file = file
-        self.otherFile = otherFile
         self.engine = engine
         self.defaultProfile = defaultProfile
     }
@@ -60,13 +58,6 @@ final class ImportProfiles {
         for id in abandoned where !engine.deleteBrowserContext(id: id) { failed = true }
         guard !failed else { throw ImportError.cleanup }
         try clear()
-    }
-
-    func prepareForRestore(adopted: Set<UUID>?) throws {
-        if ImportRecovery.clearsBeforeRestore(pending: pending, adopted: adopted) { try clear() }
-        if ImportRecovery.clearsBeforeRestore(pending: read(otherFile), adopted: adopted) {
-            try FileManager.default.removeItem(at: otherFile)
-        }
     }
 
     func clear() throws {

@@ -144,10 +144,11 @@ let sharedFeatureSources: [String: [String]] = [
 ]
 let nativeFeatureFolders = [
     "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS", "Controls/macOS",
-    "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS",
-    "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS", "Peek/macOS",
-    "Presentation/macOS", "Profiles/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS",
-    "Switcher/macOS", "Tabs/macOS", "Themes/macOS", "Toasts/macOS", "ToolTips/macOS", "Updates/macOS", "Windows/macOS",
+    "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "LegacyImport/macOS",
+    "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS",
+    "Peek/macOS", "Presentation/macOS", "Profiles/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS",
+    "Storage/macOS", "Switcher/macOS", "Tabs/macOS", "Themes/macOS", "Toasts/macOS", "ToolTips/macOS", "Updates/macOS",
+    "Windows/macOS",
 ]
 
 let package = Package(
