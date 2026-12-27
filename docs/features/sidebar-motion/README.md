@@ -1,7 +1,7 @@
 # Sidebar motion
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 How the sidebar is shown and how it moves: docked or hidden, the floating panel
 of a hidden one, resizing, the swipe between Spaces, and the Library with its
@@ -25,9 +25,8 @@ its rows, scroll positions and hover states carry over.
 ## Docked and hidden
 
 A window's sidebar has a mode, `anchored` or `noChrome`, as Arc names them. It
-is the window's own and is saved with it in `windows.json`. A change also
-becomes the default a new window takes (`sidebarViewPreferences`), as seen in
-Arc. The header's toggle at x 77, View ▸ Hide Sidebar / Show Sidebar and ⌘S
+belongs to the window. `SidebarChromePreferences` stores the mode and width
+by window ID and keeps the latest values as defaults for new windows. The header's toggle at x 77, View ▸ Hide Sidebar / Show Sidebar and ⌘S
 flip it. The menu action is `toggleSidebarMode:`, not `toggleSidebar:`, which
 AppKit's own responders answer first.
 
@@ -117,10 +116,8 @@ Space, each the sidebar's width.
   that window give) the pager goes one page that way; held still, to the
   nearest page. One gesture moves one page at most. The Space is selected at
   lift, before the settle, so the page card changes then. It shows the tab the
-  window last showed in it, while that tab is still in the Space or one of its
-  profile's Favorites, else nothing, and never opens the command bar. As Arc's
-  `lastActiveTabsPerSpace`, that is kept in memory only, so after a relaunch
-  each Space shows no tab until one is picked there.
+  window last showed there if the content still belongs to that outline.
+  A regular window’s selection is [saved per Space](../store-shell/README.md#identities-and-selection).
 - **Settle.** A spring of response 0.22 s and damping 0.93, inside what was
   measured (Arc's code reads 0.4 and 1). Its clock starts with its first frame
   and never jumps a long frame, so selecting the Space delays it rather than
@@ -135,9 +132,9 @@ Space, each the sidebar's width.
 Only the Space's page moves: its pinned tabs, divider and unpinned tabs, each
 with its own scroll position. The header, the URL field and the dock stay.
 Docked, the pages are cut at the sidebar's edges, under the card's shadow;
-floating, at the panel's. Favorites belong to a profile: between two
-neighbouring Spaces of one profile they stay put, and between Spaces of
-different profiles they slide with the page.
+floating, at the panel's. Each Space’s Favorites travel with it.
+[Extension controls](../sidebar-outline/README.md#favorites-and-extension-controls)
+can stay in place between adjacent Spaces of the same profile.
 
 While the pager moves, by a swipe, a Space switch or the Library coming or
 going, nothing in the pages, the Favorites or the Library's cards takes a

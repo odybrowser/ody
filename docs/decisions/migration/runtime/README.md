@@ -1,5 +1,7 @@
 # Window and page runtime
 
+> **Migration record.** These are the original briefs. See [Window and page runtime](../../../features/window-runtime/README.md) for the implementation.
+
 Migrate one owner at a time. An active page must have one event consumer in either
 runtime.
 

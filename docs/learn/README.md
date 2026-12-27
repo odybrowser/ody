@@ -4,6 +4,14 @@ Ody has a native Mac interface written in Swift and a browser engine built on
 Chromium. You can build the whole interface before downloading Chromium.
 Start with the smallest build that exercises the change you want to make.
 
+**[Explore the architecture](../architecture/README.md)** ·
+[Product vocabulary](../decisions/vocabulary/README.md) ·
+[Who owns what?](../decisions/application/README.md#where-decisions-live)
+
+A tab holds one or more destinations. Pin it and every standard window on
+that Space can see it. Leave it ordinary and only its own window lists it.
+Both builds use the same stores and native UI.
+
 ## Get a development build
 
 Use an Apple silicon Mac with Xcode 27 or newer in `/Applications/Xcode.app`.
@@ -31,7 +39,8 @@ build and how to use an isolated data directory.
 | If the change concerns… | Begin with… |
 | --- | --- |
 | Layout, input or a window’s selection | [UI architecture](../architecture/ui/README.mdx) |
-| An edit that other windows should see | [State and mutations](../programming/state/README.mdx) |
+| An edit to saved records | [State and mutations](../programming/state/README.mdx) |
+| Restoring windows, sessions or backups | [Persistence and recovery](../programming/persistence/README.md) |
 | A Swift command, event or request from the engine | [ODK](../architecture/odk/README.mdx) and its [protocols](../reference/README.md) |
 | Native objects, delegates or ownership in Chromium | [Core](../architecture/core/README.mdx) |
 | Behavior inside Chromium itself | [The Chromium boundary](../architecture/chromium/README.md) |

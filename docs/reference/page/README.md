@@ -65,12 +65,17 @@ func move(toWindow windowID: UUID) -> Bool
 ### How Ody handles the result
 
 When a window takes an existing page, [WindowCoordinator][adoption] checks
-the result before the previous holder gives the page up. Here `id` belongs
-to the receiving window.
+the result before the previous holder gives the page up. Its
+[EnginePage][engine-page] adapter implements the runtime’s `move(to:)`
+by passing the receiving window’s UUID to ODK.
 
 ```swift
-guard page.move(toWindow: id) else { return false }
-holder.release(tabID)
+guard page.move(to: receiver) else {
+    index.setPhase(.live, of: key)
+    destination.host?.missed(page, for: key.content)
+    return Handoff(content: .refused)
+}
+relocate(page, as: .content(key.content), in: key.context, from: source, to: destination)
 ```
 
 After a successful move, Ody tries to move any attached Peek separately.
@@ -144,18 +149,19 @@ Wait for `.closeCancelled` or `.closed` before deciding whether to remove it.
 The engine can also send `.closed` on its own, optionally supplying a
 `PageSessionID` for restoration until the app quits.
 
-Use `drop()` to discard a page the app no longer needs. It ends the event
+Use `drop()` to release a page the app no longer needs. It ends the event
 stream without requesting a user close. Do not wait for `.closed` after a
 drop.
 
 [protocol]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Page.swift
-[creation]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/BrowserContext.swift#L9-L11
+[creation]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/BrowserContext.swift
+[engine-page]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/EnginePage.swift
 [adoption]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Handoff.swift
 [late]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift
-[live]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L131-L132
-[bridge]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L1252-L1254
-[core]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L969-L996
-[stub]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKStub/StubPage.swift#L300-L308
-[policy]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L522-L533
+[live]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumPage.swift
+[bridge]: https://github.com/odybrowser/ody/blob/main/core/objc/ODYCore.mm
+[core]: https://github.com/odybrowser/ody/blob/main/core/browser/page_impl.mm
+[stub]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKStub/StubPage.swift
+[policy]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumPage.swift
 [consumer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Events.swift
-[dialog]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/PageRequests.swift#L22-L60
+[dialog]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/PageRequests.swift

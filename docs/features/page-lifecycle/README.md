@@ -1,16 +1,16 @@
 # Page lifecycle and background optimizer
 
-Ody implementation notes. The [resource policy](../../decisions/lifecycle/README.md#resource-policy)
-describes the intended behavior and the [optimizer
-briefs](../../decisions/migration/optimizer/README.md) the work. This page
-records what briefs 42–44 built, the choices made while building it, what was
-measured and what stayed unverified.
+**Proactive optimization ships disabled.** [EngineOptimizer][optimizer]
+starts its timer only when enabled. Lifecycle reporting and recovery
+from an engine discard work independently of the timer.
+
+[optimizer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Optimizer/macOS/EngineOptimizer.swift
 
 A background page can be frozen or discarded by the engine while its Ody page
 stays. The app says which pages it no longer wants and for how long. The
 engine says whether touching one is safe, does it, and reports what actually
-happened. The proactive policy that would ask on its own
-[ships disabled](#the-decision-to-ship-it-disabled).
+happened. See [why the policy is off](#the-decision-to-ship-it-disabled)
+for the measurements and their limits.
 
 ## Where it lives
 

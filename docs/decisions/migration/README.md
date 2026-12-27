@@ -1,9 +1,16 @@
-# Application migration plan
+# Application migration records
 
-This plan covers the [application layer](../application/README.md), including
-native UI, product state, persistence and engine integration. Start with
-[Downloads](pilot/README.md). It exercises application ownership, asynchronous
-events, multiple windows and native rendering without changing tab storage.
+All nine phases are complete. The briefs below preserve the original
+sequence, estimates and verification criteria. For a new change, start
+with the [architecture](../../architecture/README.md).
+
+Briefs 01–44 are implemented. Briefs 42–44 added the engine optimizer with
+its proactive policy disabled, as the [lifecycle
+notes](../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled) explain. Brief 45 measured the domain's
+consumers and [kept one domain target](../domain-modules/README.md). After brief 41 no file under `ui/Sources` or
+`odk/Sources` mentions `WindowModel`, `SidebarStore` or `SidebarState`. The
+[cleanup checklist](cleanup/README.md) has the evidence for each removal and
+the compatibility code that was kept.
 
 ## Work and estimates
 
@@ -33,14 +40,6 @@ At `36c49aaf`, `ui/Sources/Ody` contained 233 Swift files and 46,202 lines.
 85 files mentioned `WindowModel`, `SidebarStore` or `SidebarState`. The count
 indicates how widely those names occur. Check each use before assigning it
 to a replacement owner.
-
-Briefs 01–44 are implemented. Briefs 42–44 added the engine optimizer with
-its proactive policy disabled, as the [lifecycle
-notes](../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled) explain. Brief 45 measured the domain's
-consumers and [kept one domain target](../domain-modules/README.md). After brief 41 no file under `ui/Sources` or
-`odk/Sources` mentions `WindowModel`, `SidebarStore` or `SidebarState`. The
-[cleanup checklist](cleanup/README.md) has the evidence for each removal and
-the compatibility code that was kept.
 
 ## Sequencing
 

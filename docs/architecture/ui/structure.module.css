@@ -48,3 +48,8 @@
   padding-left: .8rem;
   border-left: 1px solid var(--ifm-color-emphasis-300);
 }
+
+@media (max-width: 360px) {
+  .branch { padding-inline: .6rem; }
+  .branch > div { margin-left: 0; padding-left: .5rem; }
+}

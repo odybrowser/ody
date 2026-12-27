@@ -48,8 +48,9 @@ the engine object exists nor who should receive its next event.
   from the engine while the page can keep its history.
 - **Moving.** Check [Page.move(toWindow:)](../../reference/page/README.md#pagemovetowindow)
   before releasing the old holder. A move can fail.
-- **Ending.** A user close can be cancelled. A discarded page ends its
-  event stream. [Closing and teardown](../../reference/page/README.md#closing-and-teardown)
+- **Ending.** A user close can be cancelled. `drop()` ends the page’s event
+  stream. A [renderer discard](../../reference/page/README.md#freeze-and-discard)
+  keeps the page and subscription alive. [Closing and teardown](../../reference/page/README.md#closing-and-teardown)
   explains when each operation is appropriate.
 
 Work through [the interactive handoff](../../learn/page-ownership/README.mdx)

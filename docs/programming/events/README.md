@@ -239,9 +239,8 @@ touching either.
 :::warning[Don't run a modal loop inside a task]
 
 Pages work on the main queue, and a main-actor task occupies it until it
-suspends. An alert run with `runModal()` inside one can stall every page. Ody
-opens its missing-profile alert [from the run loop][run-loop] for this reason. In a task,
-prefer a sheet you can `await`.
+suspends. An alert run with `runModal()` inside one can stall every page. For a quit request, Ody schedules termination [on the run loop][run-loop].
+In a task, prefer a sheet you can `await`.
 
 :::
 
@@ -357,8 +356,8 @@ event for the engine withdrawing it, if the engine can.
 [ensure]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift
 [ad-blocker]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BlockListClient/AdBlocker.swift#L68-L89
 [ad-cache]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BlockListClient/AdBlocker.swift#L131
-[live-folder]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/LiveFolders/GitHubLiveFolder.swift#L165-L243
-[media]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/MediaLibrary.swift#L131-L139
-[folder-watch]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/MediaLibrary.swift#L25-L40
-[run-loop]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ApplicationDelegate.swift#L153-L159
-[calendar]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarUI/GoogleCalendar/GoogleCalendarAuthorization.swift#L21-L159
+[live-folder]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/LiveFolders/macOS/LiveFolderRefreshes.swift
+[media]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Library/macOS/MediaPage.swift
+[folder-watch]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Library/macOS/MediaDiscovery.swift
+[run-loop]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/ApplicationDelegate+Quit.swift
+[calendar]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/SidebarPreviews/macOS/GoogleCalendarAuthorization.swift

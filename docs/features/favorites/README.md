@@ -1,14 +1,17 @@
 # Favorites
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 How the grid pages with the Spaces, and how a tile is dragged, is described in
 [sidebar outline, rows and drops](../sidebar-outline/README.md).
 
-A profile's Favorites are tabs in its favorites root, shown as a grid of tiles
-at the top of the sidebar in every Space of the profile, as Arc does. The grid
-has Arc's measured shape: 47 pt tiles with 8 pt gaps filling the row, the
+Favorites belong to one Space. Windows showing that Space share the
+same ordered grid, even if their ordinary tabs differ. Another Space
+using the same profile has its own grid. The [legacy importer](../tab-model/README.md#converting-the-legacy-state)
+copies the former profile list into each Space.
+
+The grid has Arc's measured shape: 47 pt tiles with 8 pt gaps filling the row, the
 column count from the tile count (⌈n / 4⌉ rows, ⌈n / rows⌉ columns), the last
 row left-aligned, and each tile a favicon and nothing else, no title and no
 tooltip. A tile whose tab has no page shows its saved favicon, as in Arc, and
@@ -22,14 +25,18 @@ A tab becomes a Favorite by dragging its row into the grid, where it lands
 before the tile it is dropped on or at the end when dropped beside the tiles,
 as Arc inserts at the drop position, or by the command bar's Favorite Tab, which appends,
 as Arc's command-bar command does; Arc's menus have no such item and neither
-have Ody's. Tiles move by the same drag. The tile's Remove Favorite
-archives the tab under no Space with its page closed and leaves nothing
-selected, as Arc does; ⇧⌘T then brings it back as a tile in its old slot, as
-Arc's does. Tabs ▸ Unfavorite Tab, the tile's Unfavorite and a tile
-dropped on the tab list make it a tab of the shown Space at the top of the
-unpinned section; Arc has the command, the tile item, the drop and the position
-are Ody's own. Favorites are never auto-archived, and deleting a Space leaves
-them.
+have Ody's. Tiles move by the same drag. Removing a Favorite archives it
+under its Space. Older Archive entries can lack a Space. Unfavoriting
+moves the tab into the window’s ordinary list. Deleting a Space archives
+its Favorites along with its other tabs.
+
+Selecting a tile can [bring a page from another window](../../learn/page-ownership/README.mdx).
+A split occupies one tile and can have a page per destination. As with a
+pin, `reportPage` preserves the saved address and updates the stored
+title only at that address. A live page can navigate elsewhere.
+
+<details>
+<summary>Earlier interaction observations and Arc comparison</summary>
 
 A click selects the Favorite and shows its one live page, made from the saved
 URL on the first selection as for any tab; the page serves every Space of the
@@ -56,6 +63,8 @@ with nothing selected, as in Arc. ⌘1–⌘9 count Favorites first, then pinned
 then unpinned, as Arc does, and Next and Previous Tab cycle through the same
 list. Whether Arc reopens a navigated Favorite at its saved URL
 after a relaunch is unknown; Ody saves only the Favorite's address, so it does.
+
+</details>
 
 Related: [Sidebar state](../sidebar/README.md) · [Peek](../peek/README.md) · [Saved state and recovery](../saved-state/README.md).
 

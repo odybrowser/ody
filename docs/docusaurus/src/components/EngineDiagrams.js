@@ -67,38 +67,29 @@ export function FolderMap({ root, files, groups, current }) {
 export function ControllerMap() {
   return (
     <figure className={styles.diagram}>
-      <figcaption>Redesign · Who retains what?</figcaption>
+      <figcaption>Application and window responsibilities</figcaption>
       <div className={styles.owners}>
-        <strong>ApplicationController</strong>
+        <strong>ApplicationScope</strong>
         <section>
-          <strong>ProfileController</strong>
+          <strong>BrowserStorage</strong>
           <ul>
-            <li>BrowserContextController
-              <ul><li>TabStore</li></ul>
+            <li>ApplicationStore</li>
+            <li>ContextStores
+              <ul><li>TabStore per context</li></ul>
             </li>
+            <li>StorageCoordinator</li>
           </ul>
-          <p>Regular stores outlive windows. Private stores end with their last window.</p>
+          <p>Regular stores outlive individual windows. Private records stay in memory.</p>
         </section>
         <section>
           <strong>WindowCoordinator</strong>
           <ul>
-            <li>WindowController
-              <ul>
-                <li>WindowViewModel</li>
-                <li>SidebarContainerController</li>
-                <li>CommandBarController</li>
-                <li>TabPresentationHostController</li>
-                <li>WindowContextController
-                  <ul>
-                    <li>Browser integration</li>
-                    <li>ContentController</li>
-                    <li>TabPresentationController</li>
-                  </ul>
-                </li>
-              </ul>
+            <li>Page bindings and events</li>
+            <li>WindowRuntime per window
+              <ul><li>WindowContextController per context in use</li></ul>
             </li>
           </ul>
-          <p>One window can have several contexts in use.</p>
+          <p>Each window has its own WindowScope for selection, presentation and feature owners.</p>
         </section>
       </div>
     </figure>

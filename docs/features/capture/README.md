@@ -1,7 +1,7 @@
 # Captures
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 A region capture, the portrait capture and a full-page capture follow Arc's
 flow: select, then copy, save, edit or send from the action menu.

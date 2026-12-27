@@ -1,5 +1,8 @@
 # Page and window lifecycle
 
+This design record explains the original responsibilities and constraints.
+See [window and page runtime](../../features/window-runtime/README.md) for the implementation.
+
 A saved destination survives without a page. Track the runtime operation,
 the engine's state and the [pane presentation](../presentation/README.md)
 independently. A background page can still be loading. A selected pane can
@@ -40,7 +43,7 @@ a request, dismiss it without replying again.
 2. Prepare the receiving browser and reserve the move. Call
    `Page.move(toWindow:)`. On refusal clear the reservation and retain the
    original page, routing and attachment.
-3. On success move the controller, update the index and redirect requests.
+3. On success relocate the page, update the index and redirect requests.
    Reconcile both hosts. A shared tab can stay selected in both windows.
 
 Move each split destination and any associated Peek separately. Preserve
@@ -91,7 +94,7 @@ its own leave check before anything shuts down. Only then call
 `saveSessionsForQuit()` once and `terminate()`. Core shuts down session
 services during the save in `core/app/engine.mm`.
 
-**Release blocker.** A final write can fail after leave approval. Retry while
+**Recovery after leave approval.** A final write can fail after leave approval. Retry while
 holding approval. To return to browsing instead, call
 `cancelLeave(windowIDs:)`, the reset ODK, the live adapter, the stub and Core
 gained with brief 13, and let the next quit run fresh checks. Do not continue
@@ -100,8 +103,7 @@ notes](../../features/window-runtime/README.md#quitting) record what was built.
 Core was rebuilt in full with that change through `scripts/build.sh` and the
 live checks were repeated on that build: a final write that fails after
 approval, Keep Browsing, browsing on, a fresh leave check and a quit that
-commits. The official engine needs the same rebuild before a release, and the
-bundle scripts stop on an engine that lacks the method.
+commits. The bundle scripts stop on an engine that lacks the method.
 
 ## Resource policy
 

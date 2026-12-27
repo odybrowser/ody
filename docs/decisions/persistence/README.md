@@ -1,9 +1,9 @@
 # Persistence and recovery
 
-This is the proposed storage design. The [saved state guide](../../features/saved-state/README.md)
-describes today's files and the [storage note](../../features/storage/README.md)
-what is built so far. Keep the existing writer authoritative until the
-[activation rehearsal](../migration/activation/README.md) succeeds.
+This record preserves the storage design and its original conversion
+criteria. Both builds now use the [SQLite generations](../../features/storage/README.md).
+For the shipped write, restore and quit paths see
+[persistence and recovery](../../programming/persistence/README.md).
 
 ## What survives
 

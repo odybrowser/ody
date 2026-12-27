@@ -1,5 +1,7 @@
 # Product model
 
+> **Migration record.** These are the original briefs. See [Tab model](../../../features/tab-model/README.md) for the implementation.
+
 Develop the new store on disposable data. Legacy readers provide one-way projections
 until the switch.
 

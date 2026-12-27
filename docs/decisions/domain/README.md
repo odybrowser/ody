@@ -1,6 +1,9 @@
 # Tab domain
 
-This is the intended model for the [product vocabulary](../vocabulary/README.md).
+This design record explains the original responsibilities and constraints.
+See [tab records and edits](../../features/tab-model/README.md) for the implementation.
+
+The [product vocabulary](../vocabulary/README.md) distinguishes tabs from content.
 A tab is the unit a person organizes. A destination within it has its own
 identity. ODK owns the page that can display that destination.
 

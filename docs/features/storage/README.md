@@ -1,9 +1,8 @@
 # Durable storage
 
-Ody implementation notes. [Persistence and recovery](../../decisions/persistence/README.md)
-describes the intended design and the [storage briefs](../../decisions/migration/storage/README.md)
-the work. This page records what briefs 14–18 built, what briefs 40 and 41
-changed when Ody began to run on it, and the choices made on the way.
+[Persistence and recovery](../../programming/persistence/README.md)
+traces a write from commit to disk. This note covers the files, launch
+rules, legacy import and recovery evidence.
 
 This is where Ody keeps its Spaces, tabs, folders, Archive and windows. Every
 launch opens it, and the [stores](../tab-model/README.md) are its only writers.

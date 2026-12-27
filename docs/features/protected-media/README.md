@@ -1,7 +1,7 @@
 # Protected media and codecs
 
 Ody implementation notes. The [Chromium chapter](../../architecture/chromium/README.md)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Ody's engine is built with the codecs Chrome has and with Widevine, as Arc's
 is, so pages that stream AAC or H.264, or that protect what they stream, play.

@@ -1,5 +1,7 @@
 # Switch and retire
 
+> **Migration record.** These are the original briefs. The candidate launch flags have been removed. See [Store-backed application](../../../features/store-shell/README.md) for the implementation.
+
 Keep production activation behind a single readiness decision. Preserve the original
 input data and a rollback path.
 

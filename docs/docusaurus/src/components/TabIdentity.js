@@ -43,7 +43,7 @@ export default function TabIdentity() {
 
   return (
     <figure className={styles.example}>
-      <figcaption>Redesign · One selected tab</figcaption>
+      <figcaption>One tab, two destinations</figcaption>
       <div className={styles.tab}>
         <strong>Trip · T1</strong>
         <div className={styles.panes}>
@@ -58,7 +58,7 @@ export default function TabIdentity() {
       </div>
       <div className={styles.actions}>
         <button type="button" onClick={toggleCommandBar}>{commandBar ? "Close" : "Open"} command bar</button>
-        <button type="button" disabled={!loaded} onClick={unload}>Unload {other.name}</button>
+        <button type="button" disabled={!loaded} onClick={unload}>Release {other.name}</button>
       </div>
       <div aria-live="polite">
         <dl>

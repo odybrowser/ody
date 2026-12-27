@@ -1,12 +1,9 @@
 # Store-backed application and windows
 
-Brief 39 of the [switch and retire plan](../../decisions/migration/activation/README.md)
-built the application and window assembly that runs on the [tab
-stores](../tab-model/README.md) and the [durable storage](../storage/README.md)
-with no legacy owner behind it. Brief 40 made it the launch of every build
-and brief 41 removed the legacy owners. This page records what it is, the
-decisions made while building it, what the rehearsals showed and what is
-still open.
+Both executables use the same application and window scopes over the
+[tab stores](../tab-model/README.md) and [durable storage](../storage/README.md).
+See the [architecture guide](../../decisions/application/README.md) for
+ownership and the [activation record](#activation) for rollout evidence.
 
 Every launch starts this assembly, and it is the only one. `WindowModel`,
 `SidebarStore` and the `SidebarState` tree are gone. `sidebar.json` and

@@ -1,7 +1,7 @@
 # Picture-in-picture
 
 Ody implementation notes. The [Chromium chapter](../../architecture/chromium/README.md)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 A video keeps playing in a small floating window when its tab stops being
 shown, and goes back into the page when the tab is shown again, as in Arc.

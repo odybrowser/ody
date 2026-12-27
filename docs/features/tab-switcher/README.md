@@ -1,7 +1,7 @@
 # Recent-tab switcher
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 ⌃⇥ and ⌃⇧⇥ switch between a window's recent tabs, as Arc's switcher does. A
 quick tap goes straight to the previous tab; holding Control shows a row of up

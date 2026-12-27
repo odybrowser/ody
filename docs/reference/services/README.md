@@ -120,4 +120,4 @@ in a window. See the [developer toolbar][toolbar] for the caller.
 [extensions]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Extensions.swift
 [media]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Media.swift
 [devtools]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/Page.swift#L264-L285
-[toolbar]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/DeveloperToolbar.swift#L170-L177
+[toolbar]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Developer/macOS/DeveloperToolbar.swift

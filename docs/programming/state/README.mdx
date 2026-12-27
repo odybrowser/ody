@@ -5,7 +5,7 @@ description: Decide which object owns a change, commit shared edits to a TabStor
 
 import MutationTrace from '@site/src/components/MutationTrace';
 
-Two windows can show the same tab. Rename it in one and the other must show the
+Two standard windows on one Space can show the same pinned tab. Rename it in one and the other must show the
 new name. Scroll or select in one and the other must stay as it was.
 
 So the first question about any change is **who owns the value**. The owner
@@ -67,7 +67,7 @@ _ = try? records.store(holding: content)?.commit(.setMute(content, page.isMuted 
 
 ## Follow a rename
 
-Step through one rename with two windows open.
+Pin a tab and open its Space in two windows. Step through one rename.
 
 <MutationTrace />
 
@@ -144,11 +144,12 @@ In order, it:
    what the earlier ones did.
 2. **Checks the invariants.** A copy that breaks one is thrown away and the
    commit throws.
-3. **Replaces the records** and raises the revision. A commit that changes
-   nothing stops here and tells nobody.
+3. **Checks for changes.** A no-op returns without publishing or raising
+   the revision. Otherwise the store replaces the records and raises it.
 4. **Tells the journal**, [`StorageCoordinator`][coordinator], which queues the
    change for the context's database. See [Persistence](../persistence/README.md).
-5. **Tells the application**, which reconciles every window.
+5. **Tells the application**, which reconciles every window, then yields
+   the change to the store’s stream observers.
 
 `commit` returns as soon as the in-memory work is done. Its result carries the
 changes and, where the edit has one, an inverse for Undo. It gives the caller

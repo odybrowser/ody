@@ -1,5 +1,7 @@
 # Optional engine optimizer
 
+> **Migration record.** These are the original briefs. Proactive optimization remains disabled. See [Page lifecycle](../../../features/page-lifecycle/README.md) for the implementation.
+
 Separate from the core estimate. The browser remains usable while this work is
 deferred.
 

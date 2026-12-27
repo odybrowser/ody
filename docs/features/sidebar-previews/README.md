@@ -1,7 +1,7 @@
 # Live Folders and sidebar previews
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 A GitHub Live Folder lists a profile's open pull requests. A pinned Gmail,
 Outlook or Google Calendar tab shows a preview on hover. Each refresh and

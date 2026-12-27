@@ -5,7 +5,7 @@ description: Follow a commit to disk, add a saved field without breaking old dat
 
 # Persistence and recovery
 
-Rename a tab and both windows show the change immediately. Relaunch and you
+Rename a pin and both windows on its Space show the change. Relaunch and you
 should see the name again, after a normal quit and after most crashes too.
 What survives depends on *whether the write happened*, and a commit is
 written within half a second.

@@ -1,8 +1,8 @@
 # Product vocabulary
 
-These terms describe Ody's intended browsing model. The
-[tab composition decision](../tab-composition/README.mdx#split-representation) explains how it
-differs from [Split View today](../../features/split-view/README.md).
+[Trace a split](../tab-composition/README.mdx#split-representation) from
+a saved tab to the panes in a window, or [find the Swift owner](../../primitives/README.md)
+of a value.
 
 ## Tabs and content
 
@@ -47,7 +47,7 @@ keeps its place in *Trip*. A new page can later show the same content.
 | **Presentation** | The way a particular window displays a tab's contents. Two windows can present the same shared tab differently. |
 | **Pane** | A slot in a presentation that shows one destination. Rearranging panes preserves content identity. |
 | **Placeholder** | A pane's temporary representation of content whose live page is unavailable there, for example a snapshot while another window holds the page. |
-| **Selection** | The tab a window has chosen in a Space. A selected tab can be visible even while its page is elsewhere. |
+| **Selection** | A window’s choice of content in a Space, which identifies its tab. A selected tab can be visible even while its page is elsewhere. |
 | **Pane focus** | The pane a window targets for content commands. Keyboard focus can temporarily be in the address field or another control. |
 
 ## Ownership and handoff
@@ -59,10 +59,10 @@ Qualify *owner* by the relationship in question.
 | **Space ownership** | Which browser context's tab store holds the Space and its containers? |
 | **Membership** | Which container or folder contains the tab? |
 | **Logical owner** | Which tab contains this content? |
-| **Holder** | Which window and browser context currently manage the [live content](../ui-architecture/README.mdx#content-and-page-lifetime) and receive its requests? |
+| **Holder** | Which window and browser context currently manage the [live content](../../primitives/windows/README.md) and receive its requests? |
 | **Engine parent** | Which browser currently hosts the page? |
 
-A **[handoff](../ui-architecture/README.mdx#handoff-and-close)** moves live content
+A **[handoff](../../learn/page-ownership/README.mdx)** moves live content
 between windows in the same browser context. It changes the holder and
 engine parent while preserving the identities of the tab, content and page.
 Moving to a different browser context requires a new page.

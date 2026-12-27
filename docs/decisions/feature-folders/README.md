@@ -1,13 +1,12 @@
 # Feature folders and platforms
 
 Start with the feature. Keep its portable behavior in the parent directory.
-Create a `macOS/` child with the first Mac-specific implementation. The
-following is the proposed [Downloads pilot](../migration/pilot/README.md).
+Create a `macOS/` child with the first Mac-specific implementation. [Downloads](../../features/downloads/README.md) spans two targets.
 
 ```text
 Features/Downloads/
 ├─ DownloadsController.swift
-├─ DownloadsViewModel.swift
+├─ DownloadsQueries.swift
 ├─ DownloadsAction.swift
 └─ macOS/
   ├─ DownloadsFlyout.swift
@@ -15,12 +14,10 @@ Features/Downloads/
   └─ DownloadFileActions.swift
 ```
 
-The same folder rule applies to native application assembly, page hosts and
-shared UI controls. Create a Windows child only when there is Windows code
-to put in it. Keep shared logic out of both platform directories.
-The [UI folder map](../../architecture/ui/README.mdx#platform-specific-folders) shows
-both branches. See [Windows support](../platforms/README.mdx)
-for the engine and build constraints.
+The [UI folder map](../../architecture/ui/README.mdx#ui-folder-map)
+links to source files. `Features/Windows/` is the **browser window
+runtime**. Its `macOS/` child hosts actual Mac windows. There is no
+Windows operating system target. See the [port proposal](../platforms/README.mdx).
 
 ## How to split a mixed file
 
@@ -28,12 +25,12 @@ Ask which decision another platform would have to reproduce. Express it
 with portable values and actions. Pass the native result back as a value
 when a decision depends on a platform capability.
 
-| Existing area | Keep in the parent | Put under `macOS/` |
+| Existing area | Shared responsibility | Native responsibility |
 | --- | --- | --- |
 | Downloads | Progress, filtering, completion policy and selected item | SwiftUI flyout, Quick Look and opening files |
-| Command bar | Ranking, grouping, identity and cancellation | `NSImage` lookup, text input, responder handling and animation |
+| Command bar | Ranking, text matching and empty query order | `NSImage` lookup, text input, responder handling and animation |
 | Sidebar drag | Permitted destinations, ordering and folder depth | Pointer geometry, drag session, hit testing and feedback |
-| Space creation | Name validation, theme values and editing actions | AppKit color conversion in `SpaceStyleEditor`, swatches and gestures |
+| Space creation | Name validation, theme values and editing actions | `AppKitThemeColors`, swatches and native input |
 | Tab presentation | Pane order, focus intent, availability and transitions | `NSView` attachment, fullscreen choreography and first responder |
 
 A portable view model may describe an icon by key. Resolving a native image
@@ -42,26 +39,40 @@ would still couple the shared logic to macOS.
 
 ## Targets and packaging
 
-Folder placement describes ownership. SwiftPM target membership enforces
-[dependency direction](../application/README.md#dependency-direction).
-Keep the targets in `ui/Package.swift`. Assign disjoint source lists or
-exclusions where a feature spans targets. Check the resolved package graph
-and compiled sources for duplicate, missing and unhandled files in PR 01.
+[ui/Package.swift][manifest] splits one source tree between two targets.
 
-- `OdyDomain` owns portable values and validation. `OdyApplication` depends
-  on it and owns controller behavior and capability interfaces.
-- `OdyPersistence` implements the storage interfaces. Add it when the
-  migration introduces the writer.
-- `Ody` owns native code and supplies adapters to the application. Existing
-  ODK exposes AppKit types including `NSView`, so keep direct ODK imports
-  outside the portable targets. Live and stub continue to enter through
-  `OdyLive` and `OdyStub`.
-- Preserve `Ody_Ody.bundle`, copied resources and the Sparkle runpath.
-  Build both executables and verify bundled assets from the packaged app.
+- `OdyApplication` starts at `Sources/Ody/Features` and excludes
+  `nativeFeatureFolders`. It depends only on `OdyDomain`.
+- `Ody` starts at `Sources/Ody` and excludes the files listed in
+  `sharedFeatureSources`. It also owns the resources. Direct ODK imports
+  belong on this side of the boundary because ODK exposes AppKit types.
 
-A successful Mac build establishes that the targets work together there.
-A Windows port still needs its own host, engine bindings, build and runtime
-verification.
+When adding a shared file, include it in `sharedFeatureSources`. When
+adding a feature’s first native folder, include it in `nativeFeatureFolders`.
+Check that SwiftPM assigns each file to exactly one target. Keep resources
+and the framework runpath intact in both products.
+
+**Exceptions worth knowing.** `Sessions/` and `Transfers/` contain shared
+code only. `Controls/macOS/` and `LegacyImport/macOS/` are native only.
+
+The `macOS/` folders also contain service adapters.
+`Windows/macOS/ODKEngine.swift` adapts ODK to `LiveEngine` and
+`Storage/macOS/BrowserStorage.swift` connects the application to persistence.
+Some product work, including `Tabs/macOS/TabEditing.swift` and
+`Windows/macOS/PageSaving.swift`, also uses ODK and builds into `Ody`.
+
+At [`90cdb73d`](https://github.com/odybrowser/ody/tree/90cdb73d/ui/Sources/Ody),
+41 Swift files in `Sources/Ody/` sit outside `Features/`. Six are at the
+root, including `AppEngine.swift` and `MainMenu.swift`. The others span
+16 code folders, including `PreferencesFeature/` and `WindowContents/`.
+All belong to `Ody`.
+
+`OdyDomain` and `OdyPersistence` have their own source roots alongside
+`Ody/`. The [target map](../../architecture/README.md#target-dependencies)
+shows the full dependency graph. Shared source placement alone says
+nothing about whether a Windows build works.
+
+[manifest]: https://github.com/odybrowser/ody/blob/main/ui/Package.swift
 
 ## File boundaries
 
@@ -71,7 +82,7 @@ Separate operations that change for different reasons. Moving a large
 controller's methods into extensions while retaining shared mutable state
 leaves its ownership problems in place.
 
-Write no code comments. Remove existing comments when refactoring a file,
-including documentation comments and section markers. Retain required tool
-directives and legal notices. Put rationale in the relevant design or
-feature guide. Use clear names and small operations for local intent.
+The migration briefs asked contributors to move rationale out of code and
+into design and feature notes. Follow the
+[repository guidance](https://github.com/odybrowser/ody/blob/main/AGENTS.md)
+for changes today.

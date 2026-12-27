@@ -7,7 +7,8 @@ import { EngineFlow } from '@site/src/components/EngineDiagrams';
 
 Use these examples alongside the [UI architecture](../../architecture/ui/README.mdx).
 Each numbered step opens the Swift implementation. The examples use
-standard windows with the shared sidebar.
+standard windows on the same Space. They share Favorites and pins. Each
+window has its own ordinary tabs.
 
 ## Follow an interaction
 
@@ -51,14 +52,14 @@ standard windows with the shared sidebar.
   {
     name: "Page title",
     steps: [
-      ["ODKLive", "Update page.title", "odk/Sources/ODKLive/ChromiumPage.swift#L191-L199"],
+      ["ODKLive", "Update page.title", "main:odk/Sources/ODKLive/ChromiumPage.swift"],
       ["PageSaving", "Check page identity", "main:ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift"],
       ["PageSaving", "settledTitle(of:)", "main:ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift"],
       ["TabStore", "commit(.reportPage)", "main:ui/Sources/Ody/Features/Tabs/TabStore.swift"],
       ["ContextRecords", "Update the content", "main:ui/Sources/OdyDomain/Edits/Apply.swift"],
       ["TabRow", "Render the label", "main:ui/Sources/Ody/Features/Sidebar/macOS/TabRow.swift"]
     ],
-    result: "For a successful load, the original tab can receive its title while another tab is selected. A custom title still takes precedence. The write queue folds a run of such changes into one write."
+    result: "For a successful load, the current owner of the content can receive its title while another tab is selected. A custom title still takes precedence. The write queue folds a run of such changes into one write."
   }
 ]} />
 
@@ -106,7 +107,7 @@ edit `ContextStores.addSpace`. To change the input control, try the
 
 ## Page titles
 
-A background page can still update its original tab. [PageSaving.observe][observe]
+A background page can still update its content. [PageSaving.observe][observe]
 checks that the content still has the page it originally observed.
 
 ```swift

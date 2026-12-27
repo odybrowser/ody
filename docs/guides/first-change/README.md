@@ -5,8 +5,8 @@ name and lets the existing title rules take over. This is a local exercise.
 The action isn't part of the shipped menu.
 
 You can complete it with the [stub build](../../learn/README.md). Before
-editing, open a normal tab, note its label and use **Rename…** to give it a
-custom name. Leave a second tab open so you can check which one changes.
+editing, pin a single tab in a shared Space, note its label and use
+**Rename…** to give it a custom name. Leave a second tab open so you can check which one changes.
 
 ## Find the operation before adding code
 
@@ -58,8 +58,10 @@ the same development data directory if you set one.
 1. Right-click a tab without a custom title. The new action should be disabled.
 2. Rename one tab, select the other and open the renamed tab’s context menu.
    Use **Use Page Title**. Only the renamed tab should revert.
-3. Open another standard window on the same Space. Both should agree on the
-   label while remaining free to select different tabs.
+3. Open another standard window on the same Space. Both should show the
+   pin’s original label. Rename the pin again, then clear its name while
+   watching both windows. Each keeps its own selection. An ordinary tab
+   would appear only in the window that owns its list.
 4. Quit normally and reopen the same development profile. The custom name
    should stay cleared. If it returns, follow the [save path](../../programming/persistence/README.md).
 

@@ -1,7 +1,7 @@
 # Software updates
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Ody finds, downloads and installs updates through Sparkle and shows Arc's
 banners in the sidebar. With Automatic Updates on, it restarts by itself

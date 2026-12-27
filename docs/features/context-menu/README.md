@@ -1,7 +1,7 @@
 # Page context menu
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 A right-click in a page shows Chrome's own menu as a native macOS menu, as it
 does in Arc: Chromium builds the model for what was clicked, runs it through

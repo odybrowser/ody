@@ -1,7 +1,7 @@
 # Undo and redo
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 Edit ▸ Undo ⌘Z and Redo ⇧⌘Z take back what was done in the sidebar, as in Arc.
 Each window has its own steps, on its own AppKit undo manager, and they go
@@ -16,9 +16,10 @@ with the window.
 | Close a Peek | Close Peek | The Peek, over its tab |
 | A change in the [theme editor](../space-theme/README.md) | Update Theme | The Space's theme before it; an open editor starts over from it |
 
-The names are Arc's. Arc undoes more: a move (pin, unpin, a drag), a new,
-deleted or moved Space, a Space's icon and the app's appearance. Ody doesn't
-yet. Opening a tab is no step in Arc either.
+The [Space and folder commands](../store-shell/README.md#spaces-and-folders)
+also support undoing Space deletion and conversion to a folder. Drag and
+drop and [cross-profile transfers](../store-shell/README.md#moves-across-profiles)
+register no Undo. Opening a tab is no step in Arc either.
 
 A step is a name and the action that takes it back, which the window replays.
 The replayed action registers its own while the undo runs, which is what

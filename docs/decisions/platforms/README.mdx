@@ -5,7 +5,7 @@ description: Where shared product logic would end, what a Windows host would nee
 
 import { PlatformSplit } from '@site/src/components/EngineDiagrams';
 
-**Ody builds for macOS today.** The UI redesign proposes sharing Swift
+**Ody builds for macOS today.** A Windows port could reuse Swift
 product logic while each platform renders its own controls and hosts its
 own browser surfaces. Windows is the example here. The Windows bridge,
 toolkit and build have yet to be chosen or validated.
@@ -14,7 +14,7 @@ toolkit and build have yet to be chosen or validated.
 
 ## Shared and native responsibilities
 
-The [application architecture](../ui-architecture/README.mdx#module-boundaries)
+The [application architecture](../../architecture/README.md#target-dependencies)
 puts domain rules, feature controllers and observable state in shared
 Swift targets. The native target supplies the window, input system, page
 hosts and platform integrations. Each build combines one native shell
@@ -27,27 +27,15 @@ shows where the native files belong inside a feature. Windows is a
 future example throughout this proposal. Add a platform directory
 only when it has an implementation.
 
-## Where ODK fits in the UI redesign
+<a id="where-odk-fits-in-the-ui-redesign" />
 
-A feature can ask for a capability without importing the whole engine.
-The live implementation would use ODK. A headless implementation
-could return controlled answers with no native view.
+## Where ODK fits
 
-| Responsibility | Before the migration | Proposed owner |
-| --- | --- | --- |
-| Tab records and order | `SidebarState` inside `SidebarStore` | Context-scoped tab store |
-| Selected tab and command target | `WindowModel` | Window controller |
-| Creation tokens, page events and transfers | `WindowModel` | Content controller per live destination, with a window coordinator for transfers |
-| Which pane has focus | Window selection and split state | Presentation controller |
-| Attach the engine view and forward input | `PageHostView` and AppKit | Platform page host |
-| Navigate, ask for permission, report state | ODK, Core and Chromium | Same engine responsibilities |
-
-In the [redesigned tab model](../tab-composition/README.mdx), a tab embeds
-ordered content records. The content controller could release a live
-page while the tab and its content records survive. A move would still
-need [engine acceptance](../../architecture/core/README.mdx#move-replace-or-remove)
-before a controller changes holders. A dialog that arrives afterwards
-must reach the current holder.
+The [current runtime](../application/README.md) keeps a tab’s ordered
+destinations in the store. `WindowCoordinator` works through `LiveEngine`.
+The Mac adapter, `ODKEngine`, connects it to ODK. A second host would
+need to preserve the same [page handoff](../../learn/page-ownership/README.mdx)
+contract, including refusal and routing requests to the new holder.
 
 ## What prevents a Windows build today?
 
@@ -119,33 +107,16 @@ to the shipping app.
    `ODYAutocomplete`. Chromium can update the answer several times.
    [The Swift contract][contract] exposes the corresponding input,
    matches, additional results and whether all providers have finished.
-4. [CommandBar][rank] combines the results with product state to build rows.
-   The same file also [uses NSColor][color] for a site icon’s dominant
-   color. Moving the file unchanged would bring AppKit along with it.
+4. [CommandBar][rank] builds rows from engine results and product state.
+   [StoreCommandBarSource][source] supplies this window’s outline for
+   each eligible Space. [CommandBarRanker][ranker] builds into `OdyApplication`.
 
 **One feature across targets**
 
-The [target boundaries](../ui-architecture/README.mdx#proposed-source-layout)
-let two renderers use the same command bar logic. The parent files belong
-to the shared application. Each native target compiles its own child folder.
-
-```text
-Features/CommandBar/
-├─ Controller.swift
-├─ ViewModel.swift
-├─ Search.swift
-├─ macOS/
-│  ├─ CommandBarView.swift
-│  └─ TextField.swift
-└─ Windows/
-   ├─ CommandBarView
-   └─ TextInput
-```
-
-The controller starts and stops searches and resolves commands. The view
-model exposes rows, selection and loading state. `Search.swift` describes
-the input and result values the controller needs. Only the platform views
-handle composition, keyboard events, first responder and drawing.
+The [feature folders](../feature-folders/README.md) already separate
+ranking from the Mac controller and text input. A Windows renderer would
+need its own native controls and a way to run autocomplete, cancel a query
+and publish results without importing AppKit.
 
 A good first exercise is to type a query in one profile, switch profiles
 and let the old query finish. The old answer must never replace the new
@@ -155,16 +126,17 @@ keyboard focus separately in each native view.
 </details>
 
 [cache]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/CommandBar/macOS/CommandBarController.swift
-[start]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/CommandBar.swift#L446-L453
-[adapter]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumAutocomplete.swift#L20-L32
-[contract]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/Autocomplete.swift#L4-L20
-[rank]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/CommandBar.swift#L405-L435
-[color]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/CommandBar.swift#L456-L463
-[window]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/BrowserApplication.swift#L54-L57
-[page]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/Page.swift#L54-L107
-[stub]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKStub/StubPage.swift#L845-L855
-[module]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODYCore/module.modulemap
-[package]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Package.swift
-[attach]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/public/engine.h#L35-L36
-[native]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/public/page.h#L421-L424
-[gn]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/BUILD.gn
+[start]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/CommandBar/macOS/CommandBar.swift
+[adapter]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumAutocomplete.swift
+[contract]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Autocomplete.swift
+[rank]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/CommandBar/macOS/CommandBar.swift
+[source]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/CommandBar/StoreCommandBarSource.swift
+[ranker]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/CommandBar/CommandBarRanker.swift
+[window]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/BrowserApplication.swift
+[page]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Page.swift
+[stub]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKStub/StubPage.swift
+[module]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODYCore/module.modulemap
+[package]: https://github.com/odybrowser/ody/blob/main/odk/Package.swift
+[attach]: https://github.com/odybrowser/ody/blob/main/core/public/engine.h
+[native]: https://github.com/odybrowser/ody/blob/main/core/public/page.h
+[gn]: https://github.com/odybrowser/ody/blob/main/core/BUILD.gn

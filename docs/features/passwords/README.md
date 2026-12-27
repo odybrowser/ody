@@ -1,7 +1,7 @@
 # Saved passwords
 
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
-describes the broader intended responsibilities.
+shows where the stores, window owners and native views fit together.
 
 After a sign-in Ody asks whether to keep the password, in Arc's sheet on the
 page's window: **Save password for ‹host›?** with Save, No and Never on this
