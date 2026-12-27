@@ -23,19 +23,17 @@ package enum AppEngine {
         let engine = make(dataDirectory)
         exit(
             engine.run {
+                var profiles: Set<UUID>?
                 #if DEBUG
-                    if CandidateConfiguration.storeDirectory != nil {
-                        ApplicationLaunch.presentsAlerts = CandidateConfiguration.rehearsalScript == nil
-                        let opened = ApplicationLaunch.open(
-                            engine: engine, recovery: recovery, profiles: CandidateConfiguration.availableProfiles)
-                        CandidateConfiguration.write(opened.launch, named: "StorageLaunch.report.json")
-                        guard let app = opened.app else { ApplicationLaunch.refuse(opened.launch) }
-                        return ApplicationDelegate.start(
-                            app: app, launch: opened.launch, incognitoDisabled: incognitoDisabled)
-                    }
+                    LaunchRehearsal.prepare()
+                    profiles = LaunchRehearsal.availableProfiles
                 #endif
-                LegacyApplicationDelegate.start(
-                    engine: engine, recovery: recovery, incognitoDisabled: incognitoDisabled)
+                let opened = ApplicationLaunch.open(engine: engine, recovery: recovery, profiles: profiles)
+                #if DEBUG
+                    LaunchRehearsal.write(opened.launch, named: "StorageLaunch.report.json")
+                #endif
+                guard let app = opened.app else { ApplicationLaunch.refuse(opened.launch) }
+                ApplicationDelegate.start(app: app, launch: opened.launch, incognitoDisabled: incognitoDisabled)
             })
     }
 
