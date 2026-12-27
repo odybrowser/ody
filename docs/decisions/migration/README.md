@@ -106,5 +106,9 @@ isolated data.
 **Outcome** — One target. `OdyApplication`, `OdyPersistence` and `Ody` each
 use every model, so no split removes a dependency from a target. The
 [domain modules decision](../domain-modules/README.md) has the measured
-graph, the splits considered and what would reopen the question. No source
-changed, so nothing was rehearsed.
+graph, the splits considered and what would reopen the question. No split
+proceeded. The one source change is the [import tidy](../domain-modules/README.md#import-tidy)
+the measurement prompted, 47 unused import lines in 46 files. Both products
+build in debug and release with it, and split edits, moves between Spaces,
+undo and session restoration were rehearsed with isolated data on both
+engines before and after, with the same recorded state.

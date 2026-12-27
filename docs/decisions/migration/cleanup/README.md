@@ -6,7 +6,7 @@ is checked, with what replaced the code, where the evidence is and what was
 kept on purpose. Use it now as the record of the retirement. The optional
 [engine optimizer](#phase-8--engine-optimizer) added one open decision and no
 temporary code. The optional [domain modules](#phase-9--domain-modules) review
-changed no source.
+removed 47 unused import lines and no code.
 
 Paths start at `ui/Sources/Ody/` unless marked otherwise. **One writer per
 record and one event consumer per page** held throughout the switch: the
@@ -392,7 +392,7 @@ temporary and nothing was retired.
 ## Phase 9 · Domain modules
 
 Brief 45 reviewed `ui/Sources/OdyDomain` after the legacy owners were gone.
-It introduced and retired no code.
+It introduced no code and retired only unused imports.
 
 - [x] **45 · Keep one domain target.** `OdyApplication`, `OdyPersistence`
   and `Ody` each reference every group of the domain, so
@@ -400,11 +400,19 @@ It introduced and retired no code.
   `ui/Package.swift` is unchanged: `swift package describe` shows the same
   three edges into `OdyDomain` and no cycle. The counts are from the
   compiler's index of both products' debug builds.
-- [ ] **45 · Tidy the imports.** 31 files import `OdyDomain` without
-  referencing it. 16 files that moved into `OdyApplication` still import it,
-  which the compiler reports on every build. Both are
-  [listed with the decision](../../domain-modules/README.md#left-as-it-is)
-  and change no target's dependencies.
+- [x] **45 · Tidy the imports.** 31 files imported `OdyDomain` without
+  referencing it, and 16 files that moved into `OdyApplication` still
+  imported it, which the compiler reported on every build. The 47 lines are
+  gone from 46 files and no target's dependencies change. The compiler's
+  index shows every file referencing the same symbols as before, and a clean
+  debug build of `OdyStub` reports 2 warnings where it reported 18. The
+  [decision](../../domain-modules/README.md#import-tidy) has the builds, the
+  rehearsal on both engines and its limits.
+- [x] **45 · Keep the driving probe out of the source.** The rehearsal was
+  driven by a debug-only probe compiled into scratch builds: two files in
+  `Features/Application/macOS/` and one call in `ApplicationDelegate`. It was
+  never committed. `rg -n 'P9Probe|ODY_P9' ui odk core scripts` finds
+  nothing, and both products build in debug and release without it.
 
 ## All phases · Rehearsal code
 
