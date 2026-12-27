@@ -9,31 +9,6 @@ package struct SidebarReversals {
         self.store = store
     }
 
-    package func parting(_ tabs: [TabID], rejoining rest: [TabEdit] = []) -> [TabEdit] {
-        let records = tabs.compactMap(store.tab)
-        let places = records.compactMap { place(of: .tab($0.id)) }
-        let separations = records.compactMap { record in
-            record.contents.first.map { TabEdit.separate($0.id, into: record.id) }
-        }
-        let names = records.flatMap { record in
-            (record.customTitle.map { [TabEdit.renameTab(record.id, to: $0)] } ?? [])
-                + (record.icon.map { [TabEdit.setTabIcon(record.id, to: $0)] } ?? [])
-        }
-        return separations + rest + [.restoreItems(places)] + names
-    }
-
-    package func layout(of tab: TabID) -> [TabEdit] {
-        guard let record = store.tab(tab), record.isSplit, let layout = record.layout else { return [] }
-        return [.setLayout(tab, layout)]
-    }
-
-    package func rejoining(_ content: ContentID, from tab: TabID) -> [TabEdit]? {
-        guard let owner = store.owner(of: content), let record = store.tab(owner), record.isSplit,
-            let index = record.contents.index(id: content)
-        else { return nil }
-        return [.join(tab, into: owner, at: index, orientation: record.layout?.orientation)] + layout(of: owner)
-    }
-
     package func planting(_ folders: [FolderID]) -> [TabEdit]? {
         let places = store.records.topLevel(folders.map(ItemID.folder)).compactMap(place)
         var edits: [TabEdit] = []
