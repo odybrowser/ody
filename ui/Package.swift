@@ -86,9 +86,10 @@ let sharedFeatureSources: [String: [String]] = [
         "FocusArbiter.swift", "FocusIntent.swift", "HostClaim.swift", "LayoutPreview.swift", "PageHostLedger.swift",
         "PageHosts.swift", "PageReadiness.swift", "PaneAvailability.swift", "PaneFocus.swift", "PaneMetrics.swift",
         "PaneRegistry.swift", "PaneSlot.swift", "PresentationChange.swift", "PresentationSource.swift",
-        "PresentedPane.swift", "PresentedTab.swift", "SplitPaneActions.swift", "StatusText.swift",
-        "StorePresentationSource.swift", "TabPresentation.swift", "TopBarColorCache.swift", "TopBarColorSample.swift",
-        "TopBarColorState.swift", "WindowPresentation+Layout.swift", "WindowPresentation.swift",
+        "PresentedPane.swift", "PresentedTab.swift", "SplitEditing+Tabs.swift", "SplitEditing.swift",
+        "SplitPaneActions.swift", "StatusText.swift", "StorePresentationSource.swift", "TabPresentation.swift",
+        "TopBarColorCache.swift", "TopBarColorSample.swift", "TopBarColorState.swift",
+        "WindowPresentation+Layout.swift", "WindowPresentation.swift",
     ],
     "Profiles": [
         "ProfileDeletion.swift", "ProfileEntry.swift", "ProfileNameInputState.swift", "ProfileNames.swift",

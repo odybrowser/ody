@@ -10,6 +10,8 @@ extension WindowPages: TabPages {
 
     func address(of content: ContentID) -> URL? { contents[content]?.url }
 
+    func liveAddress(of content: ContentID) -> URL? { live(content)?.url }
+
     @discardableResult
     func load(_ url: URL, in content: ContentID) -> PageID? {
         guard let page = contents[content] else { return nil }
