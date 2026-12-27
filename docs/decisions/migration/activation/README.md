@@ -8,6 +8,10 @@ sequence](../../lifecycle/README.md#quitting-safely). Include every supported wi
 kind and launch path. Use synthetic legacy data and a renamed bundle with isolated
 storage.
 
+The [store-backed application](../../../features/store-shell/README.md) note
+records what these briefs built, what the rehearsals showed, what brief 41
+retired and what it kept.
+
 ## 39 · Full candidate rehearsal
 
 **5–8 engineer-days** · After 04, 18, 21, 24–38 · Extra high reasoning

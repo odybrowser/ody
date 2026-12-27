@@ -6,8 +6,8 @@ description: Planned UI modules, controller ownership, feature interfaces, prese
 import { ControllerMap, EngineFlow } from '@site/src/components/EngineDiagrams';
 
 These contracts describe the [target architecture](../application/README.md).
-The [current implementation](../../architecture/ui/README.mdx) still uses
-`WindowModel` and `SidebarStore`. [Downloads](../migration/pilot/README.md) is the first planned migration.
+The [current implementation](../../architecture/ui/README.mdx) follows them since the
+[migration](../migration/README.md) retired `WindowModel` and `SidebarStore`. [Downloads](../migration/pilot/README.md) was the first feature to move.
 The controller names and Swift signatures below illustrate the contracts.
 
 ## Module boundaries
@@ -50,10 +50,10 @@ retaining controllers. Closing a window can release its presentation
 while its context store remains available to other windows. The last
 private window releases its private context and its in-memory records.
 
-Today `SidebarStore` combines shared state and window registration.
-`WindowModel` combines selection, engine integration and presentation.
-Splitting these responsibilities lets a feature depend only on the
-operations it uses.
+Before the migration `SidebarStore` combined shared state and window
+registration, and `WindowModel` combined selection, engine integration and
+presentation. Splitting these responsibilities lets a feature depend only
+on the operations it uses.
 
 ## Feature interfaces
 

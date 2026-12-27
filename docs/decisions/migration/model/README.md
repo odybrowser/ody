@@ -8,9 +8,9 @@ Follow the [tab domain](../../domain/README.md). Compare
 the new values. Check [undo](../../../features/undo/README.md) and [Split
 View](../../../features/split-view/README.md) before changing their inputs.
 
-The [tab model candidate](../../../features/tab-model/README.md) records what
-these briefs built, the disposable configuration that runs it and the temporary
-adapters each later brief removes.
+The [tab model](../../../features/tab-model/README.md) note records what
+these briefs built and the disposable configuration that ran it until brief
+40 made it the model Ody runs on.
 
 ## 05 · Typed identity and embedded content
 

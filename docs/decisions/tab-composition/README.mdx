@@ -5,10 +5,10 @@ description: The tab, content, page and pane identities in the redesign, their o
 
 import TabIdentity from '@site/src/components/TabIdentity';
 
-**Design decision · Awaiting implementation.** A tab will embed an
-ordered collection of content records. The window selects a tab and
-tracks the focused destination separately. [Ody today](../../primitives/windows/README.md)
-still represents a split as a group of separate tabs.
+**Design decision · Implemented.** A tab embeds an ordered collection of
+content records. [A window's selection](../../primitives/windows/README.md)
+names the focused content, and the tab follows from it. Before the
+[migration](../migration/README.md) a split was a group of separate tabs.
 
 ## Identities
 
@@ -69,8 +69,8 @@ struct TabStoreState {
 }
 ```
 
-The sketch uses Swift Identified Collections. [Today’s package][package]
-has no such dependency. Its [SidebarState][state] uses UUIDs.
+The sketch uses Swift Identified Collections, which [the package][package]
+pins. The [records before the migration][state] used bare UUIDs.
 
 The [domain rules](../domain/README.md#edits-and-invariants)
 give each tab or folder one parent. The store derives `parentByItem` from
