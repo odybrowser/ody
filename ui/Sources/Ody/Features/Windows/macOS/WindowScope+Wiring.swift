@@ -20,11 +20,11 @@ extension WindowScope {
     }
 
     private func wireSelection() {
-        selection.isSuspended = { [features] in features.spaces.creation != nil }
+        selection.isSuspended = { [weak self] in self?.features.spaces.creation != nil }
         selection.changed = { [weak self] change in self?.selectionChanged(change) }
         state.saved = { [app] in app.scheduleCapture() }
-        picks.outline = { [sidebarQueries] in sidebarQueries.outline(of: $0) }
-        picks.select = { [switching] in switching.select($0, keepingPicks: true) }
+        picks.outline = { [weak self] in self?.sidebarQueries.outline(of: $0) }
+        picks.select = { [weak self] in self?.switching.select($0, keepingPicks: true) }
         library.changed = { [weak self] section in
             guard let self else { return }
             if section != .archive { peeks.closeArchived() }
@@ -34,7 +34,7 @@ extension WindowScope {
 
     private func wirePages() {
         pages.changed = { [weak self] in self?.presentationChanged(.runtime) }
-        pages.installed = { [saving] page, content in saving.installed(page, for: content) }
+        pages.installed = { [weak self] page, content in self?.saving.installed(page, for: content) }
         pages.forgot = { [weak self] content in
             self?.features.navigation.waiting.forget(content)
             self?.saving.forget(content)
@@ -44,9 +44,9 @@ extension WindowScope {
             app.storage.sessions.register(id, in: context)
         }
         pages.peers = { [app] in app.windows.all.map(\.pages) }
-        saving.focused = { [switching] in switching.select($0, keepingPicks: true) }
-        saving.settlesSignIn = { [features] content, url in
-            features.previews.signInPageSettled(content.rawValue, at: url)
+        saving.focused = { [weak self] in self?.switching.select($0, keepingPicks: true) }
+        saving.settlesSignIn = { [weak self] content, url in
+            self?.features.previews.signInPageSettled(content.rawValue, at: url) ?? false
         }
         let earlier = presentation.changed
         presentation.changed = { [waiting = features.navigation.waiting] change in
@@ -85,7 +85,7 @@ extension WindowScope {
         closing.cancelsSignIn = { [app] content in
             app.windows.all.contains { $0.features.previews.cancelCalendarSignIn(in: content.rawValue) }
         }
-        closing.reopenPeek = { [peeks] in peeks.reopenLast() }
+        closing.reopenPeek = { [weak self] in self?.peeks.reopenLast() ?? false }
         closing.ended = { [weak self] in self?.contentEnded($0) }
         closing.unhide = { [app] link, folder in _ = app.liveFolders.unhide(link, in: folder) }
         closing.isLeaving = { [app] in app.storage.transfers.reserves($0) }

@@ -6,11 +6,9 @@ import SwiftUI
 
 extension WindowLayoutController {
     func observeSpaceStyleEditor() {
-        let spaceID = withObservationTracking {
+        let spaceID = follow({
             model.features.spaces.styling.flatMap { $0.origin == .sidebar ? $0.space.rawValue : nil }
-        } onChange: { [weak self] in
-            Task { @MainActor in self?.observeSpaceStyleEditor() }
-        }
+        }) { $0.observeSpaceStyleEditor() }
         updateSpaceStyleEditorPopover(for: spaceID)
     }
 
@@ -41,7 +39,7 @@ extension WindowLayoutController {
     }
 
     func observeModel() {
-        withObservationTracking {
+        follow({
             _ = (
                 model.sidebarMode, model.librarySection, model.selectedTabID, model.selectedSpaceID, model.sidebarWidth
             )
@@ -49,11 +47,9 @@ extension WindowLayoutController {
             _ = model.spaceIDs
             _ = model.features.spaces.creation
             _ = (model.features.commandBar.bar, model.dialog, model.extensionRequest, model.peek)
-        } onChange: { [weak self] in
-            Task { @MainActor in
-                self?.toolTipController.dismiss()
-                self?.observeModel()
-            }
+        }) {
+            $0.toolTipController.dismiss()
+            $0.observeModel()
         }
         peekSwipe.validate(pageID: swipeablePeekID)
         updatePages()
