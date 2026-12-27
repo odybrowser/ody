@@ -10,7 +10,7 @@ enum ApplicationRelaunch {
 
     static func startHelper() {
         var open = ["open", "-n", Bundle.main.bundlePath]
-        if let value = AppEngine.environment("DATA_DIRECTORY") { open += ["--env", "ODY_DATA_DIRECTORY=\(value)"] }
+        if let value = AppEnvironment.value("DATA_DIRECTORY") { open += ["--env", "ODY_DATA_DIRECTORY=\(value)"] }
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
         shell.arguments =

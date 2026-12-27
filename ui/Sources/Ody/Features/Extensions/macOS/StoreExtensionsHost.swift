@@ -56,7 +56,7 @@ final class StoreDeveloperHost: DeveloperHost {
 
     func showTaskManager() { engine.showTaskManager() }
 
-    func revealData() { NSWorkspace.shared.activateFileViewerSelecting([AppEngine.dataDirectory]) }
+    func revealData() { NSWorkspace.shared.activateFileViewerSelecting([AppEnvironment.dataDirectory]) }
 
     func copyInfo() {
         guard let scope else { return }

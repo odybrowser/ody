@@ -106,7 +106,7 @@ struct LegacyTab: Identifiable, Hashable {
     var liveURL: URL?
 
     var displayTitle: String {
-        customTitle ?? url.flatMap { TidyTitleConfiguration.tidyTitle(title.isEmpty ? nil : title, at: $0) }
+        customTitle ?? url.flatMap { TidyTitleRules.bundled.tidyTitle(title.isEmpty ? nil : title, at: $0) }
             ?? (title.isEmpty ? url?.host() ?? "Untitled" : title)
     }
 

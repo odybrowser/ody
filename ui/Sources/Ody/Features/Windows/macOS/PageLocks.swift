@@ -13,7 +13,11 @@ final class PageLocks {
     func update(_ page: any Page, initial: URL?, saved: URL?) {
         let known = seen[page.id] ?? (initial, .intrinsic)
         guard let url = page.committedURL, known.url != url else { return }
-        seen[page.id] = (url, known.state.updated(from: known.url, to: url, savedURL: saved))
+        seen[page.id] = (
+            url,
+            known.state.updated(
+                from: known.url, to: url, savedURL: saved, registrableDomain: RegistrableDomain.of)
+        )
     }
 
     func forget(_ page: UUID) {
