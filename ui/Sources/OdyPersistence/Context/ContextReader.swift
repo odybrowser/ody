@@ -52,7 +52,7 @@ enum ContextReader {
         if case .some(nil) = management { throw StorageFault.invalid("folder management") }
         return Folder(
             id: try FolderID(stored: row["id"]), title: row["title"], icon: row["icon"],
-            management: management.flatMap { $0 })
+            management: management.flatMap { $0 }, choices: try StoredChoices.choices(in: row))
     }
 
     private static func tabs(in db: Database) throws -> [Tab] {

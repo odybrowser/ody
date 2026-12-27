@@ -1,5 +1,21 @@
+import Foundation
+
 package enum FolderManagement: String, Hashable, Sendable, Codable {
     case gitHubPullRequests
+}
+
+package struct ManagedFolderChoices: Hashable, Sendable, Codable {
+    package var hiddenLinks: Set<URL>
+    package var filters: Set<String>?
+    package var hiddenRepositories: Set<String>?
+
+    package init(hiddenLinks: Set<URL> = [], filters: Set<String>? = nil, hiddenRepositories: Set<String>? = nil) {
+        self.hiddenLinks = hiddenLinks
+        self.filters = filters
+        self.hiddenRepositories = hiddenRepositories
+    }
+
+    package var isEmpty: Bool { hiddenLinks.isEmpty && filters == nil && hiddenRepositories == nil }
 }
 
 package struct Folder: Identifiable, Hashable, Sendable, Codable {
@@ -9,12 +25,17 @@ package struct Folder: Identifiable, Hashable, Sendable, Codable {
     package var title: String
     package var icon: String?
     package var management: FolderManagement?
+    package var choices: ManagedFolderChoices?
 
-    package init(id: FolderID, title: String = "", icon: String? = nil, management: FolderManagement? = nil) {
+    package init(
+        id: FolderID, title: String = "", icon: String? = nil, management: FolderManagement? = nil,
+        choices: ManagedFolderChoices? = nil
+    ) {
         self.id = id
         self.title = title
         self.icon = icon
         self.management = management
+        self.choices = choices
     }
 
     package var isManaged: Bool { management != nil }

@@ -1,7 +1,7 @@
 import GRDB
 
 enum ApplicationSchema {
-    static let version = 1
+    static let version = 2
     static let applicationID: Int32 = 0x4F64_7941
 
     static var migrator: DatabaseMigrator {
@@ -37,6 +37,24 @@ enum ApplicationSchema {
                         PRIMARY KEY (source, kind)
                     ) WITHOUT ROWID;
                     PRAGMA user_version = 1;
+                    """)
+        }
+        migrator.registerMigration("v2") { db in
+            try db.execute(
+                sql: """
+                    CREATE TABLE window_folder (
+                        window TEXT NOT NULL REFERENCES window(id) ON DELETE CASCADE, folder TEXT NOT NULL,
+                        PRIMARY KEY (window, folder)
+                    ) WITHOUT ROWID;
+                    CREATE TABLE window_collapsed (
+                        window TEXT NOT NULL REFERENCES window(id) ON DELETE CASCADE, space TEXT NOT NULL,
+                        PRIMARY KEY (window, space)
+                    ) WITHOUT ROWID;
+                    CREATE TABLE window_recency (
+                        window TEXT NOT NULL REFERENCES window(id) ON DELETE CASCADE, content TEXT NOT NULL,
+                        active_at REAL, created_at REAL, PRIMARY KEY (window, content)
+                    ) WITHOUT ROWID;
+                    PRAGMA user_version = 2;
                     """)
         }
         return migrator

@@ -9,12 +9,14 @@ enum ContextWriter {
         case .putWindow(let window):
             try db.execute(sql: "INSERT OR IGNORE INTO window (id) VALUES (?)", arguments: [window.stored])
         case .putFolder(let folder):
+            let choices = try folder.choices.map { String(decoding: try StoredChoices.encoder.encode($0), as: UTF8.self) }
             try db.execute(
                 sql: """
-                    INSERT INTO folder (id, title, icon, management) VALUES (?, ?, ?, ?)
+                    INSERT INTO folder (id, title, icon, management, choices) VALUES (?, ?, ?, ?, ?)
                     ON CONFLICT(id) DO UPDATE SET title = excluded.title, icon = excluded.icon,
-                        management = excluded.management
-                    """, arguments: [folder.id.stored, folder.title, folder.icon, folder.management?.rawValue])
+                        management = excluded.management, choices = excluded.choices
+                    """,
+                arguments: [folder.id.stored, folder.title, folder.icon, folder.management?.rawValue, choices])
         case .putTab(let tab): try put(tab, in: db)
         case .putMembership(let parent, let items): try put(items, under: parent, in: db)
         case .putArchive(let record): try put(record, in: db)

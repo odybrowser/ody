@@ -12,10 +12,25 @@ package struct SavedWindow: Identifiable, Hashable, Sendable, Codable {
         }
     }
 
+    package struct Recency: Hashable, Sendable, Codable {
+        package var activeAt: Date?
+        package var createdAt: Date?
+
+        package init(activeAt: Date? = nil, createdAt: Date? = nil) {
+            self.activeAt = activeAt
+            self.createdAt = createdAt
+        }
+
+        package var latest: Date? { activeAt ?? createdAt }
+    }
+
     package let id: WindowID
     package let kind: WindowKind
     package var shownSpace: SpaceID?
     package var selection: [SpaceID: Selected]
+    package var expandedFolders: Set<FolderID> = []
+    package var collapsedPinned: Set<SpaceID> = []
+    package var recency: [ContentID: Recency] = [:]
 
     package init(id: WindowID, kind: WindowKind, shownSpace: SpaceID?, selection: [SpaceID: Selected] = [:]) {
         self.id = id
