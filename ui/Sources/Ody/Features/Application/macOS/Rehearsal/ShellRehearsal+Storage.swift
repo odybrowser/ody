@@ -22,7 +22,11 @@
                 return ["generation": "\(manifest.id)"]
             case .armFault(let database, let kind, let times):
                 guard let kind = FaultProbe.Kind(rawValue: kind) else { throw Failure("no fault \(kind)") }
-                FaultProbe.shared.arm(database, kind: kind, times: times ?? 1)
+                let name =
+                    try database.hasPrefix("space:")
+                    ? app.stores.directory.context(of: space(String(database.dropFirst(6))))?.profile.rawValue
+                        .uuidString : database
+                FaultProbe.shared.arm(name ?? database, kind: kind, times: times ?? 1)
             case .lockDirectory(let locked):
                 try FileManager.default.setAttributes(
                     [.posixPermissions: locked ? 0o555 : 0o755], ofItemAtPath: AppEngine.dataDirectory.path)

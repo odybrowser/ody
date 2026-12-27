@@ -1,5 +1,6 @@
 #if DEBUG
     import AppKit
+    import CryptoKit
     import ODK
     import OdyApplication
     import OdyDomain
@@ -13,7 +14,7 @@
             var shownSpace: String
             var selected: String?
             var presented: [String]
-            var pages: [String: String]
+            var pages: [String]
             var peeks: Int
             var favorites: [String]
             var pinned: [String]
@@ -37,6 +38,9 @@
             var transfers: Int
             var sessionLinks: Int
             var choices: [String: [String]]
+            var identity: String
+            var sessions: String
+            var links: [String]
         }
 
         struct Snapshot: Encodable {
@@ -48,6 +52,9 @@
             var closedWindows: [String]
             var isFrozen: Bool
             var unresolvedTransfers: Int
+            var restores: [String]
+            var awaitedRestores: Int
+            var sessionFallbacks: Int
         }
 
         var launch: StorageLaunch
@@ -67,10 +74,22 @@
                 },
                 savedWindows: app.storage.application.records.windows.values.map { short($0.id.rawValue) }.sorted(),
                 closedWindows: app.storage.application.records.closed.map { short($0.window.id.rawValue) },
-                isFrozen: app.storage.coordinator.isFrozen, unresolvedTransfers: app.storage.transfers.unresolved.count)
+                isFrozen: app.storage.coordinator.isFrozen, unresolvedTransfers: app.storage.transfers.unresolved.count,
+                restores: app.storage.sessions.outcomes.map { outcome in
+                    "\(short(outcome.window.rawValue)):" + outcome.verdicts.map(\.rawValue).joined(separator: ",")
+                        + " retired \(outcome.retiredAfter)"
+                }, awaitedRestores: app.storage.sessions.awaiting.count,
+                sessionFallbacks: app.storage.sessions.fallbacks)
         }
 
         static func short(_ id: UUID) -> String { String(id.uuidString.prefix(8)) }
+
+        private static func digest(_ values: [UUID]) -> String { digest(values.map(\.uuidString)) }
+
+        private static func digest(_ values: [String]) -> String {
+            let hash = SHA256.hash(data: Data(values.sorted().joined(separator: ",").utf8))
+            return "\(values.count):" + hash.prefix(6).map { String(format: "%02x", $0) }.joined()
+        }
 
         @MainActor
         private static func store(_ store: TabStore) -> Store {
@@ -88,7 +107,19 @@
                 windows: records.windows.map { short($0.rawValue) }.sorted(), tabs: records.tabs.count,
                 contents: contents.count, folders: records.folders.count, archive: records.archive.count,
                 transfers: records.transfers.count, sessionLinks: contents.filter { $0.session != nil }.count,
-                choices: choices)
+                choices: choices,
+                identity: digest(
+                    records.spaces.keys.map(\.rawValue) + records.folders.keys.map(\.rawValue)
+                        + records.tabs.keys.map(\.rawValue) + contents.map(\.id.rawValue)),
+                sessions: digest(
+                    contents.compactMap { content in content.session.map { "\(content.id.rawValue)=\($0)" } }),
+                links: contents.compactMap { content in
+                    content.session.map {
+                        let address = content.address?.lastPathComponent ?? content.title
+                        return "\(address)=\($0.session.rawValue)@\($0.window.map { short($0.rawValue) } ?? "-")"
+                    }
+                }
+                .sorted())
         }
 
         @MainActor
@@ -116,9 +147,11 @@
                 id: short(scope.id.rawValue), kind: "\(scope.kind)", title: scope.window?.title ?? "",
                 isKey: scope.window?.isKeyWindow == true, shownSpace: scope.records.space(shown)?.name ?? "?",
                 selected: scope.selection.current.map(title), presented: scope.selection.presented.map(title),
-                pages: Dictionary(
-                    scope.pages.contents.map { (title($0.key), $0.value.url?.absoluteString ?? "") }
-                ) { first, _ in first }, peeks: scope.pages.peeks.count,
+                pages: scope.pages.contents.map { entry in
+                    (scope.records.content(entry.key)?.address?.lastPathComponent ?? title(entry.key)) + " -> "
+                        + (entry.value.url?.absoluteString ?? "")
+                }
+                .sorted(), peeks: scope.pages.peeks.count,
                 favorites: queries.favorites(of: shown)?.tiles.map { $0.contents.map(title).joined(separator: " | ") }
                     ?? [],
                 pinned: rows(outline?.pinned ?? []), ordinary: rows(outline?.ordinary ?? []),

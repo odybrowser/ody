@@ -18,6 +18,8 @@
             case .focusWindow(let window): try scope(window).window?.makeKeyAndOrderFront(nil)
             case .reopenClosedWindow:
                 guard windows.reopenClosed() != nil else { throw Failure("no closed window") }
+            case .dockReopen:
+                _ = delegate.applicationShouldHandleReopen(NSApplication.shared, hasVisibleWindows: false)
             case .openLinks(let urls): delegate.application(NSApplication.shared, open: urls)
             case .newTab(let window, let url): try scope(window).opening.newTab(url)
             case .select(let window, let tab):
@@ -45,11 +47,13 @@
                 try store.commit(.setFolderChoices(folder, to: choices))
             case .engine(let name, let arguments):
                 guard let control = AppEngine.engineControl else { throw Failure("this engine has no controls") }
-                return control(name, arguments ?? [:]) ?? [:]
+                let arguments = try resolved(arguments ?? [:])
+                guard let state = control(name, arguments) else { throw Failure("refused") }
+                return name == "state" ? state : arguments.filter { $0.key == "sessions" }
             case .answerDialog(let window, let accept):
                 guard let dialog = try scope(window).features.shownDialog else { throw Failure("no dialog") }
                 app.features.requests.answer(dialog, accepting: accept)
-            default: return try storage(step)
+            default: return try await features(step)
             }
             return [:]
         }

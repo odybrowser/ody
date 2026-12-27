@@ -1,5 +1,6 @@
 #if DEBUG
     import Foundation
+    import OdyApplication
     import OdyDomain
 
     enum ShellStep: Decodable {
@@ -11,6 +12,7 @@
         case closeWindow(window: Int, ask: Bool?)
         case focusWindow(window: Int)
         case reopenClosedWindow
+        case dockReopen
         case openLinks(urls: [URL])
         case newTab(window: Int, url: URL)
         case select(window: Int, tab: String)
@@ -21,6 +23,10 @@
         case createProfile(name: String)
         case moveToSpace(window: Int, tab: String, space: String)
         case folderChoices(window: Int, folder: String, hiddenLinks: [URL], filters: [String]?)
+        case liveFolder(window: Int, action: String, pulls: [GitHubPullRequest]?)
+        case transfer(window: Int, tab: String, space: String, favorites: Bool?)
+        case tearOff(window: Int, tab: String)
+        case deleteProfile(name: String)
         case engine(name: String, arguments: [String: String]?)
         case answerDialog(window: Int, accept: Bool)
         case capture
