@@ -12,13 +12,13 @@ final class ContextDatabases {
     }
 }
 
-enum CandidateStorageFailure: Error {
+enum BrowserStorageFailure: Error {
     case transfersPending
     case unsaved
     case noBackup
 }
 
-struct CandidateStorageLaunch: Codable {
+struct StorageLaunch: Codable {
     var outcome = "opened"
     var generation: UUID?
     var origin: String?

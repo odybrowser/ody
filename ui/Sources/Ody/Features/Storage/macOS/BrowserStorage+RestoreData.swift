@@ -1,7 +1,7 @@
 import OdyApplication
 import OdyPersistence
 
-extension CandidateStorage {
+extension BrowserStorage {
     var restoreData: RestoreDataSource {
         RestoreDataSource(
             points: { [backups] in
@@ -19,7 +19,7 @@ extension CandidateStorage {
             },
             restore: { [unowned self] point in
                 guard let backup = backups.list().first(where: { $0.id == point.id }) else {
-                    throw CandidateStorageFailure.noBackup
+                    throw BrowserStorageFailure.noBackup
                 }
                 _ = try restore(backup)
             })

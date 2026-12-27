@@ -7,7 +7,7 @@
     struct StorageReport: Encodable {
         let label: String
         let generation: UUID
-        let launch: CandidateStorageLaunch
+        let launch: StorageLaunch
         let status: StorageStatus
         let isSaved: Bool
         let isFrozen: Bool

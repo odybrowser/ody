@@ -68,7 +68,7 @@
         }
 
         var dataDirectory = AppEngine.dataDirectory.path
-        var launch: CandidateStorageLaunch?
+        var launch: StorageLaunch?
         var steps: [Entry] = []
         var failure: String?
         var ending: String?
