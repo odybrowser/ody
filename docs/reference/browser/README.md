@@ -104,14 +104,15 @@ extension. `isActive` indicates whether the engine opened it in the foreground.
 
 **`.restoredPages`** delivers one batch when the browser finishes waiting
 for the previous launch’s session. An empty array also signals completion.
-Ody looks up each entry’s `lastSessionID` in the saved window and profile,
-then drops any page whose tab is missing or already has a live page. The
+Ody looks up each entry’s `lastSessionID` among the session links stored
+for that window and context, then drops any page whose content is missing
+or already has a live page. The
 [stub][stub] sends an empty batch.
 
-Read [WindowModel’s event handling][receiver] or continue to [Page](../page/README.md).
+Read [how a window receives the batch][receiver] or continue to [Page](../page/README.md).
 
 [app]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/BrowserApplication.swift
 [context]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/BrowserContext.swift
 [browser]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Browser.swift
 [stub]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKStub/StubExtensions.swift#L99-L107
-[receiver]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L826-L878
+[receiver]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/RestoredPages.swift

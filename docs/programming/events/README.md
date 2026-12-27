@@ -38,17 +38,17 @@ updates when it changes.
 
 Model and AppKit code uses `withObservationTracking`. It fires **once**, and it
 fires **before** the new value is in place. Ody's pattern handles both.
-This is [`BrowserWindowController`][window-observe]:
+This is [`LittleWindowPresenter`][window-observe]:
 
 ```swift
-private func observeLittleMoveMenu() {
-    let shown = withObservationTracking {
-        model.little?.showsMoveMenu == true
+private func observePresentation() {
+    let presented = withObservationTracking {
+        isPresented()
     } onChange: { [weak self] in
-        Task { @MainActor in self?.observeLittleMoveMenu() }
+        Task { @MainActor in self?.observePresentation() }
     }
-    guard let window else { return }
-    if shown { littleMoveMenu.show(over: window, model: model) } else { littleMoveMenu.close() }
+    guard presented, window.minSize != LittleBrowserFrame.minSize else { return }
+    // …
 }
 ```
 
@@ -63,19 +63,20 @@ events.
 
 ### From a page to the sidebar
 
-`WindowModel` [observes each page it installs][observe] and copies the title, URL
-and favicon into the shared state. A page can move or be replaced before the
-turn comes, so the closure checks that this window still holds *that* page:
+[`PageSaving`][observe] observes each page its window installs and commits the
+title, URL and favicon to the content's record. A page can move or be replaced
+before the turn comes, so the closure checks that this window still holds
+*that* page:
 
 ```swift
-guard let self, let page = pages[tabID], ObjectIdentifier(page) == identity else { return }
-save(page, for: tabID)
+guard let self, let page = pages.contents[content], ObjectIdentifier(page) == identity else { return }
+save(page, for: content)
 // …
-observe(page, for: tabID)
+observe(page, for: content)
 ```
 
 When the page has moved, the observer stops there. The window that received it
-started its own in [`install`][install], which also saves what the page already
+started its own in [`installed`][install], which also saves what the page already
 shows. Tracking reports changes only, so skipping that first save would miss a
 title that was set earlier.
 
@@ -89,8 +90,8 @@ events. Check which properties create a separate stream for each reader.
 
 | Stream | Readers | Ends when |
 | --- | --- | --- |
-| [`page.events`][page-events] | One for the page's life, in `WindowModel.listen` | The page closes or is dropped |
-| `browser.events` | One per window and profile, in [`ensureBrowser`][ensure-browser] | The window cancels its task |
+| [`page.events`][page-events] | One for the page's life, in `WindowCoordinator.subscribe` | The page closes or is dropped |
+| `browser.events` | One per window and profile, in [`WindowCoordinator.openBrowser`][ensure-browser] | The window closes |
 | [`downloads.events`][downloads] | Any number. Each read of the property makes a new stream. | That reader stops |
 | `engine.createdBrowsers` | One for the app, in [`ApplicationDelegate`][created] | The app quits |
 
@@ -100,9 +101,10 @@ Match them by ID when the snapshot arrives so they only appear once.
 
 ### Handle a new page event
 
-[`listen(to:)`][listen] starts one loop when a page is set up. For each event it
-looks up the window that holds the page now. To react to an event, add to
-[`WindowModel.handle`][handle]. Don't start a second loop.
+[`WindowCoordinator.subscribe`][listen] starts one loop when a page is bound to
+a window. For each event it looks up the window that holds the page now and
+hands the event to that window's [`PageEvents`][handle]. To react to an event,
+add to `PageEvents`. Don't start a second loop.
 
 Adding a new `PageEvent` case touches each layer:
 
@@ -110,12 +112,13 @@ Adding a new `PageEvent` case touches each layer:
    who must answer.
 2. Yield it from [`ChromiumPage`][chromium-page], where Core's delegate calls
    arrive, and from `StubPage` if the stub can show it.
-3. Handle it in `WindowModel.handle`.
-4. Decide what happens **when no window holds the page**. That branch is in
-   `listen`.
+3. Handle it in `PageEvents`, or in the feature that owns it through
+   `PageEvents.handled`.
+4. Decide what happens **when no window holds the page**. That branch is
+   `unclaimed` in `ODKEngine`.
 
-The fourth step is easy to miss. `handle` ends in `default`, so the compiler
-won't remind you about step 3 either.
+The fourth step is easy to miss. The handlers end in `default`, so the
+compiler won't remind you about step 3 either.
 
 ## Answer at once, or later
 
@@ -128,7 +131,7 @@ var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)? { get set }
 ```
 
 You can't `await` here, show a sheet or fetch anything. Decide from state you
-already have. [`routedPolicy`][routed] shows how to act on the decision anyway.
+already have. [`LinkPolicy`][link-policy] shows how to act on the decision anyway.
 It returns the answer and leaves the work for a later turn:
 
 ```swift
@@ -196,33 +199,31 @@ exists, so a missing page can't strand anyone.
 doesn't stop the world from changing **while you wait**. Tabs close, windows
 close and pages move during an `await`.
 
-Page creation is the clearest example. [`ensurePage`][ensure] records a token,
-waits, then finds out whether anyone still wants the page:
+Page creation is the clearest example. [`WindowCoordinator.ensure`][ensure]
+reserves the content under a generation, waits, then finds out whether
+anyone still wants the page:
 
 ```swift
-let token = UUID()
-creating[tabID] = token
+let generation = index.reserve(key, for: window)
+creations[key] = PendingCreation(generation: generation, maker: window, requesters: [window])
 // …
-Task { [store, id] in
-    let made = await context.makePage(windowID: id, restoring: sessionID)
-    let owner = store.windows.first { $0.creating[tabID] == token }
-    owner?.creating.removeValue(forKey: tabID)
-    guard let page = made?.page else { return }
-    guard let owner, let tab = store.state.tree.tab(tabID) else { return page.drop() }
-    if owner.id != id, !page.move(toWindow: owner.id) { return page.drop() }
+Task { [weak self] in
+    let made = await engine.makePage(for: window, in: key.context, restoring: handle)
     // …
+    finish(key, generation: generation, with: made)
 }
 ```
 
-It covers four outcomes: the engine made no page, nobody is waiting for it, the
-tab is gone, or another window took over the request. **A page nobody wants is
-dropped**, not ignored. It is live from the moment it is made.
+`finish` covers four outcomes: the engine made no page, the reservation is
+gone or belongs to a later request, the content is gone, or another window
+joined the request and takes the page. **A page nobody wants is released**,
+not ignored. It is live from the moment it is made.
 
 Pick the check that fits your work:
 
 | Check | Use it when | Example |
 | --- | --- | --- |
-| A token | The request can change hands | `creating[tabID]` |
+| A generation | The request can change hands or be replaced | `PendingCreation.generation` |
 | A revision number | Only the newest request counts | [`AdBlocker.applyRules`][ad-blocker] |
 | The current record | The result belongs to an item that may have changed | [`LiveFolderRefreshes`][live-folder] rechecks the folder's profile and filters |
 
@@ -232,7 +233,7 @@ File scans and large files don't belong on the main actor. `MediaPage` scans a
 folder in a [detached task][media], then checks for cancellation before it shows
 the result. `AdBlocker` keeps its lists in a [private actor][ad-cache].
 
-Pass values across, never a `Page` or a model. Return to the main actor before
+Pass values across, never a `Page` or a scope. Return to the main actor before
 touching either.
 
 :::warning[Don't run a modal loop inside a task]
@@ -249,10 +250,10 @@ prefer a sheet you can `await`.
 Cancelling a task only sets a flag. Your code has to look at it.
 
 ```swift
-previousExpiry?.cancel()
-previousExpiry = Task { [weak self] in
+expiry?.cancel()
+expiry = Task { [weak self] in
     try? await Task.sleep(for: .seconds(300))
-    if !Task.isCancelled { self?.previousTabID = nil }
+    if !Task.isCancelled { self?.remember(nil) }
 }
 ```
 
@@ -270,21 +271,24 @@ before resuming, so an answer, a timeout and a cancel can race safely.
 | Work | Ended by |
 | --- | --- |
 | A page's loop | `page.close()` once the page agrees, or `page.drop()`. Both finish the stream. |
-| A window's browser and download loops | `cancel()` in [`dropAll`][drop-all] |
+| A window's browser loops | Cancelled when [the window's runtime closes][drop-all] |
 | Property observers | The weak owner is gone, or the page is no longer the one observed |
 | Debounce and timeout tasks | `cancel()` before a new one starts |
 | A folder watcher | [`onTermination`][folder-watch], which closes the file descriptor |
 
 `close()` and `drop()` differ. `close()` asks, and the page can refuse with
 `.closeCancelled`. `drop()` doesn't ask and sends no `.closed`. Code that must
-run in both cases goes **after the loop** in `listen`:
+run in both cases goes **after the loop**, in `finished`, which calls the
+`pageEnded` hook that [`PageRouting`][page-routing] installs:
 
 ```swift
-for await event in page.events { /* … */ }
-DevToolsWindowController.pageClosed(pageID)
-WebContentReadiness.pageClosed(pageID)
-store.urlLocks[pageID] = nil
-pictureInPicture.pageClosed(pageID)
+runtime.engine.pageEnded = { id in
+    DevToolsWindowController.pageClosed(id)
+    hosts.readiness.closed(PageID(id))
+    hosts.ledger.closed(PageID(id))
+    locks.forget(id)
+    media.pageClosed(id)
+}
 ```
 
 That loop holds its page strongly on purpose, so it can deliver the last events
@@ -333,23 +337,24 @@ event for the engine withdrawing it, if the engine can.
 - [Two windows, one live page](../../learn/page-ownership/README.mdx): why events
   look up the holder.
 
-[window-observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowController.swift#L231-L239
-[observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4309-L4333
-[install]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3821-L3828
+[window-observe]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/LittleOdy/macOS/LittleWindowPresenter.swift
+[observe]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift
+[install]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift
 [page-events]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/Page.swift#L108
 [page-event]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/Page.swift#L202
-[ensure-browser]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L826-L842
+[ensure-browser]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator.swift
 [downloads]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/Downloads.swift#L87-L105
-[created]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ApplicationDelegate.swift#L139-L151
-[listen]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3830-L3874
-[handle]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3939-L4028
+[created]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/ApplicationDelegate.swift
+[listen]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Events.swift
+[handle]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/PageEvents.swift
 [chromium-page]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift
-[routed]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4127-L4137
+[link-policy]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/LinkRouting/macOS/LinkPolicy.swift
+[page-routing]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/PageRouting.swift
 [policy]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L522-L533
 [requests]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/PageRequests.swift#L22-L60
-[drop-all]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3391-L3415
+[drop-all]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+WindowClose.swift
 [insert]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L140-L147
-[ensure]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3708-L3739
+[ensure]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift
 [ad-blocker]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BlockListClient/AdBlocker.swift#L68-L89
 [ad-cache]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BlockListClient/AdBlocker.swift#L131
 [live-folder]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/LiveFolders/GitHubLiveFolder.swift#L165-L243

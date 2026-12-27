@@ -16,55 +16,55 @@ the engine can provide. The live adapter translates the request for
 
 ## From a tab to a page
 
-Start with a tab that has no page and no pending creation in any window.
+Start with a tab whose content has no page and no pending creation in any window.
 Choose a path below. Each numbered step opens the implementation.
 
 <EngineFlow label="How a window gets a page" routes={[
   {
     name: "Live",
     steps: [
-      ["WindowModel", "ensurePage(tabID)", "ui/Sources/Ody/WindowModel.swift#L3708-L3725"],
+      ["WindowPages → WindowCoordinator", "ensure(content)", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L5-L11"],
       ["ODKLive → Core", "profile.createPage(…)", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L221"],
       ["Core", "PageImpl::Create", "core/app/engine.mm#L405-L446"],
       ["ODKLive", "ChromiumPage · fresh", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L215-L224"],
-      ["Current window", "install → listen → load", "ui/Sources/Ody/WindowModel.swift#L3726-L3736"]
+      ["Holding window", "created → install → load", "main:ui/Sources/Ody/Features/Windows/macOS/WindowHosting.swift"]
     ],
-    result: "A new background page has no restored history. The holder installs it, starts its event loop and loads the pending or saved address."
+    result: "A new background page has no restored history. The coordinator binds it to the holding window and subscribes to its events once. The window installs it and loads the waiting or saved address."
   },
   {
     name: "Restored",
     steps: [
-      ["WindowModel", "ensurePage(…restoring:)", "ui/Sources/Ody/WindowModel.swift#L3708-L3725"],
+      ["WindowPages → WindowCoordinator", "ensure(…restoring:)", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L8-L11"],
       ["ODKLive → Core", "sessionID.rawValue", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L215"],
       ["Core", "PageImpl::Restore", "core/app/engine.mm#L435-L446"],
       ["ODKLive", "ChromiumPage · restored", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L215-L224"],
-      ["Current window", "install → listen", "ui/Sources/Ody/WindowModel.swift#L3726-L3736"]
+      ["Holding window", "created → install", "main:ui/Sources/Ody/Features/Windows/macOS/WindowHosting.swift"]
     ],
-    result: "The engine recovered history. The window skips the saved address so it does not navigate twice. An explicit URL queued during creation still wins."
+    result: "The engine recovered history. The window skips the saved address so it does not navigate twice. An address entered while the page was being created still wins."
   },
   {
     name: "Stub",
     steps: [
-      ["WindowModel", "ensurePage(tabID)", "ui/Sources/Ody/WindowModel.swift#L3708-L3725"],
+      ["WindowPages → WindowCoordinator", "ensure(content)", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L8-L11"],
       ["ODKStub", "StubBrowserContext", "odk/Sources/ODKStub/StubBrowserApplication.swift#L112-L120"],
       ["In memory", "StubPage(id:…)", "odk/Sources/ODKStub/StubBrowserApplication.swift#L163-L168"],
       ["ODKStub", "StubPage · fresh", "odk/Sources/ODKStub/StubBrowserApplication.swift#L163-L168"],
-      ["Current window", "install → listen → load", "ui/Sources/Ody/WindowModel.swift#L3726-L3736"]
+      ["Holding window", "created → install → load", "main:ui/Sources/Ody/Features/Windows/macOS/WindowHosting.swift"]
     ],
     result: "With no matching stub session, the stub creates a placeholder. The app runs the same installation code without loading Chromium."
   },
   {
     name: "Tab closed",
     steps: [
-      ["Window A", "Record creation token", "ui/Sources/Ody/WindowModel.swift#L3718-L3725"],
+      ["Window A", "Reserve the content", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["ODKLive", "await makePage(…)", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L222"],
       ["Core", "LoadBrowserContext", "core/app/engine.mm#L405-L427"],
       ["Core → ODKLive", "New page arrives", "core/objc/ODYCore.mm#L2510-L2521"],
-      ["WindowModel", "Look up tab and owner", "ui/Sources/Ody/WindowModel.swift#L3725-L3729"],
-      ["No matching tab", "page.drop()", "odk/Sources/ODKLive/ChromiumPage.swift#L186-L189"]
+      ["WindowCoordinator", "Find a window that wants it", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
+      ["No window wants it", "page.drop()", "odk/Sources/ODKLive/ChromiumPage.swift#L186-L189"]
     ],
     result: "The user removed the tab during the wait. Creating a page succeeded, but the app can no longer install it. Dropping the result ends the page without opening a new tab."
   }
@@ -99,25 +99,30 @@ the same pinned tab. B can take the pending creation. The Swift task still
 remembers A’s window ID, so installing its result in A would put the page
 in the wrong window.
 
-[WindowModel.ensurePage][ensure] keeps a token for precisely this interval.
-Here is the ownership check after the suspension point.
+[WindowCoordinator.ensure][ensure] reserves the content for precisely this
+interval. The reservation carries a generation, the window that asked the
+engine and every window that asked since. B joins it instead of starting a
+second request. Here is the check after the suspension point.
 
 ```swift
-let made = await context.makePage(windowID: id, restoring: sessionID)
-let owner = store.windows.first { $0.creating[tabID] == token }
-owner?.creating.removeValue(forKey: tabID)
-guard let page = made?.page else { return }
-guard let owner, let tab = store.state.tree.tab(tabID) else {
-    return page.drop()
-}
-if owner.id != id, !page.move(toWindow: owner.id) {
-    return page.drop()
-}
+let made = await engine.makePage(for: window, in: key.context, restoring: handle)
+finish(key, generation: generation, with: made)
 ```
 
-If B now owns the token, the new page has to move before B installs it.
-If the tab disappeared or the move failed, the newly created page has
-no usable home. Ody drops it.
+`finish` ignores a reply whose generation is no longer the reserved one.
+Otherwise it looks for a window that still wants the content: the current
+holder first, then any window showing it, then the one that made the
+request. A page made for another window has to move there before it is
+bound.
+
+```swift
+if window == maker { return window }
+if page.move(to: window) { return window }
+```
+
+If B now holds the reservation, the new page moves before B installs it.
+If no window wants the content or the move failed, the newly created page
+has no usable home. Ody drops it.
 
 **An already installed page follows a different rule.** When a transfer
 fails, [the original holder keeps it](../../learn/page-ownership/README.mdx).
@@ -170,7 +175,6 @@ you would edit. Several types share a file in the stub.
     ["StubPage.swift", "Placeholder view and history"],
     ["StubPageDevTools.swift", "Placeholder inspector"],
     ["StubBrowser.swift", "Window browser and its restore batch"],
-    ["StubRestores.swift", "Held restore batches for rehearsals"],
     ["StubExtensions.swift", "Extension state"],
     ["StubDownloads.swift", "Download behavior"],
     ["StubImportSources.swift", "Import sources"]
@@ -197,8 +201,8 @@ query? Which should open an extension popup?
 
 Both standard windows in this example have a Space in each profile.
 [ODKLive caches contexts][cache] by profile and browsing mode.
-[Each window][browsers] creates a browser for every distinct profile
-represented in its Spaces. Adding another Space to the same profile
+[Each window][browsers] opens a browser for a context when it first needs
+a page there. Adding another Space to the same profile
 doesn’t create another browser.
 
 - [BrowserApplication](../../reference/browser/README.md#browserapplication)
@@ -215,13 +219,13 @@ doesn’t create another browser.
 
 ## Follow the lifetime of a page
 
-The sidebar tab ID survives while the live page comes and goes. The
+A tab's content ID survives while the live page comes and goes. The
 engine session ID can reconnect history after a close. The new page still
 has its own ID. [Compare all three identities](../../primitives/windows/README.md).
 
 Once installed, a page can keep loading while its view is detached.
-[PageHostView][host] manages the native view. [WindowModel.listen][listen]
-starts one loop per page and resolves the current holder for incoming work.
+[PageHostView][host] manages the native view. [WindowCoordinator.subscribe][listen]
+starts one loop per page and resolves the current holder for each event.
 Moving a page reuses the loop. Starting a second reader would divide events
 between the two windows.
 
@@ -265,10 +269,10 @@ initiated the update.
    those types would belong if Ody gained a second host.
 
 [cache]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L62-L77
-[browsers]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L798-L805
-[ensure]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3708-L3738
-[listen]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3831-L3869
-[host]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/BrowserWindowView.swift
+[browsers]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/WindowPages.swift
+[ensure]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift
+[listen]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Events.swift
+[host]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Presentation/macOS/PageHostView.swift
 [live]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/OdyLive/main.swift
 [stub]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/OdyStub/main.swift
 [stubmove]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKStub/StubPage.swift#L300-L308

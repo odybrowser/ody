@@ -15,113 +15,112 @@ standard windows with the shared sidebar.
   {
     name: "Select a tab",
     steps: [
-      ["TabRow", "press()", "ui/Sources/Ody/SidebarView.swift#L1279-L1294"],
-      ["WindowModel", "select(tabID)", "ui/Sources/Ody/WindowModel.swift#L1219-L1228"],
-      ["SidebarState", "presentedTabIDs(with:)", "ui/Sources/Ody/BaseModels/SidebarSplitViewData.swift#L133-L136"],
-      ["WindowModel", "Set selection → ensurePage", "ui/Sources/Ody/WindowModel.swift#L1236-L1242"],
-      ["Pane", "PageContentView", "ui/Sources/Ody/WindowContents/SplitViewContentPanes.swift#L218-L227"],
-      ["Native host", "Attach page.view", "ui/Sources/Ody/BrowserWindowView.swift#L340-L359"]
+      ["TabRow", "press()", "main:ui/Sources/Ody/Features/Sidebar/macOS/TabRow.swift"],
+      ["WindowSidebarCommands", "perform(.select)", "main:ui/Sources/Ody/Features/Sidebar/macOS/WindowSidebarCommands.swift"],
+      ["TabSwitching", "select(content)", "main:ui/Sources/Ody/Features/Windows/macOS/TabSwitching.swift"],
+      ["WindowPages", "ensurePresented()", "main:ui/Sources/Ody/Features/Windows/macOS/WindowPages.swift"],
+      ["Pane", "PageContentView", "main:ui/Sources/Ody/Features/Presentation/macOS/SplitPanesView.swift"],
+      ["Native host", "Attach page.view", "main:ui/Sources/Ody/Features/Presentation/macOS/PageHostView.swift"]
     ],
     result: "Selection belongs to this window. Once the page is available here, SwiftUI places its native view in the pane. Another window can keep its selection even if it gives up the page."
   },
   {
     name: "Pin a tab",
     steps: [
-      ["Main menu", "Pin/Unpin Tab", "ui/Sources/Ody/MainMenu.swift#L482-L487"],
-      ["Window controller", "togglePin(_:)", "ui/Sources/Ody/BrowserWindowController.swift#L455"],
-      ["WindowModel", "Resolve selectedTabID", "ui/Sources/Ody/WindowModel.swift#L2544-L2547"],
-      ["SidebarState", "Move to pinned root", "ui/Sources/Ody/SidebarState.swift#L805-L812"],
-      ["SidebarStore", "Reconcile → schedule save", "ui/Sources/Ody/SidebarStore.swift#L129-L139"],
-      ["Sidebar", "Read rows for this Space", "ui/Sources/Ody/App/SidebarPagingContainerView.swift#L152-L159"]
+      ["Main menu", "Pin/Unpin Tab", "main:ui/Sources/Ody/MainMenu.swift"],
+      ["Window controller", "performWindowCommand(_:)", "main:ui/Sources/Ody/Features/Windows/macOS/BrowserWindowController.swift"],
+      ["TabEditing", "togglePin()", "main:ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift"],
+      ["TabStore", "commit(.moveItems)", "main:ui/Sources/Ody/Features/Tabs/TabStore.swift"],
+      ["ApplicationScope", "Reconcile each window", "main:ui/Sources/Ody/Features/Application/macOS/ApplicationScope.swift"],
+      ["Sidebar", "Read rows for this Space", "main:ui/Sources/Ody/Features/Sidebar/macOS/SidebarPagingContainerView.swift"]
     ],
-    result: "The active window chooses the target. The store changes membership for everyone sharing that Space. A tab in a split takes the whole split with it."
+    result: "The active window chooses the target. The commit changes membership for everyone sharing that Space. A split is one tab, so it moves whole."
   },
   {
     name: "Create a Space",
     steps: [
-      ["SpaceCreationView", "Submit the draft", "ui/Sources/Ody/SpaceCreation/SpaceCreationView.swift#L133-L150"],
-      ["WindowModel", "triggerSpaceCreation()", "ui/Sources/Ody/WindowModel.swift#L2045-L2051"],
-      ["WindowModel", "completeSpaceCreation()", "ui/Sources/Ody/WindowModel.swift#L2053-L2064"],
-      ["SidebarState", "addSpace(…)", "ui/Sources/Ody/SidebarState.swift#L547-L561"],
-      ["SidebarStore", "Reconcile each window", "ui/Sources/Ody/SidebarStore.swift#L129-L139"],
-      ["Initiating window", "selectSpace(created.id)", "ui/Sources/Ody/WindowModel.swift#L2065-L2067"]
+      ["SpaceCreationView", "Submit the draft", "main:ui/Sources/Ody/Features/Spaces/macOS/SpaceCreationView.swift"],
+      ["SpaceEditorController", "triggerCreation()", "main:ui/Sources/Ody/Features/Spaces/SpaceEditorController.swift"],
+      ["SpaceEditorController", "completeCreation()", "main:ui/Sources/Ody/Features/Spaces/SpaceEditorController.swift"],
+      ["ContextStores", "addSpace(…)", "main:ui/Sources/Ody/Features/Spaces/ContextStores.swift"],
+      ["ApplicationScope", "Reconcile each window", "main:ui/Sources/Ody/Features/Application/macOS/ApplicationScope.swift"],
+      ["Initiating window", "host.show(created)", "main:ui/Sources/Ody/Features/Spaces/macOS/StoreSpaceHost.swift"]
     ],
-    result: "The name is a local draft until completion. The store inserts the Space with its two roots. By default only the initiating window switches to the result."
+    result: "The name is a local draft until completion. The stores add the Space and list it in the directory. By default only the initiating window switches to the result."
   },
   {
     name: "Page title",
     steps: [
       ["ODKLive", "Update page.title", "odk/Sources/ODKLive/ChromiumPage.swift#L191-L199"],
-      ["WindowModel", "Check page identity", "ui/Sources/Ody/WindowModel.swift#L4309-L4331"],
-      ["WindowModel", "settledTitle(of:)", "ui/Sources/Ody/WindowModel.swift#L4334-L4342"],
-      ["SidebarStore", "setSavedPage", "ui/Sources/Ody/SidebarStore.swift#L221-L223"],
-      ["SidebarState", "Update the tab record", "ui/Sources/Ody/SidebarState.swift#L900-L908"],
-      ["TabRow", "Render the label", "ui/Sources/Ody/SidebarView.swift#L1108-L1117"]
+      ["PageSaving", "Check page identity", "main:ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift"],
+      ["PageSaving", "settledTitle(of:)", "main:ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift"],
+      ["TabStore", "commit(.reportPage)", "main:ui/Sources/Ody/Features/Tabs/TabStore.swift"],
+      ["ContextRecords", "Update the content", "main:ui/Sources/OdyDomain/Edits/Apply.swift"],
+      ["TabRow", "Render the label", "main:ui/Sources/Ody/Features/Sidebar/macOS/TabRow.swift"]
     ],
-    result: "For a successful load, the original tab can receive its title while another tab is selected. A custom title still takes precedence. This write waits for the next save."
+    result: "For a successful load, the original tab can receive its title while another tab is selected. A custom title still takes precedence. The write queue folds a run of such changes into one write."
   }
 ]} />
 
 ## Selection and pinning
 
-`WindowModel.select` updates this window’s selection. A split can show
-several tabs. For each one, [`ensurePage`][ensure] resolves any existing
-page or pending work.
+`TabSwitching.select` updates this window’s selection. A split shows
+several contents. For each one, [`WindowCoordinator.ensure`][ensure]
+resolves any existing page or pending work.
 
 | What the window finds | What it does |
 | --- | --- |
 | Its own page or pending creation | Reuses the work already in progress. |
 | A page held by another window | Asks ODK to [move the page](../../reference/page/README.md#pagemovetowindow) before changing the holder. |
-| Creation pending in another window | Takes the creation token and any pending URL. |
-| No page or pending creation | Asks the tab’s browser context to create a page. |
+| Creation pending in another window | Joins the reservation and becomes the window that will receive the page. |
+| No page or pending creation | Reserves the content and asks its browser context to create a page. |
 
 A window asking for close approval skips taking a page or pending creation
 from another window.
 
-After the asynchronous call, the window still holding the token receives
-the result. A missing tab or owner makes the page unusable, so Ody drops
-it. If ownership changed, Ody checks the move result before installation.
+After the asynchronous call, the coordinator checks the reservation's
+generation. A reservation that is gone makes the page unusable, so Ody
+releases it. If the holder changed, Ody checks the move result before
+installation.
 
-Pinning goes through `SidebarStore.edit` because it changes the shared
-tree. Pinning a member of a split moves the split as a unit. To inspect
-a command that changes several windows, compare [the shared edit](../../programming/state/README.mdx)
+Pinning is a commit because it changes the shared records. A split is one
+tab, so pinning it moves all its contents. To inspect a command that
+changes several windows, compare [the commit](../../programming/state/README.mdx)
 with [the live page handoff](../../learn/page-ownership/README.mdx).
 
 ## Create Space
 
-[SpaceCreationState][draft] holds a draft for one window. A name containing
-only whitespace makes `canCreate` false. With a valid name,
-`triggerSpaceCreation` starts the [animation][animation] or completes
-immediately with Reduce Motion.
+[SpaceCreation][draft] holds a draft for one window. An empty name makes
+`canCreate` false. With a valid name, `triggerCreation` starts the
+[animation][animation] or completes immediately with Reduce Motion.
 
 [Completion][complete] resolves the profile again. If the original profile
-disappeared, it tries the current Space’s profile. The shared edit creates
-the Space and its pinned and unpinned roots. Only after that edit returns
-can the window move requested items and select the new Space.
+disappeared, it tries the shown Space’s profile. `ContextStores.addSpace`
+creates the Space and lists it. Only after that returns can the window
+move requested items and show the new Space.
 
 To change validation, edit the draft. To change the insertion position,
-edit `SidebarState.addSpace`. To change the input control, try the
+edit `ContextStores.addSpace`. To change the input control, try the
 [SwiftUI exercise](../ui/README.md). You can do all three with
 [OdyStub](../../learn/README.md).
 
 ## Page titles
 
-A background page can still update its original tab. [WindowModel.observe][observe]
-checks that the tab still has the page it originally observed.
+A background page can still update its original tab. [PageSaving.observe][observe]
+checks that the content still has the page it originally observed.
 
 ```swift
-guard let self, let page = pages[tabID], ObjectIdentifier(page) == identity else { return }
-save(page, for: tabID)
+guard let self, let page = pages.contents[content], ObjectIdentifier(page) == identity else { return }
+save(page, for: content)
 ```
 
-A successful load supplies a settled title. [The saved record][saved]
+A successful load supplies a settled title. [The `reportPage` rule][saved]
 keeps a pinned address and only accepts its title under the matching
 address rule. A custom title can still override the displayed label.
-Metadata changes wait for the next save.
 
-[draft]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SpaceCreation/SpaceCreationState.swift
-[animation]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SpaceCreation/SpaceCreationView.swift#L46-L58
-[complete]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L2047-L2067
-[observe]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L4309-L4342
-[ensure]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3708-L3738
-[saved]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L900-L908
+[draft]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/SpaceCreation.swift
+[animation]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/macOS/SpaceCreationView.swift
+[complete]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/SpaceEditorController.swift
+[observe]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift
+[ensure]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift
+[saved]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Edits/Apply.swift

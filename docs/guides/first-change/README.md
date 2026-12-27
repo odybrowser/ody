@@ -13,36 +13,38 @@ custom name. Leave a second tab open so you can check which one changes.
 From the repository root, search the UI package.
 
 ```sh
-git grep -n 'func renameTab' -- ui/Sources/Ody
+git grep -n 'renameTab' -- ui/Sources
 ```
 
-The two matches do different jobs.
+The matches do different jobs.
 
-- [WindowModel.renameTab][model] takes the target tab ID and forwards an
-  edit to the shared store.
-- [SidebarState.renameTab][state] trims whitespace and turns an empty name
-  into `nil` for `customTitle`. [SidebarTab.displayTitle][title] can then
-  derive a label from the saved title or address.
+- [TabEdit.renameTab][state] is the edit. Its rule in `Apply.swift` trims
+  whitespace and turns an empty name into `nil` for `customTitle`, so the
+  row shows the page's own title again.
+- [TabEditing.rename][model] takes the target content ID, finds its tab and
+  commits that edit to the store that holds it.
+- `SidebarCommand.renameTab` is how a row asks for it.
 
-That means you already have the state operation. You need one more way
-to invoke it. Writing the current page title into `customTitle` would pin
+That means you already have the operation. You need one more way to
+invoke it. Writing the current page title into `customTitle` would pin
 that text even after the underlying title changes.
 
 ## Wire the command to its target
 
-Open [TabContextMenu.swift][menu]. In `make()`, insert this after the
+Open [StoreTabMenu.swift][menu]. In `make()`, insert this after the
 `Rename…` item, before the audio controls.
 
 ```swift
+let named = scope.records.tab(holding: content)?.customTitle != nil
 menu.addItem(
-    MenuActionItem("Use Page Title", enabled: tab.customTitle != nil) { [model, tab] in
-        model.renameTab(tab.id, to: "")
+    MenuActionItem("Use Page Title", enabled: named) { [scope, content] in
+        scope.tabs.rename(content, to: "")
     })
 ```
 
 The menu is built for the row under the pointer. That tab can differ from
-the window’s selection. Use `tab.id` so the command changes the intended
-record even if the row is in the background.
+the window’s selection. Use the menu's `content` so the command changes the
+intended record even if the row is in the background.
 
 The [menu item initializer][item] accepts an explicit enabled state. The
 single-tab path also serves Favorites. Multiple selected rows and live
@@ -62,7 +64,7 @@ the same development data directory if you set one.
    should stay cleared. If it returns, follow the [save path](../../programming/persistence/README.md).
 
 If the wrong row changes, check the ID at the menu boundary. If one window
-lags behind, walk through [the store edit](../../programming/state/README.mdx).
+lags behind, walk through [the commit](../../programming/state/README.mdx).
 Neither investigation requires changing Chromium.
 
 ## Prepare a contribution
@@ -72,8 +74,7 @@ For a real contribution, explain the problem, what changed and what you
 verified. Identify any live-engine behavior you have not exercised. See
 [verification and pull requests](../verification/README.md).
 
-[model]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3268-L3270
-[state]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L845-L852
-[title]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L101-L132
-[menu]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ContextMenus/TabContextMenu.swift#L14-L54
-[item]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/App/SpaceMenu.swift#L105-L119
+[model]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift
+[state]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Edits/TabEdit.swift
+[menu]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/StoreTabMenu.swift
+[item]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Controls/macOS/MenuActionItem.swift

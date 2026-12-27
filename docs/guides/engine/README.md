@@ -76,15 +76,17 @@ class, follow [Extend Core or patch Chromium](../chromium/README.md).
 
 ## 4. Make the caller own the fallback
 
-The [menu action][menu] passes a tab ID to [WindowModel.duplicate][caller].
-The window looks up the holder across open windows and asks
-[SidebarState][record] to create the record through `store.edit`. Only
-after it has a new tab ID does it try to duplicate the page.
+The [menu action][menu] passes a content ID to [TabEditing.duplicate][caller].
+It looks up the window that holds the page and commits an
+[`insertTab`][record] edit for the copy. Only after the record exists does
+it try to duplicate the page.
 
 ```swift
-guard let holder, let clone = page?.duplicate() else { return ensurePage(copyID) }
-holder.install(clone, for: copyID)
-listen(to: clone)
+guard let holder, let clone = page?.duplicate() else {
+    pages.ensure(ContentID(id))
+    return
+}
+holder.install(clone, for: ContentID(id))
 ```
 
 If the tab has no live page, or cloning fails, the app still has a valid
@@ -117,6 +119,6 @@ paths you exercised.
 [header]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.h#L407
 [bridge]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/objc/ODYCore.mm#L1356-L1364
 [live]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumPage.swift#L134-L136
-[menu]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/ContextMenus/TabContextMenu.swift#L70
-[caller]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L3208-L3222
-[record]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/SidebarState.swift#L854-L869
+[menu]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/StoreTabMenu.swift
+[caller]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift
+[record]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Edits/TabEdit.swift

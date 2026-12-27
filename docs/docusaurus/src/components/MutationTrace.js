@@ -2,13 +2,13 @@ import React, { useState } from "react";
 import styles from "./MutationTrace.module.css";
 
 const steps = [
-  ["TabRow.commitRename", "Submit the draft", "The row passes the edited title and its own tab ID to the window model."],
-  ["WindowModel.renameTab", "Route the command", "The window requests a store edit for that ID. Its current selection does not choose the target."],
-  ["SidebarStore.edit", "Open a shared edit", "The store passes its SidebarState into the edit closure as an inout value."],
-  ["SidebarState.renameTab", "Update the record", "The state trims the input and writes the resulting custom title into the tree. An empty name removes the override."],
-  ["WindowModel.reconcile", "Reconcile each window", "Each registered window checks its local state against the edited tree. The windows keep independent selections."],
-  ["SidebarStore.scheduleSave", "Schedule a save", "For an active store, this cancels the previous pending save and starts a 2.8-second delay. The edit is already in memory."],
-  ["SidebarPersistence.write", "Write the snapshot", "After the delay, the store saves the latest state. Here the write succeeds, so sidebar.json now contains the new name."],
+  ["TabRow", "Submit the draft", "The row sends a rename command with the edited title and its own content ID."],
+  ["WindowSidebarCommands.perform", "Route the command", "The window passes the command to its tab editing. Its current selection does not choose the target."],
+  ["TabEditing.rename", "Find the tab and its store", "The content's tab and the store of its profile are looked up, and the edit is committed there."],
+  ["TabStore.commit", "Replace the record", "The store trims the input on a copy of its records, checks the invariants and replaces the records. An empty name removes the override."],
+  ["WindowScope.reconcile", "Reconcile each window", "Each open window checks its local state against the new records. The windows keep independent selections."],
+  ["StorageCoordinator.committed", "Queue the write", "The change joins the write queue of the profile's database. A rename only replaces a tab's values, so it waits up to half a second for more of the same."],
+  ["ContextDatabase.write", "Write the change", "The queue writes the change in one transaction. Here the write succeeds, so the database now contains the new name."],
 ];
 
 export default function MutationTrace() {
