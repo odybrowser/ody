@@ -12,10 +12,11 @@ performance gains or guarantee how it handles every failure.
 
 ## Where decisions live
 
-Today `ApplicationDelegate` assembles the app. `WindowModel` combines selection,
-page operations and feature commands. `SidebarStore` keeps shared data, clients
-and window references and reconciles every registered window after an edit.
-The target moves each decision to the smallest owner that can enforce it.
+Before the [migration](../migration/README.md) `ApplicationDelegate` assembled
+the app, `WindowModel` combined selection, page operations and feature
+commands, and `SidebarStore` kept shared data, clients and window references
+and reconciled every registered window after an edit. The design moves each
+decision to the smallest owner that can enforce it.
 
 ```text
 Application

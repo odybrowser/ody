@@ -33,7 +33,7 @@ A feature can ask for a capability without importing the whole engine.
 The live implementation would use ODK. A headless implementation
 could return controlled answers with no native view.
 
-| Responsibility | Today | Proposed owner |
+| Responsibility | Before the migration | Proposed owner |
 | --- | --- | --- |
 | Tab records and order | `SidebarState` inside `SidebarStore` | Context-scoped tab store |
 | Selected tab and command target | `WindowModel` | Window controller |
@@ -112,8 +112,7 @@ to the shipping app.
 
 **Current implementation**
 
-1. [WindowModel][cache] caches an autocomplete service by context ID within
-   the window. A second window can have its own query in the same profile.
+1. The window [caches][cache] an autocomplete service by context ID. A second window can have its own query in the same profile.
 2. [CommandBar][start] passes text, a UTF-16 cursor position, inline
    completion policy and the current address when relevant.
 3. [ChromiumAutocomplete][adapter] translates that input for
@@ -155,7 +154,7 @@ keyboard focus separately in each native view.
 
 </details>
 
-[cache]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/WindowModel.swift#L975-L980
+[cache]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/CommandBar/macOS/CommandBarController.swift
 [start]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/ui/Sources/Ody/CommandBar.swift#L446-L453
 [adapter]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODKLive/ChromiumAutocomplete.swift#L20-L32
 [contract]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/odk/Sources/ODK/Autocomplete.swift#L4-L20
