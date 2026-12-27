@@ -349,9 +349,94 @@ there and the graph was read on the stub only.
 
 The retention showed no measurable memory growth and is separate from renderer
 memory: each closed window's page had been handed to the remaining window, so
-the renderer count followed the live pages and not the closed scopes. It is
-recorded here and not fixed. A fix belongs with the window's view teardown,
-which is outside the engine optimizer.
+the renderer count followed the live pages and not the closed scopes. Phase 8
+recorded it and left the fix to the window's view teardown, which is the next
+section.
+
+### Releasing a closed window
+
+Phase 10 repeated that run at `2651d8f0` on the stub, with disposable data and
+a probe that was never committed. Besides the weak references, the probe walked
+each scope with reflection and kept a weak reference to every part it reached
+that no open window shares, 121 per window, and it counted how often each
+window's observation callbacks ran.
+
+| Ten open, tab, close cycles on the stub | Before | After |
+| --- | --- | --- |
+| Closed scopes, layout controllers and `WindowHosts` alive at 3, 10 and 30 s | 10 of 10 | 0 of 10, also at 240 s |
+| Parts of the closed windows alive | Not counted | 0 of 1210 at 3, 10, 30 and 240 s |
+| `observeModel` runs in the closed windows while the open window commits five tabs | 80, eight a window | 0 |
+| The open window's own `observeModel`, `observeWindowAppearance` and `reconcile` runs for the same five tabs | 13, 8, 13 | 13, 8, 13 |
+
+So a closed window did not only stay in memory: it went on answering every
+change to the stores. Taking one thing away at a time, five cycles each, showed
+what holds it:
+
+| Change on close | Callbacks in closed windows | Scopes alive |
+| --- | --- | --- |
+| Stop the observation chains only | 0 | 5 of 5 |
+| Replace the hosting view's root view only | Not counted | 5 of 5 |
+| Remove the hosting view from its superview | 0 | 0 of 5 |
+
+The hosting view left installed in the layout controller's view is the holder.
+`BrowserWindowController.windowWillClose` now calls
+`WindowLayoutController.end()`, which stops the window tracking, cancels the
+controller's tasks and tickers, marks the controller ended so a chain that was
+already scheduled does nothing, and removes the hosting view. The removal
+waits one turn of the main actor, so the window still orders out with its
+content in place; that choice was not compared by eye with an immediate
+removal. `end()` runs only from `windowWillClose`, so a close that a leave
+dialog cancels ends nothing.
+
+Three more holders showed once the scope was released:
+
+- **Wiring closures.** 52 parts of each closed window were still alive,
+  among them `WindowFeatures`, `WindowPages`, `WindowSelection`,
+  `WindowPresentation` and `TabSwitching`. Eight closures in
+  `WindowScope+Wiring.swift` and `WindowHosts.attachCommandBar` captured a part
+  that is built after the part the closure is stored on, which closes a ring
+  the scope's own release cannot open. The rule since: a closure stored on a
+  part captures strongly only parts built before it in `WindowScope.init`, and
+  reaches a later one through the scope, weakly.
+- **The Little window.** `scope.bringToFront` captured the presenter, which
+  holds the window, whose content holds the scope. It captures the window and
+  the presenter weakly.
+- **A chain per appearance.** `viewDidAppear` started the three observation
+  chains each time, and `viewDidDisappear` never stopped them, so a window
+  hidden and shown twice ran its callbacks three times over: 39 runs for five
+  tabs where a fresh window runs 14. `startObserving()` starts them once.
+  `follow(_:then:)` is the one place a chain reschedules itself.
+
+The other paths, on the same build: a close cancelled from a "Leave site?"
+dialog keeps the window visible, its hosting view installed and its chains
+running, and the close approved afterwards releases it; a closed regular
+window is released, Reopen Closed Window brings back the same window with its
+three tabs, observing and showing a page, and that window is released when it
+closes; a window hidden and shown twice runs 13 callbacks for five tabs before
+and after; a Little window is released.
+
+The stub needed one change to show this. A `StubPage` and its own SwiftUI view
+held each other, and that view kept the environment of the window it was last
+shown in, so a page dropped with its window kept 55 of the window's parts
+alive. A dropped stub page now releases its view. A live page's view is not a
+SwiftUI host, so this path does not exist there.
+
+The live engine, a renamed copy on disposable data, gave the same counts: 0 of
+10 closed scopes and 0 of 1210 parts alive at 3, 10, 30 and 240 s, no callback
+in a closed window, a reopened window and a Little window released, and 11
+callbacks for five tabs before and after two hide and show cycles. Its Core
+was this branch's, compiled and linked into a scratch copy of the framework
+and not built in full.
+
+Limits:
+
+- A close cancelled from a leave dialog was run on the stub only. The live
+  engine shows that dialog after a real click in the page, which the run
+  could not make.
+- The unmodified source was measured on the stub only; the live baseline is
+  Phase 8's table above.
+- `EngineDownloadRelay` is shared by a context's windows and outlives any one
+  of them by design.
 
 ## Limits
 

@@ -102,6 +102,16 @@ gives the panes in layout order. The
 [window reference](../../primitives/windows/README.md) lists which
 lookup to use for each responsibility.
 
+**A closed window leaves nothing behind.** The controller ends the layout
+controller on `windowWillClose`, which stops its observation and removes the
+hosting view, and the scope and its owners are then released. Two rules keep
+that true: a closure stored on an owner captures strongly only owners built
+before it in `WindowScope.init` and reaches a later one through the scope,
+weakly; and an observation chain reschedules itself through
+`WindowLayoutController.follow`, which stops once the window has closed. The
+[store shell](../../features/store-shell/README.md#releasing-a-closed-window)
+has the measurements.
+
 <a id="2-compose-native-presentation-and-manage-page-hosts" />
 <a id="from-a-selected-tab-to-a-visible-page" />
 <a id="which-pane-gets-the-keyboard" />

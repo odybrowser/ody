@@ -414,6 +414,26 @@ It introduced no code and retired only unused imports.
   never committed. `rg -n 'P9Probe|ODY_P9' ui odk core scripts` finds
   nothing, and both products build in debug and release without it.
 
+## Phase 10 · Runtime reliability
+
+Phase 10 released closed windows, surfaced storage failures while browsing
+and finished interrupted moves to another profile in the session. None of it
+is temporary.
+
+- [x] **R3 · Close the retained window scope.** The Phase 8 baseline, 10 of
+  10 closed scopes alive, is 0 of 10 on the stub and on the live engine. The
+  [store shell](../../../features/store-shell/README.md#releasing-a-closed-window)
+  has the runs and the wiring rule that keeps it so.
+- [x] **R2 · Remove the seams nothing read.** `WriteQueue.acknowledged` and
+  `StorageCoordinator.changed` are gone. `rg -n 'acknowledged:|\.acknowledged\(' ui/Sources/Ody/Features/Storage`
+  finds nothing.
+- [x] **R1–R3 · Keep the driving probe and the fault injection out of the
+  source.** The runs were driven by a debug-only probe compiled into scratch
+  builds: files in `Features/Application/macOS/`, a wrapper around the
+  database writers and one-line hooks, each naming `P10`. None was committed.
+  `rg -n 'P10|ODY_P10' ui odk core scripts` finds nothing, and both products
+  build in debug and release without it.
+
 ## All phases · Rehearsal code
 
 The scripts ran until the last regression of brief 41 and were removed

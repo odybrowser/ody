@@ -73,6 +73,15 @@ Changes of the second kind merge while they wait, so a page that sends ten
 titles in a second costs one write. Unlike a timer that restarts on every
 change, the wait has an upper limit.
 
+A write that fails stays at the head of its queue and is tried again after
+1 s, doubling to 30 s, so the order on disk is the order of the commits.
+[`StorageHealth`][health] is the one place that knows the queues are in
+trouble. It shows a notice once the same write has failed three times and
+when a full queue refuses an edit; see
+[when writing keeps failing](../../features/storage/README.md#when-writing-keeps-failing).
+A commit you make with `try?` needs no reporting of its own for that case:
+the store tells the coordinator about every commit it refuses.
+
 A transaction is atomic: a crash halfway leaves the database before it or
 after it. That promise covers **one database**. A change that spans two, such
 as [moving a tab to another profile](#span-more-than-one-database), needs a
@@ -249,8 +258,10 @@ leave two.
    `published`.
 4. The records are cleared.
 
-At the next launch, recovery reads the records. A stage without a decision is
-discarded. A decision is finished, once, by its move ID.
+Recovery reads the records. A stage without a decision is discarded. A
+decision is finished, once, by its move ID. It runs at launch, and again in
+the session, 1 s after a move fails past its commit point and then at
+doubling intervals, until no record is left.
 
 A browser import uses the same shape with the engine:
 [`ImportProfiles.reserve`][reserve] saves the new profile IDs to
@@ -303,6 +314,7 @@ property takes as no note.
 [coordinator]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/StorageCoordinator.swift
 [queue]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/WriteQueue.swift
 [policy]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/WritePolicy.swift
+[health]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/StorageHealth.swift
 [schema]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyPersistence/Schema/ContextSchema.swift
 [writer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyPersistence/Context/ContextWriter.swift
 [reader]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyPersistence/Context/ContextReader.swift

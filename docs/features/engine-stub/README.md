@@ -72,6 +72,7 @@ December 26, 2026 when the browser gained its restore batches.
 - **`hostingView`**, at `let types: [KeyEventType] = event.characters?.isEmpty == false ? [.rawKe…`: As the engine: a consumed key down, then its char when the key types something.
 - **`Arrival`**: The engine's tab strips: a page goes to the end of its window's on creation and on each move.
 - **`sharedPage`**: A share as a page's `getDisplayMedia` with `preferCurrentTab` makes it: every page may take it.
+- **`drop`**, at `hostingView = NSView()`: The stub's own: the page and its SwiftUI view hold each other, and the view keeps the environment of the window it was last shown in, so a dropped page lets its view go. The engine's page view holds no part of a window. Added with Phase 10.
 - **`find`**: As the engine's find, over what the stub page shows of itself: a new query activates its first match, the same one steps through them.
 - **`selectTitle`**: Stands for the user selecting the page's title.
 - **`zoomFactors`**: As Chromium's host zoom map: a level per host, which every page of the host follows; 100 % is no entry.
