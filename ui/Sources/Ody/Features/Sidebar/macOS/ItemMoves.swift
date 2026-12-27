@@ -6,6 +6,7 @@ import OdyDomain
 final class ItemMoves {
     var toast: (ToastMessage, Toast.Location) -> Void = { _, _ in }
     var endToast: (ToastMessage) -> Void = { _ in }
+    private var pending = 0
     var window: () -> NSWindow? = { nil }
     var closeWindow: () -> Void = {}
     let records: WindowRecords
@@ -115,10 +116,9 @@ final class ItemMoves {
                 }
             }
             if !interrupted.isEmpty {
-                let pending = ToastMessage.movePending(count: interrupted.count)
-                self?.toast(pending, .window)
+                self?.showPending(interrupted.count)
                 await transfers.settled(interrupted)
-                self?.endToast(pending)
+                self?.showPending(-interrupted.count)
             }
             if let destination, let content = focused.flatMap({ arrived[$0] }) {
                 destination.switching.selectSpace(container.space)
@@ -126,6 +126,12 @@ final class ItemMoves {
             }
             if closingWindow, moved == tabs.count { self?.closeWindow() }
         }
+    }
+
+    private func showPending(_ change: Int) {
+        endToast(.movePending(count: pending))
+        pending += change
+        if pending > 0 { toast(.movePending(count: pending), .window) }
     }
 
     private func tabs(under items: [ItemID], in store: TabStore) -> [TabID] {
