@@ -203,12 +203,15 @@ releases the page only after
   ]],
   ["Ody/Features/Windows", "Window runtime", [
     ["WindowCoordinator.swift", "Which window holds each page"],
+    ["TabSwitching.swift", "What a window shows and what follows a close"],
+    ["TabPages.swift", "Page operations the tab owners ask a window for"],
     ["WindowRecords.swift", "A window's view of the stores"],
     ["WindowSelection.swift", "Shown Space and focused content"]
   ]],
   ["Ody/Features/Windows/macOS", "One window", [
     ["WindowScope.swift", "Root of a window's owners"],
     ["WindowPages.swift", "Live pages held here"],
+    ["WindowPages+TabPages.swift", "Its answers to the tab owners"],
     ["PageEvents.swift", "The consumer of a held page's events"],
     ["BrowserWindows.swift", "Opening, closing and reopening windows"],
     ["BrowserWindowController.swift", "AppKit commands and window lifetime"],

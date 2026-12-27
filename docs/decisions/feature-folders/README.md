@@ -59,7 +59,7 @@ are native only.
 The `macOS/` folders also contain service adapters.
 `Windows/macOS/ODKEngine.swift` adapts ODK to `LiveEngine` and
 `Storage/macOS/BrowserStorage.swift` connects the application to persistence.
-Some product work, including `Tabs/macOS/TabEditing.swift` and
+Some product work, including `Tabs/macOS/TabPageActions.swift` and
 `Windows/macOS/PageSaving.swift`, also uses ODK and builds into `Ody`.
 
 `Sources/Ody/` holds `Features/` and `Resources/` and nothing else. At
@@ -85,27 +85,38 @@ nothing about whether a Windows build works.
 ## What stays under `macOS/`
 
 Phase 11 left 278 files in feature parents and 510 in the 35 `macOS/`
-folders. A file is native for one of four reasons. Only the first is about
+folders. Phase 13 moved the tab owners and the page locks, which leaves 287
+and 504. A file is native for one of four reasons. Only the first is about
 the Mac.
 
 | Reason | Files | What moving one takes |
 | --- | --- | --- |
 | Mac views, controllers and Apple frameworks | 398 | Nothing. Another platform writes its own |
-| ODK calls, with no Mac framework | 55 | A narrow protocol in the feature parent that the `macOS/` file answers with ODK |
+| ODK calls, with no Mac framework | 52 | A narrow protocol in the feature parent that the `macOS/` file answers with ODK |
 | Persistence wiring | 16 | A storage protocol in the parent. Four of these also call ODK |
-| Foundation only, tied to native files | 41 | The cluster it belongs to moves first |
+| Foundation only, tied to native files | 38 | The cluster it belongs to moves first |
 
 **ODK calls.** ODK exposes AppKit types, so a file that imports it builds
 into `Ody` whatever else it does. Two owners show the way out.
 `AdBlocker/BlockListEngine.swift` is the two calls the ad blocker needs, and
 `AdBlocker/macOS/EngineBlockLists.swift` answers them. `LiveEngine` does the
 same for page lifecycle through `Windows/macOS/ODKEngine.swift`. The rest
-keep their rules beside the calls: 13 files in `Windows/macOS/`, including
-`TabClosing`, `TabOpening`, `TabSwitching` and `PageLocks`; `TabEditing` in
+keep their rules beside the calls: ten files in `Windows/macOS/`, including
+`WindowHosting`, `RestoredPages` and `WindowFront`; `TabPageActions` in
 `Tabs/macOS/`; the download relays; the import runs; the page request
 centre in `Dialogs/macOS/`. Each needs its owner's engine protocol before
 its rules can move, which is engine integration work and not a change of
 folder.
+
+**The tab owners.** Phase 13 took that step for one cluster. `TabOpening`,
+`TabSwitching` and `TabClosing` hold `any TabPages`, the page operations in
+`Windows/TabPages.swift`, and `Windows/macOS/WindowPages+TabPages.swift`
+answers them from the window's pages and the coordinator. `PageLocks` in
+`LinkRouting/` is keyed by `PageID` and takes the registrable-domain lookup
+as a closure. `Tabs/TabEditing.swift` keeps the edits that only write a
+record, and `Tabs/macOS/TabPageActions.swift` keeps the actions that read or
+change a live page. The [window runtime note](../../features/window-runtime/README.md#tab-owners)
+has the interface and what stays native beside it.
 
 **Persistence wiring.** `Storage/macOS/` and the legacy importer in
 `LegacyImport/macOS/` open the databases, and
@@ -124,8 +135,8 @@ does.
 - `KeyBinding`, `KeyBindingsClient` and `Settings/macOS/ShortcutDescriptions.swift`.
   A shortcut holds `NSEvent.ModifierFlags`, so the binding model needs a
   portable modifier set first.
-- Extensions of native owners, as `TabClosing+Groups`, `SplitEditing+Tabs`
-  and `StoreLiveFolders+Choices`. They follow their owner.
+- Extensions of native owners, as `SplitEditing+Tabs` and
+  `StoreLiveFolders+Choices`. They follow their owner.
 - Application assembly: `ApplicationFeatures`, `QuitPeekArchive`,
   `OpenWindows`, `OtherWindows` and `EngineOptimizer` name the application
   and window scopes.

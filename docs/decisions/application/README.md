@@ -79,7 +79,7 @@ decisions. Static inspection of Dia does not establish performance gains.
 
 [row]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/TabRow.swift
 [commands]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/WindowSidebarCommands.swift
-[editing]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift
+[editing]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/TabEditing.swift
 [store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/TabStore.swift
 [storage]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/StorageCoordinator.swift
 [saving]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift

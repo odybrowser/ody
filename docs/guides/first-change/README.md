@@ -76,7 +76,7 @@ For a real contribution, explain the problem, what changed and what you
 verified. Identify any live-engine behavior you have not exercised. See
 [verification and pull requests](../verification/README.md).
 
-[model]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift
+[model]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/TabEditing.swift
 [state]: https://github.com/odybrowser/ody/blob/main/ui/Sources/OdyDomain/Edits/TabEdit.swift
 [menu]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/StoreTabMenu.swift
 [item]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Controls/macOS/MenuActionItem.swift

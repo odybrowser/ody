@@ -94,7 +94,7 @@ Rows, [menus][menu] and the command bar send a [`SidebarCommand`][command].
 `TabEditing` commits the edit to the store that holds the tab:
 
 ```swift
-func rename(_ content: ContentID, to title: String) {
+package func rename(_ content: ContentID, to title: String) {
     guard let tab = records.tab(holding: content)?.id else { return }
     _ = try? records.store(holding: content)?.commit(.renameTab(tab, to: title))
 }
@@ -259,7 +259,7 @@ changes nothing and nobody is told.
 [coordinator]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/StorageCoordinator.swift
 [window]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/WindowScope.swift
 [state]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowState.swift
-[mute]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabEditing+Pages.swift
+[mute]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabPageActions+Live.swift
 [commit]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/TabRow.swift
 [command]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/SidebarCommand.swift
 [window-rename]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/WindowSidebarCommands.swift
