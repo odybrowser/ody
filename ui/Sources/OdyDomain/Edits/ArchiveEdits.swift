@@ -1,4 +1,5 @@
 import Foundation
+import OdyIdentity
 
 extension ContextRecords {
     mutating func archive(_ ids: [TabID], _ reason: ArchiveRecord.Reason, at date: Date) throws(EditRejection) {

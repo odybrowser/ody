@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 struct PendingCreation {
     let generation: UInt64

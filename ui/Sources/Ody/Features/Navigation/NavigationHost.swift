@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package enum AddressCopy: Hashable, Sendable { case plain, markdown, quote }
 

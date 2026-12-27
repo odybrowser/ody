@@ -1,3 +1,5 @@
+import OdyIdentity
+
 extension ContextRecords {
     mutating func add(_ space: Space) throws(EditRejection) {
         guard spaces[space.id] == nil else { throw EditRejection(.identityInUse, "\(space.id)") }

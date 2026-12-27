@@ -1,4 +1,5 @@
 import Foundation
+import OdyIdentity
 
 package struct TransferRecord: Identifiable, Hashable, Sendable, Codable {
     package enum Role: String, Hashable, Sendable, Codable {

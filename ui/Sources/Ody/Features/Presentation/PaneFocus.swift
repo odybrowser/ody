@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct PaneFocus: Equatable, Sendable {
     private var preferred: [TabID: ContentID] = [:]

@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 extension ClosedTabs {
     package func record(

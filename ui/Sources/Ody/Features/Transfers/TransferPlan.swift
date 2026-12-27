@@ -1,6 +1,7 @@
 import Foundation
 import IdentifiedCollections
 import OdyDomain
+import OdyIdentity
 
 package struct TransferRequest: Hashable, Sendable, Codable {
     package let tab: TabID

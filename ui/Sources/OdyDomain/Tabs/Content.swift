@@ -1,4 +1,5 @@
 import Foundation
+import OdyIdentity
 
 package enum MuteSetting: String, Hashable, Sendable, Codable {
     case muted

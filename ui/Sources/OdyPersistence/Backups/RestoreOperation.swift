@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 package enum RestoreOperation {
     package static func restore(

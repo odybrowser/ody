@@ -1,3 +1,5 @@
+import OdyIdentity
+
 extension ContextRecords {
     func require(tab id: TabID) throws(EditRejection) -> Tab {
         guard let tab = tabs[id] else { throw EditRejection(.unknownRecord, "\(id)") }

@@ -1,6 +1,6 @@
 import AppKit
 import Observation
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 @Observable

@@ -1,6 +1,6 @@
 import AppKit
 import ODK
-import OdyDomain
+import OdyIdentity
 
 struct CommandBarSelection: Equatable {
     var space: SpaceID

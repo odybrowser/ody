@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package struct OutlineFolding: Equatable, Sendable {
     package var expanded: Set<FolderID>

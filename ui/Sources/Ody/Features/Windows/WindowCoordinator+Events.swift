@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 extension WindowCoordinator {
     func subscribe(_ page: Engine.Page) {

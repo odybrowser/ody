@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package enum PaneMetrics {
     package static let handle: Double = 10

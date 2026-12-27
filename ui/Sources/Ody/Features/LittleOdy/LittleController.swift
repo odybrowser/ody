@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Observation
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 package protocol LittleHost: AnyObject {

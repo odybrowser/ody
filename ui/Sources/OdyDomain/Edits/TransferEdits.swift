@@ -1,3 +1,5 @@
+import OdyIdentity
+
 extension ContextRecords {
     mutating func putTransfer(_ record: TransferRecord) throws(EditRejection) {
         guard !context.isPrivate else { throw EditRejection(.scope, "\(record.id)") }

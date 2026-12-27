@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 extension SplitEditing {
     package func separate(_ content: ContentID) {

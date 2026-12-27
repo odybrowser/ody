@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 extension SidebarPreviewsController {
     func gmailInbox(for tab: UUID) -> GmailInbox? {

@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 extension WindowCoordinator {
 

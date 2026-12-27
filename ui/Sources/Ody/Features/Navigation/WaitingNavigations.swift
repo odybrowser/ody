@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct WaitingNavigation: Equatable, Sendable {
     package enum Request: Equatable, Sendable { case creation, handoff }

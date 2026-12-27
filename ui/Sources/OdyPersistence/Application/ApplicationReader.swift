@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 enum ApplicationReader {
     static func records(in db: Database) throws -> ApplicationRecords {

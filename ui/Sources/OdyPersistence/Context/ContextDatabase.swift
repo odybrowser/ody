@@ -2,6 +2,7 @@ import Foundation
 import GRDB
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 package final class ContextDatabase: ContextStorage, Sendable {
     package let context: ContextID

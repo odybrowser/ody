@@ -1,6 +1,6 @@
 import AppKit
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 struct StoreLiveFolderMenu {

@@ -1,3 +1,5 @@
+import OdyIdentity
+
 package enum RecordMutation: Hashable, Sendable, Codable {
     case putSpace(Space)
     case putWindow(WindowID)

@@ -1,7 +1,7 @@
 import AppKit
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 extension CommandBar {
     enum Destination { case newTab, currentTab }

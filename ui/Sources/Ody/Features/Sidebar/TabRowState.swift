@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct TabRowState: Equatable, Sendable {
     package enum CloseControl: Equatable, Sendable {

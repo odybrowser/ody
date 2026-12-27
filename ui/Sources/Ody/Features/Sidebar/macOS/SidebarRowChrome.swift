@@ -1,5 +1,5 @@
 import AppKit
-import OdyDomain
+import OdyIdentity
 import SwiftUI
 
 @MainActor

@@ -185,28 +185,33 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
     ],
     targets: [
+        .target(name: "OdyIdentity"),
         .target(
             name: "OdyDomain",
             dependencies: [
+                "OdyIdentity",
                 .product(name: "OrderedCollections", package: "swift-collections"),
                 .product(name: "IdentifiedCollections", package: "swift-identified-collections"),
             ]
         ),
         .target(
             name: "OdyApplication",
-            dependencies: ["OdyDomain"],
+            dependencies: ["OdyDomain", "OdyIdentity"],
             path: "Sources/Ody/Features",
             exclude: nativeFeatureFolders
         ),
         .target(
             name: "OdyPersistence",
-            dependencies: ["OdyApplication", "OdyDomain", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: [
+                "OdyApplication", "OdyDomain", "OdyIdentity", .product(name: "GRDB", package: "GRDB.swift"),
+            ]
         ),
         .target(
             name: "Ody",
             dependencies: [
                 "OdyApplication",
                 "OdyDomain",
+                "OdyIdentity",
                 "OdyPersistence",
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),

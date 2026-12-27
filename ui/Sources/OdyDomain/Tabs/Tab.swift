@@ -1,5 +1,6 @@
 import Foundation
 import IdentifiedCollections
+import OdyIdentity
 
 package struct Tab: Identifiable, Hashable, Sendable, Codable {
     package static let contentLimit = 4

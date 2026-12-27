@@ -1,3 +1,5 @@
+import OdyIdentity
+
 package struct SessionLink: Hashable, Sendable, Codable {
     package let session: TabSessionID
     package let window: WindowID?

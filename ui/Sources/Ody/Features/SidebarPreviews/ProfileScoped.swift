@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct ProfileScoped<Destination: Hashable, Value> {
     private var values: [ProfileID: [Destination: Value]] = [:]

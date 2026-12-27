@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 @MainActor
 package final class StoreSpaceRecords: SpaceRecords {

@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package enum PaneAvailability: Hashable, Sendable, Codable {
     case live(PageID)

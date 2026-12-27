@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct CaptureSession: Sendable, Equatable {
     package let id: UUID

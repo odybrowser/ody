@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 package protocol AutoArchiveHost: AnyObject {

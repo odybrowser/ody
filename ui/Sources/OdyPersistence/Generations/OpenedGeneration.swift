@@ -1,6 +1,7 @@
 import Foundation
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 package struct ContextQuarantine: Hashable, Sendable, Codable {
     package let profile: ProfileID

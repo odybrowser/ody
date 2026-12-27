@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 package struct SpaceCreation: Equatable, Sendable {
     package enum Phase: Sendable { case editing, animating }

@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct SpaceReference: Hashable, Sendable, Codable {
     package let context: ContextID
