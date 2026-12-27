@@ -175,6 +175,22 @@ pane.
 closed pane all go through it and react to the `closed` and `closeCancelled`
 events.
 
+The `closed` event reaches the holding window before its group settles, so
+the window tells the two kinds of close apart with `settlesClose(of:)`:
+
+- **Asked for.** The page belongs to a group with a completion. The window
+  only lets go of the page and leaves the records alone; the completion
+  archives once, with the whole result. That is what keeps a closed split one
+  tab and a Clear one step, gives auto-archive its own reason, and lets
+  Delete Space and a move across profiles decide what happens to the tabs.
+- **Not asked for.** The page closed itself. Its tab, or its pane of a split,
+  is archived at once as a manual close, and nothing is filed with
+  `ClosedTabs`, so neither ⌘Z nor ⇧⌘T brings it back, as in Arc. A pinned
+  tab's page rests its row and a Favorite's leaves its tile.
+
+Rows of a group stay until its last page answers. A page made again for one
+of them in that time is dropped when the group is archived.
+
 ## Closing a window
 
 1. `beginClose` marks the window as closing, remembers what it held, and hands

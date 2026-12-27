@@ -188,7 +188,13 @@ When pages have to close first, `record(_:in:named:focused:)` files the result
 of a settled [closing group](../window-runtime/README.md#closing-pages): the
 tabs that closed whole as one close, with the reopen handles the engine gave; a
 pane lost from a split that stayed as a close of its own; and nothing when
-every page stayed or was already closing for another request.
+every page stayed or was already closing for another request. A page that
+closed without being asked files nothing either: its tab or pane is archived
+and stays out of the window's closes, as in Arc.
+
+Undo of a close that took several tabs selects the one that had the focus
+and otherwise leaves the selection where it is, as the legacy group undo did.
+A single tab brought back is selected.
 
 ⌘Z and ⇧⌘T use that one record, as described under
 [Undo](../undo/README.md). Undo takes all the group still holds; reopen takes
