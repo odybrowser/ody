@@ -54,7 +54,7 @@ package final class StorageCoordinator: TabJournal {
 
     package func refused(_ edits: [TabEdit], with rejection: EditRejection) {
         guard rejection.reason == .storageBacklog else { return }
-        health.refused(isBookkeeping: edits.allSatisfy(\.isBookkeeping))
+        health.refused(isBookkeeping: edits.isBookkeeping)
     }
 
     package func committed(_ change: TabStoreChange) {
