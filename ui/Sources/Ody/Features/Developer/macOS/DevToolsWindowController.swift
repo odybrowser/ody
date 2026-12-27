@@ -1,9 +1,10 @@
 import AppKit
 import ODK
 import Observation
+import OdyApplication
 
 @MainActor
-final class DevToolsWindowController: NSWindowController, NSWindowDelegate {
+final class DevToolsWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private static var windows: [UUID: DevToolsWindowController] = [:]
     static var openPages: [UUID] { Array(windows.keys) }
     private static let frameName = "\(Bundle.main.bundleIdentifier ?? "Ody").devToolsWindowAutosaveFrame"
@@ -74,7 +75,13 @@ final class DevToolsWindowController: NSWindowController, NSWindowDelegate {
         close()
     }
 
-    @objc func toggleDevTools(_ sender: Any?) { page.devTools.setOpen(false) }
+    @objc func performWindowCommand(_ sender: NSMenuItem) {
+        if sender.windowCommand == .developer(.toggleTools) { page.devTools.setOpen(false) }
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        item.action != #selector(performWindowCommand(_:)) || item.windowCommand == .developer(.toggleTools)
+    }
 
     func windowDidMove(_ notification: Notification) { window?.saveFrame(usingName: Self.frameName) }
     func windowDidResize(_ notification: Notification) { window?.saveFrame(usingName: Self.frameName) }
