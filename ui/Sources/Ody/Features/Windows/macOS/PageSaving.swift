@@ -59,7 +59,9 @@ final class PageSaving {
     }
 
     static func savedTitle(of content: Content) -> String {
-        content.address.flatMap { TidyTitleConfiguration.tidyTitle(content.title.isEmpty ? nil : content.title, at: $0) }
+        content.address.flatMap {
+            TidyTitleConfiguration.tidyTitle(content.title.isEmpty ? nil : content.title, at: $0)
+        }
             ?? (content.title.isEmpty ? content.address?.host() ?? "Untitled" : content.title)
     }
 

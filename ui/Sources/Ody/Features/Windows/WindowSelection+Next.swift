@@ -34,7 +34,9 @@ extension WindowSelection {
             return neighbour
         }
         let active = records.contents(in: space).compactMap { candidate in
-            liveness.activeAt(candidate).flatMap { staying(candidate) && liveness.isLive(candidate) ? (candidate, $0) : nil }
+            liveness.activeAt(candidate).flatMap {
+                staying(candidate) && liveness.isLive(candidate) ? (candidate, $0) : nil
+            }
         }
         return active.max { $0.1 < $1.1 }?.0
     }

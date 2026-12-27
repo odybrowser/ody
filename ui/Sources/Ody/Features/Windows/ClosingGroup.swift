@@ -16,6 +16,12 @@ package struct ClosingResult: Equatable, Sendable {
     package var busy: [PageRole] = []
     package var handles: [ContentID: ClosedPageSessionID] = [:]
 
+    package init(group: UUID, closed: [PageRole] = [], handles: [ContentID: ClosedPageSessionID] = [:]) {
+        self.group = group
+        self.closed = closed
+        self.handles = handles
+    }
+
     package var closedContents: [ContentID] { closed.compactMap(\.content) }
     package var isCancelled: Bool { closed.isEmpty && released.isEmpty && !(kept.isEmpty && busy.isEmpty) }
 }
