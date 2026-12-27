@@ -68,6 +68,7 @@ class PageImpl : public Page,
       WindowBrowser* window_browser,
       content::WebContents* contents);
   static void CloseAll();
+  void OnLifecycleChanged();
   // Before the browser starts.
   static void InstallFrameObservers();
   // The history swipe's questions for the app, by the page's WebContents.
@@ -131,6 +132,7 @@ class PageImpl : public Page,
   std::optional<Color> GetRootBackgroundColor() const override;
   bool IsReadyToDisplay() const override;
   NavigationResult GetNavigationResult() const override;
+  Lifecycle GetLifecycle() const override;
   bool IsCameraOn() const override;
   bool IsMicrophoneOn() const override;
   bool IsRecording() const override;
@@ -331,6 +333,7 @@ class PageImpl : public Page,
   ThumbnailTabHelper* ThumbnailHelper() const;
   void SubscribeToThumbnail();
   void OnThumbnail(gfx::ImageSkia image);
+  void LoadIfDiscarded();
   void NotifyStateChanged();
   void NotifyClosed(std::optional<SessionID> session_id);
   // As ArcCore, which asks the app from OpenURLFromTab and AddNewContents

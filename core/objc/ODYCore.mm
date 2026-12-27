@@ -235,6 +235,17 @@ ODYPageNavigationResult ToNavigationResult(ody::NavigationResult result) {
   }
 }
 
+ODYPageLifecycle ToLifecycle(ody::Lifecycle lifecycle) {
+  switch (lifecycle) {
+    case ody::Lifecycle::kActive:
+      return ODYPageLifecycleActive;
+    case ody::Lifecycle::kFrozen:
+      return ODYPageLifecycleFrozen;
+    case ody::Lifecycle::kDiscarded:
+      return ODYPageLifecycleDiscarded;
+  }
+}
+
 ODYPageNavigationDirection ToNavigationDirection(
     ody::NavigationDirection direction) {
   return direction == ody::NavigationDirection::kForward
@@ -874,6 +885,10 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 - (ODYPageNavigationResult)navigationResult {
   return _page ? ToNavigationResult(_page->GetNavigationResult())
                : ODYPageNavigationResultNone;
+}
+
+- (ODYPageLifecycle)lifecycle {
+  return _page ? ToLifecycle(_page->GetLifecycle()) : ODYPageLifecycleActive;
 }
 
 - (void)exitFullscreen {

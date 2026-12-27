@@ -80,6 +80,7 @@
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
 #include "ody/browser/devtools_impl.h"
+#include "ody/browser/page_lifecycle.h"
 #include "ody/browser/profile_services.h"
 #include "ody/browser/window_browser.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
@@ -368,6 +369,7 @@ void PageImpl::Adopt(content::WebContents* contents) {
       kPageMarkerKey, std::make_unique<PageMarker>(weak_factory_.GetWeakPtr()));
   Bind(contents);
   OpenPages().insert(this);
+  ObservePageLifecycles();
 }
 
 std::unique_ptr<PageImpl> PageImpl::Wrap(
@@ -439,6 +441,10 @@ void PageImpl::Rebind(content::WebContents* new_contents) {
   }
   new_contents->SetUserData(
       kPageMarkerKey, std::make_unique<PageMarker>(weak_factory_.GetWeakPtr()));
+  if (new_contents->WasDiscarded()) {
+    ready_to_display_ = false;
+  }
+  new_contents->GetNativeView().GetNativeNSView().hidden = NO;
   Bind(new_contents);
   NotifyStateChanged();
 }
@@ -912,6 +918,7 @@ void PageImpl::Activate() {
     return;
   }
   window_browser_->Activate(web_contents());
+  LoadIfDiscarded();
   // As Arc: a page restored from the last session loads when first shown.
   web_contents()->GetController().LoadIfNecessary();
   NSWindow* window = window_browser_->GetNativeWindow().GetNativeNSWindow();
@@ -1543,6 +1550,9 @@ void PageImpl::OnVisibilityChanged(content::Visibility visibility) {
   if (visibility == content::Visibility::HIDDEN && observer_) {
     observer_->OnPageStatusTextChanged({});
   }
+  if (visibility == content::Visibility::VISIBLE) {
+    LoadIfDiscarded();
+  }
 }
 
 void PageImpl::NavigationStateChanged(content::WebContents* source,
@@ -1948,6 +1958,21 @@ void PageImpl::WebContentsDestroyed() {
   favicon_observation_.Reset();
   set_inner(nullptr);
   NotifyClosed(std::nullopt);
+}
+
+Lifecycle PageImpl::GetLifecycle() const {
+  return GetPageLifecycle(web_contents());
+}
+
+void PageImpl::LoadIfDiscarded() {
+  if (GetLifecycle() == Lifecycle::kDiscarded) {
+    web_contents()->GetController().SetNeedsReload();
+    web_contents()->GetController().LoadIfNecessary();
+  }
+}
+
+void PageImpl::OnLifecycleChanged() {
+  NotifyStateChanged();
 }
 
 void PageImpl::NotifyStateChanged() {
