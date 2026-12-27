@@ -4,7 +4,7 @@ import OdyDomain
 
 extension TabClosing {
     func finished(
-        _ result: ClosingResult, in context: ContextID, named name: String, focused: ContentID?, grouped: Bool
+        _ result: ClosingResult, in context: ContextID, named name: String?, focused: ContentID?, grouped: Bool
     ) {
         let ending = result.closedContents.filter { records.content($0) != nil }
         guard !ending.isEmpty, let store = records.stores.store(context) else { return }
@@ -24,8 +24,13 @@ extension TabClosing {
         if closesWindow, records.kind == .standalone {
             let tabs = Set(ending.compactMap(store.owner(of:))).map(ItemID.tab)
             _ = try? store.commit(.removeItems(tabs))
-        } else if (try? closed.record(result, in: context, named: name, focused: focused)) != nil {
-            stack.append(contentsOf: Array(repeating: .tabs, count: ending.count))
+        } else if let name {
+            if (try? closed.record(result, in: context, named: name, focused: focused)) != nil {
+                stack.append(contentsOf: Array(repeating: .tabs, count: ending.count))
+            }
+        } else if let single, let tab = store.records.owner(of: single) {
+            _ = try? store.commit(
+                tab.isSplit ? .archiveContent(single, .manual, at: .now) : .archive([tab.id], .manual, at: .now))
         }
         for content in ending where records.content(content) == nil {
             dropEverywhere(content)

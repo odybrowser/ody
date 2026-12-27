@@ -60,7 +60,7 @@ final class PageEvents {
         case .opened(let opened, let url, let disposition, let byPage):
             placement.place(
                 opened, url: url, disposition: disposition, byPage: byPage, from: content, insidePeek: false)
-        case .closed(let session): closing.pageEnded(content, session: session)
+        case .closed: closing.pageEnded(content)
         default: break
         }
     }

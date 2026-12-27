@@ -102,7 +102,7 @@ final class TabClosing {
         if closed.reopenLast() == nil { reopenWindow() }
     }
 
-    func pageEnded(_ content: ContentID, session: PageSessionID?) {
+    func pageEnded(_ content: ContentID) {
         guard let key = records.key(of: content) else { return }
         let requested = pages.contents[content].map { pages.runtime.settlesClose(of: PageID($0.id)) } ?? false
         pages.release(content)
@@ -111,10 +111,8 @@ final class TabClosing {
             for peer in windows.all { peer.pages.placeholders[content] = nil }
             return records.isFavorite(content) ? switching.deselect(content) : rested(content)
         }
-        let handle = session.map { ClosedPageSessionID(rawValue: $0.rawValue) }
-        let result = ClosingResult(
-            group: UUID(), closed: [.content(content)], handles: handle.map { [content: $0] } ?? [:])
-        finished(result, in: key.context, named: UndoStrings.archiveTab, focused: nil, grouped: false)
+        let result = ClosingResult(group: UUID(), closed: [.content(content)])
+        finished(result, in: key.context, named: nil, focused: nil, grouped: false)
     }
 
     func archive(
