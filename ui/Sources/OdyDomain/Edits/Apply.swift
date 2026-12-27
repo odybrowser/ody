@@ -38,6 +38,7 @@ extension ContextRecords {
         case .renameFolder(let folder, let title): try renameFolder(folder, to: title)
         case .unnameFolder(let folder): try update(folder: folder) { $0.title = "" }
         case .setFolderIcon(let folder, let icon): try update(folder: folder) { $0.icon = icon }
+        case .setFolderChoices(let folder, let choices): try setChoices(choices, of: folder)
         case .archive(let tabs, let reason, let date): try archive(tabs, reason, at: date)
         case .archiveContent(let content, let reason, let date): try archiveContent(content, reason, at: date)
         case .reopen(let closed, let fallback): try reopen(closed, fallback: fallback)

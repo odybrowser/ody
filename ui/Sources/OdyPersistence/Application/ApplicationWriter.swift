@@ -38,5 +38,27 @@ enum ApplicationWriter {
                 sql: "INSERT INTO window_selection (window, space, tab, focus) VALUES (?, ?, ?, ?)",
                 arguments: [window.id.stored, space.stored, selected.tab.stored, selected.focus?.stored])
         }
+        try putState(of: window, in: db)
+    }
+
+    private static func putState(of window: SavedWindow, in db: Database) throws {
+        for table in ["window_folder", "window_collapsed", "window_recency"] {
+            try db.execute(sql: "DELETE FROM \(table) WHERE window = ?", arguments: [window.id.stored])
+        }
+        for folder in window.expandedFolders {
+            try db.execute(
+                sql: "INSERT INTO window_folder (window, folder) VALUES (?, ?)",
+                arguments: [window.id.stored, folder.stored])
+        }
+        for space in window.collapsedPinned {
+            try db.execute(
+                sql: "INSERT INTO window_collapsed (window, space) VALUES (?, ?)",
+                arguments: [window.id.stored, space.stored])
+        }
+        for (content, recency) in window.recency {
+            try db.execute(
+                sql: "INSERT INTO window_recency (window, content, active_at, created_at) VALUES (?, ?, ?, ?)",
+                arguments: [window.id.stored, content.stored, recency.activeAt?.stored, recency.createdAt?.stored])
+        }
     }
 }

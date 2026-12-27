@@ -18,3 +18,20 @@ enum StoredTheme {
         }
     }
 }
+
+enum StoredChoices {
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }()
+
+    static func choices(in row: Row) throws -> ManagedFolderChoices? {
+        guard row.hasColumn("choices"), let text: String = row["choices"] else { return nil }
+        do {
+            return try JSONDecoder().decode(ManagedFolderChoices.self, from: Data(text.utf8))
+        } catch {
+            throw StorageFault.invalid("folder choices")
+        }
+    }
+}

@@ -36,7 +36,13 @@ extension LegacyContextBuilder {
         self.folders.append(
             Folder(
                 id: id, title: folder.title, icon: folder.icon,
-                management: folder.gitHub == nil ? nil : .gitHubPullRequests))
+                management: folder.gitHub == nil ? nil : .gitHubPullRequests,
+                choices: folder.gitHub.flatMap { live in
+                    let choices = ManagedFolderChoices(
+                        hiddenLinks: live.hidden, filters: live.filters.map { Set($0.map(\.rawValue)) },
+                        hiddenRepositories: live.hiddenRepositories)
+                    return choices.isEmpty ? nil : choices
+                }))
         map("folder", item.id, to: "folder", item.id, "retained")
         if let text = folder.gitHub.flatMap(LegacySource.text) {
             attributes.append(LegacyAttribute(source: item.id, name: "gitHub", value: text))

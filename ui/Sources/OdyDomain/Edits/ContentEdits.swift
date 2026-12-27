@@ -88,6 +88,12 @@ extension ContextRecords {
         }
     }
 
+    mutating func setChoices(_ choices: ManagedFolderChoices?, of id: FolderID) throws(EditRejection) {
+        guard let folder = folders[id] else { throw EditRejection(.unknownRecord, "\(id)") }
+        guard folder.isManaged || choices == nil else { throw EditRejection(.memberKind, "\(id)") }
+        try update(folder: id) { $0.choices = choices.flatMap { $0.isEmpty ? nil : $0 } }
+    }
+
     mutating func renameFolder(_ id: FolderID, to title: String) throws(EditRejection) {
         try update(folder: id) { folder in
             if let title = Self.trimmed(title) {
