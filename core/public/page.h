@@ -38,6 +38,12 @@ enum class NavigationResult {
   kFailed,
 };
 
+enum class Lifecycle {
+  kActive,
+  kFrozen,
+  kDiscarded,
+};
+
 // How a page's renderer process ended, from base::TerminationStatus.
 enum class RendererExit {
   kNormal,
@@ -429,7 +435,7 @@ class Page {
   virtual bool IsLoading() const = 0;
   virtual double LoadProgress() const = 0;
   // Chrome's session ID of the page's tab, as ArcCore's restoration data keeps
-  // it: kept while the page lives.
+  // it. A discard gives the tab a new one.
   virtual int32_t GetTabSessionID() const = 0;
   // The app profile whose context the page was made in, as ADK's
   // BrowserContextID; a move to another window keeps it.
@@ -450,6 +456,7 @@ class Page {
   // outside a window; Arc never covers a page that has painted, so Ody doesn't.
   virtual bool IsReadyToDisplay() const = 0;
   virtual NavigationResult GetNavigationResult() const = 0;
+  virtual Lifecycle GetLifecycle() const = 0;
   // While the page captures from them, as ArcCore's media session reports.
   virtual bool IsCameraOn() const = 0;
   virtual bool IsMicrophoneOn() const = 0;

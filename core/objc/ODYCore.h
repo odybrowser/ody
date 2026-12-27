@@ -33,6 +33,12 @@ typedef NS_ENUM(NSInteger, ODYPageNavigationResult) {
   ODYPageNavigationResultFailed,
 };
 
+typedef NS_ENUM(NSInteger, ODYPageLifecycle) {
+  ODYPageLifecycleActive,
+  ODYPageLifecycleFrozen,
+  ODYPageLifecycleDiscarded,
+};
+
 // As ArcCore's ArcNavigationDirection.
 // As ADK's KeyEventType.
 typedef NS_ENUM(NSInteger, ODYKeyEventType) {
@@ -322,7 +328,7 @@ ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPage : NSObject
 @property(nonatomic, readonly) NSString* title;
 @property(nonatomic, readonly, getter=isLoading) BOOL loading;
 @property(nonatomic, readonly) double loadProgress;
-// Chrome's session ID of the page's tab, kept while the page lives.
+// Chrome's session ID of the page's tab. A discard gives the tab a new one.
 @property(nonatomic, readonly) int32_t tabSessionID;
 // The app profile whose context the page was made in.
 @property(nonatomic, readonly) NSString* profileID;
@@ -337,6 +343,7 @@ ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPage : NSObject
 @property(nonatomic, readonly, nullable) NSColor* rootBackgroundColor;
 @property(nonatomic, readonly, getter=isReadyToDisplay) BOOL readyToDisplay;
 @property(nonatomic, readonly) ODYPageNavigationResult navigationResult;
+@property(nonatomic, readonly) ODYPageLifecycle lifecycle;
 @property(nonatomic, readonly, getter=isCameraOn) BOOL cameraOn;
 @property(nonatomic, readonly, getter=isMicrophoneOn) BOOL microphoneOn;
 // The page captures the camera and the microphone, as Chrome's media recording

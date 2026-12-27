@@ -33,6 +33,8 @@ source_set("ody") {
 
     "browser/page_impl.h",
     "browser/page_impl.mm",
+    "browser/page_lifecycle.cc",
+    "browser/page_lifecycle.h",
     "browser/page_operations.cc",
     "browser/preferences_impl.cc",
     "browser/profile_document.cc",
