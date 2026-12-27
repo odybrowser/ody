@@ -118,6 +118,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         windows.openExternal(pendingLinks)
         pendingLinks.removeAll()
         autoArchive.start()
+        app.optimizer.start()
         globalHotkey = GlobalHotkeyManager(keyBindings: app.keyBindings) { [weak self] in
             self?.windows.openLittle(.globalHotkey, profile: nil)
         }

@@ -39,6 +39,7 @@ extension ApplicationDelegate {
         app.isQuitting = true
         app.runtime.beginShutdown()
         autoArchive.stop()
+        app.optimizer.stop()
         app.freeze()
         app.downloads.stop()
         engine.saveSessionsForQuit()
