@@ -31,9 +31,7 @@
         }
 
         static func start(_ delegate: ApplicationDelegate) {
-            guard let script = CandidateConfiguration.rehearsalScript, let data = try? Data(contentsOf: script) else {
-                return
-            }
+            guard let script = LaunchRehearsal.script, let data = try? Data(contentsOf: script) else { return }
             let rehearsal = ShellRehearsal(delegate: delegate)
             running = rehearsal
             Task {
@@ -48,7 +46,7 @@
         }
 
         func write() {
-            CandidateConfiguration.write(
+            LaunchRehearsal.write(
                 ShellReport(launch: delegate.launch, outcomes: outcomes, snapshots: snapshots),
                 named: "ShellRehearsal.report.json")
         }
