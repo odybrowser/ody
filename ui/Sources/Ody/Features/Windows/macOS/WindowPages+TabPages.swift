@@ -19,6 +19,10 @@ extension WindowPages: TabPages {
         return PageID(page.id)
     }
 
+    func loadLive(_ url: URL, in content: ContentID) {
+        live(content)?.load(url)
+    }
+
     func unbind(_ content: ContentID) {
         release(content)
     }

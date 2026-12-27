@@ -15,6 +15,7 @@ final class TabPageActions {
     let picks: SidebarPicks
     let favicons: SavedFavicons
     let splits: SplitEditing
+    private let copies: TabDuplication
 
     init(
         records: WindowRecords, selection: WindowSelection, state: WindowState, pages: WindowPages,
@@ -28,39 +29,21 @@ final class TabPageActions {
         self.picks = picks
         self.favicons = favicons
         self.splits = splits
+        copies = TabDuplication(records: records, selection: selection, state: state)
     }
 
     func duplicate(_ content: ContentID) {
         picks.clear()
-        guard let store = records.store(holding: content), let tab = records.tab(holding: content),
-            let record = tab.contents[id: content]
-        else { return }
+        guard let tab = records.tab(holding: content) else { return }
         if tab.isSplit { return splits.duplicate(tab.id) }
         let holder = pages.holder(of: content).flatMap { window in pages.peers().first { $0.window == window } }
         let page = holder?.contents[content]
-        let left = records.keepsAddress(content) && !record.isAt(page?.url) ? page?.url : nil
-        let id = UUID()
-        var copy = Tab(
-            id: TabID(id), contents: [Content(id: ContentID(id), address: record.address, title: record.title)],
-            customTitle: tab.customTitle, icon: tab.icon, createdAt: .now, viewedAt: .now)
-        if let left {
-            copy.contents[id: ContentID(id)]?.address = left
-            copy.contents[id: ContentID(id)]?.title = page?.title ?? ""
-            copy.customTitle = nil
-        }
-        let beside = store.records.parent(of: .tab(tab.id)).flatMap { parent in
-            store.items(in: parent).firstIndex(of: .tab(tab.id)).map { (parent, $0 + 1) }
-        }
-        let top = records.ordinaryList(in: selection.shownSpace).map { (ParentID.container($0), 0) }
-        guard let place = records.isFavorite(content) || tab.liveLink != nil ? top : beside,
-            (try? store.commit(.insertTab(copy, into: place.0, at: place.1))) != nil
-        else { return }
-        state.created(ContentID(id))
+        guard let copy = copies.copy(content, at: page?.url, titled: page?.title) else { return }
         guard let holder, let clone = page?.duplicate() else {
-            pages.ensure(ContentID(id))
+            pages.ensure(copy)
             return
         }
-        holder.install(clone, for: ContentID(id))
+        holder.install(clone, for: copy)
     }
 
     func duplicateSelection() {
@@ -77,11 +60,6 @@ final class TabPageActions {
         guard let page = pages.live(content), let url = page.url else { return }
         _ = try? records.store(holding: content)?.commit(.setSavedAddress(content, url, title: page.title))
         if let favicon = page.favicon { favicons.set(favicon, for: content) }
-    }
-
-    func setAddress(of content: ContentID, to url: URL) {
-        _ = try? records.store(holding: content)?.commit(.setSavedAddress(content, url, title: ""))
-        pages.live(content)?.load(url)
     }
 
     func separatePage(of content: ContentID) {

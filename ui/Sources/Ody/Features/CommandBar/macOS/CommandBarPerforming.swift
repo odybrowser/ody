@@ -85,7 +85,7 @@ final class CommandBarPerforming {
         case .manageExtensions: scope.features.extensions.perform(.manage)
         case .renameCurrentTab: selected.map(askName)
         case .duplicateCurrentTab: selected.map(scope.pageActions.duplicate)
-        case .resetCurrentTab: scope.pageActions.resetSelected()
+        case .resetCurrentTab: scope.savedAddresses.resetSelected()
         case .moveToFavorites, .removeFromFavorites: scope.tabs.toggleFavorite()
         case .muteAllTabs: scope.pageActions.setAllMuted(true)
         case .unmuteAllTabs: scope.pageActions.setAllMuted(false)

@@ -13,6 +13,7 @@ package protocol TabPages: AnyObject {
     func ensurePresented()
     @discardableResult
     func load(_ url: URL, in content: ContentID) -> PageID?
+    func loadLive(_ url: URL, in content: ContentID)
     func handOff(_ content: ContentID)
     func leave(_ content: ContentID) -> Bool
     func unbind(_ content: ContentID)
