@@ -1,6 +1,7 @@
 import Foundation
 
-extension ShortcutsPane {
+@MainActor
+enum ShortcutDescriptions {
     static func rowOrder(_ first: KeyBinding, _ second: KeyBinding) -> Bool {
         (first.action.name, first.id) < (second.action.name, second.id)
     }
