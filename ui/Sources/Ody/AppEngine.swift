@@ -1,5 +1,6 @@
 import Foundation
 import ODK
+import OdyApplication
 
 package struct ImportRecoveryFiles {
     let profiles: String

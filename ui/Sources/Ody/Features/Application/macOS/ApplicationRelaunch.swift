@@ -1,4 +1,5 @@
 import AppKit
+import OdyApplication
 
 @MainActor
 enum ApplicationRelaunch {

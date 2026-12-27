@@ -1,3 +1,4 @@
+import OdyApplication
 import SwiftUI
 
 /// Arc's `NameChangeDialog` for a profile. As Arc's: the name isn't cut, a name over 256 characters or another

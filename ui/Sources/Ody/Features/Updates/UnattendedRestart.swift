@@ -1,19 +1,18 @@
 import Foundation
-import OdyApplication
 
 @MainActor
-final class UnattendedRestart {
+package final class UnattendedRestart {
     private let updates: SoftwareUpdate
     private let facts: () async -> UnattendedRestartFacts
     private var check: Task<Void, Never>?
-    private(set) var lastBlockers: [UpdateBlocker]?
+    package private(set) var lastBlockers: [UpdateBlocker]?
 
-    init(updates: SoftwareUpdate, facts: @escaping () async -> UnattendedRestartFacts) {
+    package init(updates: SoftwareUpdate, facts: @escaping () async -> UnattendedRestartFacts) {
         self.updates = updates
         self.facts = facts
     }
 
-    func userWasAway(ignoringUserIdle: Bool = false) {
+    package func userWasAway(ignoringUserIdle: Bool = false) {
         guard updates.canRestartUnattended, check == nil else { return }
         check = Task {
             defer { check = nil }

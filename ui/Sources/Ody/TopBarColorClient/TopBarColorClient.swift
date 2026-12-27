@@ -1,6 +1,7 @@
 import AppKit
 import ODK
 import Observation
+import OdyApplication
 
 /// Arc's `TopBarColorClient`: the colour for the toolbar over each page it shows, sampled from the top right corner
 /// of the page's thumbnails, and a cache by host for a page not sampled yet. Observable: a sample changes its page's

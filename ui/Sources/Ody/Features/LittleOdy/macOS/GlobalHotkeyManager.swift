@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import OdyApplication
 
 @MainActor
 final class GlobalHotkeyManager {

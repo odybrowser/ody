@@ -1,4 +1,5 @@
 import Foundation
+import OdyApplication
 
 enum RestoreWindowsPreference {
     static let key = "arc_quitAlwaysKeepsWindows"

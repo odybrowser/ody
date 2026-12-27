@@ -1,8 +1,7 @@
 import Foundation
-import OdyApplication
 
 @MainActor
-final class CommandBarPicks {
+package final class CommandBarPicks {
     private struct Store: Codable {
         var picks: [String: [String: CommandBarPick]] = [:]
         var commandUsage: [String: [String: CommandUsage]] = [:]
@@ -11,7 +10,7 @@ final class CommandBarPicks {
     private let url: URL
     private var store: Store
 
-    init(directory: URL) {
+    package init(directory: URL) {
         url = directory.appendingPathComponent("command-bar.json")
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -28,15 +27,15 @@ final class CommandBarPicks {
         }
     }
 
-    func pick(for query: String, in profileID: UUID) -> CommandBarPick? {
+    package func pick(for query: String, in profileID: UUID) -> CommandBarPick? {
         store.picks[profileID.uuidString]?[query]
     }
 
-    func commandUsage(in profileID: UUID) -> [String: CommandUsage] {
+    package func commandUsage(in profileID: UUID) -> [String: CommandUsage] {
         store.commandUsage[profileID.uuidString] ?? [:]
     }
 
-    func record(_ key: String, for query: String, in profileID: UUID) {
+    package func record(_ key: String, for query: String, in profileID: UUID) {
         let now = Date.now
         store.picks[profileID.uuidString, default: [:]][query] = CommandBarPick(key: key, selectedAt: now)
         store.picks = store.picks.mapValues { $0.filter { $1.promotes(at: now) } }
@@ -44,14 +43,14 @@ final class CommandBarPicks {
         save()
     }
 
-    func recordCommand(_ id: String, in profileID: UUID) {
+    package func recordCommand(_ id: String, in profileID: UUID) {
         var usage = store.commandUsage[profileID.uuidString, default: [:]][id] ?? CommandUsage()
         usage.record(at: .now)
         store.commandUsage[profileID.uuidString, default: [:]][id] = usage
         save()
     }
 
-    func prune(keeping profileIDs: [UUID]) {
+    package func prune(keeping profileIDs: [UUID]) {
         let kept = Set(profileIDs.map(\.uuidString))
         let hasStale =
             store.picks.keys.contains { !kept.contains($0) }
