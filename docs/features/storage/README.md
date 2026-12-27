@@ -22,7 +22,7 @@ beside the legacy files and never over them, and holds the
 | `ui/Sources/Ody/Features/Sessions` | `OdyApplication` | `SessionReconciler` and its claims. |
 | `ui/Sources/Ody/Features/Transfers` | `OdyApplication` | `TabTransfers`, the cross-profile move. |
 | `ui/Sources/Ody/LegacyBoundary/Import` | `Ody` | The versioned import of the legacy files. |
-| `ui/Sources/Ody/LegacyBoundary/Candidate/Storage` | `Ody` | `CandidateStorage`: opens the storage at launch and connects it to the legacy windows. |
+| `ui/Sources/Ody/Features/Storage/macOS` | `Ody` | `BrowserStorage`: opens the storage at launch for the [store-backed assembly](../store-shell/README.md) and for the legacy launch's candidate. |
 | `ui/Sources/Ody/LegacyBoundary/Storage` | `Ody` | The legacy backups as a Restore Data source. |
 
 GRDB is pinned to an exact version in `ui/Package.swift`.
@@ -184,7 +184,7 @@ A context that is unavailable at recovery leaves the records in place
 
 ## Backups and Restore Data
 
-`CandidateStorage.backup` recovers transfers, captures and flushes as a
+`BrowserStorage.backup` recovers transfers, captures and flushes as a
 [quit](#quitting) does and refuses if anything is unsaved. `BackupStore` then
 copies each database with `VACUUM INTO` into a staging folder, writes the
 manifest, verifies the set and only then renames it into place and rotates
@@ -291,6 +291,6 @@ Spaces, tabs and contents occur in any file under `Storage/`.
 
 ## Temporary adapters
 
-`CandidateStorage`, the hooks on `SidebarStore` and `WindowModel`, the import,
+The candidate's use of `BrowserStorage`, the hooks on `SidebarStore` and `WindowModel`, the import,
 the rehearsal variables, steps and stub controls each have a removal condition.
 See the [migration cleanup checklist](../../decisions/migration/cleanup/README.md#phase-4--storage-and-migration).

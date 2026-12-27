@@ -56,6 +56,7 @@ that every online integration still works.
 - [Saved passwords](passwords/README.md)
 - [Saved cards and addresses](autofill/README.md)
 - [Feature owners](feature-owners/README.md)
+- [Store-backed application and windows](store-shell/README.md)
 - [Navigation, find and site controls](navigation/README.md)
 - [Dialogs and permission prompts](dialogs/README.md)
 - [Developer tools](developer/README.md)
