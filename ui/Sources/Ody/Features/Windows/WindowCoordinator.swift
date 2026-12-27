@@ -4,7 +4,9 @@ import OdyDomain
 @MainActor
 package final class WindowCoordinator<Engine: LiveEngine> {
     package let engine: Engine
-    package internal(set) var index = ContentIndex()
+    package internal(set) var index = ContentIndex() {
+        didSet { forgetEndedWants() }
+    }
     package internal(set) var windows: [WindowID] = []
     package var windowClosed: (ClosedWindowRecord) -> Void = { _ in }
     package internal(set) var isShuttingDown = false
@@ -125,10 +127,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     package func unbind(_ page: PageID) -> Engine.Page? {
         guard let binding = index.pages[page] else { return nil }
         let held = runtimes[binding.window]?.owners[binding.context]?.relinquish(binding.role)
-        if let key = index.key(of: page) {
-            deferredHandoffs[key] = nil
-            wantedAt[key] = nil
-        }
+        if let key = index.key(of: page) { deferredHandoffs[key] = nil }
         index.unbind(page)
         departures[page] = nil
         resolveClose(of: page, as: .released)
