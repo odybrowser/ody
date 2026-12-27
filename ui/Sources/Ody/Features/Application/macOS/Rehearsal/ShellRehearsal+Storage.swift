@@ -15,7 +15,11 @@
                 backups[name ?? "last"] = backup.id
                 return ["backup": backup.id]
             case .restoreBackup(let name):
-                guard let backup = storage.backups.list().first(where: { $0.id == backups[name] ?? name }) else {
+                let listed = storage.backups.list()
+                guard
+                    let backup = name == "latest"
+                        ? listed.first : listed.first(where: { $0.id == backups[name] ?? name })
+                else {
                     throw Failure("no backup \(name)")
                 }
                 let manifest = try storage.restore(backup)

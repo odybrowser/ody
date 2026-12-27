@@ -21,6 +21,7 @@ extension ApplicationScope {
             window.features.commandBar.forget(profile.rawValue)
         }
         guard engine.deleteBrowserContext(id: profile.rawValue) else { return false }
+        storage.coordinator.closeContext(profile)
         features.accounts.profileRemoved(profile.rawValue)
         return true
     }

@@ -57,6 +57,11 @@ package struct OpenedGeneration: Sendable {
         try ContextDatabase.create(at: files.context(context.profile), context: context)
     }
 
+    package func removeContext(_ context: ContextID) {
+        let path = files.context(context.profile).path
+        for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: path + suffix) }
+    }
+
     package func close() {
         try? application.close()
         for context in contexts { try? context.database.close() }

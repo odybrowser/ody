@@ -93,6 +93,17 @@ package final class ContextStores {
         return store
     }
 
+    package func closeRegular(profile: ProfileID) -> Bool {
+        let context = ContextID(profile: profile, mode: .regular)
+        guard let store = held[context], !listed.references.contains(where: { $0.context == context }) else {
+            return false
+        }
+        store.end()
+        held[context] = nil
+        observation.changed()
+        return true
+    }
+
     package func closePrivate(window: WindowID) {
         for (context, store) in stores where context.isPrivate && store.records.windows.contains(window) {
             _ = try? store.commit(.retireWindow(window))

@@ -14,10 +14,12 @@ package final class StorageCoordinator: TabJournal {
     private let held: HeldReferences
     private let policy: WritePolicy
     private let makeContext: (ContextID) throws -> any ContextStorage
+    private let retireContext: (ContextID) -> Void
 
     package init(
         stores: ContextStores, application: ApplicationStore, storage: any ApplicationStorage,
         contexts: [any ContextStorage], held: HeldReferences, policy: WritePolicy = WritePolicy(),
+        retireContext: @escaping (ContextID) -> Void = { _ in },
         makeContext: @escaping (ContextID) throws -> any ContextStorage
     ) {
         self.stores = stores
@@ -25,6 +27,7 @@ package final class StorageCoordinator: TabJournal {
         self.held = held
         self.policy = policy
         self.makeContext = makeContext
+        self.retireContext = retireContext
         applicationQueue = WriteQueue(
             name: "application", durableRevision: application.revision, policy: policy, write: storage.write)
         applicationQueue.changed = { [weak self] in self?.applicationChanged() }
@@ -62,6 +65,15 @@ package final class StorageCoordinator: TabJournal {
         let store = try stores.openRegular(profile: profile)
         attach(store, to: storage)
         return store
+    }
+
+    @discardableResult
+    package func closeContext(_ profile: ProfileID) -> Bool {
+        let context = ContextID(profile: profile, mode: .regular)
+        guard !isFrozen, !isSuperseded, stores.closeRegular(profile: profile) else { return false }
+        queues[context] = nil
+        retireContext(context)
+        return true
     }
 
     package var contexts: [ContextID] { queues.keys.sorted { "\($0.profile)" < "\($1.profile)" } }
