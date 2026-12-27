@@ -32,7 +32,7 @@ final class SpaceEditing {
     func planting(under parent: ParentID, in store: TabStore) -> [TabEdit] {
         store.items(in: parent).enumerated().flatMap { index, item -> [TabEdit] in
             switch item {
-            case .tab(let id): store.tab(id).map { [.insertTab($0, into: parent, at: index)] } ?? []
+            case .tab(let id): store.records.closedTab(id).map { [.reopen($0, fallback: $0.root)] } ?? []
             case .folder(let id):
                 store.folder(id).map {
                     [.insertFolder($0, into: parent, at: index)] + planting(under: .folder(id), in: store)
