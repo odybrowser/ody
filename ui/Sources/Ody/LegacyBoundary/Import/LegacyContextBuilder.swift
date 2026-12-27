@@ -35,6 +35,9 @@ struct LegacyContextBuilder {
         if let pending = source.state.profile(profile)?.pendingName {
             attributes.append(LegacyAttribute(source: profile, name: "pendingName", value: pending))
         }
+        if source.state.profile(profile)?.dismissedFavoritesHint == true {
+            attributes.append(LegacyAttribute(source: profile, name: "dismissedFavoritesHint", value: "true"))
+        }
         for (index, space) in shared.enumerated() {
             let id = SpaceID(space.id)
             add(space, as: "space", scope: .shared)

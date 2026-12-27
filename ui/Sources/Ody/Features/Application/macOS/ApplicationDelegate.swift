@@ -135,9 +135,10 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         }
         NSApplication.shared.activate(ignoringOtherApps: true)
         if !launch.quarantined.isEmpty {
-            perform(#selector(warnAboutMissingProfiles), with: nil, afterDelay: 1)
-        } else if offerImport {
-            importBrowserData(nil)
+            perform(#selector(warnAboutQuarantine), with: nil, afterDelay: 1)
+        } else {
+            ApplicationLaunch.warn(about: [])
+            if offerImport { importBrowserData(nil) }
         }
         #if DEBUG
             ShellRehearsal.start(self)
@@ -169,7 +170,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         defaults.set(true, forKey: RestoreWindowsPreference.throughAppKitKey)
     }
 
-    @objc private func warnAboutMissingProfiles() {
+    @objc private func warnAboutQuarantine() {
         ApplicationLaunch.warn(about: launch.quarantined)
     }
 

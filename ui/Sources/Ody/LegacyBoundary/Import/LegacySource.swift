@@ -17,16 +17,24 @@ struct LegacySource {
     let sessions: [SessionRestorationClient.Key: Int32]
     let files: [LegacySourceFile]
     let sessionsUnreadable: Bool
+    let windowsUnreadable: Bool
 
     @MainActor
-    static func read(directory: URL, fallback: SidebarState) throws(LegacyImportFailure) -> LegacySource {
+    static func read(
+        directory: URL, fallback: SidebarState, sidebar: URL? = nil
+    ) throws(LegacyImportFailure) -> LegacySource {
         let files = digests(in: directory)
         func data(_ name: String) -> Data? { try? Data(contentsOf: directory.appendingPathComponent(name)) }
         func present(_ name: String) -> Bool {
             FileManager.default.fileExists(atPath: directory.appendingPathComponent(name).path)
         }
         var state = fallback
-        if present("sidebar.json") {
+        if let sidebar {
+            guard let decoded = try? SidebarPersistence.sidebar(from: Data(contentsOf: sidebar)) else {
+                throw .sourceUnreadable(sidebar.lastPathComponent)
+            }
+            state = decoded
+        } else if present("sidebar.json") {
             guard let decoded = data("sidebar.json").flatMap({ try? SidebarPersistence.sidebar(from: $0) }) else {
                 throw .sourceUnreadable("sidebar.json")
             }
@@ -34,17 +42,16 @@ struct LegacySource {
         }
         var windows: WindowsSnapshot?
         if present("windows.json") {
-            guard let decoded = data("windows.json").flatMap({ try? SidebarPersistence.windows(from: $0) }) else {
-                throw .sourceUnreadable("windows.json")
-            }
-            windows = decoded
+            windows = data("windows.json").flatMap { try? SidebarPersistence.windows(from: $0) }
+            if windows == nil, sidebar == nil { throw .sourceUnreadable("windows.json") }
         }
         let sessions = data("StorableSessionRestorationData.json").flatMap {
             SessionRestorationClient.mapping(from: $0)
         }
         return LegacySource(
             state: state, windows: windows, sessions: sessions ?? [:], files: files,
-            sessionsUnreadable: present("StorableSessionRestorationData.json") && sessions == nil)
+            sessionsUnreadable: present("StorableSessionRestorationData.json") && sessions == nil,
+            windowsUnreadable: present("windows.json") && windows == nil)
     }
 
     static func digests(in directory: URL) -> [LegacySourceFile] {

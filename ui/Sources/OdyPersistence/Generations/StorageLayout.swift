@@ -9,6 +9,7 @@ package struct StorageLayout: Sendable {
     }
 
     package var selection: URL { root.appendingPathComponent("selection.json") }
+    package var pendingImport: URL { root.appendingPathComponent("import.json") }
     package var generations: URL { root.appendingPathComponent("generations", isDirectory: true) }
     package var staging: URL { root.appendingPathComponent("staging", isDirectory: true) }
     package var backups: URL { root.appendingPathComponent("backups", isDirectory: true) }
@@ -19,6 +20,11 @@ package struct StorageLayout: Sendable {
 
     package func staged(_ id: UUID) -> GenerationFiles {
         GenerationFiles(directory: staging.appendingPathComponent(id.uuidString, isDirectory: true))
+    }
+
+    package func storedGenerations() -> [String] {
+        let stored = (try? FileManager.default.contentsOfDirectory(atPath: generations.path)) ?? []
+        return stored.filter { !$0.hasPrefix(".") }.sorted()
     }
 }
 

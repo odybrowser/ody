@@ -30,6 +30,8 @@ struct StorageLaunch: Codable {
     var quarantined: [ContextQuarantine] = []
     var droppedReferences = 0
     var addedReferences = 0
+    var seededSpace = false
+    var backup: String?
     var recovered: [TransferResolution] = []
     var failure: String?
 }
