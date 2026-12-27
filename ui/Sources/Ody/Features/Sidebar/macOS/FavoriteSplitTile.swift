@@ -1,5 +1,6 @@
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 import SwiftUI
 
 struct FavoriteSplitTile: View {

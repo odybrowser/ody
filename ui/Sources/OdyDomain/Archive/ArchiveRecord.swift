@@ -1,4 +1,5 @@
 import Foundation
+import OdyIdentity
 
 package struct ArchiveRecord: Identifiable, Hashable, Sendable, Codable {
     package enum Reason: String, Hashable, Sendable, Codable {

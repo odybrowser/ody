@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct ApplicationRecords: Equatable, Sendable {
     package var directory: [SpaceReference] = []

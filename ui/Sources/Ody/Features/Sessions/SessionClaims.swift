@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package struct SessionClaims: Equatable, Sendable {
     package enum Resolution: String, Equatable, Sendable, Codable {

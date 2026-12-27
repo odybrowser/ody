@@ -1,6 +1,6 @@
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 extension WindowFeatures {
     private var requestPages: [PageID] {

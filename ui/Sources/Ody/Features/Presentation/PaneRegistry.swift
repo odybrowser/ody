@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct PaneRegistry: Sendable {
     private var panes: [ContentID: PaneID] = [:]

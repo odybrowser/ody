@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct RecentSwitcher: Equatable, Sendable {
     package enum Target: Hashable, Sendable { case next, previous }

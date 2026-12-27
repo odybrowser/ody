@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package enum ApplicationEdit: Hashable, Sendable {
     case setDirectory([SpaceReference])

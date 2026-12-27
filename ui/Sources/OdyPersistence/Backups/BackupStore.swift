@@ -1,6 +1,6 @@
 import Foundation
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 package struct BackupSource: Sendable {
     package let id: UUID

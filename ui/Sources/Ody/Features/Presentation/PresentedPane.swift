@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct PresentedPane: Identifiable, Hashable, Sendable, Codable {
     package let id: PaneID

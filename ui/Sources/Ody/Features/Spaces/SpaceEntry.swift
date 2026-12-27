@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package struct SpaceEntry: Identifiable, Hashable, Sendable {
     package let id: SpaceID

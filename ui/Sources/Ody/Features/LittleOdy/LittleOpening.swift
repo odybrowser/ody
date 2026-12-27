@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package enum LittleOpening: Equatable, Sendable {
     case reuse(WindowID)

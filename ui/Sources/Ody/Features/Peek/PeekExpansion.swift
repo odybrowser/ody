@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package enum PeekExpansion: Equatable, Sendable {
     case adopt(space: SpaceID, besideSource: Bool)

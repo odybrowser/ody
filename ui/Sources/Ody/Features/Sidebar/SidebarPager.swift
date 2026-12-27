@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct SidebarPager: Equatable, Sendable {
     package struct Page: Equatable, Sendable {

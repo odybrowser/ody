@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 extension ArchiveEntry {
     package init(_ record: ArchiveRecord) {

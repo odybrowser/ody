@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 extension TabTransfers {
     package func recover() -> [TransferResolution] {

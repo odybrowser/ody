@@ -1,6 +1,6 @@
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 import SwiftUI
 
 extension WindowFeatures {

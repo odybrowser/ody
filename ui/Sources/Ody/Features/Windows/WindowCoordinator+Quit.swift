@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 extension WindowCoordinator {
     package var leaveCoversEveryPage: Bool { windows.allSatisfy(isCovered) }

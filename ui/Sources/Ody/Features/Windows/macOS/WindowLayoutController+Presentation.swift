@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 import SwiftUI
 
 extension WindowLayoutController {

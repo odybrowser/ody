@@ -1,7 +1,7 @@
 import Foundation
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 extension WindowPages: TabPages {
     func hasPage(for content: ContentID) -> Bool { contents[content] != nil }

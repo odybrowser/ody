@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct ContentIndex: Sendable {
     package struct Entry: Equatable, Sendable, Codable {

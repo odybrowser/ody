@@ -1,3 +1,5 @@
+import OdyIdentity
+
 package struct ClosedTab: Hashable, Sendable, Codable {
     package let tab: Tab
     package let parent: ParentID

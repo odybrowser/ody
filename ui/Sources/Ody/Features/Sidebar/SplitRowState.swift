@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct SplitRowState: Equatable, Sendable {
     package struct Pane: Equatable, Sendable, Identifiable {

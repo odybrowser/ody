@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package protocol DurableBatch: Sendable {
     var revisions: ClosedRange<Revision> { get }

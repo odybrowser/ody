@@ -1,6 +1,7 @@
 import AppKit
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension SpaceEditing {
     func export(_ space: SpaceID, into destination: SpaceID) {

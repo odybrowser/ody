@@ -1,7 +1,7 @@
 import Foundation
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 enum PageRouting {

@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct ContentKey: Hashable, Sendable, Codable {
     package let context: ContextID

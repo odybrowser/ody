@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 extension TabSwitching {
     package var ordered: [ContentID] {

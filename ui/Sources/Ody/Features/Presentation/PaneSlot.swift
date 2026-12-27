@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package struct PaneProposal: Equatable, Sendable {
     package enum Target: Equatable, Sendable {

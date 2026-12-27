@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension BrowserWindows {
     func openExternal(_ links: [URL]) {

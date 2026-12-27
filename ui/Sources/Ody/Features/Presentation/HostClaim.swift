@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct HostClaim: Hashable, Sendable, Codable {
     package let ticket: UInt64

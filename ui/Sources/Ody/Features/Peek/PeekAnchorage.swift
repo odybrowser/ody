@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package enum PeekAnchorage: Hashable, Sendable {
     case content(ContentID)

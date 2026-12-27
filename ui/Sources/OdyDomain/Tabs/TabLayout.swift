@@ -1,3 +1,5 @@
+import OdyIdentity
+
 package struct TabLayout: Hashable, Sendable, Codable {
     package enum Orientation: String, Hashable, Sendable, Codable {
         case horizontal

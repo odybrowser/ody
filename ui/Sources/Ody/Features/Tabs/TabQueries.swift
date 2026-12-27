@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 extension TabStore {
     package func tab(_ id: TabID) -> Tab? { records.tabs[id] }

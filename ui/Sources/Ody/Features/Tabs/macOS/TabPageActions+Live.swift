@@ -2,6 +2,7 @@ import Foundation
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension TabPageActions {
     func audio(of content: ContentID) -> (isAudible: Bool, isMuted: Bool)? {

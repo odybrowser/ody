@@ -1,7 +1,7 @@
 import Foundation
 import GRDB
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 enum ApplicationWriter {
     static func apply(_ mutation: ApplicationMutation, to db: Database) throws {

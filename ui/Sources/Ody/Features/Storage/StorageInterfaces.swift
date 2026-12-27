@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package protocol ContextStorage: Sendable {
     var context: ContextID { get }

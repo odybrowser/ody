@@ -1,6 +1,7 @@
 import Foundation
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 import OdyPersistence
 
 @MainActor

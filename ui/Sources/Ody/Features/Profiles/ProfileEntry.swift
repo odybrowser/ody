@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct ProfileEntry: Identifiable, Hashable, Sendable {
     package let id: ProfileID

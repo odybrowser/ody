@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 @MainActor
 @Observable

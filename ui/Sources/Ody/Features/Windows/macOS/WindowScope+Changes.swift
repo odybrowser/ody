@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension WindowScope {
     var theme: WindowTheme { features.spaces.theme(of: selection.shownSpace) }

@@ -1,6 +1,7 @@
 import Foundation
 import IdentifiedCollections
 import OdyDomain
+import OdyIdentity
 
 struct LegacyTabConverter {
     let state: LegacySidebar

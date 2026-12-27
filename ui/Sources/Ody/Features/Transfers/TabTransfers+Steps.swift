@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 extension TabTransfers {
     package func stage(_ id: MoveID) throws {

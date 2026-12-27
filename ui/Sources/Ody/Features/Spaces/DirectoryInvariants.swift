@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package struct DirectoryViolation: Error, Hashable, Sendable, Codable {
     package enum Rule: String, Hashable, Sendable, Codable {

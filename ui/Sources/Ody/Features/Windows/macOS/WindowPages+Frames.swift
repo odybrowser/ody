@@ -1,6 +1,6 @@
 import AppKit
 import ODK
-import OdyDomain
+import OdyIdentity
 
 extension WindowPages {
     func keepFrame(of page: any Page, for content: ContentID) {

@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 struct LegacyRecordComparison {
     let state: LegacySidebar

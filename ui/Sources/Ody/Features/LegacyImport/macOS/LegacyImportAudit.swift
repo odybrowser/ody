@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 struct LegacyImportAudit: Codable, Equatable {
     var sourceTabs = 0

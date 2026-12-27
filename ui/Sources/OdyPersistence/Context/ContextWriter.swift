@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import OdyDomain
+import OdyIdentity
 
 enum ContextWriter {
     static func apply(_ mutation: RecordMutation, to db: Database) throws {
