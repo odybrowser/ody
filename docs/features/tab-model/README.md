@@ -24,7 +24,9 @@ directory.
 | `ui/Sources/Ody/Features/LegacyImport/macOS` | `Ody` | The versioned import of the legacy files with its reader, plan and audit. |
 
 `swift-collections` and `swift-identified-collections` are pinned to exact
-versions in `ui/Package.swift`.
+versions in `ui/Package.swift`. `OdyDomain` stays one target: the
+[domain modules decision](../../decisions/domain-modules/README.md) has its
+consumers and the splits that were considered.
 
 ## Records
 

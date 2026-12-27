@@ -76,6 +76,7 @@ const sidebars = {
         page("decisions/vocabulary", "Product vocabulary"),
         page("decisions/tab-composition", "Tab composition"),
         page("decisions/domain", "Tab domain"),
+        page("decisions/domain-modules", "Domain modules"),
         page("decisions/ui-architecture", "Controller contracts"),
         page("decisions/controllers", "Controllers and data flow"),
         page("decisions/presentation", "Presentation and native UI"),
