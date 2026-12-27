@@ -44,6 +44,33 @@ enum class Lifecycle {
   kDiscarded,
 };
 
+enum class LifecycleBlock {
+  kVisible,
+  kRecentlyVisible,
+  kPlayback,
+  kCapture,
+  kConnection,
+  kUnsavedInput,
+  kPendingWork,
+  kNotifications,
+  kDevTools,
+  kOptedOut,
+  kUnsupported,
+  kDiscarded,
+  kDiscardAttempted,
+};
+
+struct LifecycleAnswer {
+  enum class Outcome {
+    kDone,
+    kRefused,
+    kUnknown,
+    kFailed,
+  };
+  Outcome outcome = Outcome::kUnknown;
+  std::vector<LifecycleBlock> blocks;
+};
+
 // How a page's renderer process ended, from base::TerminationStatus.
 enum class RendererExit {
   kNormal,
@@ -457,6 +484,10 @@ class Page {
   virtual bool IsReadyToDisplay() const = 0;
   virtual NavigationResult GetNavigationResult() const = 0;
   virtual Lifecycle GetLifecycle() const = 0;
+  virtual LifecycleAnswer Discard() = 0;
+  virtual LifecycleAnswer VoteToFreeze() = 0;
+  virtual void ReleaseFreezeVote() = 0;
+  virtual bool HoldsFreezeVote() const = 0;
   // While the page captures from them, as ArcCore's media session reports.
   virtual bool IsCameraOn() const = 0;
   virtual bool IsMicrophoneOn() const = 0;
