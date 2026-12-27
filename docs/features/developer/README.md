@@ -41,7 +41,7 @@ From `DevToolsWindowController.swift`, now `Features/Developer/macOS/DevToolsWin
 - **`DevToolsWindowController.frameName`**: Arc's name; its own key reads `Optional(…)` around the bundle ID, a slip Ody doesn't copy.
 - **`DevToolsWindowController.follow`**: Shows and closes the page's window as its DevTools' display changes, for the page's life. A Little window's page has them undocked because the engine doesn't dock a popup browser's, as ArcCore's.
 - **`DevToolsWindowController.window`**: As Arc's: a 1 × 1 window, as its hosting view makes it, centred unless a frame was saved, then grown to 512 × 544 from its top left, so a first window opens a little right of the screen's middle.
-- **`DevToolsWindowController.toggleDevTools`**: As Arc's: ⌥⌘I and F12 close the window they're pressed in.
+- **`DevToolsWindowController.performWindowCommand`**: As Arc's: ⌥⌘I and F12 close the window they're pressed in. The tools window answers the menu's one command action for the Developer Tools items alone and turns the other commands down.
 - **`FollowedPage`**: Read back on the main actor only.
 
 From `DeveloperToolbar.swift`, now `Features/Developer/macOS/DeveloperToolbar.swift`.

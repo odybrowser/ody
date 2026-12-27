@@ -64,6 +64,9 @@ The menu bar, shortcuts and context menus send a `WindowCommand`.
 `CommandGate` decides whether the window's kind and what it is answering
 allow it, and one handler per feature performs it. `BrowserWindowController`
 keeps one action, `performWindowCommand`, in place of a selector per item.
+The Find items have their own, `performFindCommand`, which the find bar's
+field answers first while it is edited. An undocked Developer Tools window
+answers `performWindowCommand` for the Developer Tools items alone.
 
 ## Behavior that changed
 
@@ -117,6 +120,7 @@ real windows of an isolated copy. None presses a key or a mouse button.
 | `profiles`, `imports` | Report and delete profiles, and read, route, place, commit and recover an import. |
 | `previews`, `liveFolders` | Start and hold refreshes and sign-ins, and report what each profile holds. |
 | `media`, `capture`, `updates` | Drive picture-in-picture, a capture and a scripted updater. |
+| `menu` | Ask AppKit which responder a main menu item reaches from a window or its Developer Tools window, whether that responder enables it, and optionally send it. |
 
 The stub's `popup`, `video` and `holdDocuments` controls stand in for an
 engine-made window, a playing video and a document still loading, and its
@@ -129,6 +133,13 @@ What the runs showed, on the stub and on the live engine unless marked:
   and find per page. Zoom, the switcher's list, the bar's rows, and a theme
   edit with Undo and Redo. The theme's JSON equals the earlier type's for
   four samples.
+- **Menu targets.** With the find bar's field edited, AppKit resolved every
+  Find item to the field and enabled it. Find… selected the query, and on
+  the live engine Find Next and Find Previous stepped the active match from
+  1 to 2 and back. With the bar closed Find Next was off. In an undocked
+  Developer Tools window ⌥⌘I's item and its F12 alternate reached the tools
+  window and closed it, and Find Next had no target. The items were sent
+  through `NSApp.sendAction`, not by a key press.
 - **Waiting navigation.** With held creations (stub) the newest of two
   windows' addresses loaded in the window that got the page. A wait survived
   a selection change. A closed tab loaded nothing. An address entered during

@@ -110,7 +110,7 @@ feature's notes and delete it here.
 - **`toggleSidebarMode`**, at `if model.library == .spaces { model.exitLibrary() }`: Ody's own: Spaces takes over the sidebar's spot, so dismiss it to reveal the result of the toggle.
 - **`share`**: As seen in Arc: the system's share menu for the page, hanging from the middle of the window's top edge.
 - **`toggleStayOnTop`**: As seen in Arc: this window alone floats over the others, and its row is ticked.
-- **`arcPerformFindPanelAction`**: Arc's one action for the Find items, told apart by their `NSTextFinder.Action` tags; Find and Replace and Jump to Selection do nothing, as in Arc.
+- **`performFindCommand`**: Arc's one action for the Find items, each carrying its `FindCommand`; Find and Replace and Jump to Selection carry none and do nothing, as in Arc. It is its own action, apart from `performWindowCommand`, so the find bar's field can answer it first.
 - **`firstResponderEditsText`**: Arc's `canConsumeArrowEvents`, negated: the first responder is in AppKit text that can be edited.
 - **`closeTab`**: The Peek when one is shown, else the multi-selection, else the selected tab, else the window.
 - **`closeTab`**, at `let splitID = model.selectedTabID.flatMap {`: As seen in Arc: the rows go whatever is shown; a Favorite stays, and a split goes whole with them. Ody's own: a pinned split is unloaded, as by ⌘W alone.
