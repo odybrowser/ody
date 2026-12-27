@@ -10,6 +10,7 @@ extension WindowCoordinator {
         keepingFrame: Bool = true
     ) -> Ensured {
         guard let runtime = runtimes[window] else { return .unavailable }
+        wanted(key)
         if let entry = index.contents[key] {
             if entry.holder == window {
                 if entry.phase == .live { retrievePeek(anchoredAt: key, for: runtime) }
