@@ -178,7 +178,7 @@ final class MainMenu {
                 .typeTravel("selectAll", icon: "square.grid.2x2.fill"))
         edit.addItem(.separator())
         let find = submenu("Find", in: edit)
-        let findAction = #selector(BrowserWindowController.performWindowCommand(_:))
+        let findAction = #selector(BrowserWindowController.performFindCommand(_:))
         let findCommands: [NSTextFinder.Action: FindCommand] = [
             .showFindInterface: .show, .nextMatch: .next, .previousMatch: .previous, .setSearchString: .useSelection,
         ]

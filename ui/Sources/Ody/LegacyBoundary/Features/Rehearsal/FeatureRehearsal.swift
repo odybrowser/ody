@@ -64,6 +64,10 @@
                 let extensions = try model(window).features.extensions
                 try self.extensions(action, id: id, in: extensions)
                 outcome.notes["picker"] = extensions.picker?.focusedExtension ?? "none"
+            case .menu(let window, let item, let perform, let tools, let collapse):
+                outcome.notes = try menu(
+                    item, perform: perform == true, tools: tools == true, collapse: collapse == true,
+                    in: try model(window))
             case .windowUndo(let window, let redo):
                 guard let undo = try model(window).window?.undoManager else { throw Failure("no undo manager") }
                 outcome.notes["title"] = redo == true ? undo.redoMenuItemTitle : undo.undoMenuItemTitle

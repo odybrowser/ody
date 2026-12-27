@@ -311,8 +311,13 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         if let command = sender.windowCommand { model.features.commands.perform(command) }
     }
 
+    @objc func performFindCommand(_ sender: NSMenuItem) { performWindowCommand(sender) }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        guard let command = item.windowCommand else { return item.action != #selector(performWindowCommand(_:)) }
+        guard let command = item.windowCommand else {
+            return item.action != #selector(performWindowCommand(_:))
+                && item.action != #selector(performFindCommand(_:))
+        }
         return item.apply(model.features.commands.state(of: command)) && allowsNatively(command, from: item)
     }
 

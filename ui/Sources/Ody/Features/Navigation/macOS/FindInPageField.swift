@@ -1,4 +1,5 @@
 import AppKit
+import OdyApplication
 import SwiftUI
 
 struct FindInPageField: NSViewRepresentable {
@@ -64,11 +65,11 @@ struct FindInPageField: NSViewRepresentable {
 }
 
 final class FindInPageTextField: NSTextField {
-    @objc(arc_performFindPanelAction:) func arcPerformFindPanelAction(_ sender: Any?) {
-        if (sender as? NSMenuItem)?.tag == NSTextFinder.Action.showFindInterface.rawValue {
+    @objc func performFindCommand(_ sender: NSMenuItem) {
+        if sender.windowCommand == .find(.show) {
             currentEditor()?.selectAll(nil)
         } else {
-            nextResponder?.tryToPerform(#selector(arcPerformFindPanelAction(_:)), with: sender)
+            nextResponder?.tryToPerform(#selector(performFindCommand(_:)), with: sender)
         }
     }
 }

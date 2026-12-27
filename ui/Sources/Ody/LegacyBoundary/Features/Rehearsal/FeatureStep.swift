@@ -19,6 +19,7 @@
         case littleRules
         case extensions(window: UUID, action: String, id: String?)
         case profiles(action: String, profile: UUID?, value: String?)
+        case menu(window: UUID, item: String, perform: Bool?, tools: Bool?, collapse: Bool?)
 
         static func handles(_ name: String) -> Bool { CodingKeys(stringValue: name) != nil }
     }
