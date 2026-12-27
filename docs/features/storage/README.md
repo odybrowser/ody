@@ -68,6 +68,48 @@ generation that was replaced, so every further commit is rejected with
 edit as well, also one that only replaces a value, so a closed window is not
 reopened into a store that would drop the write.
 
+### When writing keeps failing
+
+Before Phase 10 a failed write was visible only at quit: `WriteQueue.failure`
+had no reader while browsing, and the 61 places that commit with `try?` drop a
+`storageBacklog` rejection like any other. `StorageHealth` is now the one
+owner of that state. The coordinator feeds it from every queue's change and
+from every refused commit, and nothing else writes to it.
+
+| Situation | What the person sees | When it ends |
+| --- | --- | --- |
+| A write fails and its retry succeeds | Nothing | — |
+| The same batch fails three times in a row, about 3 s (`WritePolicy.sustainedFailures`) | One sheet on the key window: Ody can't save your tabs and windows, the latest changes aren't on disk yet, check the free disk space. Try Again or Keep Browsing. Edits are still accepted and queued. | The sheet closes by itself when every queue has drained. |
+| An edit is refused because a queue is full | A sheet saying that change wasn't made, once. A later refused edit in the same failure plays the alert sound and opens nothing. | Edits are admitted again when the queues drain. The sheet stays until answered: it reports something that happened. |
+| A move to another profile fails before its decision because a write failed | The same sheet. The tab stays where it was. | The same. |
+
+Try Again calls `flush()`; if that fails the sheet comes back. A quit closes
+the sheet first, so the quit's own prompt is the only one up. A failure with
+no window to attach to is announced at the next change.
+
+The refusal reaches `StorageHealth` from the stores, not from the 61 call
+sites: `TabStore.commit` tells its journal about a commit it refused, and
+`ApplicationStore.commit` does the same for a refused admission. A dry run
+through `rejection(of:)` tells nobody. Whether a refusal deserves the
+person's attention is decided by what the edit is, in one place
+(`TabEdit.isBookkeeping`, `ApplicationEdit.isBookkeeping`):
+
+| Kind | Edits | A storage refusal |
+| --- | --- | --- |
+| The person's own edit | Insert, move, remove, restore, rename, icons, themes, Spaces, splits, mute, manual archive, reopen, clear the Archive, a reopened window | Announced |
+| Bookkeeping the app repeats or derives | `expect`, `recognizeWindow`, `retireWindow`, `reportPage`, `linkSession`, `markViewed`, automatic archive, `putArchive`, the transfer records, and every application edit but a reopened window | Quiet; the next pass writes it again |
+
+A rejection for any other reason, such as an unknown record or a cycle, is
+still dropped where it was: the edit was not valid and nothing changed. A
+close whose archive edit is refused has already ended its page, so the row
+stays as an unloaded tab. A private context has no queue, so its edits are
+accepted while the regular storage is blocked and nothing about it is shown.
+`storageSuperseded` is not announced: the Restore that causes it relaunches
+at once.
+
+`WriteQueue.acknowledged` and `StorageCoordinator.changed` had no reader and
+are gone; the queue's `changed` is what the coordinator reports from.
+
 ## Launch
 
 1. With no `selection.json` and no stored generation, a data directory that
@@ -205,6 +247,26 @@ A context that is unavailable at recovery leaves the records in place
 (`deferred`). Moving a whole Space to another profile is not built; see the
 [store shell](../store-shell/README.md).
 
+### Finishing an interrupted move in the session
+
+Before Phase 10 a move that failed after `decide` stayed as it was until the
+next launch or backup: the tab was gone from its source, the plan kept its
+reservation, and `ItemMoves` dropped the error. Now `transfer` throws
+`interrupted` for a move whose source decided, and `finishLater()` runs
+`recover()` again after 1 s, doubling to 30 s, until no context holds a
+transfer record (`stranded`). `recover()` is the launch's own recovery, so
+each step is the repeatable one from the table, the move ID still decides
+whether the destination already has the tab, and the plan is released only by
+`release`. The launch starts the same loop when its recovery left a record
+deferred.
+
+`ItemMoves` counts an interrupted move as made, shows "Still moving the tab…"
+in the window it started from, and waits on `settled(_:)`. The toast stays
+until the move finishes and then goes; the selection and a Little window's
+close follow as they do for a move that finished at once. Another toast in
+that window replaces it. A failure before the decision cancels as before; a
+stage that could not be cleared is discarded by the same loop.
+
 ## Backups and Restore Data
 
 `BrowserStorage.backup` recovers transfers, captures and flushes as a
@@ -273,6 +335,21 @@ frozen only when the quit commits, after the final write succeeded.
 
 ## Limits
 
+- The storage notice and the pending-move toast are Ody's own; what Arc shows
+  for either is not known.
+- Failing writes were made by a wrapper around the database writers in a
+  scratch build, on the stub and on the live engine: one failed write, a
+  failure that lasts, a full queue, recovery, a quit while failing, and for a
+  move a failure before the decision, at the source's own save, at
+  publication once and for 8 s, and a process ended with the move pending. A
+  full disk or a database that cannot be opened was not produced. No sheet or
+  toast was looked at on screen: the runs read the sheet's text and the
+  toast's message from the app.
+- A write that never recovers keeps the notice dismissed after Keep Browsing
+  until an edit is refused or the person quits. There is no reminder on a
+  timer.
+- A move interrupted towards a profile whose context is closed is retried
+  every 30 s for the rest of the session and finishes at the next launch.
 - A quarantined context keeps the session links it was stored with.
 - A reopened closed window gets fresh pages, not the engine's closed session.
 - Old generations are kept, and nothing removes them.
