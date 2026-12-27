@@ -5,6 +5,7 @@ import OdyDomain
 @MainActor
 final class ItemMoves {
     var toast: (ToastMessage, Toast.Location) -> Void = { _, _ in }
+    var endToast: (ToastMessage) -> Void = { _ in }
     var window: () -> NSWindow? = { nil }
     var closeWindow: () -> Void = {}
     let records: WindowRecords
@@ -92,16 +93,32 @@ final class ItemMoves {
         Task { [transfers, weak self, weak destination] in
             var arrived: [ContentID: ContentID] = [:]
             var moved = 0
+            var interrupted: [MoveID] = []
             for tab in tabs.reversed() {
                 let kept = container.window != nil && source.placement(of: tab).map { $0.window == nil } == true
                 let request = TransferRequest(
                     tab: tab, source: source.context, destination: target,
                     container: kept ? .pinned(container.space) : container, index: kept ? nil : 0)
-                guard let plan = try? await transfers.transfer(request) else { continue }
+                let plan: TransferPlan
+                do {
+                    plan = try await transfers.transfer(request)
+                } catch TransferFailure.interrupted(let move) {
+                    guard let waiting = transfers.plans[move] else { continue }
+                    interrupted.append(move)
+                    plan = waiting
+                } catch {
+                    continue
+                }
                 moved += 1
                 for (old, new) in zip(plan.original.tab.contents.ids, plan.recreated.contents.ids) {
                     arrived[old] = new
                 }
+            }
+            if !interrupted.isEmpty {
+                let pending = ToastMessage.movePending(count: interrupted.count)
+                self?.toast(pending, .window)
+                await transfers.settled(interrupted)
+                self?.endToast(pending)
             }
             if let destination, let content = focused.flatMap({ arrived[$0] }) {
                 destination.switching.selectSpace(container.space)
