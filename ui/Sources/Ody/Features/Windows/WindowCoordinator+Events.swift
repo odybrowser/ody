@@ -1,8 +1,6 @@
 import OdyDomain
 
 extension WindowCoordinator {
-    package var consumers: Int { subscriptions.count }
-
     func subscribe(_ page: Engine.Page) {
         let id = page.id
         guard subscriptions[id] == nil else { return }

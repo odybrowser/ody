@@ -1,6 +1,6 @@
 import OdyApplication
 
-package enum WindowCommand: Hashable, Sendable, Codable {
+package enum WindowCommand: Hashable, Sendable {
     case navigation(NavigationCommand)
     case find(FindCommand)
     case commandBar(CommandBarCommand)
