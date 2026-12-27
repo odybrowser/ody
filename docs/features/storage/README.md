@@ -81,7 +81,7 @@ from every refused commit, and nothing else writes to it.
 | A write fails and its retry succeeds | Nothing | — |
 | The same batch fails three times in a row, about 3 s (`WritePolicy.sustainedFailures`) | One sheet on the key window: Ody can't save your tabs and windows, the latest changes aren't on disk yet, check the free disk space. Try Again or Keep Browsing. Edits are still accepted and queued. | The sheet closes by itself when every queue has drained. |
 | An edit is refused because a queue is full | A sheet saying that change wasn't made, once. A later refused edit in the same failure plays the alert sound and opens nothing. | Edits are admitted again when the queues drain. The sheet stays until answered: it reports something that happened. |
-| A move to another profile fails before its decision because a write failed | The same sheet. The tab stays where it was. | The same. |
+| A move to another profile is refused before its decision because a write failed or a queue is full, the check at `prepare` included | The same sheet. The tab stays where it was. | The same. |
 
 Try Again calls `flush()`; if that fails the sheet comes back. A quit closes
 the sheet first, so the quit's own prompt is the only one up. A failure with
@@ -235,7 +235,7 @@ live link or page.
 | `stage` | A hidden `staged` record in the destination, flushed. | Recovery discards the stage: the source never decided. |
 | `decide` | In one source transaction, the tab is removed if it is unchanged since `approve` and a `decided` record is kept with the original. Flushed. This is the commit point. | Recovery finishes the move. |
 | `publish` | In one destination transaction, the record becomes `published` and the tab is inserted: at the requested place, else in a window's ordinary list, else pinned. | Recovery publishes once, by the move ID. |
-| `acknowledge`, `retire`, `release` | The source record becomes `finished`, the destination record goes, then the source record. | Each is repeatable. |
+| `acknowledge`, `retire`, `release` | The source record becomes `finished`, the destination record goes, then the source record. `release` drops the plan with the source record and leaves that last write to the queue's own retry: nothing waits on it, and a launch that still finds the `finished` record releases it again. | Each is repeatable. |
 
 A cancel before `decide` clears the stage; after it the move is `committed` and
 only finishes. A source tab whose place, contents or any carried field changed
@@ -259,6 +259,12 @@ each step is the repeatable one from the table, the move ID still decides
 whether the destination already has the tab, and the plan is released only by
 `release`. The launch starts the same loop when its recovery left a record
 deferred.
+
+`stranded` counts stored records, so the plan has to go in the same step as
+the last record. Until review of PR #346 `release` dropped the plan only after
+its final flush: a flush that failed there left no record to retry and a plan
+that blocked profile deletion and backups for the rest of the session (run:
+0 records, 1 plan, `unresolved` 1). `release` now drops both together.
 
 `ItemMoves` counts an interrupted move as made, shows "Still moving the tab…"
 in the window it started from, and waits on `settled(_:)`. The toast stays
@@ -341,7 +347,8 @@ frozen only when the quit commits, after the final write succeeded.
   scratch build, on the stub and on the live engine: one failed write, a
   failure that lasts, a full queue, recovery, a quit while failing, and for a
   move a failure before the decision, at the source's own save, at
-  publication once and for 8 s, and a process ended with the move pending. A
+  publication once and for 8 s, at the last save of `release`, a destination
+  queue already full at `prepare`, and a process ended with the move pending. A
   full disk or a database that cannot be opened was not produced. No sheet or
   toast was looked at on screen: the runs read the sheet's text and the
   toast's message from the app.
