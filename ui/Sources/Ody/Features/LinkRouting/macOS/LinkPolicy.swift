@@ -66,7 +66,7 @@ final class LinkPolicy {
         let page = pages.contents[content]
         if let page {
             saving.updateLock(of: page, for: content)
-            if locks.isUnlocked(page) { return .navigate }
+            if locks.isUnlocked(PageID(page.id)) { return .navigate }
         }
         let current = page?.committedURL ?? saved
         if target.host == current.host || target.host == saved.host { return .navigate }
