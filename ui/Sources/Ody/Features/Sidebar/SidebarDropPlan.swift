@@ -5,7 +5,6 @@ import OdyDomain
 package struct SidebarDropPlan {
     package struct Steps: Equatable, Sendable {
         package var edits: [TabEdit] = []
-        package var reversal: [TabEdit]?
         package var shows: ContentID?
         package var awaits: PendingPane?
     }
@@ -51,8 +50,6 @@ package struct SidebarDropPlan {
         }
     }
 
-    private var reversals: SidebarReversals { SidebarReversals(store: store) }
-
     private func isOpen(_ parent: ParentID) -> Bool {
         parent.folder.flatMap(store.folder)?.isManaged != true && store.records.root(of: parent) != nil
     }
@@ -77,8 +74,7 @@ package struct SidebarDropPlan {
             return Steps(
                 edits: tabs.enumerated().map { offset, tab in
                     .join(tab, into: target, at: last ? nil : offset, orientation: nil)
-                }, reversal: reversals.parting(tabs) + reversals.layout(of: target),
-                shows: store.tab(first)?.contents.first?.id)
+                }, shows: store.tab(first)?.contents.first?.id)
         case .panes(let proposal):
             return panes(grab, proposal)
         }
@@ -98,19 +94,16 @@ package struct SidebarDropPlan {
         switch proposal.target {
         case .insert(let index):
             return Steps(
-                edits: [.join(lead, into: shown, at: index, orientation: proposal.orientation)],
-                reversal: reversals.parting([lead]) + reversals.layout(of: shown), shows: content)
+                edits: [.join(lead, into: shown, at: index, orientation: proposal.orientation)], shows: content)
         case .replace(let index) where host.isSplit:
             guard host.contents.indices.contains(index) else { return nil }
             let parted = TabID(UUID())
             let orientation = host.layout?.orientation
-            let back = TabEdit.join(parted, into: shown, at: index, orientation: orientation)
             return Steps(
                 edits: [
                     .separate(host.contents[index].id, into: parted),
                     .join(lead, into: shown, at: index, orientation: orientation),
-                ], reversal: reversals.parting([lead], rejoining: [back]) + reversals.layout(of: shown),
-                shows: content)
+                ], shows: content)
         case .replace:
             return Steps(shows: content)
         }
