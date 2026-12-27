@@ -7,7 +7,6 @@ extension ApplicationDelegate {
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         quitScheduled = false
         guard !quit.isActive else { return .terminateCancel }
-        storageNotice.dismiss()
         Task {
             if await quit.request() == true {
                 engine.terminate()
@@ -22,7 +21,10 @@ extension ApplicationDelegate {
         let runtime = app.runtime
         return QuitCoordinator(
             dependencies: QuitDependencies(
-                quitRequested: { [updates] in updates.applicationWasAskedToQuit() },
+                quitRequested: { [updates, storageNotice] in
+                    storageNotice.dismiss()
+                    updates.applicationWasAskedToQuit()
+                },
                 confirmsCancellingDownloads: { [weak self] in await self?.confirmsCancellingDownloads() ?? true },
                 flush: { [app] in app.flushForQuit() },
                 askToLeave: { await runtime.askToLeaveForQuit() },
