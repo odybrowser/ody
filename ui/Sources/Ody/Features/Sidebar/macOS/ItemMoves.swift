@@ -137,6 +137,7 @@ final class ItemMoves {
         picks.clear()
         if isStandalone {
             for content in contents {
+                if records.kind == .little { pages.live(content)?.devTools.closeIfUndocked() }
                 guard let key = records.key(of: content) else { continue }
                 pages.runtime.ensure(key, for: destination.id, keepingFrame: false)
             }
