@@ -92,8 +92,6 @@ package final class PeekController: CommandHandling {
         if awaiting?.page == page { endConfirmation() }
     }
 
-    package var isAwaitingConfirmation: Bool { awaiting != nil }
-
     private func endConfirmation() {
         awaiting?.wait.cancel()
         awaiting = nil

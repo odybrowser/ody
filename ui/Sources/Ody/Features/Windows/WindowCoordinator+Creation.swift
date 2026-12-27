@@ -1,7 +1,6 @@
 import OdyDomain
 
 extension WindowCoordinator {
-    package var pendingCreations: Int { creations.count }
 
     package func failed(_ key: ContentKey) -> Bool { failures[key] != nil }
 

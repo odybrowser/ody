@@ -9,13 +9,6 @@ extension ApplicationLaunch {
             launch.outcome == "importRefused"
             ? LegacyRecovery.points(in: directory)
             : StorageRecovery.points(in: directory)
-        if let scriptedRecovery {
-            guard points.indices.contains(scriptedRecovery), (try? points[scriptedRecovery].restore()) != nil else {
-                exit(2)
-            }
-            exit(0)
-        }
-        guard presentsAlerts else { exit(1) }
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = "\(name) could not open your data"

@@ -18,20 +18,9 @@ enum BrowserStorageFailure: Error {
     case noBackup
 }
 
-struct StorageLaunch: Codable {
+struct StorageLaunch {
     var outcome = "opened"
-    var generation: UUID?
-    var origin: String?
-    var imported = false
     var fresh = false
-    var audit: LegacyImportAudit?
-    var accounting: [String: [String: Int]]?
-    var issues: [String] = []
     var quarantined: [ContextQuarantine] = []
-    var droppedReferences = 0
-    var addedReferences = 0
-    var seededSpace = false
-    var backup: String?
-    var recovered: [TransferResolution] = []
     var failure: String?
 }

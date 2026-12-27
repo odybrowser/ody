@@ -140,9 +140,6 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
             ApplicationLaunch.warn(about: [])
             if offerImport { importBrowserData(nil) }
         }
-        #if DEBUG
-            ShellRehearsal.start(self)
-        #endif
     }
 
     private func restoreWindows() {

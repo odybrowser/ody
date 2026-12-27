@@ -15,19 +15,15 @@ final class BrowserStorage {
     let transfers: TabTransfers
     let closedWindows: ClosedWindows
     let backups: BackupStore
-    var launch: StorageLaunch
     var captureWindows: (ClosedWindows) -> Void = { _ in }
     var lastSpace: () -> SpaceID? = { nil }
     private let databases: ContextDatabases
     private let runtime: PageRuntime
 
-    init(
-        layout: StorageLayout, generation: OpenedGeneration, runtime: PageRuntime, launch: StorageLaunch
-    ) throws {
+    init(layout: StorageLayout, generation: OpenedGeneration, runtime: PageRuntime) throws {
         self.layout = layout
         self.generation = generation
         self.runtime = runtime
-        self.launch = launch
         backups = BackupStore(layout: layout)
         let databases = ContextDatabases(generation.contexts.map(\.database))
         self.databases = databases
@@ -39,12 +35,10 @@ final class BrowserStorage {
                 $0.records.context == reference.context && $0.records.spaces[reference.space]?.isShared == true
             }
         }
-        self.launch.droppedReferences = held.available.count - directory.count
         for context in generation.contexts {
             for space in context.records.spaces.values.filter(\.isShared).sorted(by: { "\($0.id)" < "\($1.id)" })
             where !directory.contains(where: { $0.space == space.id }) {
                 directory.append(SpaceReference(context: context.records.context, space: space.id))
-                self.launch.addedReferences += 1
             }
         }
         stores = try ContextStores(
@@ -77,7 +71,7 @@ final class BrowserStorage {
                         }
                     }
                 }, flush: { coordinator.flush($0) }))
-        self.launch.recovered = transfers.recover()
+        _ = transfers.recover()
         sessions = SessionReconciler(stores: stores, application: application)
         closedWindows = ClosedWindows(application: application, stores: stores)
     }

@@ -9,8 +9,6 @@ package struct Handoff: Equatable, Sendable, Codable {
     package var content: Outcome
     package var peek: Outcome?
 
-    package var isComplete: Bool { content == .moved && (peek ?? .moved) == .moved }
-
     var ensured: Ensured {
         switch content {
         case .moved: .moved

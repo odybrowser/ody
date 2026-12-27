@@ -6,7 +6,7 @@ extension BrowserStorage {
         guard transfers.unresolved.isEmpty, let current = try? durableRevisions() else { return }
         let latest = backups.list().first { $0.manifest.generation == generation.id }
         guard latest.map({ Self.revisions(in: $0.manifest) != current }) ?? true else { return }
-        launch.backup = (try? backups.capture(source, reason: "launch"))?.id
+        _ = try? backups.capture(source, reason: "launch")
     }
 
     private func durableRevisions() throws -> [String: UInt64] {

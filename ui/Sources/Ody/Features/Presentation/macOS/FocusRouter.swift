@@ -24,7 +24,7 @@ final class FocusRouter {
     }
 
     func windowClosed() {
-        arbiter.cancel(windowClosed: true)
+        arbiter.cancel()
         keptResponder = nil
     }
 

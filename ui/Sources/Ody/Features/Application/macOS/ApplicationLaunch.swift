@@ -6,17 +6,14 @@ import OdyPersistence
 
 @MainActor
 enum ApplicationLaunch {
-    static var presentsAlerts = true
-    static var scriptedRecovery: Int?
-
     static var name: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Ody" }
 
-    static func open(engine: any BrowserApplication, recovery: ImportRecoveryFiles, profiles: Set<UUID>?)
-        -> (app: ApplicationScope?, launch: StorageLaunch)
-    {
+    static func open(engine: any BrowserApplication, recovery: ImportRecoveryFiles) -> (
+        app: ApplicationScope?, launch: StorageLaunch
+    ) {
         let directory = AppEngine.dataDirectory
         let runtime = PageRuntime(engine: ODKEngine(engine))
-        let opened = BrowserStorage.open(directory: directory, runtime: runtime, engine: engine, profiles: profiles)
+        let opened = BrowserStorage.open(directory: directory, runtime: runtime, engine: engine)
         guard let storage = opened.storage else { return (nil, opened.launch) }
         if opened.launch.fresh {
             engine.browserContext(id: BrowserProfile.initialID).setUserVisibleName(FirstGeneration.name)
@@ -42,7 +39,6 @@ enum ApplicationLaunch {
         let warned = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
         UserDefaults.standard.set(current, forKey: key)
         let fresh = Set(current.filter { warned[$0.key] != $0.value }.values)
-        guard presentsAlerts else { return }
         if fresh.contains("missingProfile") {
             show(
                 "Missing Profile!",

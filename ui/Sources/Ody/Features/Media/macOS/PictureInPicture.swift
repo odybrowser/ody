@@ -58,7 +58,6 @@ final class PictureInPicture {
 
     var state: [UUID: PictureInPictureState] { sessions.mapValues(\.state) }
     var shownPage: UUID? { shownPageID }
-    var trayPages: [UUID] { tray.entries.map(\.page.rawValue) }
 
     private func visibilityChanged(of window: NSWindow?) {
         host?.presentedPages(in: window).forEach(presentationChanged)

@@ -20,8 +20,6 @@ package final class ClosedTabs {
 
     package var canReopen: Bool { groups.contains { !$0.items.isEmpty } }
 
-    package var openGroups: [CloseGroup] { groups }
-
     package func end() {
         groups.removeAll()
         undo.removeAll()
