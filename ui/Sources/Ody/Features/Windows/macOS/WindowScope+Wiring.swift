@@ -109,8 +109,8 @@ extension WindowScope {
         placement.announce = announce
         events.window = window
         events.show = { [weak self] in self?.showPage($0) }
-        tabs.toast = toast
-        tabs.closePeek = { [peeks] content in peeks.drop(over: [content]) }
+        pageActions.toast = toast
+        pageActions.closePeek = { [peeks] content in peeks.drop(over: [content]) }
         folders.toast = toast
         folders.window = window
         folders.leaveLibrary = exitLibrary

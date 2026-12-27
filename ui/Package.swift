@@ -127,8 +127,9 @@ let sharedFeatureSources: [String: [String]] = [
         "RecentSwitcher.swift", "SwitcherController.swift",
     ],
     "Tabs": [
-        "FaviconFiles.swift", "TabCommand.swift", "TabJournal.swift", "TabQueries.swift", "TabStore.swift",
-        "TabStoreChange.swift", "TidyTitleConfiguration.swift", "TidyTitleRules.swift", "WindowOutline.swift",
+        "FaviconFiles.swift", "TabCommand.swift", "TabEditing.swift", "TabJournal.swift", "TabQueries.swift",
+        "TabStore.swift", "TabStoreChange.swift", "TidyTitleConfiguration.swift", "TidyTitleRules.swift",
+        "WindowOutline.swift",
     ],
     "Themes": [
         "EditorColor.swift", "SpaceStyleEditor+Gestures.swift", "SpaceStyleEditor+Theme.swift",

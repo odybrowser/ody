@@ -84,11 +84,11 @@ final class CommandBarPerforming {
         case .addExtension: scope.features.extensions.perform(.add)
         case .manageExtensions: scope.features.extensions.perform(.manage)
         case .renameCurrentTab: selected.map(askName)
-        case .duplicateCurrentTab: selected.map(scope.tabs.duplicate)
-        case .resetCurrentTab: scope.tabs.resetSelected()
+        case .duplicateCurrentTab: selected.map(scope.pageActions.duplicate)
+        case .resetCurrentTab: scope.pageActions.resetSelected()
         case .moveToFavorites, .removeFromFavorites: scope.tabs.toggleFavorite()
-        case .muteAllTabs: scope.tabs.setAllMuted(true)
-        case .unmuteAllTabs: scope.tabs.setAllMuted(false)
+        case .muteAllTabs: scope.pageActions.setAllMuted(true)
+        case .unmuteAllTabs: scope.pageActions.setAllMuted(false)
         case .convertToHorizontalSplitView, .convertToVerticalSplitView:
             if let tab = selected.flatMap(scope.records.tab(holding:)), tab.isSplit { scope.splits.flip(tab.id) }
         case .undoAction: scope.window?.undoManager?.undo()
