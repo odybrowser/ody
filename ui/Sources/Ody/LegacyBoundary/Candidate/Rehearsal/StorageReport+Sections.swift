@@ -57,7 +57,7 @@
 
     extension StorageReport.Sessions {
         @MainActor
-        init(_ storage: CandidateStorage) {
+        init(_ storage: BrowserStorage) {
             let reconciler = storage.sessions
             func link(_ context: ContextID, _ content: ContentID, _ link: SessionLink) -> StorageReport.Link {
                 StorageReport.Link(

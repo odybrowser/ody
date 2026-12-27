@@ -22,7 +22,7 @@
         let legacy: SidebarStore
         let shell: RehearsalShell
 
-        var storage: CandidateStorage { model.storage }
+        var storage: BrowserStorage { model.storage }
 
         func perform(_ step: StorageStep) async throws -> Outcome {
             var outcome = Outcome()
@@ -61,7 +61,7 @@
             return outcome
         }
 
-        static func lock(_ storage: CandidateStorage, _ locked: Bool) throws {
+        static func lock(_ storage: BrowserStorage, _ locked: Bool) throws {
             let files = storage.generation.files
             for directory in [files.directory, files.contexts] {
                 try FileManager.default.setAttributes(

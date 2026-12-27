@@ -6,13 +6,13 @@ import OdyPersistence
 
 @MainActor
 final class CandidateModel {
-    let storage: CandidateStorage
+    let storage: BrowserStorage
     private(set) var windows: [WindowID: CandidateWindow] = [:]
     private var archives: [WindowID: WindowArchive] = [:]
 
     var stores: ContextStores { storage.stores }
 
-    private init(storage: CandidateStorage) {
+    private init(storage: BrowserStorage) {
         self.storage = storage
     }
 
@@ -22,8 +22,8 @@ final class CandidateModel {
             if let fault = CandidateConfiguration.launchFault, let kind = FaultProbe.Kind(rawValue: fault.kind) {
                 FaultProbe.shared.arm(fault.database, kind: kind, times: fault.times)
             }
-            let opened = CandidateStorage.open(
-                directory: directory, legacy: legacy, engine: engine,
+            let opened = BrowserStorage.open(
+                directory: directory, fallback: legacy.state, runtime: legacy.runtime, engine: engine,
                 profiles: CandidateConfiguration.availableProfiles)
             CandidateConfiguration.write(opened.launch, named: "StorageLaunch.report.json")
             guard let storage = opened.storage else {
@@ -73,6 +73,12 @@ final class CandidateModel {
 
     private func connect(to legacy: SidebarStore) {
         let storage = storage
+        storage.captureWindows = { [weak legacy] closed in
+            for window in legacy?.windows ?? [] {
+                closed.capture(window.windowID, kind: window.style.kind, membership: window.membership())
+            }
+        }
+        storage.lastSpace = { [weak legacy] in legacy?.lastFocusedSpaceID.map(SpaceID.init) }
         legacy.restoreMatcher = storage.sessions
         legacy.storageCapture = { [weak storage] in storage?.capture() }
         legacy.blocksProfileDeletion = { [weak storage] in

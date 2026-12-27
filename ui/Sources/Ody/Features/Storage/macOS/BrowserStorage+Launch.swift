@@ -4,16 +4,17 @@ import OdyApplication
 import OdyDomain
 import OdyPersistence
 
-extension CandidateStorage {
+extension BrowserStorage {
     static func open(
-        directory: URL, legacy: SidebarStore, engine: any BrowserApplication, profiles: Set<UUID>?
-    ) -> (storage: CandidateStorage?, launch: CandidateStorageLaunch) {
-        var launch = CandidateStorageLaunch()
+        directory: URL, fallback: SidebarState, runtime: PageRuntime, engine: any BrowserApplication,
+        profiles: Set<UUID>?
+    ) -> (storage: BrowserStorage?, launch: StorageLaunch) {
+        var launch = StorageLaunch()
         let layout = StorageLayout(dataDirectory: directory)
         do {
             var selection = try StorageSelection.read(layout)
             if selection == nil {
-                let staged = try LegacyImporter(directory: directory, layout: layout).run(fallback: legacy.state)
+                let staged = try LegacyImporter(directory: directory, layout: layout).run(fallback: fallback)
                 launch.imported = true
                 launch.audit = staged.audit
                 selection = try StorageSelection.read(layout)
@@ -29,7 +30,7 @@ extension CandidateStorage {
                 launch.accounting = last.record.accounting
                 launch.issues = last.record.issues
             }
-            let storage = try CandidateStorage(layout: layout, generation: generation, legacy: legacy, launch: launch)
+            let storage = try BrowserStorage(layout: layout, generation: generation, runtime: runtime, launch: launch)
             return (storage, storage.launch)
         } catch let failure as LegacyImportFailure {
             launch.outcome = "importRefused"
