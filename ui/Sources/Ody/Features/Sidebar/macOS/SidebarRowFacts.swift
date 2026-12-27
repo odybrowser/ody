@@ -15,9 +15,9 @@ final class SidebarRowFacts {
 
     func install() {
         let queries = scope.sidebarQueries
-        queries.picked = { [scope] in scope.picks.items }
-        queries.expanded = { [scope] in scope.state.local.expandedFolders }
-        queries.collapsed = { [scope] in scope.state.local.collapsedPinned }
+        queries.picked = { [picks = scope.picks] in picks.items }
+        queries.expanded = { [state = scope.state] in state.local.expandedFolders }
+        queries.collapsed = { [state = scope.state] in state.local.collapsedPinned }
         queries.invites = { !FavoritesHintPreferences.isDismissed(for: $0) }
         queries.refine = { [weak self] in self?.refine(&$0) }
         queries.refineFolder = { [weak self] in self?.refine(&$0) }
