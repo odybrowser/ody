@@ -8,8 +8,9 @@ Every target that uses the [tab domain](../domain/README.md) uses all of it.
 A split would add modules and edges while each target still reached every
 model.
 
-The decision changed no source, saved format or package manifest. Nothing
-changes for the code that uses the domain.
+The decision changed no saved format, package manifest or behavior. The one
+source change is the [import tidy](#import-tidy): 47 import lines that named
+a module their file did not use.
 
 ## Who uses the domain
 
@@ -160,14 +161,42 @@ counts as reaching everything the other references. The second column of
 the file table is therefore a lower bound. Dia's module layout is taken from
 the brief and was not inspected again.
 
+## Import tidy
+
+The measurement found imports that name a module the file does not use.
+They were removed with this record.
+
+- 31 files imported `OdyDomain` and referenced nothing in it.
+- 16 files of `OdyApplication` imported `OdyApplication`, which the compiler
+  ignored with a warning on every build.
+
+`SpaceCommands.swift` was in both lists, so 46 files lost 47 lines. No
+target's dependencies change and `ui/Package.swift` is as it was.
+
+| Check | Result |
+| --- | --- |
+| Builds | `OdyStub` and `OdyLive` build in debug and release. A clean debug build of `OdyStub` reports 2 warnings where it reported 18: the 16 self-import warnings are gone and none is new. |
+| Index | Every file defines and references the same symbols of the four targets, the same number of times. Only the line of a definition moved, in the 46 files. No file imports `OdyDomain` without using it and none imports its own module. |
+| Executables | Clean builds of the sources before and after, at one path, have the same symbols. In release the sections keep their sizes and 167 instructions differ, each a constant 1 or 3 lower, as many as the lines removed above it in its file: a source line handed to a runtime check. In debug five closures of three edited files are one instruction longer or shorter, and the one inspected loads that line another way. The sources before, built twice, give the same bytes. |
+| Rehearsal | Debug builds of both products, before and after, ran the same 27 steps on isolated copies with the stub and with Chromium: five pages, a second Space, a split of three, its orientation and proportions, a pane separated, a tab and a split moved to the other Space and back by Undo, a close undone, then a quit and a relaunch. The state recorded after each step and after the relaunch is the same before and after, three runs each. |
+| Release | Each release executable, before and after, launched on a new directory and on the directory a rehearsal saved, twice. It stayed up, reported no storage error and left the saved rows as they were. |
+
+Limits of the check: the steps were driven by a debug-only probe that calls
+the window's owners, compiled into the scratch builds and never committed.
+No pointer or key reached the copies, and no edit was driven in a release
+build. Whether the launch page was live at a step, and whether a session was
+already linked, varied between runs of one build and were left out of the
+comparison. The index covers the four targets' own symbols, not SwiftUI's or
+AppKit's. Chromium was the development build, not the official one.
+
 ## Left as it is
 
 None of these changes what a target depends on. Each belongs to a change
 that edits the files for another reason.
 
-- 31 files import `OdyDomain` and reference nothing in it.
-- 16 files of `OdyApplication` import `OdyApplication`, which the compiler
-  ignores with a warning.
+- Seven files use `WindowTheme`, `TabLayout` or an identifier through a
+  property without importing `OdyDomain`. The compiler warns about one,
+  `StatusTextView.swift`.
 - `ContextReader`, `TransferPlan`, `ImportTranslation` and
   `LegacyTabConverter` import IdentifiedCollections to build a tab's
   contents. Their targets receive that package through `OdyDomain` and do
