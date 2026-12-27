@@ -33,6 +33,7 @@ final class StubPage: Page, MediaSession {
         }
     }
     private(set) var crash: PageCrash?
+    var lifecycle: PageLifecycle { .active }
     private(set) var isCameraOn = false
     private(set) var isMicrophoneOn = false
     var isRecording: Bool { isCameraOn && isMicrophoneOn }
