@@ -210,6 +210,7 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`LiveLifecycle`, `LifecycleHold`, `LifecycleAnswer`**: The portable target names no ODK type, so it has its own. `LifecycleHold` adds the app's four holds to the engine's blocks.
 - **`WindowCoordinator.isPresented`**: Every window is asked, not only the holder: a shared tab can be selected in a window that shows its placeholder.
 - **`WindowCoordinator.wantedAt`**: When a window last asked for the content. A sweep sees only whether a page is presented at that moment, and this catches a page shown and left between two sweeps.
+- **`WindowCoordinator.index`**, at `didSet`: A stamp lives as long as its index entry. Entries end on several paths, a cancelled or failed creation and a change of role among them, so the stamps are pruned where the index changes and not at each of those paths. `ensure` stamps only once an entry exists.
 - **`BackgroundPolicy.actions`**, at `keptRecent`: Counted over every page, presented ones too, as Arc's most recent tabs are.
 
 ## Exercising it
@@ -328,6 +329,21 @@ on, and its discarded pages still loaded when selected, through `activate()`.
 The first attempt at the candidate did nothing for a different reason: the
 thresholds given as launch arguments arrive as strings and were read as
 numbers only. That run became the middle column. The reader now takes both.
+
+### After review
+
+The first review found that a stub page discarded and then loaded in the
+background still reported `.discarded`, and that `wantedAt` kept a stamp for a
+content whose creation was cancelled or failed. Both were reproduced with the
+probe before the fixes and rerun after them:
+
+| Step | Before | After |
+| --- | --- | --- |
+| Stub: discard a background page, load an address in it without showing it | `.discarded` after the load finished | `.active`, as the live engine already answered |
+| Start a page creation and cancel it, three times | One more stamp without an index entry each time | No stamp without an entry, on the stub and on the live engine |
+
+The earlier stub scenarios and the live recovery run were repeated on the
+fixed tree with the same results.
 
 ## The decision to ship it disabled
 
