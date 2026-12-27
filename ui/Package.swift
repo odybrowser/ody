@@ -89,11 +89,11 @@ let sharedFeatureSources: [String: [String]] = [
         "SearchChoices.swift"
     ],
     "Sidebar": [
-        "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift", "OutlineCommand.swift",
-        "OutlineFolding.swift", "SidebarCommand.swift", "SidebarDropPlan.swift", "SidebarGrab.swift",
-        "SidebarOutline.swift", "SidebarPager.swift", "SidebarQueries.swift", "SidebarReversals.swift",
-        "SpaceDestination.swift", "SplitRowState.swift", "StoreSidebarCommands.swift", "StoreSidebarQueries.swift",
-        "TabRowState.swift", "WindowSidebar.swift",
+        "DepartingRows.swift", "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift",
+        "OutlineCommand.swift", "OutlineFolding.swift", "SidebarCommand.swift", "SidebarDropPlan.swift",
+        "SidebarGrab.swift", "SidebarOutline.swift", "SidebarPager.swift", "SidebarPicks.swift", "SidebarQueries.swift",
+        "SidebarReversals.swift", "SpaceDestination.swift", "SplitRowState.swift", "StoreSidebarCommands.swift",
+        "StoreSidebarQueries.swift", "TabRowState.swift", "WindowSidebar.swift",
     ],
     "SidebarPreviews": [
         "PreviewRefreshGate.swift", "ProfileScoped.swift", "SignInFlows.swift",
@@ -138,7 +138,8 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift",
         "WindowCoordinator+Quit.swift", "WindowCoordinator+Violations.swift", "WindowCoordinator+WindowClose.swift",
         "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowLayoutActions.swift",
-        "WindowMembership.swift", "WindowRuntime.swift",
+        "WindowMembership.swift", "WindowRecords.swift", "WindowRuntime.swift", "WindowSelection+Next.swift",
+        "WindowSelection.swift", "WindowState.swift",
     ],
 ]
 let nativeFeatureFolders = [
@@ -146,7 +147,7 @@ let nativeFeatureFolders = [
     "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS", "Library/macOS",
     "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS", "Navigation/macOS", "Peek/macOS",
     "Presentation/macOS", "Profiles/macOS", "Sidebar/macOS", "SidebarPreviews/macOS", "Spaces/macOS", "Storage/macOS",
-    "Switcher/macOS", "Themes/macOS", "Toasts/macOS", "ToolTips/macOS", "Updates/macOS", "Windows/macOS",
+    "Switcher/macOS", "Tabs/macOS", "Themes/macOS", "Toasts/macOS", "ToolTips/macOS", "Updates/macOS", "Windows/macOS",
 ]
 
 let package = Package(

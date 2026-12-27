@@ -9,6 +9,7 @@ package final class StoreSidebarQueries: SidebarQueries {
     package var selection: [ItemID] = []
     package var expanded: Set<FolderID> = []
     package var collapsed: Set<SpaceID> = []
+    package var departing: (SpaceID) -> Set<TabID> = { _ in [] }
     package var refine: (inout TabRowState) -> Void = { _ in }
 
     package init(window: WindowID, stores: ContextStores) {
@@ -22,9 +23,11 @@ package final class StoreSidebarQueries: SidebarQueries {
         guard let store = stores.store(owning: space), let outline = store.outline(of: space, in: window) else {
             return nil
         }
+        let isCollapsed = collapsed.contains(space)
+        let shown = Set([current(in: space).flatMap(store.owner(of:))].compactMap { $0 })
         let folding = OutlineFolding(
-            expanded: expanded, kept: Set([current(in: space).flatMap(store.owner(of:))].compactMap { $0 }),
-            isPinnedCollapsed: collapsed.contains(space))
+            expanded: expanded, kept: isCollapsed ? shown : shown.union(departing(space)),
+            isPinnedCollapsed: isCollapsed)
         return SidebarOutline(outline, folding: folding, allowsPinning: store.space(space)?.isShared == true) {
             store.tab($0)?.contents.ids.elements ?? []
         }
