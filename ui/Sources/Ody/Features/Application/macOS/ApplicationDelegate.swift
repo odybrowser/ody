@@ -63,7 +63,8 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         self.app = app
         self.launch = launch
         windows = BrowserWindows(app: app, incognitoDisabled: incognitoDisabled)
-        autoArchive = AutoArchive(app: app)
+        autoArchive = AutoArchive(
+            stores: app.stores, storage: app.storage.coordinator, host: StoreAutoArchiveHost(app: app))
         super.init()
         app.didCreateProfile = { [weak self] in self?.settings.profileCreated($0.rawValue) }
         app.showShortcut = { [weak self] in self?.settings.showShortcuts(selecting: $0) }
