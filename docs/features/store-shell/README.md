@@ -326,8 +326,35 @@ and on the fixed tree:
 | Close a second regular window, then list what still refers to its scope | Its sidebar queries' closures among them | No closure of the sidebar queries |
 
 The scope of a closed window was still alive seconds after the close in both
-runs, held by the window's own views, which AppKit and SwiftUI had not let go
-of yet. Whether it is freed later was not followed.
+runs, held by the window's own views.
+
+### Closed window scopes
+
+Phase 8 followed that question with its own baseline, at `751ba6d8` and with
+disposable data. A second regular window was opened, given a tab and closed,
+ten times. A probe kept a weak reference to each `WindowScope` and counted the
+ones still alive 3, 10, 30, 60, 120 and 240 seconds after the last close.
+
+| Engine | Closed scopes alive at every mark | App footprint, 3 s to 240 s |
+| --- | --- | --- |
+| Stub | 10 of 10 | 327 MB to 327 MB |
+| Live | 10 of 10 | 850 MB to 859 MB, of which the renderers grew 252 MB to 265 MB |
+
+So a closed scope is retained, not released late. `heap` on the stub counted
+11 `WindowScope`, 11 `WindowLayoutController`, 11 `WindowHosts` and one
+`BrowserWindowController`: the closed `NSWindow` and its controller were
+freed. A memory graph of a three-cycle stub run showed each closed scope
+reached two ways: from `BrowserWindowView.scope` in the closed window's
+`NSHostingView` root, which SwiftUI's own graph and notification structures
+still held, and from `WindowLayoutController.model` through a closure context.
+The live engine replaces `malloc`, so `heap` and `leaks` name no Swift class
+there and the graph was read on the stub only.
+
+The retention showed no measurable memory growth and is separate from renderer
+memory: each closed window's page had been handed to the remaining window, so
+the renderer count followed the live pages and not the closed scopes. It is
+recorded here and not fixed. A fix belongs with the window's view teardown,
+which is outside the engine optimizer.
 
 ## Limits
 

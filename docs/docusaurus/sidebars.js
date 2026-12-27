@@ -113,6 +113,7 @@ const sidebars = {
             page("features/sidebar", "Sidebar state"),
             page("features/window-model", "Window model decisions"),
             page("features/window-runtime", "Window and page runtime"),
+            page("features/page-lifecycle", "Page lifecycle and background optimizer"),
             page("features/presentation", "Window presentation and page hosts"),
             page("features/sidebar-outline", "Sidebar outline, rows and drops"),
             page("features/app-shell", "App shell decisions"),

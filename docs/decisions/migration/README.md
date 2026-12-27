@@ -34,7 +34,9 @@ At `36c49aaf`, `ui/Sources/Ody` contained 233 Swift files and 46,202 lines.
 indicates how widely those names occur. Check each use before assigning it
 to a replacement owner.
 
-Briefs 01–41 are implemented. After brief 41 no file under `ui/Sources` or
+Briefs 01–44 are implemented. Briefs 42–44 added the engine optimizer with
+its proactive policy disabled, as the [lifecycle
+notes](../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled) explain. After brief 41 no file under `ui/Sources` or
 `odk/Sources` mentions `WindowModel`, `SidebarStore` or `SidebarState`. The
 [cleanup checklist](cleanup/README.md) has the evidence for each removal and
 the compatibility code that was kept.

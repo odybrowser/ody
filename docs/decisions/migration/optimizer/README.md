@@ -7,6 +7,11 @@ Start at `odk/Sources/ODK/Page.swift` and `core/browser/page_impl.mm`. Follow th
 [resource policy](../../lifecycle/README.md#resource-policy). The stub can exercise
 refusal and retry. Actual discard and memory effects require the live engine.
 
+Briefs 42–44 are implemented. The [lifecycle
+notes](../../../features/page-lifecycle/README.md) record what was built, the
+measurements and what stayed unverified. The proactive policy of brief 44
+ships disabled.
+
 ## 42 · Discard recovery
 
 **6–10 engineer-days** · After 10 · Extra high reasoning
