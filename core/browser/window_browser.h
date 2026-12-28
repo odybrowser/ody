@@ -89,8 +89,10 @@ class WindowBrowser : public TabStripModelObserver {
   void OnLeaveDeclined();
   bool closing() const { return closing_; }
   bool AsksToClose() const;
+  bool AnswersLeaveCheck() const;
   bool leaving() const { return leaving_; }
   void set_leaving(bool leaving) { leaving_ = leaving; }
+  void set_asked_to_leave(bool asked) { asked_to_leave_ = asked; }
   // As ArcCore's Browser, which stays with no tabs until its window goes:
   // while the app holds the window's handle, an emptied strip doesn't close
   // it.
@@ -132,6 +134,7 @@ class WindowBrowser : public TabStripModelObserver {
   std::vector<base::WeakPtr<content::WebContents>> parked_;
   bool closing_ = false;
   bool leaving_ = false;
+  bool asked_to_leave_ = false;
   bool close_requested_ = false;
   bool activating_ = false;
   base::WeakPtrFactory<WindowBrowser> weak_factory_{this};

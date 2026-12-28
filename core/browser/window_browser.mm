@@ -105,6 +105,7 @@ class LeaveAsk {
       if (UnloadController::From(window_browser->browser())
               ->RunBeforeUnloadForShutdown(/*skip_beforeunload=*/false,
                                            answered)) {
+        window_browser->set_asked_to_leave(true);
         return;
       }
       window_browser->set_leaving(true);
@@ -115,6 +116,9 @@ class LeaveAsk {
   void Answered(size_t index, bool leave) {
     if (index + 1 != next_) {
       return;
+    }
+    if (browsers_[index]) {
+      browsers_[index]->set_asked_to_leave(false);
     }
     if (!leave) {
       Finish(false);
@@ -565,6 +569,10 @@ bool WindowBrowser::AsksToClose() const {
   const UnloadController* controller = UnloadController::From(browser_);
   return closing_ && controller->is_attempting_to_close_browser() &&
          controller->TabsNeedBeforeUnloadFired();
+}
+
+bool WindowBrowser::AnswersLeaveCheck() const {
+  return asked_to_leave_ && !browser_->GetTabStripModel()->empty();
 }
 
 bool WindowBrowser::StaysOpenEmpty() const {

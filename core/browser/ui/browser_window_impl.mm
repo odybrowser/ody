@@ -316,6 +316,9 @@ void BrowserWindowImpl::Close() {
             browser_->GetWeakPtr()));
     return;
   }
+  if (window_browser_->AnswersLeaveCheck()) {
+    return;
+  }
   // New pages for this window go to a new Browser from now on. The app's
   // NSWindow stays open.
   window_browser_->OnWindowClosing();
