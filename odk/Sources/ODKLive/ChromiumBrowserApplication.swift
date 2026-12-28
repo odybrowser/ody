@@ -62,8 +62,9 @@ public final class ChromiumBrowserApplication: BrowserApplication {
     public func browserContext(id: UUID, type: BrowserContextType) -> any BrowserContext {
         let key = ContextKey(id: id, type: type)
         if let context = contexts[key] { return context }
+        let parent = type == .incognito ? browserContext(id: id, type: .normal) as? ChromiumBrowserContext : nil
         let context = ChromiumBrowserContext(
-            id: id,
+            id: id, sharingWith: parent,
             profile: { [weak self] in
                 self?.engine?.profile(withIdentifier: id.uuidString, incognito: type == .incognito)
             })
@@ -194,17 +195,19 @@ private final class EngineDelegate: NSObject, ODYEngineDelegate {
 final class ChromiumBrowserContext: BrowserContext {
     let id: UUID
     private let profile: @MainActor () -> ODYProfile?
+    private let parent: ChromiumBrowserContext?
     private lazy var chromiumDownloads = ChromiumDownloads(core: profile()?.downloads)
     var downloads: any Downloads { chromiumDownloads }
     private lazy var chromiumPreferences = ChromiumPreferences(core: profile()?.preferences)
-    var preferences: any BrowserContextPreferences { chromiumPreferences }
+    var preferences: any BrowserContextPreferences { parent?.preferences ?? chromiumPreferences }
     private lazy var chromiumExtensions = ChromiumExtensions(core: profile()?.extensions, profileID: id)
-    var extensions: any Extensions { chromiumExtensions }
+    var extensions: any Extensions { parent?.extensions ?? chromiumExtensions }
     /// Weakly, as ADK's `browsers`: the window that asked holds its browser.
     private var browsers: [UUID: WeakBrowser] = [:]
 
-    init(id: UUID, profile: @escaping @MainActor () -> ODYProfile?) {
+    init(id: UUID, sharingWith parent: ChromiumBrowserContext?, profile: @escaping @MainActor () -> ODYProfile?) {
         self.id = id
+        self.parent = parent
         self.profile = profile
     }
 
