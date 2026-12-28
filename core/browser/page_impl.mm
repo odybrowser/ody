@@ -1791,6 +1791,7 @@ void PageImpl::OnTextSelectionRangeChanged(
   const bool within = can_copy && range.start() >= offset &&
                       start + range.length() <= text.length();
   selected_text_ = within ? text.substr(start, range.length()) : u"";
+  OnInteracted();
 }
 
 void PageImpl::OnFindResultAvailable(content::WebContents* contents) {
