@@ -33,6 +33,33 @@ is the one path for the reload button and the two refresh commands. It tells
 `NavigationHost.reloaded`, which the ad blocker's reload nudge counts. The
 [ad blocker](../ad-blocker/README.md) note has both rules.
 
+## Blocked pop-ups
+
+Chromium blocks a pop-up a page opens without a gesture and keeps it for the
+tab. Ody says so in three places, all its own design, as Arc does not block:
+
+- **A toast**, "Pop-up blocked" or the count, over the page when its count
+  grows, with the same words announced to accessibility. It is raised only
+  for the page it is shown over and only on an increase, so selecting a tab
+  that has blocked pop-ups raises nothing.
+- **A dot** on the Site Controls button, and the count as the button's
+  accessibility value. The sidebar's address field keeps the button shown
+  while the front page has a blocked pop-up.
+- **A section** at the top of Site Controls, `BlockedPopupsSection`: one row
+  for each blocked pop-up with its host and path, the full address as its
+  tooltip, and Open. Under them the site's Pop-Ups and Redirects setting,
+  for a page with an `http` or `https` address.
+
+Open calls `Page.openBlockedPopup` and closes the popover. The engine opens
+the pop-up as the page asked for it, so it arrives as any pop-up does: a
+tab beside its opener or a Little window. The setting is the one Site
+Settings holds, written through `SiteSettingsController.allowPopups`.
+
+The [engine parity record](../../decisions/engine-parity/README.md#blocked-pop-ups)
+has the contract, what it preserves and the live checks. The three surfaces
+have not been seen in a run: the verification allowed for this phase reaches
+pages only.
+
 ## Waiting navigations
 
 An address entered before a tab's page reaches a window waits in
