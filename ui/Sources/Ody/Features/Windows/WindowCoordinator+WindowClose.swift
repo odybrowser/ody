@@ -80,11 +80,11 @@ extension WindowCoordinator {
         for owner in Array(runtime.owners.values) {
             for (content, page) in owner.contents {
                 let key = ContentKey(context: owner.context, content: content)
-                let showing = receivers.filter { $0.host?.presents(content) == true }
-                let heir = showing.max {
+                let able = receivers.filter { $0.host?.lists(content) == true }
+                let heir = able.filter { $0.host?.presents(content) == true }.max {
                     departure(of: page.id, from: $0.id) < departure(of: page.id, from: $1.id)
                 }
-                if let heir = heir ?? receivers.first { handOff(key, to: heir.id) }
+                if let heir = heir ?? able.first { handOff(key, to: heir.id) }
             }
         }
         for key in Array(creations.keys) where index.contents[key]?.holder == runtime.id {
