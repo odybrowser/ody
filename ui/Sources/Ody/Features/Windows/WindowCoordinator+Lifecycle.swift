@@ -18,20 +18,44 @@ extension WindowCoordinator {
     }
 
     package func discard(_ key: ContentKey) async -> LifecycleAnswer {
-        guard let asked = index.contents[key]?.page, let page = page(of: key) else { return .unknown }
+        guard let page = page(of: key) else { return .unknown }
         if let refusal = refusal(of: key) { return refusal }
         guard page.lifecycle != .discarded else { return request(key) { $0.discard() } }
+        let voted = page.holdsFreezeVote
+        let stamp = wantedAt[key]
+        guard await thaws(page) else { return .unknown }
+        let answer = await busy(key) ?? request(key) { $0.discard() }
+        if voted, answer != .done, !Task.isCancelled, self.page(of: key) === page, wantedAt[key] == stamp {
+            _ = request(key) { $0.voteToFreeze() }
+        }
+        return answer
+    }
+
+    package func freeze(_ key: ContentKey) async -> LifecycleAnswer {
+        guard let page = page(of: key) else { return .unknown }
+        if let refusal = refusal(of: key) { return refusal }
+        guard page.lifecycle != .discarded else { return request(key) { $0.voteToFreeze() } }
+        return await busy(key) ?? request(key) { $0.voteToFreeze() }
+    }
+
+    private func thaws(_ page: Engine.Page) async -> Bool {
+        page.releaseFreezeVote()
+        var waits = 0
+        while page.lifecycle == .frozen, waits < 20 {
+            try? await Task.sleep(for: .milliseconds(100))
+            waits += 1
+        }
+        return page.lifecycle != .frozen
+    }
+
+    private func busy(_ key: ContentKey) async -> LifecycleAnswer? {
+        guard let asked = index.contents[key]?.page, let page = page(of: key) else { return .unknown }
         let stamp = wantedAt[key]
         let requests = await page.requestsInFlight()
         guard !Task.isCancelled, index.contents[key]?.page == asked, self.page(of: key) === page,
             wantedAt[key] == stamp, let requests
         else { return .unknown }
-        guard requests == 0 else { return .refused([.pendingWork]) }
-        return request(key) { $0.discard() }
-    }
-
-    package func freeze(_ key: ContentKey) -> LifecycleAnswer {
-        request(key) { $0.voteToFreeze() }
+        return requests == 0 ? nil : .refused([.pendingWork])
     }
 
     package func releaseFreeze(of key: ContentKey) {
