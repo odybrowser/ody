@@ -17,6 +17,7 @@ struct ContentPanelTopBar: View {
     @State private var initialColor: NSColor?
     @State private var showingSiteControls = false
     @Environment(\.theme) private var windowTheme
+    @AppStorage(PageToolbar.key) private var windowToolbarShown = false
 
     init(
         features: WindowFeatures, content: ContentID, split: TabID?, isFocused: Bool, developer: Bool, width: CGFloat
@@ -56,7 +57,7 @@ struct ContentPanelTopBar: View {
                     SiteControlsButton(
                         features: features, size: CGSize(width: 32, height: 28),
                         showingSiteControls: $showingSiteControls,
-                        hostsPermissionPrompt: false
+                        hostsPermissionPrompt: windowToolbarShown
                     )
                     .buttonStyle(ChromeButtonStyle())
                     .frame(width: showsReload ? 32 : 0)
