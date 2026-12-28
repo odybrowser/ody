@@ -50,6 +50,7 @@ struct DeveloperToolbar<Trailing: View>: View {
             .background {
                 if ordinaryToolbarShown && page.id == features.chrome.frontPage?.id {
                     Color.clear.modifier(PermissionPromptPopover(features: features, inPeekToolbar: false))
+                    Color.clear.modifier(ReloadNudgePopover(features: features))
                 }
             }
             Button {
