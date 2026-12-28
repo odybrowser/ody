@@ -254,6 +254,7 @@ public enum PageEvent {
     /// The page consumed an event of a key, as ADK's `webContents:didConsumeKey:withModifierFlags:underlyingEventType:`:
     /// the key's code, the modifier flags of its event and which of the key's events it was.
     case consumedKey(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, type: KeyEventType)
+    case interacted
     /// A thumbnail the engine made of the page, at one pixel a point, as ADK's thumbnail listeners get every one:
     /// the answer to `requestThumbnail()`, or one the engine made by itself while observed.
     case thumbnail(NSImage)

@@ -407,6 +407,10 @@ final class ChromiumPage: Page, MediaSession {
         confirmations.remove(at: index).closed()
     }
 
+    fileprivate func interacted() {
+        if page != nil { continuation.yield(.interacted) }
+    }
+
     fileprivate func consumedKey(_ keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, type: KeyEventType) {
         if page != nil { continuation.yield(.consumedKey(keyCode: keyCode, modifierFlags: modifierFlags, type: type)) }
     }
@@ -570,6 +574,8 @@ final class PageDelegate: NSObject, ODYPageDelegate {
     func page(_ page: ODYPage, didCloseConfirmation identifier: UInt64) {
         content?.confirmationClosed(identifier)
     }
+
+    func pageDidReceiveInteraction(_ page: ODYPage) { content?.interacted() }
 
     func page(_ page: ODYPage, didFindMatches numberOfMatches: Int32, activeMatchOrdinal: Int32) {
         content?.found(FindResult(numberOfMatches: Int(numberOfMatches), activeMatchOrdinal: Int(activeMatchOrdinal)))
