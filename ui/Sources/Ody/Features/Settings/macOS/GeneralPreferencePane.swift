@@ -1,10 +1,13 @@
 import ODK
 import OdyAdBlocker
+import OdyApplication
 import OdyUpdates
 import SwiftUI
 
 struct GeneralPreferencePane: View {
     let adBlocker: AdBlocker
+    let keptSites: KeptSites
+    let state: PreferencesState
     @Bindable var previews: PreviewPreferences
     @Bindable var softwareUpdate: SoftwareUpdate
     @State private var showsPreviews = false
@@ -64,6 +67,7 @@ struct GeneralPreferencePane: View {
                         Button("Profile Settings…", action: showProfiles)
                     }
                 }
+                MemorySaverPreferences(sites: keptSites, profiles: state.profiles)
                 AdBlockPreferences(adBlocker: adBlocker, openInfo: openHelp)
             }
             .toggleStyle(.switch)

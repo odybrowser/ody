@@ -47,6 +47,6 @@ extension ApplicationScope {
     var settingsClients: SettingsClients {
         SettingsClients(
             profiles: StoreProfileQueries(app: self), spaces: StoreSpaceRecords(stores: stores),
-            keyBindings: keyBindings, adBlocker: adBlocker, linkRouting: linkRouting)
+            keyBindings: keyBindings, adBlocker: adBlocker, keptSites: optimizer.sites, linkRouting: linkRouting)
     }
 }
