@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
-import OdyApplication
-import OdyDomain
+import OdyIdentity
+import OdySwitcher
 import SwiftUI
 
 @MainActor

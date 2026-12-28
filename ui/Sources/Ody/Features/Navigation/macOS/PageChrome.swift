@@ -1,6 +1,7 @@
 import AppKit
 import ODK
 import OdyDomain
+import OdyIdentity
 
 @MainActor
 protocol PageChrome: AnyObject {

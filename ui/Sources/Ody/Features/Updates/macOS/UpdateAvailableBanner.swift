@@ -1,4 +1,4 @@
-import OdyApplication
+import OdyUpdates
 import SwiftUI
 
 struct UpdateAvailableBanner: View {

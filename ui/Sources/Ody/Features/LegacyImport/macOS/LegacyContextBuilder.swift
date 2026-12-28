@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 import OdyPersistence
 
 struct LegacyContextBuilder {

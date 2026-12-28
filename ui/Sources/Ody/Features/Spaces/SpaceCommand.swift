@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package enum SpaceCommand: Hashable, Sendable {
     case new, rename, editTheme, changeProfile, newProfile, next, previous, toggleManager, manage

@@ -1,6 +1,8 @@
 import AppKit
 import OdyApplication
 import OdyDomain
+import OdyIdentity
+import OdyProfiles
 
 @MainActor
 final class StoreLibraryHost: LibraryHost {

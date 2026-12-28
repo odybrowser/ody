@@ -1,6 +1,8 @@
 import AppKit
 import OdyApplication
 import OdyDomain
+import OdyIdentity
+import OdyLiveFolders
 
 @MainActor
 final class WindowSidebarCommands: SidebarCommands {
@@ -18,13 +20,13 @@ final class WindowSidebarCommands: SidebarCommands {
         case .select(let content): scope.switching.select(content)
         case .selectSplit(let tab): scope.splits.selectSplit(tab)
         case .show(let content): scope.switching.reveal(content)
-        case .separatePage(let content): scope.tabs.separatePage(of: content)
+        case .separatePage(let content): scope.pageActions.separatePage(of: content)
         case .close(let content): scope.closing.close(content)
         case .archivePinned(let content): scope.closing.archivePinned(content)
         case .closeSplit(let tab): scope.closing.closeSplit(tab)
         case .closeSplitPages(let tab): scope.closing.closeSplitPages(tab)
-        case .toggleMute(let content): scope.tabs.toggleMuted(content)
-        case .share(let content): scope.tabs.share(content)
+        case .toggleMute(let content): scope.pageActions.toggleMuted(content)
+        case .share(let content): scope.pageActions.share(content)
         case .renameTab(let content, let title): scope.tabs.rename(content, to: title)
         case .setTabIcon(let content, let icon): scope.tabs.setIcon(icon, of: content)
         case .renameSplit(let tab, let title): scope.splits.rename(tab, to: title)

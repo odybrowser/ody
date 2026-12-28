@@ -1,6 +1,7 @@
 import AppKit
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension FolderEditing {
     func confirmDeletion(of folders: [FolderID]) {

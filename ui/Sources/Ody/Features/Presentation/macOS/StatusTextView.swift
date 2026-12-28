@@ -1,5 +1,6 @@
 import OdyApplication
 import OdyDomain
+import OdyLinkRouting
 import SwiftUI
 
 struct StatusTextView: View {

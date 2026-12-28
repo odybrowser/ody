@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct SpaceDestination: Equatable, Sendable, Identifiable {
     package let space: SpaceID

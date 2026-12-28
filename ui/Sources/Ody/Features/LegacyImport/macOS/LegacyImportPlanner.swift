@@ -2,6 +2,7 @@ import Foundation
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 import OdyPersistence
 
 struct LegacyImportPlan {

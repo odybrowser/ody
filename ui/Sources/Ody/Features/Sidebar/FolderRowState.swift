@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct FolderRowState: Equatable, Sendable {
     package struct Warning: Equatable, Sendable {

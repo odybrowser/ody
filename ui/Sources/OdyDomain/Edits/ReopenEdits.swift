@@ -1,3 +1,5 @@
+import OdyIdentity
+
 extension ContextRecords {
     mutating func reopen(_ closed: ClosedTab, fallback: ContainerKey) throws(EditRejection) {
         guard tabs[closed.tab.id] == nil else { throw EditRejection(.identityInUse, "\(closed.tab.id)") }

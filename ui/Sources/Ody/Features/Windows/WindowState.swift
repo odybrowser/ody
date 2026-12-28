@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import OdyDomain
+import OdyIdentity
 
 package struct WindowLocalState: Equatable, Sendable {
     package var expandedFolders: Set<FolderID> = []

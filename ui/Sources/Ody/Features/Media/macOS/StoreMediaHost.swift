@@ -34,7 +34,7 @@ final class StoreMediaHost: MediaHost {
         return settings?.first { $0.type == .automaticPictureInPicture }?.value == .block
     }
 
-    func toggleMuted(_ page: UUID) { holder(of: page)?.tabs.toggleMuted(page: page) }
+    func toggleMuted(_ page: UUID) { holder(of: page)?.pageActions.toggleMuted(page: page) }
 
     func showTab(of page: UUID) { holder(of: page)?.showPage(page) }
 }

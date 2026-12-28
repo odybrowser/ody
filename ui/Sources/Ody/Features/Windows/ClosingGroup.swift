@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package enum CloseOutcome: Equatable, Sendable {
     case closed(ClosedPageSessionID?)

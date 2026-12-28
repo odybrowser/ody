@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package struct SidebarOutline: Equatable, Sendable {
     package struct Row: Equatable, Sendable, Identifiable {

@@ -13,9 +13,9 @@ let sharedFeatureSources: [String: [String]] = [
         "AppEnvironment.swift", "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
     ],
     "Archive": [
-        "ArchiveEntry+Record.swift", "AutoArchiveThreshold.swift", "CloseGroup.swift", "ClosedTabs+ClosingResult.swift",
-        "ClosedTabs.swift", "DeferredUndo.swift", "Restoration.swift", "UndoRegistering.swift", "UndoStrings.swift",
-        "WindowArchive.swift",
+        "ArchiveEntry+Record.swift", "AutoArchive.swift", "AutoArchiveHost.swift", "AutoArchiveThreshold.swift",
+        "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift", "DeferredUndo.swift",
+        "Restoration.swift", "UndoRegistering.swift", "UndoStrings.swift", "WindowArchive.swift",
     ],
     "Capture": [
         "CaptureCommand.swift", "CaptureFileName.swift", "CaptureNotice.swift", "CaptureSession.swift",
@@ -56,7 +56,7 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "LinkRouting": [
         "KnownAuthFlow.swift", "LinkExplainedOutcome.swift", "LinkRouter.swift", "LinkRouting.swift",
-        "LinkRoutingClient.swift", "URLLockState.swift",
+        "LinkRoutingClient.swift", "PageLocks.swift", "URLLockState.swift",
     ],
     "LittleOdy": [
         "LittleArchiving.swift", "LittleCommand.swift", "LittleController.swift", "LittleEntryPoint.swift",
@@ -86,9 +86,10 @@ let sharedFeatureSources: [String: [String]] = [
         "FocusArbiter.swift", "FocusIntent.swift", "HostClaim.swift", "LayoutPreview.swift", "PageHostLedger.swift",
         "PageHosts.swift", "PageReadiness.swift", "PaneAvailability.swift", "PaneFocus.swift", "PaneMetrics.swift",
         "PaneRegistry.swift", "PaneSlot.swift", "PresentationChange.swift", "PresentationSource.swift",
-        "PresentedPane.swift", "PresentedTab.swift", "SplitPaneActions.swift", "StatusText.swift",
-        "StorePresentationSource.swift", "TabPresentation.swift", "TopBarColorCache.swift", "TopBarColorSample.swift",
-        "TopBarColorState.swift", "WindowPresentation+Layout.swift", "WindowPresentation.swift",
+        "PresentedPane.swift", "PresentedTab.swift", "SplitEditing+Tabs.swift", "SplitEditing.swift",
+        "SplitPaneActions.swift", "StatusText.swift", "StorePresentationSource.swift", "TabPresentation.swift",
+        "TopBarColorCache.swift", "TopBarColorSample.swift", "TopBarColorState.swift",
+        "WindowPresentation+Layout.swift", "WindowPresentation.swift",
     ],
     "Profiles": [
         "ProfileDeletion.swift", "ProfileEntry.swift", "ProfileNameInputState.swift", "ProfileNames.swift",
@@ -127,8 +128,9 @@ let sharedFeatureSources: [String: [String]] = [
         "RecentSwitcher.swift", "SwitcherController.swift",
     ],
     "Tabs": [
-        "FaviconFiles.swift", "TabCommand.swift", "TabJournal.swift", "TabQueries.swift", "TabStore.swift",
-        "TabStoreChange.swift", "TidyTitleConfiguration.swift", "TidyTitleRules.swift", "WindowOutline.swift",
+        "FaviconFiles.swift", "SavedAddresses.swift", "TabCommand.swift", "TabDuplication.swift", "TabEditing.swift",
+        "TabJournal.swift", "TabQueries.swift", "TabStore.swift", "TabStoreChange.swift",
+        "TidyTitleConfiguration.swift", "TidyTitleRules.swift", "WindowOutline.swift",
     ],
     "Themes": [
         "EditorColor.swift", "SpaceStyleEditor+Gestures.swift", "SpaceStyleEditor+Theme.swift",
@@ -148,7 +150,9 @@ let sharedFeatureSources: [String: [String]] = [
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
         "LiveEngine.swift", "LiveLifecycle.swift", "PendingCreation.swift", "SerialGate.swift",
-        "WindowChromeCommand.swift", "WindowContextController.swift", "WindowCoordinator+Closing.swift",
+        "TabClosing+Finish.swift", "TabClosing+Groups.swift", "TabClosing.swift", "TabOpening.swift", "TabPages.swift",
+        "TabSwitching+Order.swift", "TabSwitching.swift", "WindowChromeCommand.swift", "WindowContextController.swift",
+        "WindowCoordinator+Closing.swift",
         "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift",
         "WindowCoordinator+Lifecycle.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+WindowClose.swift",
         "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowLayoutActions.swift",
@@ -156,6 +160,12 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowSelection+Next.swift", "WindowSelection.swift", "WindowState.swift",
     ],
 ]
+let featureModules: [(feature: String, dependencies: [Target.Dependency])] = [
+    ("AdBlocker", []), ("Capture", ["OdyIdentity"]), ("Dialogs", ["OdyIdentity"]), ("LinkRouting", ["OdyIdentity"]),
+    ("LiveFolders", []), ("Media", ["OdyIdentity"]), ("Profiles", ["OdyIdentity"]),
+    ("SidebarPreviews", ["OdyIdentity"]), ("Switcher", ["OdyIdentity"]), ("Updates", []),
+]
+let applicationFeatureModules = ["Capture", "LinkRouting", "Profiles", "Updates"]
 let nativeFeatureFolders = [
     "AdBlocker/macOS", "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS",
     "Controls/macOS", "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS",
@@ -181,33 +191,38 @@ let package = Package(
         .package(url: "https://github.com/groue/GRDB.swift", exact: "7.12.1"),
     ],
     targets: [
+        .target(name: "OdyIdentity"),
         .target(
             name: "OdyDomain",
             dependencies: [
+                "OdyIdentity",
                 .product(name: "OrderedCollections", package: "swift-collections"),
                 .product(name: "IdentifiedCollections", package: "swift-identified-collections"),
             ]
         ),
         .target(
             name: "OdyApplication",
-            dependencies: ["OdyDomain"],
+            dependencies: ["OdyDomain", "OdyIdentity"] + applicationFeatureModules.map { .target(name: "Ody\($0)") },
             path: "Sources/Ody/Features",
-            exclude: nativeFeatureFolders
+            exclude: nativeFeatureFolders + featureModules.map(\.feature)
         ),
         .target(
             name: "OdyPersistence",
-            dependencies: ["OdyApplication", "OdyDomain", .product(name: "GRDB", package: "GRDB.swift")]
+            dependencies: [
+                "OdyApplication", "OdyDomain", "OdyIdentity", .product(name: "GRDB", package: "GRDB.swift"),
+            ]
         ),
         .target(
             name: "Ody",
             dependencies: [
                 "OdyApplication",
                 "OdyDomain",
+                "OdyIdentity",
                 "OdyPersistence",
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
                 .product(name: "Sparkle", package: "Sparkle"),
-            ],
+            ] + featureModules.map { .target(name: "Ody\($0.feature)") },
             exclude: sharedFeatureSources.flatMap { feature, files in files.map { "Features/\(feature)/\($0)" } },
             resources: [
                 .copy("Resources/ThemeTextures"), .copy("Resources/mark-github.svg"),
@@ -225,4 +240,12 @@ let package = Package(
             linkerSettings: frameworksRunpath
         ),
     ]
+        + featureModules.map { feature, dependencies in
+            .target(
+                name: "Ody\(feature)",
+                dependencies: dependencies,
+                path: "Sources/Ody/Features/\(feature)",
+                exclude: ["macOS"]
+            )
+        }
 )

@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package enum PageAction: Hashable, Sendable {
     case back, forward, reload, reloadBypassingCache, clearCookiesAndRefresh, stop, save, print, cast

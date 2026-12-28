@@ -155,7 +155,7 @@ const sidebars = {
       label: "Design decisions and history",
       items: [
         page("decisions/domain", "Tab domain"),
-        page("decisions/domain-modules", "Why one domain target"),
+        page("decisions/domain-modules", "Domain and feature targets"),
         page("decisions/ui-architecture", "Controller contracts"),
         page("decisions/controllers", "Controller design"),
         page("decisions/presentation", "Presentation design"),

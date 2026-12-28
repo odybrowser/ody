@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package enum OutlineCommand: Hashable, Sendable {
     case focusSidebar, revealCurrentTab, toggleSidebar, togglePinnedSection

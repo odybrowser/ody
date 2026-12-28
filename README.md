@@ -1,6 +1,6 @@
 <p align="center">
   <a href="https://odybrowser.com/">
-    <img src=".github/ody-share.png" width="560" alt="Ody — Sail the web. An open-source browser for Mac, showing the Work, Studio and Weekend Spaces.">
+    <img src=".github/ody-share.png" width="100%" alt="Ody — Sail the web. An open-source browser inspired by Arc. Work, Studio and Weekend Spaces beside a sailboat at sunset.">
   </a>
 </p>
 
@@ -14,8 +14,8 @@
 
 ## Help shape Ody
 
-Ody is a native Mac browser built on Chromium. Give work and weekends their own
-Spaces, then tell us what you’d change.
+Ody is an open-source browser inspired by Arc and built on Chromium.
+Give work and weekends their own Spaces, then tell us what you’d change.
 
 - **[Report a bug](https://github.com/odybrowser/ody/issues/new)** — Tell us what happened and how to reproduce it.
 - **[Read the contributor handbook](https://odybrowser.github.io/ody/)** — Explore the architecture, learn the core types and make your first change.

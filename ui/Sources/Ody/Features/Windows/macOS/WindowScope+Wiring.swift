@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension WindowScope {
     func wire() {
@@ -70,7 +71,7 @@ extension WindowScope {
         let toast: (ToastMessage, Toast.Location) -> Void = { [features] in features.toasts.present($0, at: $1) }
         let exitLibrary: () -> Void = { [library] in library.exit() }
         let window: () -> NSWindow? = { [weak self] in self?.window }
-        let announce: (ContentID, (any Page)?) -> Void = { [weak self] in self?.announceBackground($0, from: $1) }
+        let announce: (ContentID, PageID?) -> Void = { [weak self] in self?.announceBackground($0, from: $1) }
         let openBar: () -> Void = { [features] in features.commandBar.open(.newTab) }
         switching.leaveLibrary = exitLibrary
         switching.cancelSpaceCreation = { [features] in features.spaces.cancelCreation() }
@@ -89,6 +90,9 @@ extension WindowScope {
         closing.ended = { [weak self] in self?.contentEnded($0) }
         closing.unhide = { [app] link, folder in _ = app.liveFolders.unhide(link, in: folder) }
         closing.isLeaving = { [app] in app.storage.transfers.reserves($0) }
+        closing.forgetCreation = { [app] content in
+            for peer in app.windows.all { peer.state.forgetCreation(of: content) }
+        }
         peeks.window = window
         peeks.noted = { [features] in features.commandBar.selectionChanged() }
         peeks.returned = { [features] page in features.focus.request(.peekReturn, page: page) }
@@ -106,8 +110,8 @@ extension WindowScope {
         placement.announce = announce
         events.window = window
         events.show = { [weak self] in self?.showPage($0) }
-        tabs.toast = toast
-        tabs.closePeek = { [peeks] content in peeks.drop(over: [content]) }
+        pageActions.toast = toast
+        pageActions.closePeek = { [peeks] content in peeks.drop(over: [content]) }
         folders.toast = toast
         folders.window = window
         folders.leaveLibrary = exitLibrary

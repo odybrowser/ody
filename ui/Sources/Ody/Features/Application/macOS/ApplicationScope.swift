@@ -1,7 +1,11 @@
 import AppKit
 import ODK
+import OdyAdBlocker
 import OdyApplication
 import OdyDomain
+import OdyIdentity
+import OdyLinkRouting
+import OdyProfiles
 
 @MainActor
 final class ApplicationScope {
@@ -13,7 +17,7 @@ final class ApplicationScope {
     let features: ApplicationFeatures
     let liveFolders: StoreLiveFolders
     let favicons: SavedFavicons
-    let locks = PageLocks()
+    let locks = PageLocks(registrableDomain: RegistrableDomain.of)
     let pageHosts = PageHosts()
     let commandBarPicks: CommandBarPicks
     let commandBarProfileStates = CommandBarProfileStates()

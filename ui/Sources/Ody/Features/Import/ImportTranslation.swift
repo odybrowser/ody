@@ -1,6 +1,7 @@
 import Foundation
 import IdentifiedCollections
 import OdyDomain
+import OdyIdentity
 
 package enum ImportStep: Sendable {
     case addSpace(Space, ContextID)

@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package enum FocusBlocker: String, Hashable, Sendable, Codable {
     case commandBar

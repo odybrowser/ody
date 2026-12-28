@@ -1,4 +1,4 @@
-import OdyApplication
+import OdySidebarPreviews
 import SwiftUI
 
 struct CalendarPreviewView: View {

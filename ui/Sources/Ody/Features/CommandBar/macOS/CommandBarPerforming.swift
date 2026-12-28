@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 @MainActor
 final class CommandBarPerforming {
@@ -45,7 +46,7 @@ final class CommandBarPerforming {
             scope.state.created(content)
             scope.switching.select(content)
         case .open(let url, background: true) where !isLittle:
-            scope.opening.openInBackground(url, from: scope.front.page)
+            scope.opening.openInBackground(url, from: scope.front.page.map { PageID($0.id) })
         case .runCommand(let command): execute(command)
         case .open(let url, _):
             guard destination == .currentTab, let selected else { return scope.opening.newTab(url) }
@@ -84,11 +85,11 @@ final class CommandBarPerforming {
         case .addExtension: scope.features.extensions.perform(.add)
         case .manageExtensions: scope.features.extensions.perform(.manage)
         case .renameCurrentTab: selected.map(askName)
-        case .duplicateCurrentTab: selected.map(scope.tabs.duplicate)
-        case .resetCurrentTab: scope.tabs.resetSelected()
+        case .duplicateCurrentTab: selected.map(scope.pageActions.duplicate)
+        case .resetCurrentTab: scope.savedAddresses.resetSelected()
         case .moveToFavorites, .removeFromFavorites: scope.tabs.toggleFavorite()
-        case .muteAllTabs: scope.tabs.setAllMuted(true)
-        case .unmuteAllTabs: scope.tabs.setAllMuted(false)
+        case .muteAllTabs: scope.pageActions.setAllMuted(true)
+        case .unmuteAllTabs: scope.pageActions.setAllMuted(false)
         case .convertToHorizontalSplitView, .convertToVerticalSplitView:
             if let tab = selected.flatMap(scope.records.tab(holding:)), tab.isSplit { scope.splits.flip(tab.id) }
         case .undoAction: scope.window?.undoManager?.undo()

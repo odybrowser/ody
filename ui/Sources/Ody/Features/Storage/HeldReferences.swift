@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct HeldReferences: Equatable, Sendable {
     private struct Held: Equatable, Sendable {

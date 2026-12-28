@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 extension WindowCoordinator {
     package func settlesClose(of page: PageID) -> Bool {

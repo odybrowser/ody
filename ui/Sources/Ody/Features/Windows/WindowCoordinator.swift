@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 package final class WindowCoordinator<Engine: LiveEngine> {

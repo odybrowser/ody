@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 package protocol SpaceCommandHost: AnyObject {

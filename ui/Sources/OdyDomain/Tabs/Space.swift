@@ -1,3 +1,5 @@
+import OdyIdentity
+
 package struct Space: Identifiable, Hashable, Sendable, Codable {
     package enum Surface: String, Hashable, Sendable, Codable {
         case standalone

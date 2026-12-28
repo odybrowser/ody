@@ -1,9 +1,9 @@
 import Foundation
-import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension TabSwitching {
-    var ordered: [ContentID] {
+    package var ordered: [ContentID] {
         guard let outline = picks.outline(selection.shownSpace), let store = records.store(owning: outline.space)
         else { return [] }
         let favorites = store.items(in: .container(.favorites(outline.space))).compactMap(\.tab)
@@ -14,7 +14,7 @@ extension TabSwitching {
         }
     }
 
-    func selectAdjacent(_ offset: Int) {
+    package func selectAdjacent(_ offset: Int) {
         let contents = ordered
         guard let last = contents.indices.last else { return }
         guard let current = selection.current, let index = contents.firstIndex(of: current) else {
@@ -23,12 +23,12 @@ extension TabSwitching {
         select(contents[(index + offset + contents.count) % contents.count])
     }
 
-    func select(at index: Int) {
+    package func select(at index: Int) {
         let contents = ordered
         if contents.indices.contains(index) { select(contents[index]) }
     }
 
-    func showFirst() {
+    package func showFirst() {
         if let first = ordered.first { select(first) } else { openNewTabBar() }
     }
 }

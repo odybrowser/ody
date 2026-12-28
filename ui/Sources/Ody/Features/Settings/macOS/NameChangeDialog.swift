@@ -1,4 +1,4 @@
-import OdyApplication
+import OdyProfiles
 import SwiftUI
 
 struct NameChangeDialog: View {

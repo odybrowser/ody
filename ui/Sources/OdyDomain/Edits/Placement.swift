@@ -1,3 +1,5 @@
+import OdyIdentity
+
 extension ContextRecords {
     func checkContainer(_ key: ContainerKey) throws(EditRejection) {
         guard let space = spaces[key.space] else { throw EditRejection(.targetUnavailable, "\(key)") }

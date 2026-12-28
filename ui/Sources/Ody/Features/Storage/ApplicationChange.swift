@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package enum ApplicationMutation: Hashable, Sendable, Codable {
     package enum Replaced: Hashable, Sendable {

@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 enum RankingOrder {
     static func dedup(_ candidates: [RankingCandidate]) -> [RankingCandidate] {

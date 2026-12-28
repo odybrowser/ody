@@ -2,6 +2,7 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 extension WindowPeeks {
     func closeCancelled(_ page: UUID) {

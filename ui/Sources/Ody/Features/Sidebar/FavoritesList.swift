@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct FavoritesList: Equatable, Sendable {
     package enum Membership: Hashable, Sendable {

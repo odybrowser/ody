@@ -1,21 +1,20 @@
 import Foundation
-import ODK
-import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 @MainActor
-final class SplitEditing {
-    var openNewTabBar: () -> Void = {}
+package final class SplitEditing {
+    package var openNewTabBar: () -> Void = {}
     let records: WindowRecords
     let selection: WindowSelection
     let state: WindowState
-    let pages: WindowPages
+    let pages: any TabPages
     let switching: TabSwitching
     let presentation: WindowPresentation
     private let waiting: WindowWaitingNavigations
 
-    init(
-        records: WindowRecords, selection: WindowSelection, state: WindowState, pages: WindowPages,
+    package init(
+        records: WindowRecords, selection: WindowSelection, state: WindowState, pages: any TabPages,
         switching: TabSwitching, presentation: WindowPresentation, waiting: WindowWaitingNavigations
     ) {
         self.records = records
@@ -29,12 +28,12 @@ final class SplitEditing {
 
     var space: SpaceID { selection.shownSpace }
 
-    var canAddPane: Bool {
+    package var canAddPane: Bool {
         presentation.pending == nil && records.kind != .little
             && selection.current.map(canAddPane(beside:)) ?? false
     }
 
-    func canAddPane(beside anchor: ContentID) -> Bool {
+    package func canAddPane(beside anchor: ContentID) -> Bool {
         guard let tab = records.tab(holding: anchor) else { return false }
         return home(of: anchor) == space && !(records.isFavorite(anchor) && tab.isSplit)
             && tab.contents.count < Tab.contentLimit
@@ -45,33 +44,33 @@ final class SplitEditing {
             && home(of: anchor) == space
     }
 
-    func canOpen(_ content: ContentID, beside anchor: ContentID) -> Bool {
+    package func canOpen(_ content: ContentID, beside anchor: ContentID) -> Bool {
         canAddPane(beside: anchor) && canJoin(content, of: anchor)
     }
 
-    func canOpen(_ content: ContentID) -> Bool {
+    package func canOpen(_ content: ContentID) -> Bool {
         selection.current.map { canOpen(content, beside: $0) } ?? false
     }
 
-    func canOpen(_ contents: [ContentID]) -> Bool {
+    package func canOpen(_ contents: [ContentID]) -> Bool {
         guard let anchor = contents.first, contents.count <= Tab.contentLimit else { return false }
         return contents.dropFirst().allSatisfy { canJoin($0, of: anchor) }
     }
 
-    func open(_ content: ContentID) {
+    package func open(_ content: ContentID) {
         guard let anchor = selection.current, canOpen(content, beside: anchor) else { return }
         join([content], beside: anchor, taking: [anchor, content])
         switching.select(content)
     }
 
-    func open(_ contents: [ContentID]) {
+    package func open(_ contents: [ContentID]) {
         guard let anchor = contents.first, let last = contents.last, canOpen(contents) else { return }
         join(Array(contents.dropFirst()), beside: anchor, taking: contents)
         switching.select(last)
     }
 
     @discardableResult
-    func join(
+    package func join(
         _ contents: [ContentID], beside anchor: ContentID, at index: Int? = nil,
         orientation: TabLayout.Orientation = .horizontal, taking taken: [ContentID], after earlier: [TabEdit] = []
     ) -> Bool {
@@ -97,7 +96,7 @@ final class SplitEditing {
     }
 
     @discardableResult
-    func commit(_ edits: [TabEdit], taking contents: [ContentID]) -> Bool {
+    package func commit(_ edits: [TabEdit], taking contents: [ContentID]) -> Bool {
         guard let store = records.store(owning: space) else { return false }
         var copies: [(original: ContentID, copy: ContentID)] = []
         var takes: [TabEdit] = []
@@ -116,24 +115,24 @@ final class SplitEditing {
         guard (try? store.commit(takes + edits)) != nil else { return false }
         for (original, copy) in copies {
             state.created(copy)
-            if let url = pages.live(original)?.url { waiting.hold(url, for: copy, until: .creation) }
-            pages.ensure(copy)
+            if let url = pages.liveAddress(of: original) { waiting.hold(url, for: copy, until: .creation) }
+            pages.ensure(copy, restoring: nil)
         }
         return true
     }
 
-    func addPane(at index: Int? = nil, orientation: TabLayout.Orientation = .horizontal) {
+    package func addPane(at index: Int? = nil, orientation: TabLayout.Orientation = .horizontal) {
         guard canAddPane else { return }
         presentation.awaitPane(at: index ?? selection.presented.count, orientation: orientation)
         openNewTabBar()
     }
 
-    func switchToPane(at index: Int) {
+    package func switchToPane(at index: Int) {
         let contents = selection.presented
         if contents.count > 1, contents.indices.contains(index) { switching.select(contents[index]) }
     }
 
-    func switchToAdjacentPane(offset: Int) {
+    package func switchToAdjacentPane(offset: Int) {
         let contents = selection.presented
         guard contents.count > 1, let index = selection.current.flatMap(contents.firstIndex(of:)) else { return }
         switching.select(contents[(index + offset + contents.count) % contents.count])

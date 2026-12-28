@@ -1,6 +1,7 @@
 import AppKit
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
 @MainActor
 struct StoreSelectionMenu {
@@ -18,11 +19,11 @@ struct StoreSelectionMenu {
             MenuActionItem("Copy Links", enabled: !tabs.isEmpty) { [scope] in scope.links.copy(contents) })
         menu.addItem(.separator())
         menu.addItem(MenuActionItem("Change Icon…", enabled: false))
-        let audio = contents.map(scope.tabs.audio(of:))
+        let audio = contents.map(scope.pageActions.audio(of:))
         let muted = !contents.isEmpty && audio.allSatisfy { $0?.isMuted == true }
         menu.addItem(
             MenuActionItem(muted ? "Unmute" : "Mute", enabled: muted || audio.contains { $0?.isAudible == true }) {
-                [scope] in scope.tabs.toggleMuted(contents)
+                [scope] in scope.pageActions.toggleMuted(contents)
             })
         menu.addItem(.separator())
         menu.addItem(
@@ -31,7 +32,7 @@ struct StoreSelectionMenu {
             })
         menu.addItem(
             MenuActionItem("Duplicate", enabled: !hasFolders) { [scope] in
-                for content in contents { scope.tabs.duplicate(content) }
+                for content in contents { scope.pageActions.duplicate(content) }
             })
         if scope.kind != .incognito {
             if !hasFolders {

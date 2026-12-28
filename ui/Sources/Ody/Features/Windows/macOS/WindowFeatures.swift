@@ -1,5 +1,9 @@
 import ODK
 import OdyApplication
+import OdyDialogs
+import OdyProfiles
+import OdySwitcher
+import OdyUpdates
 
 @MainActor
 final class WindowFeatures {

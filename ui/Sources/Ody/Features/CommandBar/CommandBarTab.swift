@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct CommandBarTab: Equatable, Sendable {
     package var content: ContentID

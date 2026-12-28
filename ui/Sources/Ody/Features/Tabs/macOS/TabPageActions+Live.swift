@@ -2,8 +2,9 @@ import Foundation
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
 
-extension TabEditing {
+extension TabPageActions {
     func audio(of content: ContentID) -> (isAudible: Bool, isMuted: Bool)? {
         pages.live(content).map { ($0.isAudible, $0.isMuted) }
     }
@@ -40,36 +41,9 @@ extension TabEditing {
         }
     }
 
-    var canResetSelected: Bool { selection.current.map(hasLeft) ?? false }
-
-    func resetSelected() {
-        guard let content = selection.current, let url = records.content(content)?.address else { return }
-        pages.live(content)?.load(url)
-    }
-
-    var canResetPinned: Bool { !movedPinned.isEmpty }
-
-    func resetPinned() {
-        for content in movedPinned {
-            if let url = records.content(content)?.address { pages.live(content)?.load(url) }
-        }
-    }
-
     func share(_ content: ContentID) {
         switching.select(content)
         pages.live(content)?.shareThisTab()
-    }
-
-    private var movedPinned: [ContentID] {
-        let space = selection.shownSpace
-        guard let store = records.store(owning: space) else { return [] }
-        return store.records.tabs(under: .container(.pinned(space)))
-            .flatMap { store.tab($0)?.contents.ids.elements ?? [] }.filter(hasLeft)
-    }
-
-    private func hasLeft(_ content: ContentID) -> Bool {
-        guard records.keepsAddress(content), let url = pages.live(content)?.url else { return false }
-        return records.content(content)?.isAt(url) == false
     }
 
     private func grouped(_ contents: [ContentID]) -> [(TabStore, [ContentID])] {

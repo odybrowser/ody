@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 final class KeyConsumption {

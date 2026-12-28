@@ -1,5 +1,6 @@
 import AppKit
 import OdyApplication
+import OdyCapture
 
 @MainActor
 struct FileMenu: MenuBuilding {

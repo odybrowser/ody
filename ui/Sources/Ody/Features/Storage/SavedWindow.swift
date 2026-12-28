@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct SavedWindow: Identifiable, Hashable, Sendable, Codable {
     package struct Selected: Hashable, Sendable, Codable {

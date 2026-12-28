@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 package struct CommandBarPageFacts: Sendable {
     package var address: URL?

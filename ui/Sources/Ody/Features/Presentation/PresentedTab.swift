@@ -1,4 +1,5 @@
 import OdyDomain
+import OdyIdentity
 
 package struct PresentedTab: Equatable, Sendable {
     package let id: TabID

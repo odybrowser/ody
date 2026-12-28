@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct RestoreBatch: Equatable, Sendable {
     package let window: WindowID

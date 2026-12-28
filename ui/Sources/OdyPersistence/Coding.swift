@@ -1,6 +1,7 @@
 import Foundation
 import GRDB
 import OdyDomain
+import OdyIdentity
 
 extension Identifier {
     var stored: String { rawValue.uuidString }

@@ -1,7 +1,8 @@
 import Foundation
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
+import OdyLinkRouting
 
 @MainActor
 enum PageRouting {
@@ -30,7 +31,7 @@ enum PageRouting {
             DevToolsWindowController.pageClosed(id)
             hosts.readiness.closed(PageID(id))
             hosts.ledger.closed(PageID(id))
-            locks.forget(id)
+            locks.forget(PageID(id))
             media.pageClosed(id)
         }
         runtime.engine.intercept = { event, page in

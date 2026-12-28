@@ -1,5 +1,5 @@
 import Foundation
-import OdyDomain
+import OdyIdentity
 
 package struct WindowMembership: Equatable, Sendable, Codable {
     package var shownSpace: SpaceID?

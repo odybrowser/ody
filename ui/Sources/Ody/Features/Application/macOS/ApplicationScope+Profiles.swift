@@ -1,6 +1,6 @@
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 extension ApplicationScope {
     func createProfile(named name: String) async -> ProfileID? {

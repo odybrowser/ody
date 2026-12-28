@@ -1,6 +1,6 @@
 import Foundation
 import ODK
-import OdyApplication
+import OdyAdBlocker
 
 @MainActor
 final class SiteSettingsController {

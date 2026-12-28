@@ -1,6 +1,7 @@
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyProfiles
 import SwiftUI
 
 struct LittleBrowserToolbar: View {

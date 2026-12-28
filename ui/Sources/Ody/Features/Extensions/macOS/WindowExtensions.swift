@@ -2,7 +2,7 @@ import Foundation
 import ODK
 import Observation
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 protocol ExtensionsHost: AnyObject {

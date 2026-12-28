@@ -1,6 +1,7 @@
 import AppKit
 import ODK
 import OdyApplication
+import OdyCapture
 import OdyDomain
 import SwiftUI
 

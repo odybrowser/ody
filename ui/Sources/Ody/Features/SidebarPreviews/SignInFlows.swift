@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct SignInFlows<Flow> {
     package struct Entry {

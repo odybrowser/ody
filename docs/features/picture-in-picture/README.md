@@ -219,6 +219,13 @@ opening is Ody's reading of Arc's code.
 The view gives its compositor its size in points as the size in pixels, as
 ArcCore's does.
 
+In the UI, the rule (`MediaTargeting`), the site configuration, the session
+states and the mini players' tray are the five files of `Features/Media/`.
+They build as the target `OdyMedia`, which depends on `OdyIdentity` for
+`PageID` and on nothing else of Ody. `PictureInPicture`, the windows, the
+players and the controls are in `Features/Media/macOS/` and build into
+`Ody`.
+
 The stub engine's pages have a "Play a video" link; a playing page's
 picture-in-picture shows a placeholder view over a one-minute clock that
 loops. A stub page that captures the camera and microphone declares both and

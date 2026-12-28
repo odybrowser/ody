@@ -2,6 +2,8 @@ import AppKit
 import ODK
 import OdyApplication
 import OdyDomain
+import OdyIdentity
+import OdyProfiles
 
 @MainActor
 final class StoreLittleHost: LittleHost {

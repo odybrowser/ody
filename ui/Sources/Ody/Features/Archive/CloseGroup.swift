@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 package enum ClosedItem: Hashable, Sendable {
     case tab(ClosedTab)

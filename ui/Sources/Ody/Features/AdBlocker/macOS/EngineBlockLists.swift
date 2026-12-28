@@ -1,5 +1,5 @@
 import ODK
-import OdyApplication
+import OdyAdBlocker
 
 struct EngineBlockLists: BlockListEngine {
     let engine: any BrowserApplication

@@ -1,7 +1,8 @@
 import AppKit
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyDialogs
+import OdyIdentity
 
 @MainActor
 final class PageEvents {

@@ -1,4 +1,5 @@
 import Foundation
+import OdyIdentity
 
 package enum FolderManagement: String, Hashable, Sendable, Codable {
     case gitHubPullRequests

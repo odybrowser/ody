@@ -1,5 +1,6 @@
 import Foundation
 import OdyDomain
+import OdyIdentity
 
 package enum SidebarCommand: Equatable, Sendable {
     case select(ContentID)

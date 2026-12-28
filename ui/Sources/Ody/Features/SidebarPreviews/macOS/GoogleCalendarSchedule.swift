@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import OdyApplication
+import OdySidebarPreviews
 
 @MainActor
 @Observable

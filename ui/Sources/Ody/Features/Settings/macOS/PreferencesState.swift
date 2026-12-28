@@ -1,7 +1,10 @@
 import Foundation
 import ODK
 import Observation
+import OdyAdBlocker
 import OdyApplication
+import OdyLinkRouting
+import OdyProfiles
 
 struct SettingsClients {
     let profiles: any ProfileQueries

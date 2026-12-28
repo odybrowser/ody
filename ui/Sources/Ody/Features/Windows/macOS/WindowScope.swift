@@ -1,7 +1,7 @@
 import AppKit
 import ODK
 import OdyApplication
-import OdyDomain
+import OdyIdentity
 
 @MainActor
 final class WindowScope {
@@ -32,6 +32,8 @@ final class WindowScope {
     let keys: KeyConsumption
     let events: PageEvents
     let tabs: TabEditing
+    let pageActions: TabPageActions
+    let savedAddresses: SavedAddresses
     let folders: FolderEditing
     let moves: ItemMoves
     let links: LinkCopying
@@ -101,7 +103,7 @@ final class WindowScope {
         archive = WindowArchive(window: window, stores: stores)
         closing = TabClosing(
             records: records, selection: selection, state: state, pages: pages, switching: switching,
-            closed: closed, undo: features.undo, windows: app.windows)
+            closed: closed, undo: features.undo)
         peeks = WindowPeeks(
             records: records, selection: selection, pages: pages, library: library, controller: features.peek,
             transition: features.peekTransition, requests: app.features.requests, switching: switching,
@@ -122,9 +124,11 @@ final class WindowScope {
             records: records, selection: selection, pages: pages, peeks: peeks, closing: closing,
             placement: placement, keys: keys, dialogs: dialogs, features: features, others: others,
             snapshots: app.snapshots, barColors: app.topBarColors)
-        tabs = TabEditing(
+        tabs = TabEditing(records: records, selection: selection)
+        pageActions = TabPageActions(
             records: records, selection: selection, state: state, pages: pages, switching: switching, picks: picks,
             favicons: app.favicons, splits: splits)
+        savedAddresses = SavedAddresses(records: records, selection: selection, pages: pages)
         folders = FolderEditing(
             records: records, selection: selection, state: state, picks: picks, switching: switching,
             closing: closing)

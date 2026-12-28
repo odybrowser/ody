@@ -1,4 +1,4 @@
-import OdyDomain
+import OdyIdentity
 
 package struct MediaTray: Sendable {
     package struct Entry: Sendable, Equatable {

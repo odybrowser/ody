@@ -11,7 +11,7 @@ read the legacy records in its place.
 
 | Folder | Target | Holds |
 | --- | --- | --- |
-| `ui/Sources/Ody/Features/Presentation` | `OdyApplication` | `WindowPresentation`, its snapshot and pane values, the layout preview, `PageHostLedger`, `PageReadiness`, the focus intents and `FocusArbiter`, and `StorePresentationSource`. |
+| `ui/Sources/Ody/Features/Presentation` | `OdyApplication` | `WindowPresentation`, its snapshot and pane values, the layout preview, `PageHostLedger`, `PageReadiness`, the focus intents and `FocusArbiter`, `StorePresentationSource`, and `SplitEditing`, which [edits a split](#editing-a-split). |
 | `ui/Sources/Ody/Features/Presentation/macOS` | `Ody` | `PageHostContainer` and `PageHostView`, placeholders, the page and crashed-page views, the split panes and their handles, `FullscreenPage` and `FocusRouter`. |
 | `ui/Sources/Ody/Features/Windows/macOS` | `Ody` | `WindowPageArea`, which composes the panes with their chrome for one window. |
 
@@ -124,6 +124,44 @@ the next real request is dropped as redundant. Before this rule a new tab was
 asked for focus a turn before its host attached, and on the live engine the
 keyboard often stayed on the window, after the tab opened and again after the
 command bar closed over it.
+
+## Editing a split
+
+`SplitEditing` is a window's owner of the edits that make, change and end a
+split: which tabs may join, the join itself, the pane commands, separating,
+flipping, naming and duplicating. It builds into `OdyApplication` since
+Phase 13B and holds `any TabPages`, the
+[page operations](../window-runtime/README.md#tab-owners) the tab owners
+use. `SplitEditing+Tabs.swift` has the edits of a split that exists.
+
+| Asked of it | What it decides |
+| --- | --- |
+| `canAddPane`, `canOpen` | A tab joins in the shown Space only. A split holds four panes, a Favorite split takes no more and a Live Folder's row joins nothing. Adding an empty pane is also off in a Little window and while another pane waits to be filled |
+| `open`, `join`, `commit` | The edits, with each pinned tab or Favorite among `taking` given back to its place as a copy first |
+| `addPane` | The empty pane the command bar fills, at an index and orientation |
+| `switchToPane`, `switchToAdjacentPane`, `selectSplit` | Which pane takes the focus |
+| `separate`, `separateAll`, `movePane`, `flip` | A pane's new tab keeps its content ID where that ID is free as a tab's |
+| `rename`, `setIcon`, `resetNameAndIcon`, `duplicate` | The split's own name and icon, and a copy placed after it with new content IDs |
+
+**The copy of a pinned tab or a Favorite.** A pinned tab or a Favorite that
+joins a split moves to the Space's list, and a copy with its saved address
+and title takes its place. The copy then gets a page. When the original's
+page is at another address, the copy loads that address once its page
+exists: `commit` asks `TabPages.liveAddress(of:)` and holds the answer as a
+[waiting navigation](../navigation/README.md#waiting-navigations). That
+lookup reaches the page in whichever window holds it and reads the address
+the page is going to, so a tab another window has navigated, or one still
+loading, gives its copy the same address as before the move. Without a page
+the copy opens at the saved address.
+
+Decided with the move, all Ody's own, as the behaviour is unchanged:
+
+- `SplitEditing` asks for `liveAddress(of:)` and not `address(of:)`. The
+  second reads this window's own pages and would miss a pinned tab's page
+  held by another window.
+- `openNewTabBar` stays a closure that `WindowScope+Wiring.swift` sets, so
+  the command bar is not named in shared code.
+- `replace(_:with:taking:after:)` moved unchanged. Nothing calls it.
 
 ## The source
 

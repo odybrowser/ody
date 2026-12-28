@@ -32,7 +32,8 @@ the owner in Swift.
 
 The [SwiftPM dependency map](../../architecture/README.md#target-dependencies)
 shows both executables and their libraries. `OdyApplication` uses
-`OdyDomain` and declares the services its controllers need.
+`OdyDomain`, `OdyIdentity` and the four feature targets its own files name,
+and declares the services its controllers need.
 `OdyPersistence` implements the storage interfaces. `Ody` assembles
 the native UI and connects the runtime to [ODK](../../architecture/odk/README.mdx).
 See [feature folders](../feature-folders/README.md) for the source split.
@@ -79,7 +80,7 @@ decisions. Static inspection of Dia does not establish performance gains.
 
 [row]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/TabRow.swift
 [commands]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Sidebar/macOS/WindowSidebarCommands.swift
-[editing]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/macOS/TabEditing.swift
+[editing]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/TabEditing.swift
 [store]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Tabs/TabStore.swift
 [storage]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Storage/StorageCoordinator.swift
 [saving]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/PageSaving.swift
