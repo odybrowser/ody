@@ -286,3 +286,12 @@ It hangs from the sidebar's address field. With the toolbar setting on, the
 sidebar has no field and the prompt hangs from the focused pane's Site
 Controls button, which is one of the two places Arc's hangs from. Arc was
 seen with the toolbar off only, so this placement is Ody's own.
+
+On the stub engine one prompt was seen in each case on 2026-12-27: from the
+focused pane's button with the toolbar on, moving with the focus, and from
+the sidebar's field with it off. Not seen: the prompt for a pane too narrow
+to show its button, for a Developer Mode pane, and any of them on the live
+engine. There a request from each kind of pane stayed pending with the
+toolbar on and off, which shows that the request arrives, not how many
+prompts were drawn. The Chrome DevTools MCP that drove the live copy sees
+the page and not the window around it.
