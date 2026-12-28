@@ -47,4 +47,4 @@ class PageConfirmations : public infobars::InfoBarManager::Observer {
 
 }  // namespace ody
 
-#endif  // ODY_BROWSER_PAGE_CONFIRMATIONS_H_
+#endif
