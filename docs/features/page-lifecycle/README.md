@@ -112,7 +112,7 @@ the renderer.
 | `capture` | Camera, microphone, window or display capture, mirroring | ✓ | ✓ |
 | `connection` | WebRTC, USB, Bluetooth, HID, serial | ✓ | ✓ |
 | `unsavedInput` | Form interaction, user edits, a `beforeunload` handler | | ✓ |
-| `pendingWork` | A Web Lock or IndexedDB lock, loading, title or icon updates while hidden | ✓ | ✓ |
+| `pendingWork` | A Web Lock or IndexedDB lock, loading, title or icon updates while hidden. Ody's own: a request in flight | ✓ | ✓ |
 | `notifications` | The site may show notifications | ✓ | ✓ |
 | `devTools` | Developer tools are attached | ✓ | ✓ |
 | `optedOut` | The site is on the engine's exception list, an origin trial opt-out, an extension | ✓ | ✓ |
@@ -139,7 +139,8 @@ Choices made here, each Ody's own where Arc's engine policy was not traced:
   the freeze answer adds `devTools` when a debugger is attached, whether it is
   Ody's own developer tools or a remote client.
 - **Requests in flight are asked of the renderer.** The browser side records
-  nothing for them, as the next section says.
+  nothing for them, as the next section says. A freeze asks too, since the
+  follow-ups of 2026-12-28.
 
 ### Requests in flight
 
@@ -150,26 +151,35 @@ lost.
 
 The count is taken where the requests are made. Each renderer process counts
 its requests per frame, and `Page::CountRequests` asks every live frame of the
-page and adds the answers. A discard waits for that answer:
+page and adds the answers. A discard and a freeze vote both wait for that
+answer:
 
-| Answer | The discard |
-| --- | --- |
-| `0` | Goes ahead, through the same eligibility check as before |
-| One or more | `refused`, naming `pendingWork` |
-| None | `unknown`. The policy asks again after `retryAfter` |
+| Answer | The discard | The freeze vote |
+| --- | --- | --- |
+| `0` | Goes ahead, through the same eligibility check as before | The same |
+| One or more | `refused`, naming `pendingWork` | The same |
+| None | `unknown`. The policy asks again after `retryAfter` | The same |
 
 There is no answer when the page has no live renderer or is closing, when a
 frame does not reply within two seconds, and when a navigation starts or a
 frame is created, deleted or swapped while the question is out. An answer
 from before such a change describes another document.
 
-`WindowCoordinator.discard(_:)` is the only caller and is asynchronous for
-this. It reads the app's holds first, asks, and after the answer checks that
-its task was not cancelled, that the index still holds the same page for the
-content and that no window asked for the content meanwhile. Any of those
-gives `unknown` and no discard. `BackgroundOptimizer.sweep` runs one sweep at
-a time, and before each action checks that the policy is still enabled and
-that the page was not wanted since the sweep began.
+**A frozen page is thawed first.** A frozen renderer does not answer the
+count: seen on the live engine, where a frozen page was never discarded at
+all, on this branch and on `main` before it. `WindowCoordinator.discard`
+releases the page's vote, waits up to two seconds for the page to run again,
+then asks. When the discard does not happen and the page was not wanted
+meanwhile, the vote is given back, so a frozen page that cannot be discarded
+is awake only for the attempt.
+
+`WindowCoordinator.discard(_:)` and `freeze(_:)` are the only callers and are
+asynchronous for this. Each reads the app's holds first, asks, and after the
+answer checks that its task was not cancelled, that the index still holds the
+same page for the content and that no window asked for the content
+meanwhile. Any of those gives `unknown` and no request. `BackgroundOptimizer.sweep`
+runs one sweep at a time, and before each action checks that the policy is
+still enabled and that the page was not wanted since the sweep began.
 
 | Counted | Until |
 | --- | --- |
@@ -190,8 +200,8 @@ Two properties follow from where the count sits:
 - **A response nobody reads keeps its count.** The count ends when Blink's
   loader ends, and a `fetch` whose body is neither read nor cancelled keeps
   its loader. Such a page is refused for as long as the response object lives.
-  That is the safe direction, and a page that does this is never discarded by
-  the policy.
+  That is the safe direction, and a page that does this is never frozen or
+  discarded by the policy.
 - **The answer is a snapshot.** A request that starts after the renderer
   answered and before the discard lands is lost with the renderer. The window
   measured 9 to 15 ms on the live engine. Closing it would take stopping the
@@ -202,7 +212,8 @@ Two properties follow from where the count sits:
 ### What the app protects
 
 `WindowCoordinator.freeze(_:)` and `discard(_:)` are the only callers. They
-answer from the content index before the engine is asked.
+answer from the content index before the engine is asked, and again after
+the count, as the main actor ran other work meanwhile.
 
 | Hold | When |
 | --- | --- |
@@ -285,6 +296,8 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`CountingThrottle::DetachFromCurrentSequence`**: Empty, as the throttle holds only its frame token and the counts are behind a lock. A worker's throttle is created on one thread and destroyed on another.
 - **`CountRequest`**: A request without a frame token, a service or shared worker's, gets no throttle.
 - **`RequestCount`** in `page_operations.cc`: Owns itself and ends on the first of every reply, the two-second timer, a disconnected frame and a change of the page's frames. Frames are collected before the first question so a reply that arrives at once cannot finish the count early.
+- **`WindowCoordinator.thaws`**: A bounded wait, twenty tenths of a second, as the engine thaws in its own time and reports it as a state change of the page.
+- **`WindowCoordinator.discard`**, at `voted`: A page thawed for a discard that did not happen gets its vote back, unless a window wanted it meanwhile.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
 - **`WindowCoordinator.discard`**, after the `await`: The main actor ran other work while the renderer answered. The page, its index entry and its stamp are compared with what they were, and a cancelled task stops there.
 - **`BackgroundOptimizer.isSweeping`**: A sweep now suspends at each discard, and the timer can fire again before it ends.
