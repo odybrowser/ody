@@ -279,3 +279,7 @@ Ody's own:
 
 A permission prompt shows once its pane is the focused one, as Arc's waits for
 that. Arc's then closes by itself, unanswered; Ody's stays until it is answered.
+It hangs from the sidebar's address field. With the toolbar setting on, the
+sidebar has no field and the prompt hangs from the focused pane's Site
+Controls button, which is one of the two places Arc's hangs from. Arc was
+seen with the toolbar off only, so this placement is Ody's own.
