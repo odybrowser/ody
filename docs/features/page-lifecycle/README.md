@@ -502,6 +502,9 @@ What follows from that:
   whether or not its site is kept active in Ody, whether or not it is among
   the ten most recent, and without Ody's request count, socket, shared
   worker and `beforeunload` rules. Both timers run if both switches are on.
+  The discard of listed sites with Ody's switch off was
+  [seen on the live engine](#memory-saver-controls). That the engine's own
+  discard skips Ody's request, socket and worker rules is from the source.
 - **Chromium's list also stops Ody's.** A site on Chromium's exception list
   is refused by the engine as `optedOut`, for Ody's discard and, as Chromium
   159 has freezing follow that list, for Ody's freeze vote. Chromium's list
@@ -960,7 +963,13 @@ was removed, and the runs above are after that.
 | `chrome://settings/performance` opened in a background tab | It loads, titled "Settings - Performance". The MCP refuses `chrome:` pages, so nothing on it was pressed |
 | Local State seeded with `high_efficiency_mode.state` 2 and `aggressiveness` 2, and the profile's preferences with `other.localhost` in `exceptions_with_time`, then launched | Both were read back unchanged after launch |
 | Ody's policy on, `other.localhost` in the background | Not frozen and not discarded while the plain tab beside it was both. Chromium's list stops Ody's requests |
-| Ody's switch off, six background tabs left for Chromium's two hours | Not finished when this was written. Until it is, that Chromium's timer discards Ody's pages is read from the source only |
+| Ody's switch written off 160 s after the tabs were made, then six background tabs left alone with the tool detached | Four tabs were discarded together 7200 s after they were made, and a fifth, made later, 7201 s after it was. Among them `rig-kept.com` and `sub.rig-kept.com`, which Ody's list keeps. `other.localhost`, on Chromium's list, was never discarded. Ody's switch was off throughout, and the Mac did not sleep |
+
+So Chromium's timer does run on Ody's pages once its switch is on, and it
+asks neither Ody's switch nor Ody's list. Two of those tabs had been
+discarded by Ody and loaded again in between, and still went at two hours
+from when they were first hidden: Chromium's timer follows the tab, not the
+document.
 
 The MCP attaching loads every discarded tab again. Seen twice: tabs that
 had stayed discarded, for 45 s after the switch went off in one run, loaded
