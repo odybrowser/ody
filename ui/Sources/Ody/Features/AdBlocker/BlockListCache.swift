@@ -1,15 +1,6 @@
 import Foundation
 
 actor BlockListCache {
-    struct Feed: Sendable {
-        let id: String
-        let urls: [URL]
-    }
-
-    static let feeds = ["EasyList", "EasyPrivacy"].map {
-        Feed(id: $0, urls: [URL(string: "https://easylist.to/easylist/\($0.lowercased()).txt")!])
-    }
-
     private struct Content: Codable {
         var url: URL
         var text: String
@@ -29,7 +20,7 @@ actor BlockListCache {
 
     func contents(for selected: Set<String>) -> [String] {
         load()
-        return Self.feeds.filter { selected.contains($0.id) }.map { feed in
+        return BlockListCatalogue.feeds.filter { selected.contains($0.id) }.map { feed in
             let contents = archive?.lists[feed.id] ?? []
             return contents.isEmpty ? "[Adblock Plus 2.0]" : contents.map(\.text).joined(separator: "\n")
         }
@@ -37,14 +28,14 @@ actor BlockListCache {
 
     func isMissing(_ selected: Set<String>) -> Bool {
         load()
-        return Self.feeds.contains { selected.contains($0.id) && (archive?.lists[$0.id] ?? []).isEmpty }
+        return BlockListCatalogue.feeds.contains { selected.contains($0.id) && (archive?.lists[$0.id] ?? []).isEmpty }
     }
 
     func refresh(_ selected: Set<String>) async -> (changed: Bool, failed: Bool) {
         load()
         var changed = false
         var failed = false
-        for feed in Self.feeds where selected.contains(feed.id) {
+        for feed in BlockListCatalogue.feeds where selected.contains(feed.id) {
             let old = archive?.lists[feed.id] ?? []
             var next: [Content] = []
             var replaced = false

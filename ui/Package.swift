@@ -7,7 +7,8 @@ let frameworksRunpath: [LinkerSetting] = [
 
 let sharedFeatureSources: [String: [String]] = [
     "AdBlocker": [
-        "AdBlocker.swift", "BlockListCache.swift", "BlockListEngine.swift",
+        "AdBlocker.swift", "BlockListCache.swift", "BlockListCatalogue+Regional.swift", "BlockListCatalogue.swift",
+        "BlockListEngine.swift",
     ],
     "Application": [
         "AppEnvironment.swift", "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
