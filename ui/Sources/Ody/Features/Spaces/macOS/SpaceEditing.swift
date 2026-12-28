@@ -81,7 +81,8 @@ final class SpaceEditing {
 
     func delete(_ space: SpaceID) {
         let app = scope.app
-        guard canDelete(space), let store = scope.records.store(owning: space)
+        guard canDelete(space), let store = scope.records.store(owning: space),
+            app.stores.rejection(ofRemoving: space, after: archiving(space, in: store)) == nil
         else { return }
         let contents = contents(of: tabs(of: space, in: store), in: store)
         for window in app.windows.all { window.peeks.drop(over: contents) }
@@ -95,6 +96,10 @@ final class SpaceEditing {
         }
     }
 
+    private func archiving(_ space: SpaceID, in store: TabStore) -> [TabEdit] {
+        [.archive(tabs(of: space, in: store), .manual, at: .now)]
+    }
+
     private func remove(_ space: SpaceID, from store: TabStore) {
         let stores = scope.app.stores
         let references = stores.directory.references
@@ -106,12 +111,12 @@ final class SpaceEditing {
             uniqueKeysWithValues: roots(of: space, in: store).map {
                 ($0, planting(under: .container($0), in: store))
             })
-        let archived = tabs(of: space, in: store)
-        guard (try? store.commit(.archive(archived, .manual, at: .now))) != nil else { return }
+        let archive = archiving(space, in: store)
+        guard stores.rejection(ofRemoving: space, after: archive) == nil else { return }
         for window in scope.app.windows.all where window.selection.shownSpace == space {
             window.switching.selectSpace(neighbour)
         }
-        guard (try? stores.removeSpace(space)) != nil else { return }
+        guard (try? stores.removeSpace(space, after: archive)) != nil else { return }
         let context = store.context
         undo.register(UndoStrings.deleteSpace, id: UUID()) { [weak self] in
             self?.restore(record, at: index, in: context, planting: planted)

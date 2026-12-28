@@ -41,20 +41,30 @@ package final class ContextStores {
         stores.values.filter { !$0.context.isPrivate }.sorted { "\($0.context.profile)" < "\($1.context.profile)" }
     }
 
-    package func addSpace(_ space: Space, in context: ContextID, at index: Int? = nil) throws(EditRejection) {
+    package func addSpace(
+        _ space: Space, in context: ContextID, at index: Int? = nil, then edits: [TabEdit] = []
+    ) throws(EditRejection) {
         guard let store = stores[context] else { throw EditRejection(.targetUnavailable, "\(context)") }
         var wanted = directory
         if space.isShared, !context.isPrivate {
             wanted.insert(SpaceReference(context: context, space: space.id), at: index)
         }
-        try commit(.addSpace(space), to: store, listing: wanted)
+        try commit([.addSpace(space)] + edits, to: store, listing: wanted)
     }
 
-    package func removeSpace(_ space: SpaceID) throws(EditRejection) {
+    package func removeSpace(_ space: SpaceID, after edits: [TabEdit] = []) throws(EditRejection) {
         guard let store = store(owning: space) else { throw EditRejection(.unknownRecord, "\(space)") }
         var wanted = directory
         wanted.remove(space)
-        try commit(.removeSpace(space), to: store, listing: wanted)
+        try commit(edits + [.removeSpace(space)], to: store, listing: wanted)
+    }
+
+    package func rejection(ofRemoving space: SpaceID, after edits: [TabEdit] = []) -> EditRejection? {
+        guard let store = store(owning: space) else { return EditRejection(.unknownRecord, "\(space)") }
+        let previous = listed
+        listed.remove(space)
+        defer { listed = previous }
+        return store.rejection(of: edits + [.removeSpace(space)])
     }
 
     package func moveSpace(_ space: SpaceID, to index: Int) {
@@ -115,11 +125,11 @@ package final class ContextStores {
         }
     }
 
-    private func commit(_ edit: TabEdit, to store: TabStore, listing wanted: SpaceDirectory) throws(EditRejection) {
+    private func commit(_ edits: [TabEdit], to store: TabStore, listing wanted: SpaceDirectory) throws(EditRejection) {
         let previous = listed
         listed = wanted
         do throws(EditRejection) {
-            try store.commit(edit)
+            try store.commit(edits)
         } catch {
             listed = previous
             throw error

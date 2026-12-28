@@ -116,6 +116,13 @@ other window to appear in.
   a "Today" folder inside it. Another window's ordinary tabs of that Space
   move to its ordinary list of the destination Space. Undo brings the Space
   back.
+- Delete Space, Space to folder and folder to Space each commit once:
+  `ContextStores.removeSpace(_:after:)` and `addSpace(_:in:at:then:)` put the
+  tab edits and the Space edit in one store commit with the directory change.
+  A removal that would be refused, as while a transfer names the Space, is
+  found by a dry run before any page closes or any window changes Space.
+  Before, the tabs were archived or moved first and stayed that way when the
+  Space edit was refused, with no Undo.
 - A Space that is waiting for its pages to close is not counted as a
   neighbour: a second Space cannot be deleted, or take an exported Space,
   while it is the only one that would be left. Two deletions that overlapped
