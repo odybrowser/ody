@@ -12,7 +12,7 @@ diff --git a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm b/co
 index f18cccfb03ae1b52a5db4184eff1c96675bff1f5..9b221f32e5960a28a55011cee7cb7daeeb232503 100644
 --- a/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
 +++ b/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm
-@@ -2986,7 +2986,14 @@ - (void)insertText:(id)string replacementRange:(NSRange)replacementRange {
+@@ -2986,7 +2986,14 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
      // at the end of insertion point.
      // This is required for macOS 10.12+, otherwise the predictive completions
      // of IMEs won't work. See crbug.com/710101.
@@ -28,7 +28,7 @@ index f18cccfb03ae1b52a5db4184eff1c96675bff1f5..9b221f32e5960a28a55011cee7cb7dae
      _textSelectionRange = gfx::Range(insertEndpoint, insertEndpoint);
      // IMEs read |_availableText| preceding the insertion point as the context
      // for predictive completion. Unfortunately by the moment IME reads the
-@@ -3000,10 +3007,11 @@ - (void)insertText:(id)string replacementRange:(NSRange)replacementRange {
+@@ -3000,10 +3007,11 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
      // the sync |interpretKeyEvents:| with the async
      // |handleEventByInputMethod:|, which is an undocumented API used in
      // Webkit2.

@@ -86,6 +86,12 @@ before editing. The status script compares committed patch IDs. The two
 Git commands also expose uncommitted work. The DevTools frontend and
 FFmpeg are separate nested repositories with their own series.
 
+The scripts read, write and compare the series with [one fixed set of
+diff settings][settings]. Your own Git configuration, such as another
+diff algorithm, more context lines, changed prefixes or an attributes
+file, changes neither the status answer nor an exported patch. Exporting
+an unchanged series rewrites no file.
+
 ### 2. Commit inside Chromium
 
 Change the smallest upstream surface that lets Core do its job. Format
@@ -146,5 +152,6 @@ establish that Chromium invoked the hook.
 [exports]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/chromium/patches/0058-ody-export-the-classes-of-ODYCore.h-from-the-framewo.patch
 [checks]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/scripts/lib/bundle.sh#L17-L46
 [export]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/scripts/patches.sh#L19-L41
-[apply]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/scripts/lib/chromium.sh#L116-L149
+[apply]: https://github.com/odybrowser/ody/blob/main/scripts/lib/chromium.sh
+[settings]: https://github.com/odybrowser/ody/blob/main/scripts/lib/chromium.sh
 [upgrade]: https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md#update-chromium
