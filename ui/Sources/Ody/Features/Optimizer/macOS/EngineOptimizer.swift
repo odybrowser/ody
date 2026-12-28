@@ -17,7 +17,7 @@ final class EngineOptimizer {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(interval))
                 guard let self, !Task.isCancelled else { return }
-                background.sweep()
+                await background.sweep()
             }
         }
     }
