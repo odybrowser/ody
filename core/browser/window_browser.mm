@@ -220,14 +220,7 @@ WindowBrowser* WindowBrowser::Claim(int32_t created_id,
     WindowMetadataController::From(window_browser->browser_)
         ->SetWindowUserTitle(window_id);
     // Its tabs went in before it had an observer.
-    TabStripModel* model = window_browser->browser_->GetTabStripModel();
-    for (int index = 0; index < model->count(); ++index) {
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE,
-          base::BindOnce(&WindowBrowser::AdoptInserted,
-                         window_browser->weak_factory_.GetWeakPtr(),
-                         model->GetWebContentsAt(index)->GetWeakPtr()));
-    }
+    window_browser->AdoptTabs();
     return window_browser;
   }
   return nullptr;
@@ -539,9 +532,25 @@ void WindowBrowser::OnLeaveDeclined() {
 }
 
 void WindowBrowser::ReconcileClosing() {
-  if (closing_ &&
-      !UnloadController::From(browser_)->is_attempting_to_close_browser()) {
-    closing_ = false;
+  if (!closing_ ||
+      UnloadController::From(browser_)->is_attempting_to_close_browser()) {
+    return;
+  }
+  closing_ = false;
+  if (!SessionRestoration::IsWaiting() ||
+      browser_->GetProfile()->IsOffTheRecord()) {
+    AdoptTabs();
+  }
+}
+
+void WindowBrowser::AdoptTabs() {
+  TabStripModel* model = browser_->GetTabStripModel();
+  for (int index = 0; index < model->count(); ++index) {
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(&WindowBrowser::AdoptInserted,
+                       weak_factory_.GetWeakPtr(),
+                       model->GetWebContentsAt(index)->GetWeakPtr()));
   }
 }
 
