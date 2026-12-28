@@ -68,7 +68,7 @@ final class StoreCommandBarHost: CommandBarHost {
     }
 
     func closeWindowHeldForBar() {
-        if scope?.little?.isPresented == false { scope?.window?.close() }
+        if scope?.little?.isPresented == false { scope?.closeUnasked() }
     }
 }
 

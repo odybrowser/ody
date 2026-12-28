@@ -95,7 +95,7 @@ final class CommandBarPerforming {
         case .undoAction: scope.window?.undoManager?.undo()
         case .redoAction: scope.window?.undoManager?.redo()
         }
-        if dismissBarWindow { scope.window?.close() }
+        if dismissBarWindow { scope.closeUnasked() }
     }
 
     private func askName(of content: ContentID) {

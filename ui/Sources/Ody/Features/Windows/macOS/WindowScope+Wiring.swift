@@ -82,7 +82,7 @@ extension WindowScope {
         opening.leaveLibrary = exitLibrary
         opening.focus = { [features] page in features.focus.request(.navigation, page: page) }
         closing.toast = { [features] in features.toasts.present($0, at: .window) }
-        closing.closeWindow = { [weak self] in self?.window?.close() }
+        closing.closeWindow = { [weak self] in self?.closeUnasked() }
         closing.cancelsSignIn = { [app] content in
             app.windows.all.contains { $0.features.previews.cancelCalendarSignIn(in: content.rawValue) }
         }
@@ -123,7 +123,7 @@ extension WindowScope {
         moves.toast = toast
         moves.endToast = { [features] in features.toasts.dismiss($0) }
         moves.window = window
-        moves.closeWindow = { [weak self] in self?.window?.close() }
+        moves.closeWindow = { [weak self] in self?.closeUnasked() }
         links.toast = toast
         others.own = { [weak self] in self }
     }
