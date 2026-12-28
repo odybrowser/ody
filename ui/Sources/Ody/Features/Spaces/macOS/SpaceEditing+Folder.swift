@@ -36,12 +36,12 @@ extension SpaceEditing {
             let items = Array(store.items(in: .container(.ordinary(space, window))))
             if !items.isEmpty { edits.append(.moveItems(items, to: .container(.ordinary(destination, window)), at: 0)) }
         }
-        guard (try? store.commit(edits)) != nil else { return }
+        guard app.stores.rejection(ofRemoving: space, after: edits) == nil else { return }
         scope.picks.clear()
         for window in app.windows.all where window.selection.shownSpace == space {
             window.switching.selectSpace(destination)
         }
-        guard (try? app.stores.removeSpace(space)) != nil else { return }
+        guard (try? app.stores.removeSpace(space, after: edits)) != nil else { return }
         if let focused { scope.switching.select(focused) }
         let context = store.context
         let folders = [folder.id] + (ordinary.isEmpty ? [] : [today.id])
@@ -57,15 +57,16 @@ extension SpaceEditing {
     ) {
         let stores = scope.app.stores
         guard let store = stores.store(context), store.space(record.id) == nil, let folder = folders.first,
-            store.folder(folder) != nil,
-            (try? stores.addSpace(record, in: context, at: min(index, stores.directory.references.count))) != nil
+            store.folder(folder) != nil
         else { return }
         let surviving = places.filter { place in
             store.records.parent(of: place.item) != nil
                 && (place.parent.container?.window.map(store.records.windows.contains) ?? true)
         }
         let emptied = folders.reversed().filter { store.folder($0) != nil }.map(ItemID.folder)
-        guard (try? store.commit([.restoreItems(surviving), .removeItems(emptied)])) != nil else { return }
+        let index = min(index, stores.directory.references.count)
+        let edits: [TabEdit] = [.restoreItems(surviving), .removeItems(emptied)]
+        guard (try? stores.addSpace(record, in: context, at: index, then: edits)) != nil else { return }
         undo.register(UndoStrings.turnIntoFolder, id: UUID()) { [weak self] in
             self?.export(record.id, into: destination)
         }
@@ -80,12 +81,11 @@ extension SpaceEditing {
         let contents = contents(of: store.records.tabs(under: .folder(folder)), in: store)
         let focused = scope.selection.current.flatMap { contents.contains($0) ? $0 : nil }
         let space = Space(id: .fresh(), name: record.title, icon: nil, theme: nil)
-        guard (try? stores.addSpace(space, in: store.context)) != nil else { return }
         let moved = Array(store.items(in: .folder(folder)))
         let edits: [TabEdit] = [
             .moveItems(moved, to: .container(.pinned(space.id)), at: nil), .removeItems([.folder(folder)]),
         ]
-        guard (try? store.commit(edits)) != nil else { return }
+        guard (try? stores.addSpace(space, in: store.context, then: edits)) != nil else { return }
         scope.picks.clear()
         if focused != nil { scope.selection.choose(nil, in: source) }
         scope.switching.selectSpace(space.id)
