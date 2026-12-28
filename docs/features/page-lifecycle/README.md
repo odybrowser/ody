@@ -194,10 +194,17 @@ otherwise answers `unknown`, so no caller can discard a page it did not count.
 **A frozen page is thawed first.** A frozen renderer does not answer the
 count: seen on the live engine, where a frozen page was never discarded at
 all, on this branch and on `main` before it. `WindowCoordinator.discard`
-releases the page's vote, waits up to two seconds for the page to run again,
-then asks. When the discard does not happen and the page was not wanted
-meanwhile, the vote is given back, so a frozen page that cannot be discarded
-is awake only for the attempt.
+releases the page's vote and waits up to two seconds for the page to run
+again. It then checks that it still has the same page and that no window
+wanted the content during the wait, and only then asks. What follows depends
+on the count:
+
+| After the thaw | The vote |
+| --- | --- |
+| Zero requests and the discard happens | Ended with the renderer |
+| Zero requests and the engine refuses the discard | Given back at once, so the page is awake only for the attempt |
+| Requests in flight, or no answer | Not given back. A vote is cast only after a zero count, here as anywhere. The policy asks the page to vote at its next sweep, as it holds none |
+| The content was wanted during the wait | Not given back, and nothing is asked |
 
 `WindowCoordinator.discard(_:)` and `freeze(_:)` are the only callers and are
 asynchronous for this. Each reads the app's holds first, asks, and after the
@@ -318,7 +325,10 @@ preferences are read once at launch.
 - A page idle for `discardAfter` that is not among the `keptRecent` most
   recently used is asked to discard.
 - Otherwise a page idle for `freezeAfter` without a vote is asked to vote.
-- A page whose last answer was not `done` waits `retryAfter` before it is
+- A discard and a freeze vote are noted apart. A page whose discard waits
+  and that holds no vote is asked to vote, so a page thawed for a discard
+  that found it busy does not stay awake until the next attempt.
+- A request whose last answer was not `done` waits `retryAfter` before it is
   asked again.
 - Turning the policy off releases every vote.
 
@@ -367,7 +377,9 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`UsesSharedWorker`**: Asks the performance manager's graph, the one place that names a frame's workers. A dedicated worker's own workers are followed, as a shared worker can be started from one.
 - **`PageImpl::OnSocketOpened`**: A page that votes to freeze and then opens a socket would freeze with it open. The vote goes and the app is told.
 - **`WindowCoordinator.thaws`**: A bounded wait, twenty tenths of a second, as the engine thaws in its own time and reports it as a state change of the page.
-- **`WindowCoordinator.discard`**, at `voted`: A page thawed for a discard that did not happen gets its vote back, unless a window wanted it meanwhile.
+- **`WindowCoordinator.discard`**, at `voted`: A page thawed for a discard that the engine refused gets its vote back. It is reached only after a zero count, in the same turn, so nothing can have wanted the page since.
+- **`WindowCoordinator.discard`**, after `thaws`: The wait is a suspension like the count's, so the page and its stamp are compared with what they were before it. `busy` takes its own stamp afterwards and would not see a want that came and went during the wait.
+- **`BackgroundPolicy.noted`**: Keyed by the action, not the page, so a refused discard does not keep a page from its freeze vote and a refused vote does not delay a discard.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
 - **`WindowCoordinator.discard`**, after the `await`: The main actor ran other work while the renderer answered. The page, its index entry and its stamp are compared with what they were, and a cancelled task stops there.
 - **`BackgroundOptimizer.isSweeping`**: A sweep now suspends at each discard, and the timer can fire again before it ends.
@@ -653,6 +665,20 @@ What the runs do not show:
 
 The stub was built and not driven: it has no debugging port.
 
+After the first review the same run was repeated on a build with its fixes:
+
+| Frozen page, at its discard | Result |
+| --- | --- |
+| Plain, a service worker's page, a fresh document after a socket | Thawed and discarded in one attempt, as before |
+| A poll that had a request in flight at the count | Left awake, frozen again by the policy one sweep later, and discarded at a later attempt |
+| A poll with a `beforeunload` handler | Refused at each attempt. Given its vote back at once when the count was zero, and by the policy one sweep later when it was not |
+
+Three of the review's cases were fixed by reading and not staged: a window
+that wants the content and lets go of it during the thaw, the policy turned
+off while a freeze waits on its count, and the vote that followed a busy
+count. The first two need an interleaving within a fraction of a second,
+which no step of the MCP can place.
+
 ## The decision to ship it disabled
 
 Brief 44 allows enabling the policy only after live evidence verifies recovery
@@ -715,6 +741,8 @@ discard a page with or without the policy.
   opens is seen by nothing.
 - A page the policy asked and did not discard starts the requests it tried
   meanwhile up to three seconds late.
+- A frozen page that is busy when thawed stays awake until the next sweep
+  votes for it again.
 - A frozen page is awake for a moment at each discard attempt, every
   `retryAfter`.
 - A discard loses what only the renderer held. A page that keeps a draft in
