@@ -22,12 +22,16 @@ about Arc; label a decision as Ody's own where Arc's behavior is unknown.
 
 UI code lives in a feature folder under `ui/Sources/Ody/Features/`. Portable
 decisions, commands, state and rules go in the feature's own folder, which
-builds into `OdyApplication`. Mac views, controllers and platform-bound
-adapters go in its `macOS/` child, which builds into `Ody`. Split a mixed
-file and keep only the narrow native binding on the Mac side. List a new
-portable file in `sharedFeatureSources` in `ui/Package.swift`. The
-[feature folders](docs/decisions/feature-folders/README.md) decision has the
-rules and what still stays native.
+builds into `OdyApplication` or, for a feature listed in `featureModules`,
+into its own target. Mac views, controllers and platform-bound adapters go
+in its `macOS/` child, which builds into `Ody`. Split a mixed file and keep
+only the narrow native binding on the Mac side. List a new portable file in
+`sharedFeatureSources` in `ui/Package.swift`. Import each module a file
+names, and re-export none. A feature target depends on `OdyIdentity` at
+most. A feature that needs the domain or another feature stays in
+`OdyApplication`. The [feature folders](docs/decisions/feature-folders/README.md)
+decision has the rules, when a feature gets a target and what still stays
+native.
 
 Give a file one responsibility. Aim for 50–150 lines, review cohesion near
 250 and split by responsibility above 300. Do not split shared mutable state

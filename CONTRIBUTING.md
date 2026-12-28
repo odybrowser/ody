@@ -54,6 +54,14 @@ stub. `scripts/run.sh` and `scripts/package.sh` build `OdyLive`;
 `scripts/run.sh --stub` builds `OdyStub` and compiles no Chromium adapter. Both
 are installed as `Contents/MacOS/Ody`.
 
+The code that needs no Mac builds as smaller libraries under it:
+`OdyIdentity` for the typed identifiers, `OdyDomain` for the records and
+their edits, `OdyApplication` for the shared feature code, `OdyPersistence`
+for the databases, and a target each for the rules of ten features, such as
+`OdyMedia`. `ui/Package.swift` names them, and
+[feature folders](docs/decisions/feature-folders/README.md#targets-and-packaging)
+says which target a new file belongs to.
+
 The adapter imports `core/objc/ODYCore.h` itself, as the `ODYCore` module, and
 `OdyLive` links the Chromium framework, as Arc links ArcCore. At build time
 `odk/Sources/ODYCore/Chromium Framework.tbd` stands for the framework: it names

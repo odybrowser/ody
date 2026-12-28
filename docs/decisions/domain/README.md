@@ -107,7 +107,9 @@ Never restore a whole context snapshot to undo a single command.
 
 ## One module
 
-The identities, values, records and edits on this page are one SwiftPM
-target, `OdyDomain`. The [domain modules decision](../domain-modules/README.md)
+The values, records and edits on this page are one SwiftPM target,
+`OdyDomain`. The [domain modules decision](../domain-modules/README.md)
 measured its consumers and kept it whole. `ContextRecords` and `TabEdit`
 stay in one module so that an edit remains the only way to change a context.
+The identities are the target under it, `OdyIdentity`, since Phase 14, so
+that a feature which names a page or a tab can build without the records.

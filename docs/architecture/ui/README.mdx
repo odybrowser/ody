@@ -8,8 +8,9 @@ import styles from './structure.module.css';
 
 Both executables use the same native `Ody` target. It brings together
 `OdyApplication` for shared behavior, `OdyDomain` for records and edits,
-`OdyPersistence` for storage and [ODK](../odk/README.mdx) for engine
-services. [Compare their dependencies](../README.md#target-dependencies).
+`OdyIdentity` for their identifiers, `OdyPersistence` for storage and
+[ODK](../odk/README.mdx) for engine services. Ten features build their
+shared rules as a target each. [Compare their dependencies](../README.md#target-dependencies).
 
 <figure className={styles.map}>
   <figcaption>Current macOS architecture</figcaption>
@@ -172,8 +173,10 @@ releases the page only after
 ## UI folder map
 
 [`ui/Package.swift`][package] defines the libraries and both executables.
-`OdyDomain` holds the records and edits, `OdyPersistence` the databases,
-`OdyApplication` the shared feature files and `Ody` the native app. Expand a directory to open a source file.
+`OdyIdentity` holds the typed identifiers, `OdyDomain` the records and edits,
+`OdyPersistence` the databases, `OdyApplication` the shared feature files
+and `Ody` the native app. The shared files of ten leaf features, such as
+`Ody/Features/Media/`, build as their own targets. Expand a directory to open a source file.
 
 <FolderMap current root="ui/Sources" files={[]} groups={[
   ["Ody/Features/Application/macOS", "Application", [
@@ -235,6 +238,10 @@ releases the page only after
   ["Ody/Features/LegacyImport/macOS", "Import of sidebar.json and windows.json", [
     ["LegacySource.swift", "Read the old files"],
     ["LegacyImporter.swift", "Write them as the first generation"]
+  ]],
+  ["OdyIdentity", "Typed identifiers", [
+    ["Identifier.swift", "One identifier type for each kind of record"],
+    ["Identifiers.swift", "The names: TabID, ContentID, PageID and the others"]
   ]],
   ["OdyDomain", "Records and edits", [
     ["Edits/TabEdit.swift", "Every change a store accepts"],
