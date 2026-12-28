@@ -9,14 +9,13 @@ extension WindowCoordinator {
         guard let entry = index.contents[key], entry.page != nil,
             runtimes[entry.holder]?.host?.lists(key.content) == false
         else { return nil }
-        return windows.first { $0 != entry.holder && runtimes[$0]?.host?.lists(key.content) == true }
+        let listers = windows.filter { $0 != entry.holder && runtimes[$0]?.host?.lists(key.content) == true }
+        return listers.first { runtimes[$0]?.isClosing == false } ?? listers.first
     }
 
     func giveBack(_ key: ContentKey, to window: WindowID) {
         let outcome = handOff(key, to: window, keepingFrame: false).content
-        let closing = outcome == .ineligible && runtimes[window]?.isClosing == true
-        returns[key] = outcome == .deferred || closing ? window : nil
-        if closing {
+        if outcome == .ineligible, runtimes[window]?.isClosing == true {
             deferredHandoffs[key] = window
             if runtimes[window]?.isAskingToLeave == false { cancelClose(window) }
         }
@@ -31,5 +30,7 @@ extension WindowCoordinator {
         for (key, entry) in index.contents where entry.holder == window { sendHome(key) }
     }
 
-    func awaitsReturn(_ window: WindowID) -> Bool { returns.values.contains(window) }
+    func awaitsReturn(_ window: WindowID) -> Bool {
+        index.contents.keys.contains { home(of: $0) == window }
+    }
 }

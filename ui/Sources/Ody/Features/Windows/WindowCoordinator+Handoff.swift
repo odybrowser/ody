@@ -67,7 +67,7 @@ extension WindowCoordinator {
         guard let receiver = deferredHandoffs[key] else { return sendHome(key) }
         guard runtimes[receiver]?.isClosing != true else { return }
         deferredHandoffs[key] = nil
-        if returns[key] == receiver { return giveBack(key, to: receiver) }
+        if home(of: key) == receiver { return giveBack(key, to: receiver) }
         guard runtimes[receiver]?.host?.presents(key.content) == true else { return }
         handOff(key, to: receiver)
     }
@@ -81,6 +81,9 @@ extension WindowCoordinator {
 
     func resumeHandoffs(to window: WindowID) {
         for (key, receiver) in deferredHandoffs where receiver == window { resumeHandoff(of: key) }
+        for key in index.contents.keys where deferredHandoffs[key] == nil && home(of: key) == window {
+            sendHome(key)
+        }
     }
 
     func departure(of page: PageID, from window: WindowID) -> Date {
@@ -109,7 +112,6 @@ extension WindowCoordinator {
     ) {
         source.owners[context]?.relinquish(role)
         destination.owner(in: context).hold(page, as: role)
-        if let content = role.content { returns[ContentKey(context: context, content: content)] = nil }
         index.move(page.id, to: destination.id)
         departures[page.id, default: [:]][source.id] = .now
     }
