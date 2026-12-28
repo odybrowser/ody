@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import Observation
 import OdyIdentity
@@ -19,7 +18,7 @@ package protocol LittleHost: AnyObject {
 @Observable
 package final class LittleController: CommandHandling {
     package var showsMoveMenu = false
-    package var moveButtonFrame = CGRect.zero
+    package var moveButtonFrame = CGRect()
     package private(set) var showsTip = false
     package private(set) var destination: SpaceID?
     @ObservationIgnored private let host: any LittleHost
