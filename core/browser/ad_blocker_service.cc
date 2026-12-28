@@ -17,6 +17,7 @@ namespace {
 struct Service {
   scoped_refptr<AdBlockState> state = base::MakeRefCounted<AdBlockState>();
   base::ReadOnlySharedMemoryRegion region;
+  std::vector<std::string> excluded_hosts;
   std::map<int, mojo::AssociatedRemote<mojom::AdBlockerAgent>> agents;
   uint64_t revision = 0;
 };
@@ -46,7 +47,7 @@ void BindAdBlockRenderer(content::RenderProcessHost* host) {
   host->GetChannel()->GetRemoteAssociatedInterface(&agent);
   agent.set_disconnect_handler(
       base::BindOnce([](int id) { GetService().agents.erase(id); }, id));
-  agent->SetExcludedHosts(service.state->Get().excluded_hosts);
+  agent->SetExcludedHosts(service.excluded_hosts);
   agent->SetRules(service.region.IsValid()
                       ? service.region.Duplicate()
                       : base::ReadOnlySharedMemoryRegion());
@@ -88,9 +89,10 @@ void SetBlockLists(std::vector<std::string> lists,
 }
 void SetAdBlockExcludedHosts(std::vector<std::string> hosts) {
   auto& service = GetService();
-  service.state->SetExcludedHosts(hosts);
+  service.excluded_hosts = std::move(hosts);
+  service.state->SetExcludedHosts(service.excluded_hosts);
   for (auto& [id, agent] : service.agents) {
-    agent->SetExcludedHosts(hosts);
+    agent->SetExcludedHosts(service.excluded_hosts);
   }
 }
 void ShutdownAdBlocker() {
