@@ -70,8 +70,8 @@ final class WindowPages {
     func awaits(_ content: ContentID) -> Bool { selection.presented.contains(content) && contents[content] == nil }
 
     @discardableResult
-    func ensure(_ content: ContentID, restoring session: ClosedPageSessionID? = nil) -> Ensured? {
-        records.key(of: content).map { runtime.ensure($0, for: window, restoring: session) }
+    func ensure(_ content: ContentID) -> Ensured? {
+        records.key(of: content).map { runtime.ensure($0, for: window) }
     }
 
     func ensurePresented() {

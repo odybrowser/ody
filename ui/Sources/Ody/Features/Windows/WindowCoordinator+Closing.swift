@@ -46,7 +46,7 @@ extension WindowCoordinator {
                 let key = ContentKey(context: context, content: content)
                 cancelCreation(key)
                 guard let page = index.contents[key]?.page else {
-                    note(.closed(nil), of: content, in: group)
+                    note(.closed(reopenHandles.removeValue(forKey: key)), of: content, in: group)
                     continue
                 }
                 if !requestClose(page, in: group) { note(.busy, of: content, in: group) }

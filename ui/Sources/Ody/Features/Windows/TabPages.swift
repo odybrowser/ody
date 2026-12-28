@@ -9,7 +9,8 @@ package protocol TabPages: AnyObject {
     func address(of content: ContentID) -> URL?
     func liveAddress(of content: ContentID) -> URL?
     @discardableResult
-    func ensure(_ content: ContentID, restoring session: ClosedPageSessionID?) -> Ensured?
+    func ensure(_ content: ContentID) -> Ensured?
+    func stage(_ handles: [ContentID: ClosedPageSessionID], in context: ContextID)
     func ensurePresented()
     @discardableResult
     func load(_ url: URL, in content: ContentID) -> PageID?

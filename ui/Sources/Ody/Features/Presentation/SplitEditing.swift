@@ -116,7 +116,7 @@ package final class SplitEditing {
         for (original, copy) in copies {
             state.created(copy)
             if let url = pages.liveAddress(of: original) { waiting.hold(url, for: copy, until: .creation) }
-            pages.ensure(copy, restoring: nil)
+            pages.ensure(copy)
         }
         return true
     }

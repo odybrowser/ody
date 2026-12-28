@@ -28,9 +28,7 @@ package final class TabSwitching {
         self.departing = departing
     }
 
-    package func select(
-        _ content: ContentID, restoring session: ClosedPageSessionID? = nil, keepingPicks: Bool = false
-    ) {
+    package func select(_ content: ContentID, keepingPicks: Bool = false) {
         let space = selection.shownSpace
         guard records.isSelectable(content, in: space) else { return }
         if !keepingPicks { picks.clear() }
@@ -47,7 +45,7 @@ package final class TabSwitching {
         selection.choose(content, in: space)
         for shown in presented {
             markViewed(shown)
-            pages.ensure(shown, restoring: shown == content ? session : nil)
+            pages.ensure(shown)
         }
     }
 
@@ -126,7 +124,7 @@ package final class TabSwitching {
 
     package func showAwaited() {
         for content in selection.presented where !pages.hasPage(for: content) && pages.isHeld(content) {
-            pages.ensure(content, restoring: nil)
+            pages.ensure(content)
         }
     }
 }

@@ -24,6 +24,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     var delivering: PageID?
     var leaveCheck: LeaveCheck?
     var askedForQuit: [WindowID: Set<PageID>] = [:]
+    var reopenHandles: [ContentKey: ClosedPageSessionID] = [:]
 
     package init(engine: Engine) {
         self.engine = engine
@@ -142,6 +143,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     func attach(_ page: Engine.Page, as role: PageRole, in context: ContextID, to window: WindowID) {
         runtimes[window]?.owner(in: context).hold(page, as: role)
         index.bind(page.id, as: role, in: context, to: window)
+        if let content = role.content { reopenHandles[ContentKey(context: context, content: content)] = nil }
         subscribe(page)
     }
 
