@@ -141,7 +141,7 @@ Turning the row off and on again on `shop.example.com` adds and removes that
 host only, so the site stays unblocked until `www.example.com` is turned back
 on.
 
-## Reload nudge and follow-up
+## Reload nudge
 
 `ReloadNudge` holds Dia's rule, one per window.
 
@@ -167,12 +167,12 @@ Off Ad Blocker** excludes the host and reloads through the same switch as the si
 toggle, so a page with unsaved changes asks first and Cancel puts the setting
 back.
 
-When that reload ends on the same address, the same button shows "Did that
-fix the issue?" with a thumbs-down and a thumbs-up button. As in Dia, neither
-answer changes the setting: the host stays excluded and the popover closes.
-In Dia 1.61.0 the thumbs-down, the thumbs-up and the close button each closed
-the popover with the host still excluded and no reload. Dia records the answer
-for its makers, and Ody records nothing.
+Nothing follows that reload. Dia then asks "Did that fix the issue?" with a
+thumbs-down and a thumbs-up button, and neither answer changes anything: in
+Dia 1.61.0 the thumbs-down, the thumbs-up and the close button each closed the
+popover with the host still excluded and no reload. Dia records the answer for
+its makers. Ody records nothing, so the author dropped the follow-up on
+2026-12-27.
 
 ## Page loading
 
@@ -248,28 +248,30 @@ provider. The other adds the top frame's origin to renderer requests.
 - The prompt's title, two messages and buttons, and Cancel undoing the change.
 - The nudge's trigger, its hosts, its once-per-host rule and its texts. The
   count of three is the one Dia serves.
-- The follow-up's texts, its button order and its answers changing nothing.
-- The popovers' sizes: 242 wide inside 16 above and 12 on the other sides,
-  13 pt text on an 18 pt line, 26-high buttons. A nudge with a one-line title
-  is 149 high with its margins and the follow-up 173.
-- The follow-up's two answers are filled 32 high in their 26-high row, three
-  points above and below it.
-- The accessibility names Close, dislike and like.
+- The nudge's size: 242 wide inside 16 above and 12 on the other sides, 13 pt
+  text on an 18 pt line, a 26-high button. With a one-line title it is 149
+  high with its margins.
+- The close button's accessibility name, Close.
 - The nudge in a split. Dia gives each pane its own navigation bar and hangs
   the nudge from the reloaded pane's Site menu button. Ody hangs it from the
   focused pane's button, which is the pane a reload acts on.
 
-**Where Dia's screen differs from Arc's code, Ody keeps Arc's.** The advanced
-dialog and the General section are Arc's design. Dia 1.61.0's dialog agrees on
-checkbox rows and on the order of the 42 lists, and differs in these points:
+**The advanced dialog and the General section are Arc's design.** Dia
+1.61.0's dialog agrees on checkbox rows and on the order of the 42 lists. The
+author took two details from Dia's screen on 2026-12-27:
+
+- **The gap under the title**, 14 points. Arc's code puts the text right
+  under it.
+- **The info buttons in a column at the right**, their edge 44 points from
+  the dialog's. Arc's code puts each right after its list's name.
+
+Where Dia's screen differs otherwise, Ody keeps Arc's:
 
 | | Arc's, as Ody has it | Dia 1.61.0 |
 | --- | --- | --- |
 | Size | 422 wide, rows in a 342-high scroll area | 400 × 350, rows in a 186-high table |
-| Under the title | The text follows at once | A gap of about 14 points |
 | Text | No link | Ends with **Learn more**, to Dia's security page |
 | Section titles | Scroll with the rows | Stay pinned while the rows scroll |
-| Info button | Right after the list's name | In a column at the right edge |
 | Fourth section | Regional Ad Blockers | Regional |
 | Last section | None | BCNY, with BCNY Blocklists |
 
@@ -291,13 +293,10 @@ checkbox rows and on the order of the 42 lists, and differs in these points:
   info symbol. That helper is likely a tooltip, and Ody shows one.
 - **Site Controls closes on the toggle**, so a prompt is not hidden behind it.
   What Dia's menu does then is unknown.
-- **The nudge is skipped while a Peek is open**, and its follow-up is dropped
-  if the page is no longer in front when the reload ends. Dia likely retries
-  when the tab is selected again.
-- **The popovers' button text weight.**
-- **Follow-up address match.** Dia compares the two addresses in lower case,
-  with `http` read as `https` and `www.` dropped. How it treats the query and
-  fragment is unknown. Ody compares the whole address that way.
+- **The nudge is skipped while a Peek is open.**
+- **The nudge's button text weight.**
+- **No follow-up after Turn Off Ad Blocker**, by the author's decision. Dia
+  shows one whose answers change nothing.
 - **Chromium's standard blocked-request error.** Arc has its own code.
 
 ## Limits
@@ -340,15 +339,17 @@ line and a local test site with one request and one element per list.
   reads Dia's words for both directions, Cancel restores the setting and
   Reload keeps it. An ordinary reload afterwards asks the engine's question.
 - The nudge shows on the third reload within ten seconds and not on the
-  second. Turn Off Ad Blocker excludes the host, reloads and shows the
-  follow-up, whose answers read dislike and like to accessibility.
+  second. Turn Off Ad Blocker excludes the host and reloads, no popover
+  follows, and three more reloads there show nothing.
 - Checked while the count was two: nothing after eleven seconds, a new count
   on another host, no return after the close button, and Cancel in the prompt
-  restoring the setting with no follow-up.
+  restoring the setting.
+- The dialog's text starts 14 points under its title, and every info button
+  sits in one column whose edge is 45 points from the dialog's.
 - In a split, the nudge hangs from the focused pane's button, one popover at
   a time, in either pane, with the page toolbar off and on, in a pane 230
-  points wide and in a Developer Mode pane. The follow-up was checked in one
-  pane. A single page still shows the nudge from the sidebar's field.
+  points wide and in a Developer Mode pane. A single page still shows the
+  nudge from the sidebar's field.
 - Resting the pointer on the cookie row's info symbol shows the tooltip with
   Arc's sentence.
 
@@ -363,16 +364,17 @@ line and a local test site with one request and one element per list.
 - The site row reloads the page by itself in both directions.
 - A page changed by a click asks with Dia's words. Cancel leaves the page and
   the setting as they were. Reload reloads it unfiltered.
-- The nudge, Turn Off Ad Blocker and the follow-up work on a real page. Two
-  reloads show nothing and the third shows the nudge. Two reloads, eleven
-  seconds and a third show nothing.
+- The nudge and Turn Off Ad Blocker work on a real page. Two reloads show
+  nothing and the third shows the nudge. Two reloads, eleven seconds and a
+  third show nothing. Turn Off Ad Blocker excludes the host with one reload
+  and no popover follows.
 - After a clean quit and relaunch, the restored page has its elements hidden
   and its later requests blocked.
 - A click outside the nudge closes it, and it returns when three reloads fall
   inside ten seconds again. Reloads from before the click still count. Its
   close button closes it and three more reloads do not bring it back.
-- On the same host as in Dia 1.61.0, both popovers have Dia's sizes and their
-  text rows sit within half a point of Dia's.
+- On the same host as in Dia 1.61.0, the nudge has Dia's size and its text
+  rows sit within half a point of Dia's.
 
 **Live engine, site matching**
 
@@ -421,6 +423,8 @@ twelve seconds after launch with one window.
 - The prompt before a reload was not compared with Dia's on screen. Its words
   match. Dia shows a sheet with its icon, and Ody shows its own dialog.
 - Dia's nudge with a site name too long for one line.
+- Cancel in the prompt after Turn Off Ad Blocker was not run again once the
+  follow-up was removed.
 - A web frame inside an extension's page, which the engine now leaves
   unfiltered.
 - Whether a restored page loaded before its rules arrived. The cookie check
