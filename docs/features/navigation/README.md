@@ -58,9 +58,47 @@ tab beside its opener or a Little window. The setting is the one Site
 Settings holds, written through `SiteSettingsController.allowPopups`.
 
 The [engine parity record](../../decisions/engine-parity/README.md#blocked-pop-ups)
-has the contract, what it preserves and the live checks. The three surfaces
-have not been seen in a run: the verification allowed for this phase reaches
-pages only.
+has the contract, what it preserves and the live checks.
+
+### What was checked and what was not
+
+| Kind | What it covers | State |
+| --- | --- | --- |
+| Engine state | A pop-up without a gesture is blocked and listed, a click's own is not, Open opens the listed one with its opener and referrer, a navigation clears the list | Run on the live engine, in the engine parity record |
+| Stub | The same list, from the stub page's "Open a blocked pop-up" button | Run through the model. The stub has no debugging port, so nothing drove its page |
+| Native | The toast, the dot and the Site Controls section as drawn and as pressed | **Not verified.** The verification allowed reaches pages only, on both engines, in that phase and again on 2026-12-28 |
+
+A page that blocks one pop-up three seconds after it loads, for the live
+engine. Serve it from any local server and open it in a regular window:
+
+```html
+<title>Pop-up check</title>
+<script>setTimeout(() => open("https://example.com/"), 3000)</script>
+<button onclick="open('https://example.org/')">A click's own pop-up</button>
+```
+
+On the stub every page has an "Open a blocked pop-up" button that stands for
+the timer. The steps, each with what should be seen:
+
+1. Open the page and do not touch it. After three seconds a toast reads
+   "Pop-up blocked" over the page and goes by itself. No tab opens.
+2. The Site Controls button in the address field has a dot. With VoiceOver
+   on, the toast's words were announced and the button's value is "1 pop-up
+   blocked".
+3. Reload and wait again. The toast shows once more and the count is 1, not
+   2, as the reload cleared the list.
+4. Select another tab and come back. No toast, and the dot is still there.
+5. Open Site Controls. The first section is headed "Pop-up Blocked" and
+   lists `example.com/` with Open, the full address as its tooltip, and
+   below it Pop-Ups and Redirects for the site.
+6. Press Open. The popover closes, `example.com` opens as a tab beside the
+   page and is selected, and the dot is gone.
+7. Reload, wait, open Site Controls and set Pop-Ups and Redirects to allow.
+   Reload again: `example.com` opens by itself, with no toast and no dot.
+   Set it back.
+8. Press the page's button. `example.org` opens at once with no toast.
+9. Repeat steps 1, 5 and 6 in a private window. The pop-up opens in that
+   window.
 
 ## Waiting navigations
 

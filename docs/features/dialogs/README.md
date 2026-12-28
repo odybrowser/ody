@@ -56,9 +56,33 @@ the three kinds, the rules and what is still dropped.
 `PageNotices` also raises the blocked pop-up toast, in the
 [navigation note](../navigation/README.md#blocked-pop-ups).
 
-The banner has not been seen in a run: the verification allowed for this
-phase reaches pages only. Its state and its three answers were exercised
-through the engine.
+### What was checked and what was not
+
+| Kind | What it covers | State |
+| --- | --- | --- |
+| Engine state | A confirmation appears in `Page.confirmations` with Chromium's words, each of the three answers reaches Chromium's delegate once, and the entry ends with its infobar | Run on the live engine for two of the three kinds, in the engine parity record |
+| Stub | The same list, from the stub page's "Ask a confirmation" button | Run through the model. The stub has no debugging port, so nothing drove its page |
+| Native | The banner as drawn and as pressed | **Not verified.** The verification allowed reaches pages only, on both engines, in that phase and again on 2026-12-28 |
+
+By hand, on the stub with any page's "Ask a confirmation" button, and on
+the live engine with an extension that calls `chrome.debugger.attach` on the
+tab:
+
+1. Raise the confirmation. A banner appears at the top of the page with
+   Chromium's sentence, which can be selected, a button for each choice and
+   a close box. The page under it scrolls and takes clicks.
+2. With VoiceOver on, the banner names its kind, as "Extension debugging".
+3. Select another tab. The banner goes. Come back: it is there again. On the
+   live engine the debugger's banner is on every tab of the window, as
+   Chromium shows that infobar on each.
+4. Show the page in a second window. The banner is over the window that
+   presents the page and not the other.
+5. Press a button. The banner goes and does not return. On the live engine
+   "Cancel" detaches the debugger: the extension's `chrome.debugger.onDetach`
+   fires with `canceled_by_user`.
+6. Raise it again and press the close box. The same, as dismissing detaches.
+7. Raise it again on the stub and close the tab. The banner goes with the
+   page and nothing is answered.
 
 ## Decisions that moved with their members
 
