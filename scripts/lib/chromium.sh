@@ -98,6 +98,14 @@ series_patch_ids() {
   done
 }
 
+saved_patch_ids() {
+  local dir="${1#"$repo_root"/}" blob
+  git -C "$repo_root" log --all -m --format= --raw --no-abbrev --no-renames --diff-filter=AM -- "$dir" 2>/dev/null |
+    awk -F'\t' '$2 ~ /\.patch$/ {split($1, mode, " "); print mode[4]}' | sort -u |
+    while read -r blob; do git -C "$repo_root" cat-file blob "$blob"; done |
+    git patch-id --stable | cut -d' ' -f1
+}
+
 link_core() {
   local link="$chromium_src/ody"
   if [[ -e "$link" && ! -L "$link" ]]; then
@@ -133,17 +141,31 @@ apply_series() {
   local series_ids
   series_ids="$(series_patch_ids "$dir")"
   if git rev-parse --verify --quiet "refs/heads/$patch_branch" > /dev/null; then
-    local old_base branch_ids="unknown base"
+    local old_base branches branch_ids
     old_base="$(git rev-parse --verify --quiet "$patch_base_ref" || true)"
-    [[ -z "$old_base" ]] || branch_ids="$(range_patch_ids "$old_base..$patch_branch" "$repo")"
+    [[ -n "$old_base" || "${FORCE:-0}" == "1" ]] ||
+      die "$patch_branch in $repo has no $patch_base_ref, so its own commits can't be told from the series. Keep it with
+  git -C $repo branch -m $patch_branch $patch_branch-kept
+and rerun. Then cherry-pick anything of yours from $patch_branch-kept and run scripts/patches.sh export"
+    branches="$([[ -z "$old_base" ]] || range_patches "$old_base..$patch_branch" "$repo")"
+    branch_ids="$(cut -d' ' -f1 <<< "$branches")"
     if [[ "$old_base" == "$base" && "$branch_ids" == "$series_ids" ]]; then
       git checkout --quiet "$patch_branch"
       return 0
     fi
-    local unsaved="$branch_ids"
-    [[ -z "$old_base" ]] || unsaved="$(comm -23 <(sort <<< "$branch_ids") <(sort <<< "$series_ids"))"
+    local unsaved
+    unsaved="$(comm -23 <(sort -u <<< "$branch_ids") <(sort -u <<< "$series_ids"))"
+    [[ -z "$unsaved" ]] || unsaved="$(comm -23 <(echo "$unsaved") <(saved_patch_ids "$dir" | sort -u))"
     if [[ -n "$unsaved" && "${FORCE:-0}" != "1" ]]; then
-      die "$patch_branch in $repo has commits that are not in ${dir#"$repo_root"/}. Run scripts/patches.sh export to keep them, or rerun with FORCE=1 to drop them"
+      local commits keep="Run scripts/patches.sh export to keep them"
+      commits="$(grep -F -f <(echo "$unsaved") <<< "$branches" | cut -d' ' -f2 |
+        xargs -n1 git log -1 --format='  %h %s')"
+      [[ "$old_base" == "$base" ]] || keep="Keep them with
+  git -C $repo branch -m $patch_branch $patch_branch-kept
+and rerun. Then cherry-pick them from $patch_branch-kept and run scripts/patches.sh export"
+      die "$patch_branch in $repo has commits that ${dir#"$repo_root"/} never held:
+$commits
+$keep. FORCE=1 drops them"
     fi
   fi
   log "rebuilding $patch_branch in ${repo#"$chromium_root"/} on $(git rev-parse --short "$base")"
