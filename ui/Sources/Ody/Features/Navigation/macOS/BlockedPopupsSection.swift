@@ -6,6 +6,7 @@ struct BlockedPopupsSection: View {
     let settings: SiteSettingsController
     let dismiss: () -> Void
     @State private var allowed = false
+    @State private var offersSetting = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -39,7 +40,7 @@ struct BlockedPopupsSection: View {
                 .accessibilityLabel("Open blocked pop-up \(address)")
                 .odyToolTip(popup.url?.absoluteString ?? address)
             }
-            if settings.canChangePopups {
+            if offersSetting {
                 SiteSettingRow(
                     title: "Pop-Ups and Redirects", value: allowed ? "Allowed" : "Blocked",
                     symbol: "macwindow.on.rectangle",
@@ -50,7 +51,10 @@ struct BlockedPopupsSection: View {
                 }
             }
         }
-        .onAppear { allowed = settings.allowsPopups }
+        .onAppear {
+            allowed = settings.allowsPopups
+            offersSetting = settings.canChangePopups && !settings.settings.contains { $0.type == .popups }
+        }
     }
 
     private static func label(_ url: URL) -> String {
