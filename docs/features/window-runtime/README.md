@@ -887,7 +887,9 @@ is seen on the stub only.
 
 Built on 2026-12-28 and read against `handOff`, `giveBack`, `resumeHandoff`,
 `cancelClose`, `finishClose`, `askToLeave`, `askToLeaveForQuit` and
-`PageEvents.handled`. **None of the three rules was run.**
+`PageEvents.handled`. **None of the three rules was run** then. The move and
+its return at once ran later that day, under
+[Post-migration follow-ups](#post-migration-follow-ups).
 
 - The stub has no engine-made move.
 - The live engine reports one since PR #359, and no build of that Core
@@ -997,6 +999,35 @@ second:
 In each case the second prompt of a page appears once and Stay ends the
 quit with every window open. No case should show a prompt for a page that
 was not touched, and none should show the same prompt twice in one round.
+
+**A page an extension moved.** The engine reports such a move since PR #359
+and no build had that Core when the rules were written, so this is their
+first run. An extension window made with `chrome.windows.create` is a Little
+window with a normal browser, which can take a tab of a regular window.
+
+| Moved into the Little window | Result |
+| --- | --- |
+| An ordinary tab with typed text and a `beforeunload` handler | It stays there. The stored records show its row in the Little window's own list, so the page arrived with its row, as `WindowHosting.adopt` has it. The text is kept |
+| A pinned tab with typed text and the same handler, shown in the regular window | `chrome.tabs.onAttached` fires for the Little window and then for the regular window. By the first read after the move the tab is back in the regular window at its place, shown and focused, with its text. The stored row is still pinned |
+
+The pinned tab was put in the throwaway profile's records by hand before the
+launch, as no MCP call pins a tab.
+
+Not run, as each needs a native gesture or a state that could not be put on
+disk: a pane of a split, which a relaunch restores only with an engine
+session behind it; a second regular window, which a relaunch did not reopen
+from a hand-written record; a return that waits or is refused; and every
+close and quit in the list above. That an ordinary split pane goes home as
+the pinned tab did is read from `adopt`, which takes only a tab with one
+content.
+
+**The review thread of PR #359 that is still open** asks that a moved page
+go back to the window it left and not to another that lists it.
+`WindowCoordinator.moved` gives it back to `home(of:)`, and the window it
+left when there is no home. For an ordinary tab or pane the two are the same
+window, as only that window lists the row. For a pinned or Favorite row any
+regular window lists it and can show it, so the first one that is not
+closing is home. The thread was left as it is.
 
 ## Limits
 
