@@ -8,10 +8,17 @@ extension WindowCoordinator {
             isLeavingForQuit = true
             let stale = windows.filter { askedForQuit[$0] != nil && !isCovered($0) }
             if !stale.isEmpty { engine.cancelLeave(stale) }
-            for window in stale { askedForQuit[window] = nil }
+            for window in stale {
+                answeredForQuit.formUnion(askedForQuit[window, default: []].subtracting(editedForQuit))
+                askedForQuit[window] = nil
+            }
             for window in windows where askedForQuit[window] == nil && runtimes[window] != nil {
-                askedForQuit[window] = pages(of: window)
-                if await ask([window]) { continue }
+                let asked = pages(of: window)
+                askedForQuit[window] = asked
+                editedForQuit.subtract(asked)
+                let leaves = await ask([window])
+                answeredForQuit.subtract(asked)
+                if leaves { continue }
                 askedForQuit[window] = nil
                 let approved = windows.filter { askedForQuit[$0] != nil }
                 if !approved.isEmpty { engine.cancelLeave(approved) }
@@ -31,14 +38,24 @@ extension WindowCoordinator {
         isShuttingDown = true
     }
 
+    package func hasAnsweredForQuit(_ page: PageID) -> Bool { answeredForQuit.contains(page) }
+
+    func noteInputForQuit(on page: PageID) {
+        guard let window = index.pages[page]?.window, askedForQuit[window]?.contains(page) == true else { return }
+        editedForQuit.insert(page)
+    }
+
     private func stayAfterQuit() {
         isLeavingForQuit = false
         askedForQuit = [:]
+        editedForQuit = []
+        answeredForQuit = []
         for window in windows { resumeHandoffs(from: window) }
     }
 
     private func isCovered(_ window: WindowID) -> Bool {
-        pages(of: window).isSubset(of: askedForQuit[window] ?? [])
+        let open = pages(of: window)
+        return open.isSubset(of: askedForQuit[window] ?? []) && open.isDisjoint(with: editedForQuit)
     }
 
     func pages(of window: WindowID) -> Set<PageID> {

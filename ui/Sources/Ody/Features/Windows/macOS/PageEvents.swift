@@ -71,7 +71,9 @@ final class PageEvents {
         let requests = features.requests
         switch event {
         case .dialog(let dialog):
-            if case .beforeUnload = dialog.kind, pages.shown?.id != id, peeks.front?.id != id {
+            if case .beforeUnload = dialog.kind,
+                pages.runtime.hasAnsweredForQuit(PageID(id)) || (pages.shown?.id != id && peeks.front?.id != id)
+            {
                 dialog.accept()
                 return true
             }
@@ -105,7 +107,7 @@ final class PageEvents {
         case .closeCancelled:
             peeks.closeCancelled(id)
             if let content = pages.content(showing: id) { selection.referrers[content] = nil }
-        case .wantsActivation: show(id)
+        case .wantsActivation: if !pages.runtime.hasAnsweredForQuit(PageID(id)) { show(id) }
         case .openLinkInIncognitoWindow(let url):
             let owner = pages.content(showing: id) ?? pages.anchor(of: id).map { ContentID($0.rawValue) }
             if let profile = owner.flatMap({ records.key(of: $0) })?.context.profile {

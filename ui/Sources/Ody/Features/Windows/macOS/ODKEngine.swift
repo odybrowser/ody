@@ -45,6 +45,7 @@ final class ODKEngine: LiveEngine {
         switch event {
         case .closed(let session): .closed(session.map { ClosedPageSessionID(rawValue: $0.rawValue) })
         case .closeCancelled: .closeCancelled
+        case .consumedKey(_, _, let type): type == .keyUp ? .other : .input
         default: .other
         }
     }
