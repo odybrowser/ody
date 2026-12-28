@@ -194,6 +194,12 @@ frame in their isolation info. Blink already knows the top frame for frames
 and dedicated workers; a Chromium patch copies it onto the network request,
 where Arc added the same field. It is not sent over Mojo.
 
+A synchronous load, such as a synchronous XHR sent as a page hides, moves
+every throttle of its request to another thread. Chromium's default for that
+move is a fatal error, so `AdBlockThrottle` overrides
+`DetachFromCurrentSequence` with nothing: the rules and exclusions it reads
+are thread-safe, and the throttle can go as it is.
+
 Each of those origins is compared with the excluded hosts by site, as ArcCore
 compares them. `AdBlockState::SetExcludedHosts` turns every host into the
 origin of `https://` plus the host. `AdBlockSnapshot::IsExcluded` then answers
