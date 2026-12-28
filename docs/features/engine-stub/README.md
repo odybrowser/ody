@@ -28,6 +28,13 @@ pages they asked with the pages that exist before anything ends. A window
 already marked is skipped until `cancelLeave(windowIDs:)` or its close clears
 the mark. `terminate()` answers AppKit and asks no page.
 
+A page shows one "Leave site?" at a time. A second question for a page that is
+already asking, as when its tab is closed and then its window or the app, joins
+the first: one dialog, and its answer goes to every waiter once. Chromium does
+the same for a frame whose `beforeunload` is pending. Before, the second
+question replaced the page's record of the first, the answer then matched
+neither, and the queue of leave dialogs stopped for every page.
+
 Until brief 41 `StubControls` counted the checks, the cancelled ones and the
 closes, and could hold page creations, arm a page to ask before closing, have
 a page open one that asks too, refuse moves, and hold and deliver restore
