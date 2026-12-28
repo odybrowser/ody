@@ -67,19 +67,21 @@ final class WindowHosting: WindowHost {
         scope.closed.adopt(handle, of: content, in: context)
     }
 
-    func arrived(_ page: EnginePage, as role: PageRole, from source: WindowID) {
-        if let content = role.content, !lists(content) { adopt(content, from: source) }
+    func arrived(_ page: EnginePage, as role: PageRole, from source: WindowID) -> Bool {
+        if let content = role.content, !lists(content), !adopt(content, from: source) { return false }
         took(page, as: role, from: source)
+        return true
     }
 
-    private func adopt(_ content: ContentID, from source: WindowID) {
+    private func adopt(_ content: ContentID, from source: WindowID) -> Bool {
         guard let store = scope.records.store(holding: content), let tab = store.records.owner(of: content),
             tab.contents.ids.count == 1, case .ordinary(let space, _) = store.records.root(of: .tab(tab.id)),
             let list = store.ordinaryList(of: scope.id, showing: space),
             (try? store.commit(.moveItems([.tab(tab.id)], to: .container(list), at: 0))) != nil
-        else { return }
+        else { return false }
         let giver = scope.app.windows.scope(source)
         if giver?.selection.current == content { giver?.selection.choose(nil, in: space) }
+        return true
     }
 
     func missed(_ page: EnginePage, for content: ContentID) {
