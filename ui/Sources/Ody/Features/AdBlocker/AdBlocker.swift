@@ -45,7 +45,7 @@ package final class AdBlocker {
     }
 
     package func setList(_ id: String, enabled: Bool) {
-        guard BlockListCache.feeds.contains(where: { $0.id == id }) else { return }
+        guard BlockListCatalogue.feeds.contains(where: { $0.id == id }) else { return }
         if enabled { selectedLists.insert(id) } else { selectedLists.remove(id) }
         changed()
     }
