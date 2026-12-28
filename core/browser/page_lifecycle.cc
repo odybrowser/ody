@@ -29,6 +29,7 @@
 #include "components/performance_manager/public/performance_manager.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "ody/browser/page_impl.h"
@@ -269,6 +270,9 @@ LifecycleAnswer GetFreezeAnswer(content::WebContents* contents) {
     if (auto block = ToBlock(reason)) {
       Add(blocks, *block);
     }
+  }
+  if (content::DevToolsAgentHost::IsDebuggerAttached(contents)) {
+    Add(blocks, LifecycleBlock::kDevTools);
   }
   return Answer(std::move(blocks));
 }
