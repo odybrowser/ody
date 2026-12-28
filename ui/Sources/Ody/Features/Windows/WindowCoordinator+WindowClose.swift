@@ -6,6 +6,7 @@ extension WindowCoordinator {
     package func beginClose(_ window: WindowID) -> Bool {
         guard let runtime = runtimes[window], !runtime.isClosing else { return false }
         runtime.isClosing = true
+        sendHome(from: window)
         eject(from: runtime)
         return true
     }
@@ -18,17 +19,13 @@ extension WindowCoordinator {
                 cancelClose(window)
                 return false
             }
-            runtime.isAskingToLeave = true
-            var asked = pages(of: window)
-            var leaves = await ask([window])
+            var (asked, leaves) = await askWhole(runtime)
             while leaves, runtimes[window]?.isClosing == true, !awaitsReturn(window),
                 !pages(of: window).isSubset(of: asked)
             {
                 engine.cancelLeave([window])
-                asked = pages(of: window)
-                leaves = await ask([window])
+                (asked, leaves) = await askWhole(runtime)
             }
-            runtime.isAskingToLeave = false
             guard !awaitsReturn(window) else {
                 if leaves { engine.cancelLeave([window]) }
                 cancelClose(window)
@@ -73,6 +70,15 @@ extension WindowCoordinator {
         }
         if let record { windowClosed(record) }
         return record
+    }
+
+    private func askWhole(_ runtime: WindowRuntime<Engine>) async -> (asked: Set<PageID>, leaves: Bool) {
+        sendHome(from: runtime.id)
+        runtime.isAskingToLeave = true
+        let asked = pages(of: runtime.id)
+        let leaves = await ask([runtime.id])
+        runtime.isAskingToLeave = false
+        return (asked, leaves)
     }
 
     func ask(_ asked: [WindowID]) async -> Bool {

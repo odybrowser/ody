@@ -5,6 +5,7 @@ extension WindowCoordinator {
 
     package func askToLeaveForQuit() async -> Bool {
         await leaveChecks.run {
+            for window in windows { sendHome(from: window) }
             isLeavingForQuit = true
             repeat {
                 guard await askStaleForQuit() else { return false }

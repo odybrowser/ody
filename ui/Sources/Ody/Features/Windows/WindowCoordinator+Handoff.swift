@@ -47,20 +47,8 @@ extension WindowCoordinator {
         guard destination.host?.arrived(page, as: binding.role, from: source.id) == false,
             let key = index.key(of: id)
         else { return }
-        let home = windows.first { $0 != window && runtimes[$0]?.host?.lists(key.content) == true }
-        giveBack(key, to: home ?? source.id)
+        giveBack(key, to: home(of: key) ?? source.id)
     }
-
-    func giveBack(_ key: ContentKey, to window: WindowID) {
-        let outcome = handOff(key, to: window, keepingFrame: false).content
-        let closing = outcome == .ineligible && runtimes[window]?.isClosing == true
-        returns[key] = outcome == .deferred || closing ? window : nil
-        guard closing else { return }
-        deferredHandoffs[key] = window
-        if runtimes[window]?.isAskingToLeave == false { cancelClose(window) }
-    }
-
-    func awaitsReturn(_ window: WindowID) -> Bool { returns.values.contains(window) }
 
     func retrievePeek(anchoredAt key: ContentKey, for destination: WindowRuntime<Engine>) {
         let anchor = PeekAnchor(key.content.rawValue)
@@ -76,7 +64,8 @@ extension WindowCoordinator {
     }
 
     func resumeHandoff(of key: ContentKey) {
-        guard let receiver = deferredHandoffs[key], runtimes[receiver]?.isClosing != true else { return }
+        guard let receiver = deferredHandoffs[key] else { return sendHome(key) }
+        guard runtimes[receiver]?.isClosing != true else { return }
         deferredHandoffs[key] = nil
         if returns[key] == receiver { return giveBack(key, to: receiver) }
         guard runtimes[receiver]?.host?.presents(key.content) == true else { return }
@@ -87,6 +76,7 @@ extension WindowCoordinator {
         for key in Array(deferredHandoffs.keys) where index.contents[key]?.holder == window {
             resumeHandoff(of: key)
         }
+        sendHome(from: window)
     }
 
     func resumeHandoffs(to window: WindowID) {
