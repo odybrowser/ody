@@ -26,22 +26,22 @@ The catalogue is Arc's list manifest of 2026-12-11 without its `bcny` entry:
 | Regional ad blockers | 35 lists, one for a language or a country |
 
 Each entry keeps the manifest's identifier, display name, category, info
-address and ordered files. `BlockListCatalogue.swift` holds the first three
-categories and `BlockListCatalogue+Regional.swift` the regional ones.
+address and ordered files. [PersianBlocker](#persianblocker) is the one
+exception: its files are Ody's choice. `BlockListCatalogue.swift` holds the
+first three categories and `BlockListCatalogue+Regional.swift` the regional
+ones.
 
 Arc and Dia download the lists from a mirror on Dia's servers. Ody takes each
 file from the address the mirror's path names, which is its authors' own:
 `easylist.to`, `raw.githubusercontent.com`, `ublockorigin.github.io` and the
-regional projects' hosts. The app ships no list text, and nothing is
-downloaded while the blocker is off or for a list that is not selected.
+regional projects' hosts. The app ships no list text apart from
+PersianBlocker's one restated exception, and nothing is downloaded while the
+blocker is off or for a list that is not selected.
 
-All 91 files answered on 2026-12-27. Three things to know about them:
+The catalogue has 92 files. The manifest's 91 answered on 2026-12-27, one of
+them PersianBlocker's wrapper, which the catalogue leaves out. PersianBlocker's
+two answered on 2026-12-28. Two things to know about them:
 
-- **PersianBlocker** has no effect. Its file holds no rules, only
-  `!#include` lines that name other files. The mirror Arc and Dia download
-  from serves the same file, and the engine in Arc, Dia and Ody does not
-  follow includes. So selecting it blocks nothing in any of the three. It
-  stays in the catalogue because Arc and Dia list it.
 - **Two addresses redirect**, and the download follows them: `adblock.ee`
   to `ubo-et.lepik.io`, and Liste AR to a lower-case file name.
 - **Dia's `bcny` lists are left out.** They are overrides written for Dia and
@@ -54,7 +54,7 @@ with ODK. ODK only carries the selected lists' text and the excluded hosts to
 the engine, which answers whether the rules were applied.
 
 `BlockList.json` stores each file's text, address, ETag and last-update date.
-A list's files are joined with LF in the manifest's order.
+A list's files are joined with LF in the catalogue's order.
 `AdBlockSettings.json` stores the master switch, the selected list identifiers
 and the excluded hosts. Both are in Ody's data directory.
 
@@ -68,6 +68,83 @@ age per address. Conditional requests send the saved ETag. A 304 retains the
 old text and timestamp. A failed file retains the list's previous text.
 Successful downloads are written atomically. General shows a download in
 progress and any failure. These collection rules follow the Arc research.
+
+### PersianBlocker
+
+The manifest names one file for this list, `PersianBlocker.txt`. It holds no
+rules, only `!#include` lines that name the list's parts, and the engine does
+not follow includes. With that file alone the list blocked nothing in Ody,
+which a live run on 2026-12-27 confirmed.
+
+Ody keeps the list's identifier, name and place in the dialog, and downloads
+two of the parts from the same repository in the wrapper's place:
+`PersianBlockerAds.txt` and `PersianBlockerTrackers.txt`. A saved selection
+of the list carries over. A cache that still holds the wrapper is replaced
+at the next update, because the two addresses are new to it.
+
+The list is partial in Ody, in two ways.
+
+**Parts left out.** The wrapper also includes these, and Ody downloads none
+of them:
+
+- **The old list**, which its authors are retiring. It has 57 `!#if` blocks.
+  The engine reads those lines as comments, so rules meant for other blockers
+  and platforms would apply as well.
+- **Video censorship, half-price sites, malware and phishing.** They are not
+  ad or tracker lists.
+- **The mobile part**, which the wrapper includes for mobile blockers only.
+
+**Rules the engine skips.** Chromium's parser drops a rule with an option it
+does not know. Counted against the parser's rules on the files of 2026-12-28,
+not measured in the engine:
+
+| File | Blocking rules read | Exceptions read | Hiding rules indexed |
+| --- | --- | --- | --- |
+| `PersianBlockerAds.txt` | 65 of 76 | 11 of 12 | 99 of 112, and 4 of 4 exceptions |
+| `PersianBlockerTrackers.txt` | 38 of 44 | none in the file | none in the file |
+
+- **Dropped blocking rules** use `from=`, `redirect=`, `method=`,
+  `important` or `removeparam=`. A dropped blocking rule blocks less and
+  breaks nothing.
+- **Scriptlets** are skipped, 5 in the ads file and 12 in the trackers file.
+- **Hiding rules** are dropped when they exclude a domain with `~` or have a
+  pseudo-class and no class or id to index. Five indexed rules use uBlock's
+  `:style()`, which is not CSS, so they do nothing.
+
+**One exception is restated.** The ads file blocks `onclick.ir` and allows one
+address on one site:
+
+```
+@@||api.onclick.ir/ifilo/vast.xml^$xhr,domain=ifilo.net
+```
+
+The parser has no `xhr` option and drops this rule too, which would leave the
+request blocked where upstream allows it. While the downloaded text holds
+exactly that line, Ody hands the engine this rule after the list's text:
+
+```
+@@||api.onclick.ir/ifilo/vast.xml^$other,domain=ifilo.net
+```
+
+- **Why `other`.** It is the type the engine gives a fetch or XHR request,
+  as [Page loading](#page-loading) says. Chromium's `xmlhttprequest` type
+  would parse and never match.
+- **What else it allows.** `other` is wider than XHR: it also covers fetch,
+  a beacon and the other requests the engine has no narrower type for. The
+  address, the path and the site stay as narrow as upstream's.
+- **When it stops.** If upstream changes or removes the line, Ody adds
+  nothing. Leading and trailing spaces are ignored in the comparison.
+- **Where it lives.** `BlockListFeed.restated` holds the pair and
+  `BlockListFeed.text(joining:)` adds the rule. `BlockList.json` keeps
+  upstream's text as downloaded.
+
+It is the only exception in the two files that the parser drops. No other
+list has restated rules, and the engine's handling of rules is unchanged.
+
+Arc's and Dia's manifest names the wrapper, and the mirror they download
+from served it unchanged on 2026-12-27. From their code and the engine they
+share, selecting the list there is expected to block nothing. Neither was
+run with the list selected, so that is an inference.
 
 ## Settings
 
@@ -184,7 +261,8 @@ sent to existing renderer processes and replayed to new ones.
 
 The browser throttle exempts main documents and first-party requests. The
 renderer throttle also checks first-party subresources, as Arc's does.
-Request destinations select the filter resource type; fetch/XHR use OTHER.
+Request destinations select the filter resource type; fetch/XHR use OTHER,
+as in Arc's engine, so a rule typed `xmlhttprequest` alone never matches.
 Requests blocked by Ody return Chromium's `ERR_BLOCKED_BY_CLIENT`. Redirects
 are not rechecked by these throttles.
 
@@ -237,7 +315,8 @@ provider. The other adds the top frame's origin to renderer requests.
 
 - Settings in General, global rules and exclusions, off until turned on.
 - Exclusions matched by site in the engine and by exact host in the app.
-- The catalogue's lists, names, categories, info addresses and file order.
+- The catalogue's lists, names, categories, info addresses and file order,
+  except PersianBlocker's files.
 - The three toggles' category rules and the header button's two titles.
 - The cookie sentence, the advanced dialog's texts, sections and sizes.
 - Launch without waiting for rules, and the update rules.
@@ -279,6 +358,9 @@ Where Dia's screen differs otherwise, Ody keeps Arc's:
 
 - **Upstream addresses.** Arc and Dia use Dia's mirror. Ody must not depend
   on it.
+- **PersianBlocker's two files and its restated exception.** Arc and Dia name
+  the wrapper file, which holds no rules. See
+  [PersianBlocker](#persianblocker).
 - **First selection.** A profile with no saved file starts with the ad
   blockers and trackers selected, which is what Arc selects when its blocker
   is first set up. A saved selection is kept as it is.
@@ -313,6 +395,8 @@ Where Dia's screen differs otherwise, Ody keeps Arc's:
 - **Not implemented:** custom subscriptions, scriptlets and `!#include`.
   Chromium's parser determines supported filter syntax; `+js` rules are
   omitted.
+- **PersianBlocker is partial**: two of its parts, and of those the rules
+  the parser reads. See [PersianBlocker](#persianblocker).
 - `$document` and `$genericblock` exceptions are matched against the request's
   address rather than the page that loads it, as Arc does, so an allowlisted
   page's own third-party loads are still filtered.
@@ -404,6 +488,64 @@ request never reached the test server.
 - After a quit and relaunch with `www.example.com` saved, `shop.example.com`
   loaded unfiltered and `www.example.org` was filtered.
 
+**Live engine, PersianBlocker**
+
+These ran on 2026-12-28 on a renamed live copy with its own data directory
+and the mock keychain, through the Chrome DevTools MCP command line. The
+engine was an existing Chromium 159.0.8154.113 build whose ad-block sources
+equal this branch's; nothing was compiled for it. Every host resolved to a
+local test site whose log shows which requests left the engine. Ody
+downloaded the list's files itself from their real address, with the list as
+the only one selected.
+
+- **Fresh profile.** Ody saved the two files, byte for byte the upstream
+  ones. In a regular tab, images from `adverge.ir`, `cdn.yektanet.com` and
+  `metrix.ir` were blocked and a control host loaded. The `.zxc` element was
+  hidden on every site and `.top-large-ads` on `par30games.net` only.
+- **The restated exception**, by XHR from a page:
+
+| Request | From `ifilo.net`, `www.ifilo.net` | From another site |
+| --- | --- | --- |
+| `api.onclick.ir/ifilo/vast.xml`, also by fetch and beacon | loaded | blocked |
+| `api.onclick.ir/ifilo/vast.xml/more` | loaded | blocked |
+| `api.onclick.ir/ifilo/vast.xmlx`, `/ifilo/other.xml`, `/other/path` | blocked | blocked |
+| The same path on `onclick.ir`, `cdn.onclick.ir`, `api.on-click.ir` | blocked | blocked |
+| `api.onclick.ir/ifilo/vast.xml` as an image, a script or a frame | blocked | blocked |
+
+- **Without the upstream line.** With that line taken out of the saved text,
+  Ody added nothing and the request was blocked on `ifilo.net` too.
+- **Quit and relaunch.** `BlockList.json` was untouched and the same probes
+  were blocked and hidden.
+- **A cache from before this change**, holding the wrapper alone: after
+  launch it held the two files and the probes were blocked and hidden.
+- **Updates.** A four-hour-old cache whose files are unchanged upstream kept
+  its text and dates. With other ETags it took upstream's text, and a rule
+  planted in the old text stopped blocking.
+- **Off.** With the list not selected, and with the blocker off, every probe
+  loaded and both elements showed.
+- **A web frame inside an extension's page.** The same frame had its image
+  blocked and its element hidden under an ordinary page, and both shown under
+  the extension's page.
+- **Stub engine.** The renamed stub copy started with the list selected and
+  saved the same two files.
+
+Download failures cannot be made on a running copy without touching the
+Mac's network, so these ran in a headless build of the feature's own source
+files with the downloads answered locally:
+
+- **One file fails.** With a wrapper-only cache, with no cache and with a
+  two-file cache, the saved file stayed as it was and the earlier text stayed
+  in use. General's message read "Couldn’t download filters." with nothing
+  saved and "Couldn’t update filters. Saved rules are still in use."
+  otherwise.
+- **A wrapper-only cache whose update fails** keeps blocking nothing until
+  the next hourly try, and the second message is what General shows then.
+- **Conditional requests** sent each file's saved ETag. A 304 for one file
+  and new text for the other saved the pair with the old file's date kept.
+- **Upstream drops its exception.** The restated rule was no longer added.
+- **Ticking and clearing the list** in a running blocker downloaded and
+  applied it, then applied no lists.
+
 **Measured** on the live copy, five launches each, medians:
 
 | | Rule compile | First window | Browser process | All processes |
@@ -423,10 +565,16 @@ twelve seconds after launch with one window.
 - The prompt before a reload was not compared with Dia's on screen. Its words
   match. Dia shows a sheet with its icon, and Ody shows its own dialog.
 - Dia's nudge with a site name too long for one line.
-- Cancel in the prompt after Turn Off Ad Blocker was not run again once the
-  follow-up was removed.
-- A web frame inside an extension's page, which the engine now leaves
-  unfiltered.
+- Cancel and Reload in the prompt after Turn Off Ad Blocker, on a page with
+  unsaved text, were not run again once the follow-up was removed. The nudge
+  needs the native reload command and its own button, which the Chrome
+  DevTools MCP cannot press. Answering the prompt from DevTools does not
+  stand in for Cancel either: from the code, the engine then closes the
+  dialog itself, and that path drops the prompt without its undo. Also from
+  the code, Turn Off Ad Blocker goes through the same `SiteBlockingSwitch`
+  as the site row, whose Cancel was run on both engines.
+- PersianBlocker in Arc or Dia, and its rules on the sites they are written
+  for. The probes above are local pages under those sites' names.
 - Whether a restored page loaded before its rules arrived. The cookie check
   shows an open page takes new rules without a reload.
 - Lists beyond the eight probed: the other regional lists were fetched and
