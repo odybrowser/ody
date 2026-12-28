@@ -520,6 +520,22 @@ so the rules are Core's:
   so the window or the app went on while that prompt was up. A mark with no
   question behind it refuses nothing: the test is the mark, a close that is
   queued or that the controller is attempting, and a page it has yet to ask.
+- The leave check is also refused when it reaches a browser one of whose
+  pages has a "Leave site?" that the check did not raise (`HoldsLeavePrompt`
+  in `window_browser.mm`). That is the prompt of an extension's close, of a
+  tab's close, of a reload or of a navigation, whether it is on screen or
+  waiting its turn behind another page's. Chromium stops counting a page as
+  one to ask 500 ms after its `beforeunload` was sent, for as long as its
+  prompt is up (`RenderFrameHostImpl::BeforeUnloadTimedOut`). After that
+  `TabsNeedBeforeUnloadFired` is false for it, so the test above took a
+  closing browser whose only question was on screen for one with none, and
+  `RunBeforeUnloadForShutdown` passed such a page over in any browser. The
+  quit then committed and the page ended with its prompt unanswered and its
+  text. The test reads the dialogs themselves, so it holds from the moment a
+  prompt exists and does not wait for that half second. The refusal shows
+  nothing. A window asked before that browser has had its question by then,
+  as under [Limits](#limits). The prompt stays up, its answer settles only
+  the close that raised it, and the next quit or window close asks as usual.
 - A close is queued from `BrowserWindowImpl::Close`, which sets the mark,
   until the task it posts hands the close to Chromium's controller
   (`WindowBrowser::OnCloseStarted`). The controller is idle for that turn,
@@ -835,6 +851,7 @@ that clang-format writes.
 - **`WindowBrowser::OnTabStripModelChanged`**, at `kInserted`: A tab is reported from a task, as the app's own page is adopted right after it goes in. As ADK's restoration delegate: while a session restore is awaited a new tab is parked, not reported, and never in incognito.
 - **`WindowBrowser::AdoptInserted`**, at `if (closing_)`: Ody's own. Only a tab with no page is held back while an extension's close runs. A page that has an owner is reported, so the coordinator is not left believing it is where it was.
 - **`WindowBrowser::AsksToClose`**: Ody's own. A browser counts as asked by an extension's close only while the close is queued or Chromium's controller is attempting it, and a page is left to ask, so a mark that outlived its close cannot refuse a window's close or a quit.
+- **`HoldsLeavePrompt`**, from `LeaveAsk::Next`: Ody's own, by the author's decision of 2026-12-28. Arc's quit was not seen with a prompt already up. The check is refused where it could have waited for the prompt's answer, because that answer belongs to the close that raised the prompt, and a quit taking it would end more than the user was asked about. It reads Chromium's queue of app-modal dialogs, the one place that knows of a prompt waiting its turn: Core's own dialog view is made only when a dialog becomes the active one. A dialog whose page is in no tab of the browser, or that Chromium has invalidated, counts for nothing.
 - **`WindowBrowser::OnCloseStarted`**: Ody's own. Called from the task `PostWindowClosing` posts, right before `UnloadController::OnWindowClosing`, so `close_queued_` is true for exactly the turn in which the mark is set and the controller has not heard of the close. It is a flag of its own because the controller's idle state reads the same before a close starts and after one is abandoned.
 - **`LeaveAsk::Next`**, at `ReconcileClosing`: Ody's own. The mark of an abandoned close is cleared here and not only from the task `OnLeaveDeclined` posts, so a leave check cannot pass over a browser whose close Chromium has already cancelled. It also clears a mark that a close abandoned without a refusal left behind.
 - **`WindowBrowser::ReconcileClosing`**, at the empty strip: A close whose pages ask nothing leaves the controller idle and ends every tab in the same task, so an empty strip is a close that went through, not one that was abandoned, and keeps its mark.
@@ -1158,6 +1175,13 @@ through a close; a window that shows two profiles; a second regular window;
 a move into a browser whose deletion is scheduled, which Chromium refuses;
 and the native quit.
 
+The list above is the record of that run and stands as it was written. A
+later run the same day, under
+[A prompt that is already up](#a-prompt-that-is-already-up), sent a native
+quit to a scratch copy. It found that the first rule did not hold once the
+prompt had been up for half a second, changed the code, and ran step 1 and
+the Stay half of step 2 below by tool. What it left unrun is listed there.
+
 By hand, with an extension that has `tabs` and two windows that each show a
 page that asks:
 
@@ -1175,6 +1199,92 @@ page that asks:
    would get no row and the quit would pass that page over.
 3. As 2, with Leave on both prompts. The quit completes as it does with no
    extension.
+
+### A prompt that is already up
+
+Two runs on 2026-12-28 are behind this section, and they are kept apart
+below.
+
+**The by-hand check of `main` (c64ea294).** The author pressed ⌘Q in a
+renamed scratch copy while the Chrome DevTools MCP answered the pages'
+prompts. With the "Leave site?" of an extension's `chrome.windows.remove` up
+for 47 s, the quit asked the other window's page where step 1 above expects
+it to end. Each prompt accepted through the MCP was then followed by
+another, and the quit never completed.
+
+**The tool run.** A renamed scratch copy with throwaway data, on three
+engines: the pinned engine with `main`'s Core, a private link whose only
+change was the pending-prompt test inside `AsksToClose`, and a private link
+of this Core. Pages and the extension were driven through the Chrome
+DevTools MCP. The quit is the one thing it cannot start, so with the
+author's approval for this run a quit Apple event was sent to the copy by
+its bundle identifier, after checking the process behind it. That reaches
+`applicationShouldTerminate` as the Dock's Quit does and skips the "Quit
+Ody?" sheet. Nothing else drove the copy, and no window close of Ody's was
+started. Each page reported its `beforeunload` and `pagehide` to a local
+server.
+
+The regular window held one local page, H, alone in its browser. Where a
+second window is named it is a Little window with a page A. Both hold typed
+text and a handler that asks.
+
+| Case | `main`'s Core | This Core |
+| --- | --- | --- |
+| H alone. Quit, Leave | One prompt. H's handler runs once more 300 ms later and is answered within 2 ms with nothing left to answer it but Ody. The app exits a second after the quit | The same |
+| H alone. Quit, Stay, quit again, Leave | The app stays with H's text. The second quit asks H again and exits | The same |
+| H and A. Quit, Leave on both | Each prompts once, each handler runs once more unseen, the app exits | The same |
+| H and A. Quit, Leave on H, Stay on A. New text in H. Quit, Leave on both | Both pages keep their documents and text after Stay. The second quit asks both, H with its new text, and exits | The same |
+| `chrome.windows.remove` of H's browser prompts H. Quit 2.5 s later | The app exits a second after the quit. H ends with its prompt unanswered and its text | The quit ends. Eight seconds on the app runs, H's tab is in its browser and its prompt is still up |
+| The same, then Stay, quit again, Leave | The app has exited | H keeps its text. The next quit asks H once and exits |
+| The same, then Leave, quit again | The app has exited | H ends with the extension's close. The next quit exits with no prompt |
+| The same with A in its window, then Stay, quit again, Leave on both | Not run by tool. In the by-hand check A was asked | A is not asked: its handler has run no time. The next quit asks H, then A, and exits |
+| `chrome.tabs.remove` prompts H. Quit 2.5 s later | The app exits a second after the quit. H ends with its prompt unanswered and its text. The link with the test inside `AsksToClose` only gave the same | The quit ends. The app runs, H's tab is there and its prompt is still up |
+| The same, then Stay, quit again, Leave | The app has exited | H keeps its text. The next quit asks H once and exits |
+| The same, then Leave, quit again | The app has exited | H's tab closes. The next quit exits with no prompt |
+| `chrome.tabs.remove` of A, whose prompt shows, then of H, whose prompt waits behind it. Quit | Not run | The quit ends with neither page asked again. Stay on A, then Stay on H as it shows: both keep their text |
+| `chrome.tabs.remove` prompts A. Quit, which asks H's window first | Not run | H's question waits behind A's prompt. Stay on A, then Stay on H as it shows, ends the quit with both pages as they were |
+| Quit. `chrome.windows.remove` of H's browser 1.5 s into H's prompt. Stay. A tab made in that browser by the extension. Quit, Leave | The close is dropped and H's tab stays. Stay keeps H. The new tab is listed in the window. The next quit asks H once and exits | The same |
+
+The first private link ran the rows of the extension's window close as
+well, and the quit was refused there as on this Core. Only a quit after a
+tab's close set the two apart.
+
+One sequence that ran is not a quit at all and is not changed here:
+`chrome.windows.remove` of a browser one of whose tabs has had a tab-close
+prompt up for 1.5 s ends that tab unanswered, and 100 ms into the prompt it
+waits for the answer. Both ran on `main`'s Core. That is Chromium's own
+window close, which never reaches Ody's leave check, and it is under
+[Limits](#limits).
+
+**The repeated prompts were the tool's.** Every command of the Chrome
+DevTools MCP that lists pages, `handle_dialog` among them, evaluates
+`document.title` in each page with a user gesture. Blink counts that as a
+user activation, Core reports it as `PageEvent.interacted`, and a page that
+takes input after its approval is asked again, as [Quitting](#quitting) has
+it. With one edited page and no extension, answering each prompt through
+`handle_dialog` brought another after each of nine answers in three runs,
+with and without text in the page. With the prompt answered by a handler set
+before the quit and no command after it, the same quit showed one prompt and
+exited. This is also the first run of the "Engine to quit" row under
+[Post-migration follow-ups](#post-migration-follow-ups): an input report
+after approval does bring the prompt back.
+
+So in a rig a prompt that belongs to a quit is answered by `evaluate_script`
+with `dialogAction`, started before the quit on a promise the page resolves
+once its first `beforeunload` has been answered, and the page delays its
+second `beforeunload` by 300 ms. The handler is gone by then, which is how
+the first row shows the confirmation round answered by Ody. A prompt is
+answered through the tool only when it is the one Ody shows. A dialog that
+waits in Chromium's queue can be answered through DevTools as well, which
+leaves it in the queue with nothing behind it. That was read, not run, and
+it is what the prompt over an idle page in the by-hand check looks like.
+
+**Not run.** A window close of Ody's, which shares `LeaveAsk` and has no
+trigger here. A press on the prompt's own buttons: every answer came through
+DevTools. A quit timed between a close and its prompt, where
+`WindowBrowser::AsksToClose` decides. The prompt of a reload or of a
+navigation. Leave on a prompt that had waited in the queue. The stub's same
+rule, which was compiled and read.
 
 ## Limits
 
@@ -1206,6 +1316,20 @@ page that asks:
   extension's close of a browser with a page to ask is queued is cancelled
   with nothing shown. The prompt of the extension's close follows in the
   next turn.
+- A quit or a window's close that meets a "Leave site?" already up ends
+  without a word, and has to be asked for again once the prompt is answered.
+  Windows asked before that browser have shown their prompts by then, and
+  their answers are dropped with the attempt. When another window's prompt
+  is up, the question of a window asked before it waits behind that prompt,
+  as Chromium shows one `beforeunload` dialog at a time, and shows once that
+  prompt is answered.
+- `chrome.windows.remove` of a browser one of whose tabs has had a
+  "Leave site?" up for half a second ends that tab unanswered. This is
+  Chromium's own window close passing the page over, with no leave check of
+  Ody's in it, and Core does not change it.
+- A dialog answered through DevTools while it waited in Chromium's queue
+  stays in the queue. It refuses a leave check of its browser until it has
+  been shown and dismissed.
 - An address waiting for a page is dropped with its window. When the window
   that entered it closes before the page is made, the tab's saved address
   loads.

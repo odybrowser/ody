@@ -28,12 +28,21 @@ pages they asked with the pages that exist before anything ends. A window
 already marked is skipped until `cancelLeave(windowIDs:)` or its close clears
 the mark. `terminate()` answers AppKit and asks no page.
 
-A page shows one "Leave site?" at a time. A second question for a page that is
-already asking, as when its tab is closed and then its window or the app, joins
-the first: one dialog, and its answer goes to every waiter once. Chromium does
-the same for a frame whose `beforeunload` is pending. Before, the second
-question replaced the page's record of the first, the answer then matched
-neither, and the queue of leave dialogs stopped for every page.
+A page shows one "Leave site?" at a time. `askToLeave(windowIDs:)` refuses,
+with no page asked, when it reaches a window one of whose pages already has
+one up, as when a tab is closed and then its window or the app. Core refuses
+there too, as [Closing a window](../window-runtime/README.md#closing-a-window)
+has it: the prompt stays, its answer settles the close that raised it, and
+the next check asks afresh. Until then the stub let the check join the
+prompt and take its answer. The engine did not keep to that: once a prompt
+had been up for half a second Chromium passed its page over, and the quit
+ended the page unanswered.
+
+A second question for the same page from any other caller, such as a second
+close of its tab, joins the first: one dialog, and its answer goes to every
+waiter once. Before, the second question replaced the page's record of the
+first, the answer then matched neither, and the queue of leave dialogs
+stopped for every page.
 
 Until brief 41 `StubControls` counted the checks, the cancelled ones and the
 closes, and could hold page creations, arm a page to ask before closing, have
@@ -91,6 +100,7 @@ December 26, 2026 when the browser gained its restore batches.
 - **`contextMenu`**: A short stand-in for the engine's page menu: the items the app's own parts answer.
 - **`addExtension`**: As the Chrome Web Store's Add button: the engine asks through the page before it installs.
 - **`alertLater`**: As Chrome and Arc: an alert from a hidden page returns at once and its panel waits for the page to be shown.
+- **`askToLeave(windowIDs:)`**, at the pending prompt: As Core's `HoldsLeavePrompt`: a window with a page whose "Leave site?" is already up refuses the check before any of its pages is asked.
 - **`leaveDialogs`**: Chromium shows `beforeunload` dialogs app-modally: one at a time across pages, each bringing its tab forward. The dialog follows the request to come forward whether or not the page was shown, as Core's `AppModalDialogImpl` runs it, so the window decides for a page it did not show.
 - **`activePages`**: As Chromium's request manager: one request shown per page at a time, the rest queued; a site's answer is kept in its settings, by host and across profiles.
 - **`toggleCapture`**: As a page's `getUserMedia`: capture starts once the host may use both.
