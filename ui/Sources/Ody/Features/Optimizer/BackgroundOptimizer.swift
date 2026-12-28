@@ -45,10 +45,13 @@ package final class BackgroundOptimizer<Engine: LiveEngine> {
         for action in policy.actions(for: pages, at: now) {
             guard settings.isEnabled, !Task.isCancelled else { return }
             guard coordinator.wantedAt[action.key] == wanted[action.key] else { continue }
-            switch action {
-            case .freeze(let key): policy.note(await coordinator.freeze(key), to: action, at: now)
-            case .discard(let key): policy.note(await coordinator.discard(key), to: action, at: now)
-            }
+            let answer =
+                switch action {
+                case .freeze(let key): await coordinator.freeze(key)
+                case .discard(let key): await coordinator.discard(key)
+                }
+            guard settings.isEnabled else { return coordinator.releaseFreeze(of: action.key) }
+            policy.note(answer, to: action, at: now)
         }
     }
 
