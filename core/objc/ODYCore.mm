@@ -814,6 +814,7 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       _permissionRequests;
   NSMapTable<NSNumber*, ODYPageExtensionRequest*>* _extensionRequests;
   NSMutableDictionary<NSNumber*, ODYPageWebDialog*>* _webDialogs;
+  NSMutableDictionary<NSNumber*, void (^)(id<ODYPageDelegate>)>* _confirmations;
   BOOL _muted;
 }
 
@@ -830,8 +831,24 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
     // Weakly: a request the app let go of is declined.
     _extensionRequests = [NSMapTable strongToWeakObjectsMapTable];
     _webDialogs = [[NSMutableDictionary alloc] init];
+    _confirmations = [[NSMutableDictionary alloc] init];
   }
   return self;
+}
+
+- (void)setDelegate:(nullable id<ODYPageDelegate>)delegate {
+  _delegate = delegate;
+  if (!delegate) {
+    return;
+  }
+  NSArray<NSNumber*>* identifiers =
+      [_confirmations.allKeys sortedArrayUsingSelector:@selector(compare:)];
+  for (NSNumber* identifier in identifiers) {
+    void (^deliver)(id<ODYPageDelegate>) = _confirmations[identifier];
+    if (deliver) {
+      deliver(delegate);
+    }
+  }
 }
 
 - (void)dealloc {
@@ -1658,29 +1675,45 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       kind = ODYPageConfirmationKindDevToolsFolder;
       break;
   }
-  [self.delegate page:self
-      didRequestConfirmation:confirmation.id
-                        kind:kind
-                     message:ToNSString(confirmation.message)
-                 acceptLabel:confirmation.accept_label.empty()
-                                 ? nil
-                                 : ToNSString(confirmation.accept_label)
-                 cancelLabel:confirmation.cancel_label.empty()
-                                 ? nil
-                                 : ToNSString(confirmation.cancel_label)
-                       reply:^(ODYPageConfirmationAnswer answer) {
-                         switch (answer) {
-                           case ODYPageConfirmationAnswerAccept:
-                             return reply(ody::ConfirmationAnswer::kAccept);
-                           case ODYPageConfirmationAnswerCancel:
-                             return reply(ody::ConfirmationAnswer::kCancel);
-                           case ODYPageConfirmationAnswerDismiss:
-                             return reply(ody::ConfirmationAnswer::kDismiss);
-                         }
-                       }];
+  const uint64_t identifier = confirmation.id;
+  NSString* message = ToNSString(confirmation.message);
+  NSString* acceptLabel = confirmation.accept_label.empty()
+                              ? nil
+                              : ToNSString(confirmation.accept_label);
+  NSString* cancelLabel = confirmation.cancel_label.empty()
+                              ? nil
+                              : ToNSString(confirmation.cancel_label);
+  __weak ODYPage* weakSelf = self;
+  void (^deliver)(id<ODYPageDelegate>) = ^(id<ODYPageDelegate> delegate) {
+    ODYPage* page = weakSelf;
+    if (!page) {
+      return;
+    }
+    [delegate page:page
+        didRequestConfirmation:identifier
+                          kind:kind
+                       message:message
+                   acceptLabel:acceptLabel
+                   cancelLabel:cancelLabel
+                         reply:^(ODYPageConfirmationAnswer answer) {
+                           switch (answer) {
+                             case ODYPageConfirmationAnswerAccept:
+                               return reply(ody::ConfirmationAnswer::kAccept);
+                             case ODYPageConfirmationAnswerCancel:
+                               return reply(ody::ConfirmationAnswer::kCancel);
+                             case ODYPageConfirmationAnswerDismiss:
+                               return reply(ody::ConfirmationAnswer::kDismiss);
+                           }
+                         }];
+  };
+  _confirmations[@(identifier)] = deliver;
+  if (id<ODYPageDelegate> delegate = self.delegate) {
+    deliver(delegate);
+  }
 }
 
 - (void)pageConfirmationClosed:(uint64_t)identifier {
+  [_confirmations removeObjectForKey:@(identifier)];
   [self.delegate page:self didCloseConfirmation:identifier];
 }
 
