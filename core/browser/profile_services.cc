@@ -34,6 +34,7 @@ struct ProfileEntry {
   raw_ptr<Profile> profile = nullptr;
   std::unique_ptr<ScopedProfileKeepAlive> keep_alive;
   std::vector<base::OnceCallback<void(Profile*)>> callbacks;
+  uint64_t load = 0;
   bool ready = false;
 };
 constexpr char kDirectoryPrefix[] = "Ody-";
@@ -111,29 +112,32 @@ void LoadBrowserProfile(const std::string& identifier,
   if (!inserted) {
     return;
   }
+  static uint64_t last_load = 0;
+  entry.load = ++last_load;
   auto* manager = g_browser_process->profile_manager();
   manager->CreateProfileAsync(
       ProfilePath(identifier),
       base::BindOnce(
-          [](std::string key, Profile* profile) {
+          [](std::string key, uint64_t load, Profile* profile) {
             auto found = Entries().find(key);
-            // Deleted while it loaded.
-            if (found == Entries().end()) {
+            if (found == Entries().end() || found->second.load != load) {
               return;
             }
-            auto& entry = found->second;
-            entry.profile = profile;
+            auto callbacks = std::move(found->second.callbacks);
             if (profile) {
+              auto& entry = found->second;
+              entry.profile = profile;
               entry.keep_alive = std::make_unique<ScopedProfileKeepAlive>(
                   profile, ProfileKeepAliveOrigin::kBrowserWindow);
+              entry.ready = true;
+            } else {
+              Entries().erase(found);
             }
-            entry.ready = true;
-            auto callbacks = std::move(entry.callbacks);
             for (auto& callback : callbacks) {
               std::move(callback).Run(profile);
             }
           },
-          identifier));
+          identifier, entry.load));
 }
 
 Profile* GetLoadedBrowserProfile(const std::string& identifier) {
