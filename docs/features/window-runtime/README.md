@@ -881,8 +881,9 @@ Built on 2026-12-28 and read against `handOff`, `giveBack`, `resumeHandoff`,
   The Chrome DevTools MCP can start neither, and no other tool was used.
 - The owed return of a refused move and the check before an unasked close
   were added after review and read the same way. Both products were built.
-  Neither was run, for the same reasons, and a refused move has no known
-  cause to stage.
+  Neither was run with a page away, for the same reasons, and a refused move
+  has no known cause to stage. The three rows below were run again on that
+  build, as the last-tab close of the third goes through `closeUnasked`.
 
 What ran, on that older engine in a renamed copy with throwaway data, by
 tool calls of the Chrome DevTools MCP only, is that a page in its own window
@@ -891,7 +892,7 @@ is asked as before:
 | Case | Result |
 | --- | --- |
 | Regular window. An extension closes a tab that holds typed text and has a `beforeunload` handler | "Leave site?" stays up until answered. Stay keeps the tab and its text. A second close answered Leave ends the tab |
-| The same in a Little window | The same |
+| The same in a Little window the engine made | The same, and Leave ends the window with its only tab |
 | An extension's `chrome.windows.create` gives a Little window with a normal browser, and its only tab is closed | The window ends unasked, the other windows keep their tabs and the app runs on |
 
 To run by hand on an engine built from this Core, with an extension that
