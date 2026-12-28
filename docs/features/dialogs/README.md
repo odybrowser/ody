@@ -29,6 +29,37 @@ page shows them, as in Arc.
   it too. The [ad blocker](../ad-blocker/README.md) uses it for its site
   toggle, as Dia does.
 
+## Page confirmations
+
+Chromium asks a few things in an infobar, a strip Chrome draws under its
+toolbar and Ody never had. Core passes on the ones that are questions, and
+`PageNotices` shows the front page's first one as a banner at the top of the
+page, above the toast slot. The
+[engine parity record](../../decisions/engine-parity/README.md#infobars) has
+the three kinds, the rules and what is still dropped.
+
+- `ODK.PageConfirmation` is the request: Chromium's message, its button
+  labels and one `respond` that works once. `Page.confirmations` lists a
+  page's, and the list changing is a state change of the page.
+- `ConfirmationBanner` draws the message as selectable text, a button for
+  each label Chromium gave and a close box that dismisses. It names its
+  kind to accessibility ("Extension debugging", "Extension connection
+  request", "Developer tools folder access") and adds no words to the
+  request itself.
+- The banner belongs to the page, not the window. It shows over whichever
+  window presents the page, goes when the page leaves the front and comes
+  back with it. It is not modal: the page under it stays usable, as under
+  Chrome's infobar.
+- The look is Ody's own. Arc forwards these to its app and how it draws them
+  is not recorded.
+
+`PageNotices` also raises the blocked pop-up toast, in the
+[navigation note](../navigation/README.md#blocked-pop-ups).
+
+The banner has not been seen in a run: the verification allowed for this
+phase reaches pages only. Its state and its three answers were exercised
+through the engine.
+
 ## Decisions that moved with their members
 
 Kept from the files briefs 25–38 and Phase 11 moved, split or rewrote, where they stood as comments.
