@@ -383,6 +383,8 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`WindowCoordinator.discard`**, after `thaws`: The wait is a suspension like the count's, so the page and its stamp are compared with what they were before it. `busy` takes its own stamp afterwards and would not see a want that came and went during the wait.
 - **`BackgroundPolicy.noted`**: Keyed by the action, not the page, so a refused discard does not keep a page from its freeze vote and a refused vote does not delay a discard.
 - **`BackgroundOptimizer.sweep`**, after each request: A freeze now suspends too, and the setter that releases every vote can run meanwhile. A vote cast after that is released there.
+- **`StyleSheetRequest`** in `page_operations.cc`: One request owns its endpoint until a reply, a process exit or the deadline.
+- **`StyleSheetRequest::OnDeadline`**: A crash can close the pipe before Chromium reports the process exit, so a closed pipe at the deadline is reported as disconnected and not as timed out.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
 - **`WindowCoordinator.discard`**, after the `await`: The main actor ran other work while the renderer answered. The page, its index entry and its stamp are compared with what they were, and a cancelled task stops there.
 - **`BackgroundOptimizer.isSweeping`**: A sweep now suspends at each discard, and the timer can fire again before it ends.

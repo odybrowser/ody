@@ -28,7 +28,6 @@ bool BelongsToPage(Frame* frame, content::WebContents* page) {
          frame->GetMainFrame() == page->GetPrimaryMainFrame();
 }
 
-// One request owns its endpoint until a reply, process exit or deadline.
 class StyleSheetRequest : public content::RenderProcessHostObserver {
  public:
   StyleSheetRequest(base::WeakPtr<PageImpl> page,
@@ -64,7 +63,6 @@ class StyleSheetRequest : public content::RenderProcessHostObserver {
       Finish(StyleSheetResult::kFrameGone);
       return;
     }
-    // A crash can close the pipe before Chromium reports the process exit.
     Finish(remote_.is_connected() ? StyleSheetResult::kTimedOut
                                   : StyleSheetResult::kDisconnected);
   }
@@ -97,7 +95,7 @@ class StyleSheetRequest : public content::RenderProcessHostObserver {
   base::OneShotTimer timer_;
 };
 
-}  // namespace
+}
 
 void PageImpl::CountRequests(RequestCountCallback callback) {
   request_hold_.reset();
@@ -148,4 +146,4 @@ void PageImpl::InsertStyleSheet(const std::string& frame_id,
                         std::move(callback));
 }
 
-}  // namespace ody
+}
