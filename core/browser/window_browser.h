@@ -88,6 +88,7 @@ class WindowBrowser : public TabStripModelObserver {
   void OnWindowClosing();
   void OnLeaveDeclined();
   bool closing() const { return closing_; }
+  bool AsksToClose() const;
   bool leaving() const { return leaving_; }
   void set_leaving(bool leaving) { leaving_ = leaving; }
   // As ArcCore's Browser, which stays with no tabs until its window goes:
