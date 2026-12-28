@@ -30,8 +30,6 @@
 namespace ody {
 namespace {
 
-// As Arc's internal extension: hide Chrome promotion dialogs/banners on the
-// Chrome Web Store and replace "Chrome" with "Ody" in store action buttons.
 constexpr char kWebstoreHost[] = "chromewebstore.google.com";
 constexpr char kWebstoreCSS[] =
     "div[role=\"dialog\"]:has(a[href*=\"google.com/chrome\"]),\n"
@@ -345,8 +343,8 @@ class ContentRendererClient : public ChromeContentRendererClient {
   scoped_refptr<AdBlockState> state_ = base::MakeRefCounted<AdBlockState>();
   std::unique_ptr<AdBlockerAgent> agent_;
 };
-}  // namespace
+}
 std::unique_ptr<content::ContentRendererClient> CreateRendererClient() {
   return std::make_unique<ContentRendererClient>();
 }
-}  // namespace ody
+}
