@@ -41,3 +41,24 @@ extension View {
 struct PreferenceRowDivider: View {
     var body: some View { Divider().padding(.horizontal, 10) }
 }
+
+struct PreferenceToggle<Label: View>: View {
+    @Binding var isOn: Bool
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            label.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .controlSize(.mini)
+        .font(.body)
+        .padding(.horizontal, 10)
+        .frame(height: 36)
+    }
+}
+
+extension PreferenceToggle where Label == Text {
+    init(title: String, isOn: Binding<Bool>) {
+        self.init(isOn: isOn) { Text(title) }
+    }
+}
