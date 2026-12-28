@@ -103,6 +103,7 @@ class PageImpl : public Page,
   void Rebind(content::WebContents* new_contents);
   void OnRemovedFromStrip(std::optional<SessionID> session_id);
   void OnMovedToBrowser(WindowBrowser* window_browser);
+  void OnSocketOpened();
   // From the dialog views Chrome's managers create for this page.
   void RunDialog(const Dialog& dialog, DialogReply reply);
   void DismissDialog(const Dialog& dialog);
