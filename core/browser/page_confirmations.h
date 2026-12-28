@@ -45,6 +45,6 @@ class PageConfirmations : public infobars::InfoBarManager::Observer {
   base::WeakPtrFactory<PageConfirmations> weak_factory_{this};
 };
 
-}  // namespace ody
+}
 
 #endif
