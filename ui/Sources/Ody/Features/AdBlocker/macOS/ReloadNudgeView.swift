@@ -39,10 +39,10 @@ struct ReloadNudgeView: View {
             } else {
                 HStack(spacing: 5) {
                     ReloadNudgeButton(tint: .red, radius: 10, bleed: 3, action: controller.close) {
-                        Image(systemName: "hand.thumbsdown.fill").accessibilityLabel("No")
+                        Image(systemName: "hand.thumbsdown.fill").accessibilityLabel("dislike")
                     }
                     ReloadNudgeButton(tint: .green, radius: 10, bleed: 3, action: controller.close) {
-                        Image(systemName: "hand.thumbsup.fill").accessibilityLabel("Yes")
+                        Image(systemName: "hand.thumbsup.fill").accessibilityLabel("like")
                     }
                 }
             }
