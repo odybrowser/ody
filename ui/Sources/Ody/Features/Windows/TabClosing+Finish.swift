@@ -25,9 +25,7 @@ extension TabClosing {
             let tabs = Set(ending.compactMap(store.owner(of:))).map(ItemID.tab)
             _ = try? store.commit(.removeItems(tabs))
         } else if let name {
-            if (try? closed.record(result, in: context, named: name, focused: focused)) != nil {
-                stack.append(contentsOf: Array(repeating: .tabs, count: ending.count))
-            }
+            try? closed.record(result, in: context, named: name, focused: focused)
         } else if let single, let tab = store.records.owner(of: single) {
             _ = try? store.commit(
                 tab.isSplit ? .archiveContent(single, .manual, at: .now) : .archive([tab.id], .manual, at: .now))

@@ -270,7 +270,9 @@ Nothing about a Peek is saved, so none survives a relaunch, as in Arc.
 over it with its history, removing the entry, as Arc does. Nothing shows when
 the tab already has a Peek, or when the tab is gone, which also keeps the entry.
 A Peek that closed itself, one replaced by a new request and one archived with
-its opener are not brought back.
+its opener are not brought back. ⇧⌘T takes Peeks and tabs in the order they
+were closed, newest first: a tab, then a Peek, then a split come back as the
+split, the Peek and the tab.
 
 Restore in the Archive makes the entry a tab at the top of the unpinned section,
 not selected, as Arc does. A route to another Space than the shown one decides

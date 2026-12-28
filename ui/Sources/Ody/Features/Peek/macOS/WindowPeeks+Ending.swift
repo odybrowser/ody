@@ -26,8 +26,9 @@ extension WindowPeeks {
     }
 
     @discardableResult
-    func reopenLast() -> Bool {
-        guard let closed = reopenable.popLast() else { return false }
+    func reopen(_ entry: ArchiveEntryID) -> Bool {
+        guard let index = reopenable.firstIndex(where: { $0.entry == entry }) else { return false }
+        let closed = reopenable.remove(at: index)
         undo.remove(id: closed.entry.rawValue)
         reopen(closed)
         return true
@@ -36,6 +37,7 @@ extension WindowPeeks {
     private func remember(_ closed: Closed) {
         reopenable.append(closed)
         if reopenable.count > ClosedTabs.limit { reopenable.removeFirst() }
+        remembered(closed.entry)
         noted()
         undo.register(UndoStrings.closePeek, id: closed.entry.rawValue) { [weak self] in
             guard let self, let index = reopenable.firstIndex(where: { $0.entry == closed.entry }) else { return }

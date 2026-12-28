@@ -86,7 +86,10 @@ extension WindowScope {
         closing.cancelsSignIn = { [app] content in
             app.windows.all.contains { $0.features.previews.cancelCalendarSignIn(in: content.rawValue) }
         }
-        closing.reopenPeek = { [weak self] in self?.peeks.reopenLast() ?? false }
+        closing.reopenPeek = { [weak self] in self?.peeks.reopen($0) ?? false }
+        closing.holdsPeek = { [weak self] entry in
+            self?.peeks.reopenable.contains { $0.entry == entry } ?? false
+        }
         closing.ended = { [weak self] in self?.contentEnded($0) }
         closing.unhide = { [app] link, folder in _ = app.liveFolders.unhide(link, in: folder) }
         closing.isLeaving = { [app] in app.storage.transfers.reserves($0) }
@@ -95,6 +98,7 @@ extension WindowScope {
         }
         peeks.window = window
         peeks.noted = { [features] in features.commandBar.selectionChanged() }
+        peeks.remembered = { [closing] in closing.note(.peek($0)) }
         peeks.returned = { [features] page in features.focus.request(.peekReturn, page: page) }
         peeks.ended = { [app] page in app.features.requests.pageEnded(PageID(page)) }
         front.covers = { [features] in

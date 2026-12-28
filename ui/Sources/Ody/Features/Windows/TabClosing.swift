@@ -4,9 +4,9 @@ import OdyIdentity
 
 @MainActor
 package final class TabClosing {
-    package enum Reopenable {
-        case tabs
-        case peek
+    package enum Reopenable: Equatable {
+        case tabs(CloseGroup.ID)
+        case peek(ArchiveEntryID)
     }
 
     package var toast: (ToastMessage) -> Void = { _ in }
@@ -15,11 +15,12 @@ package final class TabClosing {
     package var canReopenWindow: () -> Bool = { false }
     package var isLeaving: (ContentID) -> Bool = { _ in false }
     package var cancelsSignIn: (ContentID) -> Bool = { _ in false }
-    package var reopenPeek: () -> Bool = { false }
+    package var reopenPeek: (ArchiveEntryID) -> Bool = { _ in false }
+    package var holdsPeek: (ArchiveEntryID) -> Bool = { _ in false }
     package var ended: (ContentID) -> Void = { _ in }
     package var unhide: (URL, FolderID) -> Void = { _, _ in }
     package var forgetCreation: (ContentID) -> Void = { _ in }
-    package var stack: [Reopenable] = []
+    package private(set) var stack: [Reopenable] = []
     let records: WindowRecords
     let selection: WindowSelection
     let state: WindowState
@@ -43,11 +44,25 @@ package final class TabClosing {
         closed.onReopen = { [weak self] in self?.reopened($0) }
         closed.reclose = { [pages] in pages.reclose($0, in: $1, closed: $2) }
         closed.stage = { [pages] in pages.stage($0, in: $1) }
+        closed.pushed = { [weak self] in self?.note(.tabs($0)) }
+    }
+
+    package func note(_ closed: Reopenable) {
+        stack.removeAll { !isReopenable($0) }
+        stack.append(closed)
+    }
+
+    private func isReopenable(_ item: Reopenable) -> Bool {
+        switch item {
+        case .tabs(let group): closed.holds(group)
+        case .peek(let entry): holdsPeek(entry)
+        }
     }
 
     package var canReopen: Bool {
         records.kind != .little
-            && (selection.reopenable != nil || closed.canReopen || stack.contains(.peek) || canReopenWindow())
+            && (selection.reopenable != nil || stack.contains(where: isReopenable) || closed.canReopen
+                || canReopenWindow())
     }
 
     package func close(_ content: ContentID) {
@@ -95,8 +110,11 @@ package final class TabClosing {
         guard records.kind != .little else { return }
         while let last = stack.popLast() {
             switch last {
-            case .peek: if reopenPeek() { return }
-            case .tabs: if closed.reopenLast() != nil { return }
+            case .peek(let entry): if reopenPeek(entry) { return }
+            case .tabs(let group):
+                guard closed.reopenLast(in: group) != nil else { continue }
+                if closed.holds(group) { stack.append(last) }
+                return
             }
         }
         if closed.reopenLast() == nil { reopenWindow() }

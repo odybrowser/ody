@@ -9,6 +9,7 @@ package final class ClosedTabs {
     package let window: WindowID
     package var shownSpace: () -> SpaceID? = { nil }
     package var onReopen: (Reopened) -> Void = { _ in }
+    package var pushed: (CloseGroup.ID) -> Void = { _ in }
     package var reclose: Reclosing = { _, _, _ in [:] }
     package var stage: ([ContentID: ClosedPageSessionID], ContextID) -> Void = { _, _ in }
     let stores: ContextStores
@@ -54,9 +55,13 @@ package final class ClosedTabs {
         return push(id, context, name, closed.map { [.content($0)] } ?? [], content, handles)
     }
 
+    package func holds(_ id: CloseGroup.ID) -> Bool { groups.contains { $0.id == id && !$0.items.isEmpty } }
+
     @discardableResult
-    package func reopenLast() -> Reopened? {
-        guard let group = groups.last(where: { !$0.items.isEmpty }), let item = group.items.last else { return nil }
+    package func reopenLast(in id: CloseGroup.ID? = nil) -> Reopened? {
+        guard let group = groups.last(where: { !$0.items.isEmpty && (id == nil || $0.id == id) }),
+            let item = group.items.last
+        else { return nil }
         return settle(restore([item], of: group), in: group.id).reopened
     }
 
@@ -77,6 +82,7 @@ package final class ClosedTabs {
         groups.append(group)
         if groups.count > Self.limit { groups.removeFirst() }
         undo.register(name, id: group.id) { [weak self] in self?.undoClose(group.id) }
+        pushed(group.id)
         return group.id
     }
 
