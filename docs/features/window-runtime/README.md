@@ -281,14 +281,23 @@ tab appearing twice.
 5. `leaveCoversEveryPage` compares the pages that were asked with the pages
    the index holds now and with the pages that took input since. When a
    window holds a page it was not asked about, was never asked, or holds an
-   approved page that consumed a key after its check, the final state of
+   approved page that took input after its check, the final state of
    step 4 is taken back and steps 3 and 4 run again. Only the windows that
    changed are asked: such a window has its approval cancelled and is asked
    whole, a new window is asked, and a window that holds what it was asked
    about, untouched, keeps its approval and shows no second prompt. In a
-   window that is asked again, a page that was asked before and took no input
-   since has answered: its "Leave site?" is accepted unseen and it is not
-   brought forward, so only the new and the edited pages can prompt.
+   window that is asked again, a page that showed its "Leave site?", was
+   allowed to leave and took no input since has answered: its prompt is
+   accepted unseen and it is not brought forward, so only the new and the
+   edited pages can prompt.
+
+   An approval also goes stale when the user was given time after it: a
+   "Leave site?" was shown anywhere, or the failure prompt was up.
+   `askToLeaveForQuit` then asks the approved windows once more before it
+   returns, a **confirmation round**. Pages that answered a prompt stay
+   answered. A page that showed nothing the first time has its `beforeunload`
+   run again, so one that gained something to lose in that time, by whatever
+   means, can say so. A round in which nothing was shown is the last.
 6. Only then the store and the storage are frozen, downloads stop,
    `saveSessionsForQuit()` runs once and the engine terminates. Nothing suspends between the last write, the
    comparison and this step, so no page arrives in between.
@@ -310,28 +319,45 @@ stays usable while another window shows its prompt or the failure sheet is
 up, and `RunBeforeUnloadForShutdown` does not ask it again. Before, text typed
 into an approved page in that time ended with the quit unasked.
 
-- **The signal** is `PageEvent.consumedKey`, the engine's report that the page
-  took a key down or a character, which the shortcut handling already reads.
-  The engine maps it to `PageSignal.input`, and the coordinator notes it for a
-  page of a window that holds an approval, the window being asked included.
-  When several windows are asked again they are asked one at a time, and a
-  window still waiting for its turn holds no approval. A page of such a
-  window that consumes a key stops counting as answered, so its "Leave
-  site?" is shown at its window's turn.
+- **The signals** are two page events the engine maps to `PageSignal.input`.
+  `PageEvent.consumedKey` is the engine's report that the page took a key
+  down or a character, which the shortcut handling already reads.
+  `PageEvent.interacted` is new and carries three reports of Chromium's: a
+  pointer press in the page (`DidGetUserInteraction`), a paste, from the
+  menu too (`OnPaste`), and a document's first user edit, however it was
+  made (`OnHadUserEditsChanged`). The coordinator notes either for a page of
+  a window that holds an approval, the window being asked included. When
+  several windows are asked again they are asked one at a time, and a window
+  still waiting for its turn holds no approval. A page of such a window that
+  takes input stops counting as answered, so its "Leave site?" is shown at
+  its window's turn.
+- **A page under its own prompt gives no signal.** While a page's "Leave
+  site?" is up, a key or a press that reaches it is the user dealing with the
+  prompt, not an edit. `ODKEngine.signal` asks `PageRequestCenter` whether
+  the page has one pending and reports nothing then. Without this a press
+  beside the prompt would mark the page edited and bring the prompt back
+  after it was answered.
 - **The page decides.** The second ask runs the page's own `beforeunload`. A
   page without a handler, or one with nothing unsaved, shows nothing, so
   typing in an ordinary page costs no prompt. A page edited and then put in
   the background is brought forward by the engine before its prompt, as any
   asking page is.
-- **No prompt from the rest.** A click, a followed link, a shortcut the page
-  does not take and the answer to a prompt consume no key in a page.
-- **It ends.** Each further ask needs a key consumed after the previous one
-  began. A page that takes keys and always prompts asks once more for each
-  round of typing and stops when the typing does.
-- **Not seen.** An edit made without a consumed key in a page that was already
-  asked: a paste from the menu, a drop, a control worked with the pointer
-  alone, or a change the page's script makes. The engine reports no change
-  signal for those.
+- **No prompt from the rest.** A shortcut the page does not take and the
+  answer to a prompt are no input to a page. A press in a page is, and costs
+  nothing unless the page then asks.
+- **It ends.** Each further prompt of a page needs input after its previous
+  one, and each further round needs a prompt shown or the failure prompt up
+  in the round before. A page that takes input and always prompts asks once
+  more for each round of it and stops when the input does.
+- **Not seen.** A change made with no key, press or paste in a page that
+  already answered a prompt, when its document was edited before: text from
+  an input method, dictation or a drop, and a change the page's script makes
+  on its own. Chromium reports a document's user edits once, and the
+  renderer's per-change report (`WebLocalFrameClient::DidChangeContents`) is
+  not forwarded by content's `RenderFrameImpl`. Carrying it to the browser
+  would take a Chromium patch and a new channel, which was left out as wider
+  than this rule. A page that showed no prompt the first time is covered by
+  the confirmation round instead, whatever changed it.
 
 An attempt that ends tells the updater its relaunch was cancelled. The next
 attempt starts from the first step and asks the pages again.
@@ -475,6 +501,9 @@ they had and say who holds the rule now.
 - **`eject`** (was `ejectPagesForClose`): As Arc's `tryToEjectWindowContentsForClosing`, before the window asks: a closing global window hands each page to the global window whose placeholder for its tab is the newest, else to the first one. A page with no window to go to, or that the engine didn't move, stays to be asked. Ody's own, where Arc's weren't seen: the order of windows without a placeholder, and a page still being made goes to a window that presents its tab, else stays. A window with a sidebar of its own neither gives nor takes: as seen in Arc, its pages end with it, a Peek's with no Archive entry.
 - **`finishClose`**, at `if !runtime.isClosing { beginClose(window) }` (was `dropAll`): A window closed without being asked.
 - **`QuitCoordinator.request`** (was `applicationShouldTerminate`): As Arc: running downloads are asked about first, then the pages; a page whose `beforeunload` handler stays cancels the quit.
+- **`QuitPrompts`**: Counts the times a quit left the user free to act, a "Leave site?" shown or the failure prompt up, and remembers for each window the count when its check began. An approval older than the last such time is asked again. It also keeps which pages showed a prompt and were allowed to leave, since only those may be accepted unseen: a page that showed nothing has not answered anything.
+- **`ODKEngine.asksToLeave`**: Set by `PageRouting`, as the requests live in the window scopes and the engine adapter knows none.
+- **`PageImpl::DidGetUserInteraction`**: Only a pointer press is passed on. Keys arrive as `consumedKey`, and a scroll or a touch gesture edits nothing.
 - **`QuitDownloadsPrompt`**: Arc's words and keys: Return closes, Esc keeps browsing. Arc draws its own panel over the key window; a sheet there is Ody's, as for its quit warning. Closing lets the engine cancel them and delete their partial files, Ody's own: Arc's stay behind.
 - **`QuitFailurePrompt`**: Ody's own. Arc's quit was not seen to report a failed write.
 - **`ApplicationScope.flushForQuit`** (was `SidebarStore.flush`): Captures the session links, the windows and the last Space and writes every queue now, and says whether every write succeeded, so a quit can wait for them. The links are written before quitting unloads pages, as Arc's mapping is.
@@ -550,13 +579,43 @@ check reached the page. A page that opens another by script needs the copy
 started with `--disable-popup-blocking`, as Chromium blocks a `window.open`
 that no click caused.
 
+### Engine completeness
+
+Run on 2026-12-27. On the live engine the prompts were answered and the page
+input was sent by tool calls of the Chrome DevTools MCP attached to the
+copy's debugging port, whose `handle_dialog` answers Ody's "Leave site?".
+The quit itself and the two rows marked as probe came from the debug-only
+probe. Two windows, each with a page that prompts:
+
+| While the second window's prompt was up | Prompts, in order |
+| --- | --- |
+| Nothing | One, two, then the quit commits |
+| A click in the approved page | One, two, one |
+| A key in a focused field of the approved page, and typed text | One, two, one |
+| Text typed into a background tab of the approved window, whose handler the input arms | One, two, then the background tab, brought forward. The approved page is not asked again |
+| Paste sent to the approved page with nothing focused (probe) | One, two, one |
+| Text inserted through the text input client with no key or press, in a fresh document (probe) | One, two, one |
+| The same in a document edited before | One, two. **Not asked again** |
+| A field's value changed by script | One, two. **Not asked again** |
+| The second prompt refused | The attempt ends idle. The next quit asks both again |
+
+On the stub, by the probe: the same control; a key and a press reported by a
+page under its own prompt bring no second prompt; an approved page that is
+touched is asked once more; a touched page without a handler adds no prompt;
+of three windows, one touched before its turn is asked once at its turn; a
+refusal in the second round ends the attempt and the next quit asks afresh.
+
+Input to a page while its own prompt is up could not be sent on the live
+engine, as the MCP refuses input to a page with an open dialog. That rule
+is seen on the stub only.
+
 ## Limits
 
 - Approval is kept by window and by page, for a quit and for a window's close.
   A closing window that gained a page is asked whole, so a page that already
   agreed can show its "Leave site?" a second time, and a page of it that was
   asked and gets unsaved input afterwards is not asked again. A quit shows an
-  approved page no second prompt unless it consumed a key since, as
+  approved page no second prompt unless it took input since, as
   [Quitting](#quitting) has it. A page that keeps opening pages keeps the quit
   or the close asking.
 - A page still being made when the quit commits is not waited for. Its tab is
