@@ -62,7 +62,6 @@ extension WindowCoordinator {
         windows.removeAll { $0 == window }
         leaveCheck?.closed(window)
         deferredHandoffs = deferredHandoffs.filter { $0.value != window }
-        returns = returns.filter { $0.value != window }
         if runtime.kind.isPrivate { failures = failures.filter { !$0.key.context.isPrivate } }
         engine.closeWindow(window)
         for (key, receiver) in wanted where runtimes[receiver]?.host?.presents(key.content) == true {
