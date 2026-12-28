@@ -52,7 +52,10 @@ final class SpaceEditing {
             ) { name, _ in
                 dismiss()
                 Task {
-                    guard let profile = await app.createProfile(named: name) else { return }
+                    guard let profile = await app.createProfile(named: name) else {
+                        scope?.window?.presentError(ImportError.profile)
+                        return
+                    }
                     if selecting { scope?.features.spaces.updateCreation { $0.profile = profile } }
                     if !selecting { SettingsWindowController.bringForwardIfOpen() }
                 }

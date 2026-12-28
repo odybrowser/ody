@@ -41,6 +41,12 @@ flag that is off, and Ody doesn't have it.
 `createOnly` mode. When called from Space creation it sets the draft’s
 profile after the engine creates it. Existing Spaces stay in their stores.
 
+`createProfile` asks the engine first and opens the profile's store second.
+When the store cannot open, the engine profile this call made is deleted
+again and the sheet's window shows the import's "profile" error. The same name
+can then be tried again without a second, storeless profile in Settings.
+Ody's own.
+
 <details>
 <summary>Earlier three-sheet flow and Arc observations</summary>
 
