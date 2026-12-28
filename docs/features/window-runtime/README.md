@@ -315,10 +315,9 @@ What this does not cover, read from the source and not run:
   does not start. `windowWillClose` runs `scope.close()` and `finishClose`
   in one turn and AppKit takes no answer there, so a window AppKit closes on
   its own cannot be kept. No such close of a browser window is known while
-  Ody runs. An engine-made close of the home, as an extension's
-  `chrome.windows.remove`, asks that browser's pages in Chromium and does
-  not come to the coordinator. Keeping the home open then would need Core to
-  ask Ody before it closes a browser.
+  Ody runs. An extension's `chrome.windows.remove` is not one: it closes an
+  engine browser and no window, as [Closing a window](#closing-a-window) has
+  it, and a window whose row has a page away is not one that close can end.
 - A page that does not ask ends with the window that holds it when that
   window closes while the return is deferred or refused. Its row stays and
   loads again when shown.
@@ -484,13 +483,50 @@ playing ordinary tab closed the window unasked with the page held by the
 second; now the first window asks, Stay keeps the page with it and Leave ends
 it.
 
-The engine can ask for a window's close itself, as an extension's
-`chrome.windows.remove` does, and Core marks that browser as closing so pages
-arriving meanwhile are not reported. When a page refuses to leave, Chromium
-abandons the close, so Core clears the mark once the browser's
-`UnloadController` is no longer attempting it. The check runs a turn after
-`BeforeUnloadFired(false)`: a refusal that is one of several pending answers
-leaves the mark until Chromium has cancelled the whole close.
+The engine can ask for a close itself, as an extension's
+`chrome.windows.remove` does. That call closes one engine browser, which is
+the tabs of one profile in one Ody window, and never the Ody window:
+`WindowsRemoveFunction` calls `BrowserWindowImpl::Close`, Chromium's
+`UnloadController` asks that browser's pages, and the coordinator hears of
+nothing but each page's end. A regular window stays open, and when the tab
+it showed has ended it selects its next row, which loads in a new browser.
+A window with a Space of its own closes when the last content of that Space
+has ended, through `closeUnasked`. Browsers of other profiles are not
+touched, and the app runs on after its last browser, as Core holds a
+keep-alive of its own. The coordinator cannot keep such a close from a page,
+so the rules are Core's:
+
+- Core marks the browser as closing. A tab made in it meanwhile is not
+  reported, as it would get a row that the close then ends.
+- A page that has an owner is reported whatever the mark says.
+  `chrome.tabs.move` can put one there, since Chromium refuses a move only
+  into a browser whose deletion is scheduled. The coordinator then sends it
+  home or leaves it there with its row, as under [Handoff](#handoff).
+  Unreported, a pane of a split stayed in the closing browser while its own
+  window went on showing it, its "Leave site?" was accepted with no prompt
+  and it ended with that browser.
+- When a page refuses to leave, Chromium abandons the close, so Core clears
+  the mark once the browser's `UnloadController` is no longer attempting it
+  and reports every tab the browser holds. A tab made during the close gets
+  its page then, and a page that was reported is not reported twice. The
+  check runs a turn after `BeforeUnloadFired(false)`: a refusal that is one
+  of several pending answers leaves the mark until Chromium has cancelled
+  the whole close.
+- Ody's own leave check, for a window's close or a quit, is refused when it
+  reaches a browser whose close by an extension still has a page to ask
+  (`WindowBrowser::AsksToClose`). It used to pass over every marked browser,
+  so the window or the app went on while that prompt was up. A mark with no
+  question behind it refuses nothing: the test is the mark, a close the
+  controller is attempting and a page it has yet to ask.
+- A close by an extension that arrives while Ody's leave check is asking the
+  same browser is dropped (`WindowBrowser::AnswersLeaveCheck`). Chromium
+  ignores a close while that check runs, so the mark would stand for a close
+  that never starts: pages arriving after the answer would go unreported,
+  and every later leave check would pass the browser over. The extension's
+  call returns as it does for any close.
+
+[An extension's window close](#an-extensions-window-close) says which of
+these ran and which were read.
 
 A window that is closed without asking goes through `finishClose` directly,
 which runs `beginClose` first. Ody's own such closes start in
@@ -772,6 +808,9 @@ they had and say who holds the rule now.
 - **`eject`** (was `ejectPagesForClose`): As Arc's `tryToEjectWindowContentsForClosing`, before the window asks: a closing global window hands each page to the global window whose placeholder for its tab is the newest, else to the first one. A page with no window to go to, or that the engine didn't move, stays to be asked. Ody's own, where Arc's weren't seen: the order of windows without a placeholder, and a page still being made goes to a window that presents its tab, else stays. A window with a sidebar of its own neither gives nor takes: as seen in Arc, its pages end with it, a Peek's with no Archive entry.
 - **`finishClose`**, at `if !runtime.isClosing { beginClose(window) }` (was `dropAll`): A window closed without being asked.
 - **`WindowScope.closeUnasked`**: Ody's own, for every close Ody starts without asking. A window that holds a page away from its row, or is owed one, is asked instead, so no such page ends in `finishClose` unasked.
+- **`WindowBrowser::AdoptInserted`**, at `if (closing_)`: Ody's own. Only a tab with no page is held back while an extension's close runs. A page that has an owner is reported, so the coordinator is not left believing it is where it was.
+- **`WindowBrowser::AsksToClose`**: Ody's own. A browser counts as asked by an extension's close only while Chromium's controller is attempting the close and has a page left to ask, so a mark that outlived its close cannot refuse a window's close or a quit.
+- **`WindowBrowser::AnswersLeaveCheck`**: Ody's own. Set by `LeaveAsk` around its own question, never read from the controller's state, which Chromium's profile deletion shares (`chrome::CloseAllBrowsersWithProfile` asks the same way and then closes the window).
 - **`QuitCoordinator.request`** (was `applicationShouldTerminate`): As Arc: running downloads are asked about first, then the pages; a page whose `beforeunload` handler stays cancels the quit.
 - **`QuitPrompts`**: Counts the times a quit left the user free to act, a "Leave site?" shown or the failure prompt up, and remembers for each window the count when its check began. An approval older than the last such time is asked again. It also keeps which pages showed a prompt and were allowed to leave, since only those may be accepted unseen: a page that showed nothing has not answered anything.
 - **`ODKEngine.asksToLeave`**: Set by `PageRouting`, as the requests live in the window scopes and the engine adapter knows none.
@@ -1029,6 +1068,69 @@ window, as only that window lists the row. For a pinned or Favorite row any
 regular window lists it and can show it, so the first one that is not
 closing is home. The thread was left as it is.
 
+### An extension's window close
+
+Run on 2026-12-28 on two private links of the pinned engine, one with
+`main`'s Core (7a5b9ec1) and one with this branch's, each in a renamed
+scratch copy with throwaway data. Every step in a page or through an
+extension was a tool call of the Chrome DevTools MCP, and nothing else drove
+the copies. Each page reported its own `beforeunload` and `pagehide` to the
+local server, and the stored records of the throwaway profile were read from
+disk for the rows.
+
+The regular window showed a split of two local pages, put in the stored
+records by hand before the launch. The pane named below holds typed text and
+a `beforeunload` handler that asks. An extension window made with
+`chrome.windows.create` is a Little window with a normal browser, which can
+take a tab of the regular window. Its own page asks too where a prompt is
+named.
+
+| Case | `main`'s Core | This Core |
+| --- | --- | --- |
+| The pane is moved into the extension window (`chrome.tabs.move`) with no close running | Back in its split 1 ms later with its tab ID, its text and the same document | The same |
+| `chrome.windows.remove` of the extension window waits on its own page's prompt, the pane is moved in, and the prompt is answered Leave | The pane stays in that browser while the regular window goes on showing it. Its `beforeunload` is answered in 4 ms with no prompt, and it ends with the window, text and all | The pane is back in its split within the millisecond and is not asked. The window closes with its own tab. The pane keeps its tab ID, text and document |
+| The same, answered Stay, then the window is closed again and answered Leave | The pane stays in that browser and is never reported. A tab made in the window after Stay is shown there. The second close ends the pane unseen as above | The pane is back within 2 ms. A tab made in the window after Stay is shown there. The second close ends the window's two tabs and leaves the pane alone |
+| `chrome.tabs.move` and `chrome.windows.remove` in one turn, the window's own page not asking | The pane's `beforeunload` is answered in 6 ms with no prompt and it ends with the window 15 ms after the calls | The pane is back within 2 ms of the move and its "Leave site?" shows at home. Stay keeps it with its text and the split whole. Leave ends it. The window closes either way |
+| An ordinary tab with text is moved in during the prompt, answered Leave | The tab is asked next and Stay keeps it. The engine has it in the extension window, and the regular window goes on showing it | The same prompts. The tab is shown in the extension window |
+| The same, answered Stay | The tab's row stays in the regular window's list while the engine has it in the extension window | The row is in the extension window's list |
+| A tab is made in the extension window during the prompt, answered Stay | The tab never gets a row | The tab has its row, as one made there with no close running |
+| The extension window has two tabs that do not ask | Both end and the window closes within 50 ms. The regular window is untouched | The same |
+| The extension window's page asks, answered Stay, then closed again and answered Leave | Stay keeps the tab, its text and its document. Leave closes the window. `chrome.windows.remove` returns at once without an error both times | The same |
+| `chrome.windows.remove` of the regular window's browser, the pane asking | Stay keeps both panes. Leave ends that browser's tabs, the Ody window stays open, and its next row loads in a new engine browser within 40 ms | The same |
+
+**Not run.** The Chrome DevTools MCP starts no window close and no quit of
+Ody's, so two of the rules under [Closing a window](#closing-a-window) were
+built, linked and read, and their code ran only on the path that changes
+nothing:
+
+- The refusal of Ody's leave check at a browser an extension's close is
+  still asking. `WindowBrowser::AsksToClose` was never called.
+- The dropped close. `WindowBrowser::AnswersLeaveCheck` ran on every close
+  above and answered no each time.
+
+Also not run: a return that waits or is refused, so no page stayed away
+through a close; a window that shows two profiles; a second regular window;
+a move into a browser whose deletion is scheduled, which Chromium refuses;
+and the native quit.
+
+By hand, with an extension that has `tabs` and two windows that each show a
+page that asks:
+
+1. Call `chrome.windows.remove` on one window's browser from a timer and
+   press ⌘Q while its "Leave site?" is up. The quit ends with every window
+   open and that prompt still up. Answer Stay: the tab stays, and the next
+   ⌘Q asks each page as usual. Run it again and answer Leave: that browser's
+   tabs end, and the next ⌘Q asks the other window's page.
+2. Press ⌘Q. While the first "Leave site?" is up, let a timer call
+   `chrome.windows.remove` on the browser of the window that shows it.
+   Answer Leave there and Stay on the second prompt, so the quit ends with
+   both windows open. Make a tab in the first window's browser from the
+   extension: it shows with its row. Type a letter in the first window's
+   page and press ⌘Q again: that page is asked. On `main`'s Core the tab
+   would get no row and the quit would pass that page over.
+3. As 2, with Leave on both prompts. The quit completes as it does with no
+   extension.
+
 ## Limits
 
 - Approval is kept by window and by page, for a quit and for a window's close.
@@ -1043,6 +1145,17 @@ closing is home. The thread was left as it is.
 - A page that arrives in a closing window with its row is asked there. It is
   not handed to another regular window, even when one could take it. A page
   that arrives without its row goes back to the window that lists it.
+- A page moved into a browser that an extension's close has begun to ask can
+  be asked by that close before its move is reported. It goes home with its
+  question in flight, so its "Leave site?" shows there though nothing at
+  home is closing, and Leave ends it.
+- When a close by an extension moves on to a tab that arrived after it began
+  and that tab stays, the close is abandoned after the pages that had agreed
+  ran their `pagehide`. They stay open as they are. This is Chromium's order
+  and Core does not change it.
+- Core clears a browser's closing mark when one of its pages refuses. A
+  close that Chromium abandons any other way leaves the mark, and Ody's
+  leave check then passes that browser over. No such way is known.
 - An address waiting for a page is dropped with its window. When the window
   that entered it closes before the page is made, the tab's saved address
   loads.
