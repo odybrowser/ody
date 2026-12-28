@@ -14,15 +14,26 @@ extension WindowCoordinator {
         guard runtimes[window]?.isClosing == true else { return false }
         return await leaveChecks.run {
             guard let runtime = runtimes[window], runtime.isClosing, !isShuttingDown else { return false }
+            guard !awaitsReturn(window) else {
+                cancelClose(window)
+                return false
+            }
             runtime.isAskingToLeave = true
             var asked = pages(of: window)
             var leaves = await ask([window])
-            while leaves, runtimes[window]?.isClosing == true, !pages(of: window).isSubset(of: asked) {
+            while leaves, runtimes[window]?.isClosing == true, !awaitsReturn(window),
+                !pages(of: window).isSubset(of: asked)
+            {
                 engine.cancelLeave([window])
                 asked = pages(of: window)
                 leaves = await ask([window])
             }
             runtime.isAskingToLeave = false
+            guard !awaitsReturn(window) else {
+                if leaves { engine.cancelLeave([window]) }
+                cancelClose(window)
+                return false
+            }
             return leaves && runtimes[window]?.isClosing == true
         }
     }
@@ -54,6 +65,7 @@ extension WindowCoordinator {
         windows.removeAll { $0 == window }
         leaveCheck?.closed(window)
         deferredHandoffs = deferredHandoffs.filter { $0.value != window }
+        returns = returns.filter { $0.value != window }
         if runtime.kind.isPrivate { failures = failures.filter { !$0.key.context.isPrivate } }
         engine.closeWindow(window)
         for (key, receiver) in wanted where runtimes[receiver]?.host?.presents(key.content) == true {

@@ -143,43 +143,72 @@ happened: owners and index change together, and `WindowHost.arrived` runs what
 `took` runs. A lone ordinary tab's row goes to the receiving window's list of
 the same Space first, since an ordinary tab is in one window's list and the
 page is now in the other. Pins and Favorites keep their rows, which every
-window of the profile lists. A page whose row cannot follow is handed back to
-the window it came from, by the transfer above without a kept frame, so no
-window holds a page it does not list: a pane of an ordinary split, whose row
-holds the other panes too, and a tab whose store refused the edit. `arrived`
-answers whether the window took the page.
-
-A hand-back that does not happen at once leaves the receiving window holding
-the page, shown nowhere and with nothing installed for it. No page is dropped
-and nothing is tried again on a timer.
-
-| The hand-back | Then |
-| --- | --- |
-| Is deferred, as the receiving window is asking its pages to leave or a quit is | It resumes like any deferred transfer. When that window closes instead, the page ends with it and the listing window makes the page anew |
-| Is refused by the engine | The listing window shows a placeholder and asks again when the row is selected or the window becomes key, as for any refused transfer |
-| Is ineligible, which only a listing window that is closing makes it | It is kept as a deferred transfer and runs when that close is cancelled. A deferred transfer to a closing window is kept the same way and no longer spent on an attempt that cannot succeed |
-
-While the receiving window holds such a page, the page's "Leave site?" has
-no window to show it. `PageEvents.handled` accepts a `beforeunload` question
-from a page that is neither shown nor the front Peek, and the receiving
-window cannot reveal the page, as `TabSwitching.reveal` needs a row it lists.
-So when that window closes, or the app quits, before the listing window took
-the page back, the engine asks the page and the question is accepted unseen:
-edits in it can be lost without a prompt. This is read from the source and
-was not run. It is the failure an ordinary tab handed to a window that does
-not list it had, described under [Closing a window](#closing-a-window).
-
-One case leaves the page there with no open window to take it back. When the
-listing window's close goes through, its rows are in a closed window. The
-page stays live and unseen with the receiving window until that window
-closes or the app quits, with the risk above, or until the closed window is
-reopened, when its row takes the page back as it is. It needs an engine-made
-move of a page whose row cannot follow, during the close of the window that
-lists it. No behaviour was chosen for it yet. Cancelling that close when the
-page is stranded, and handing the page back through `cancelClose`, is one
-candidate; ending the page with its window means moving it into a closing
-window to be asked there. Neither was tried on an engine. A window of the other browsing mode is not a
+window of the profile lists. A window of the other browsing mode is not a
 receiver. Ody's own: Arc's handling of an extension's move was not traced.
+
+A page whose row cannot follow is given back to the window that lists it, by
+the transfer above without a kept frame, so no window holds a page it does
+not list: a pane of an ordinary split, whose row holds the other panes too,
+and a tab whose store refused the edit. `arrived` answers whether the window
+took the page, and `giveBack` runs the return. The row, the split and the
+page are left as they were; nothing is closed or made anew.
+
+The return does not need the listing window to present the row, so a
+background tab comes back as a shown one does. `returns` names the returns
+still owed, by content, and is cleared when the page moves, ends or its
+listing window closes.
+
+| The return | Then |
+| --- | --- |
+| Happens | The page is back with its row |
+| Is deferred, as the receiving window is asking its pages to leave or a quit is | It is kept as a deferred transfer and runs when that leave check is cancelled or the quit returns to browsing. When the receiving window closes instead, the page ends with it and the listing window makes the page anew |
+| Is refused by the engine | The listing window shows a placeholder and asks again when the row is selected or the window becomes key, as for any refused transfer. It is not tried again by itself |
+| Meets a listing window that is closing | That close is cancelled and the page is returned, as below |
+
+### A move out of a closing window
+
+The author's decision of 2026-12-28: when an extension moves a tab out of a
+window that is closing and the receiving window cannot show it, that close is
+cancelled and the page goes back to its window. The window is not closed
+again by itself; the next close command asks it whole, the returned page
+included.
+
+- **No leave question is running for the window.** `giveBack` cancels the
+  close at once with `cancelClose`, which runs the return. The window
+  controller's `askToLeave` then answers false, as for a refusal.
+- **Its leave question is running.** Nothing moves into a browser that is
+  being asked. The return waits, and the "Leave site?" on screen stays. When
+  the engine answers, `askToLeave` cancels the close instead of acting on the
+  answer: an approval is withdrawn with `cancelLeave(windowIDs:)`, so the
+  engine holds none for a close that did not happen, then the page is
+  returned and the answer is false. Leave on that prompt therefore does not
+  close the window that time.
+- **A return was already owed when the window's check begins**, as when it
+  was deferred by another window's check. The check cancels the close and
+  runs the return before asking anything.
+
+It is one attempt for each cancelled close and nothing runs on a timer. A
+deferred transfer to a closing window is kept until that close is cancelled,
+not spent on an attempt that cannot succeed.
+
+What this does not cover, read from the source and not run:
+
+- While a return is owed, the receiving window holds a page it does not list,
+  and that page's "Leave site?" has no window to show it. `PageEvents.handled`
+  accepts a `beforeunload` question from a page that is neither shown nor the
+  front Peek, and the receiving window cannot reveal the page, as
+  `TabSwitching.reveal` needs a row it lists. If the receiving window closes,
+  or the app quits, before the page is back, the question is accepted unseen
+  and edits in the page can be lost without a prompt. That lasts for a
+  deferred return until its check ends, and for a refused one until the
+  listing window asks again.
+- A window AppKit closes without asking goes to `finishClose` directly and is
+  not interrupted. A return owed to it is dropped, and the page stays with
+  the receiving window, live and unseen, until that window closes or the app
+  quits, with the risk above, or until the closed window is reopened, when
+  its row takes the page back as it is.
+- While a quit holds its approval no page moves, so a close cancelled then
+  leaves its return deferred.
 
 Each pane of a split is its own content and moves by its own answer. A pane the
 engine refuses stays with its holder and the receiver shows a placeholder for
@@ -310,7 +339,10 @@ a page without Back on the stub before, and gives its history now.
    window is asked again, whole, until an approval covers the pages it holds.
    A window that holds what it was asked about is asked once.
 3. A refusal clears the closing mark with `cancelClose`. Pages that left stay
-   where they went and waiting handoffs run.
+   where they went and waiting handoffs run. A close is cancelled the same
+   way, whatever the engine answered, when a page the engine moved out of the
+   window has to come back to it: see
+   [A move out of a closing window](#a-move-out-of-a-closing-window).
 4. On approval `finishClose` cancels the window's pending creations, releases
    what it still holds, closes the engine window once and unregisters the
    window. A regular window leaves a `ClosedWindowRecord`: its shown Space and
