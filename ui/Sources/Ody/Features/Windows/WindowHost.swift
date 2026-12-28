@@ -14,7 +14,7 @@ package protocol WindowHost<Engine>: AnyObject {
     func received(_ event: Engine.PageEvent, from page: Engine.Page, as role: PageRole)
     func willGive(_ page: Engine.Page, as role: PageRole)
     func took(_ page: Engine.Page, as role: PageRole, from source: WindowID)
-    func arrived(_ page: Engine.Page, as role: PageRole, from source: WindowID)
+    func arrived(_ page: Engine.Page, as role: PageRole, from source: WindowID) -> Bool
     func missed(_ page: Engine.Page, for content: ContentID)
     func kept(_ handle: ClosedPageSessionID, for content: ContentID, in context: ContextID)
     func membership() -> WindowMembership

@@ -44,7 +44,10 @@ extension WindowCoordinator {
         relocate(page, as: binding.role, in: binding.context, from: source, to: destination)
         notify(source.id)
         notify(window)
-        destination.host?.arrived(page, as: binding.role, from: source.id)
+        guard destination.host?.arrived(page, as: binding.role, from: source.id) == false,
+            let key = index.key(of: id)
+        else { return }
+        handOff(key, to: source.id, keepingFrame: false)
     }
 
     func retrievePeek(anchoredAt key: ContentKey, for destination: WindowRuntime<Engine>) {

@@ -141,9 +141,13 @@ it at the receiving browser, installs its delegate there and reports
 happened: owners and index change together, and `WindowHost.arrived` runs what
 `took` runs. A lone ordinary tab's row goes to the receiving window's list of
 the same Space first, since an ordinary tab is in one window's list and the
-page is now in the other. Pins, Favorites and split panes keep their rows. A
-window of the other browsing mode is not a receiver. Ody's own: Arc's handling
-of an extension's move was not traced.
+page is now in the other. Pins and Favorites keep their rows, which every
+window of the profile lists. A page whose row cannot follow is handed back to
+the window it came from, by the transfer above without a kept frame, so no
+window holds a page it does not list: a pane of an ordinary split, whose row
+holds the other panes too, and a tab whose store refused the edit. `arrived`
+answers whether the window took the page. A window of the other browsing mode is not a
+receiver. Ody's own: Arc's handling of an extension's move was not traced.
 
 Each pane of a split is its own content and moves by its own answer. A pane the
 engine refuses stays with its holder and the receiver shows a placeholder for
