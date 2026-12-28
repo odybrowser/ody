@@ -90,6 +90,7 @@
 #include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
+#include "third_party/blink/public/common/features.h"
 #include "ui/views/views_features.h"
 
 // The app's NSApplication: Chrome's event handling without its AppController.
@@ -308,13 +309,10 @@ int RunEngine(int argc, const char** argv, ReadyCallback ready, void* context) {
     return 1;
   }
 
-  // ArcCore's compiled overrides on 159 (arc-startup-features.md), without its
-  // blink study; its omnibox one is below. Arc adds the occluded-window auto
-  // picture-in-picture one unless its remote config names it. With the
-  // keychain one on, a user-data directory that isn't Chrome's default loses
-  // the key its cookies and passwords were stored with.
   for (const base::Feature* feature : {
            &autofill::features::debug::kAutofillServerCommunication,
+           &blink::features::kInstallElement,
+           &blink::features::kWebAppInstallation,
            &code_sign_clone_manager::kMacAppCodeSignClone,
            &code_sign_clone_manager::kMacAppCodeSignCloneRenameAsBundle,
            &features::kFedCm,
