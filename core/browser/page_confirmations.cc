@@ -36,7 +36,7 @@ uint64_t NextID() {
   return ++next;
 }
 
-}  // namespace
+}
 
 PageConfirmations::PageConfirmations(PageImpl* page,
                                      content::WebContents* contents)
@@ -158,4 +158,4 @@ void PageConfirmations::CloseAll() {
   }
 }
 
-}  // namespace ody
+}

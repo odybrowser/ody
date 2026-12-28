@@ -51,7 +51,7 @@ class CountingThrottle : public blink::URLLoaderThrottle {
   const blink::LocalFrameToken frame_;
 };
 
-}  // namespace
+}
 
 std::unique_ptr<blink::URLLoaderThrottle> CountRequest(
     base::optional_ref<const blink::LocalFrameToken> frame) {
@@ -63,4 +63,4 @@ uint32_t RequestsInFlight(const blink::LocalFrameToken& frame) {
   return GetCounts().Get(frame);
 }
 
-}  // namespace ody
+}

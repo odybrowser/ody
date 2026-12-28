@@ -18,6 +18,6 @@ std::unique_ptr<blink::URLLoaderThrottle> CountRequest(
 
 uint32_t RequestsInFlight(const blink::LocalFrameToken& frame);
 
-}  // namespace ody
+}
 
 #endif
