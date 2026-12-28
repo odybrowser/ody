@@ -12,6 +12,7 @@ enum PageRouting {
         let hosts = app.pageHosts
         let locks = app.locks
         let windows = app.windows
+        let requests = app.features.requests
         let scope: (UUID) -> WindowScope? = { [weak runtime] page in
             runtime?.index.pages[PageID(page)].flatMap { windows.scope($0.window) }
         }
@@ -33,6 +34,7 @@ enum PageRouting {
             hosts.ledger.closed(PageID(id))
             locks.forget(PageID(id))
             media.pageClosed(id)
+            requests.pageEnded(PageID(id))
         }
         runtime.engine.asksToLeave = { page in
             scope(page)?.features.requests.dialogs.pending(on: PageID(page)).contains {

@@ -454,6 +454,9 @@ final class StubPage: Page, MediaSession {
         continuation?.finish()
         continuation = nil
         leaveDialog?.dialog.cancel()
+        pendingDialog = nil
+        shownPermissionRequest = nil
+        permissionQueue = []
         Self.arrivals.removeAll { $0.page == nil || $0.page === self }
         hostingView = NSView()
     }
