@@ -197,7 +197,9 @@ final class StubPage: Page, MediaSession {
 
     static func askToLeave(windowIDs: [UUID]) async -> Bool {
         for windowID in windowIDs where !leavingWindowIDs.contains(windowID) {
-            for page in arrivals.compactMap(\.page) where page.windowID == windowID {
+            let pages = arrivals.compactMap(\.page)
+            guard pages.allSatisfy({ $0.windowID != windowID || $0.leaveDialog == nil }) else { return false }
+            for page in pages where page.windowID == windowID {
                 guard await page.askToLeave() else { return false }
             }
         }
