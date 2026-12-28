@@ -39,6 +39,27 @@ extension WindowCoordinator {
         return unused
     }
 
+    func abandon(
+        _ made: MadePage<Engine.Page>?, for key: ContentKey, restoring handle: ClosedPageSessionID?,
+        madeFor window: WindowID
+    ) {
+        guard let made else {
+            if let handle { hand(handle, for: key, backTo: window) }
+            return
+        }
+        guard made.restored, index.pages[made.page.id] == nil else { return made.page.release() }
+        reclosing[made.page.id] = PendingReclose(page: made.page, key: key) { [weak self] _, handle in
+            self?.hand(handle, for: key, backTo: window)
+        }
+        subscribe(made.page)
+        made.page.requestClose()
+    }
+
+    private func hand(_ handle: ClosedPageSessionID, for key: ContentKey, backTo window: WindowID) {
+        guard let host = runtimes[window]?.host else { return stage([key.content: handle], in: key.context) }
+        host.kept(handle, for: key.content, in: key.context)
+    }
+
     func reclosed(_ page: PageID, with handle: ClosedPageSessionID?) {
         guard let ended = reclosing.removeValue(forKey: page), let handle else { return }
         ended.closed(ended.key.content, handle)

@@ -33,7 +33,7 @@ extension WindowCoordinator {
                 made?.page.release()
                 return
             }
-            finish(key, generation: generation, with: made)
+            finish(key, generation: generation, with: made, restoring: handle, for: window)
         }
         return .creating
     }
@@ -56,17 +56,18 @@ extension WindowCoordinator {
         return .joined
     }
 
-    private func finish(_ key: ContentKey, generation: UInt64, with made: MadePage<Engine.Page>?) {
+    private func finish(
+        _ key: ContentKey, generation: UInt64, with made: MadePage<Engine.Page>?,
+        restoring handle: ClosedPageSessionID?, for maker: WindowID
+    ) {
         guard let pending = creations[key], pending.generation == generation,
             let entry = index.contents[key], entry.generation == generation, entry.phase == .creating
-        else {
-            made?.page.release()
-            return
-        }
+        else { return abandon(made, for: key, restoring: handle, madeFor: maker) }
         creations[key] = nil
         guard let made else {
             index.clear(key, generation: generation)
             failures[key] = generation
+            abandon(nil, for: key, restoring: handle, madeFor: maker)
             return notify(entry.holder)
         }
         guard index.pages[made.page.id] == nil else {
@@ -75,7 +76,7 @@ extension WindowCoordinator {
         }
         guard let holder = destination(of: made.page, for: key, intended: entry.holder, maker: pending.maker) else {
             index.clear(key, generation: generation)
-            made.page.release()
+            abandon(made, for: key, restoring: handle, madeFor: maker)
             return notify(entry.holder)
         }
         index.setHolder(holder, of: key)

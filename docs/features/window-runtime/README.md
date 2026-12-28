@@ -88,7 +88,8 @@ arrives, so a late page can be installed without taking focus.
 [waiting]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Navigation/WaitingNavigations.swift
 
 A failed creation clears the reservation and is remembered by generation. The
-next request reserves a new one.
+next request reserves a new one. What happens to the reopen handle a creation
+took is under [Reopen handles](#reopen-handles).
 
 ## Events
 
@@ -208,6 +209,8 @@ its handle.
 | A staged handle | Goes |
 | --- | --- |
 | Its content's page is made | To the engine, once |
+| The engine makes no page | Back to the window that asked, unused |
+| Its page arrives after the creation was cancelled | To the engine, which spends it; the page is closed again and the handle of that close goes back to the window that asked |
 | Its content is closed without a page | Into that close's `ClosingResult`, as the handle of a closed page |
 | A redo takes its tab | Back to `ClosedTabs`, as an answer of `reclose` |
 | Its content has no owner left in its context's store | Nowhere: `keepReopenHandles` drops it, on every store change |
@@ -221,6 +224,29 @@ redo's commit finds no page to drop, and its handle is reported when the
 A handle is keyed by `ContextID`, as the engine's closed sessions belong to a
 profile, and is never read for another content. A tab moved to another
 profile is a new content there and loads its address.
+
+`ensure` takes the handle before the engine answers, and the engine erases a
+closed session when it restores it (`TabRestoreServiceHelper::RestoreEntryById`).
+So a creation that does not end in a bound page would lose the tab's history.
+`abandon` covers the three ways that happens.
+
+- The engine made no page. Core answers nil before it reaches the restore
+  (engine not running, profile not loaded, no browser), so the handle is still
+  good and is handed back.
+- The page arrives restored after its creation was cancelled, or no window can
+  take it. The handle is spent. The page is closed through the engine as a
+  `reclose`, with no window to show it, and the handle of that close is handed
+  back when `closed` arrives. A "Leave site?" from it is accepted like any
+  page no window holds.
+- The page arrives not restored. It is released as before.
+
+A handle is handed back through `WindowHost.kept` to the window that asked for
+the page. `ClosedTabs.adopt` puts it into the newest close group that holds
+the content, so the next ⇧⌘T restores the history, and stages it when the
+content is open. With the window gone it is staged directly. This is Ody's own:
+Arc's handling of a reopen that is closed before its page exists was not
+traced. Closing a tab in the turn it was reopened and reopening it again gave
+a page without Back on the stub before, and gives its history now.
 
 ## Closing a window
 

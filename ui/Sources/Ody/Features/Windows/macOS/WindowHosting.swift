@@ -63,6 +63,10 @@ final class WindowHosting: WindowHost {
         if let url = scope.features.navigation.waiting.took(content) { page.page.load(url) }
     }
 
+    func kept(_ handle: ClosedPageSessionID, for content: ContentID, in context: ContextID) {
+        scope.closed.adopt(handle, of: content, in: context)
+    }
+
     func arrived(_ page: EnginePage, as role: PageRole, from source: WindowID) {
         if let content = role.content, !lists(content) { adopt(content, from: source) }
         took(page, as: role, from: source)
