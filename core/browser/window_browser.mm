@@ -447,12 +447,15 @@ void WindowBrowser::AdoptInserted(
     base::WeakPtr<content::WebContents> contents) {
   Browser::Observer* observer = this->observer();
   TabStripModel* model = browser_->GetTabStripModel();
-  if (!contents || !observer || closing_ ||
+  if (!contents || !observer ||
       model->GetIndexOfWebContents(contents.get()) == TabStripModel::kNoTab) {
     return;
   }
   if (PageImpl* page = PageImpl::FromWebContents(contents.get())) {
     page->OnMovedToBrowser(this);
+    return;
+  }
+  if (closing_) {
     return;
   }
   observer->OnBrowserOpenedPage(
