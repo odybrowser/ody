@@ -139,6 +139,7 @@ public protocol Page: AnyObject, Observable {
     func voteToFreeze() -> LifecycleOutcome
     func releaseFreezeVote()
     var holdsFreezeVote: Bool { get }
+    func requestsInFlight() async -> Int?
     var blockedPopups: [BlockedPopup] { get }
     func openBlockedPopup(_ id: Int32)
     var confirmations: [PageConfirmation] { get }

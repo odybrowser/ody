@@ -46,6 +46,7 @@ final class StubPage: Page, MediaSession {
     func releaseFreezeVote() { stubLifecycle.release() }
     private var notices = StubNotices()
     var blockedPopups: [BlockedPopup] { notices.blocked }
+    func requestsInFlight() async -> Int? { StubNotices.requests(at: url, isLoading: isLoading) }
     func openBlockedPopup(_ id: Int32) {
         if let popup = notices.take(id) { open(.foregroundTab, to: popup.url) }
     }
