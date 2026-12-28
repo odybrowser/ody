@@ -9,6 +9,7 @@ package protocol WindowHost<Engine>: AnyObject {
     func received(_ event: Engine.BrowserEvent, in context: ContextID)
     func wants(_ content: ContentID, in context: ContextID) -> Bool
     func presents(_ content: ContentID) -> Bool
+    func lists(_ content: ContentID) -> Bool
     func created(_ page: Engine.Page, for content: ContentID, restored: Bool, requesters: [WindowID])
     func received(_ event: Engine.PageEvent, from page: Engine.Page, as role: PageRole)
     func willGive(_ page: Engine.Page, as role: PageRole)

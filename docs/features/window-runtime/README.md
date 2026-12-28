@@ -214,9 +214,13 @@ profile is a new content there and loads its address.
 ## Closing a window
 
 1. `beginClose` marks the window as closing, remembers what it held, and hands
-   each page of a regular window to another regular window that is not closing:
-   the one whose placeholder for the tab is newest, else the first. A window
-   that is closing is never a receiver from this moment, even inside one turn.
+   each page of a regular window to another regular window that is not closing
+   and lists the content (`WindowHost.lists`): the one whose placeholder for
+   the tab is newest, else the first. Pins and Favorites are listed by every
+   regular window, so their pages move. An ordinary tab is in one window's
+   list, so its page stays with the closing window, is asked in step 2 and is
+   released in step 4. A window that is closing is never a receiver from this
+   moment, even inside one turn.
 2. `askToLeave` runs through one gate, so two windows are never asked at once
    and a quit's check waits for a window's. It notes the pages the window held
    when its check began. If the window holds another page when the engine
@@ -240,6 +244,14 @@ page opened during its leave check. Without it the stub released the late page
 unasked, and on the live engine its `beforeunload` ran only from Chrome's own
 window close, after Ody had closed the window and dropped the page, when no
 window was left to show its "Leave site?".
+
+Handing an ordinary tab to a window that does not list it left the page where
+no window showed it: the closing window's check no longer asked it, its audio
+went on, and its "Leave site?" was later accepted for it as a page no window
+presents. On the stub, closing the first of two windows with an asking,
+playing ordinary tab closed the window unasked with the page held by the
+second; now the first window asks, Stay keeps the page with it and Leave ends
+it.
 
 A window that AppKit closes without asking goes through `finishClose` directly.
 If it was being asked, for the first time or again, the `LeaveCheck` settles

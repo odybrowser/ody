@@ -34,6 +34,8 @@ final class WindowHosting: WindowHost {
 
     func presents(_ content: ContentID) -> Bool { scope.selection.presented.contains(content) }
 
+    func lists(_ content: ContentID) -> Bool { scope.records.space(of: content) != nil }
+
     func created(_ page: EnginePage, for content: ContentID, restored: Bool, requesters: [WindowID]) {
         guard let record = scope.records.content(content) else { return }
         if let context = scope.records.key(of: content)?.context {
