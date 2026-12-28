@@ -122,6 +122,10 @@ void PostWindowClosing(BrowserWindowInterface* browser) {
       base::BindOnce(
           [](base::WeakPtr<BrowserWindowInterface> browser) {
             if (browser) {
+              if (BrowserWindowImpl* window =
+                      BrowserWindowImpl::FromBrowser(browser.get())) {
+                window->window_browser()->OnCloseStarted();
+              }
               UnloadController::From(browser.get())->OnWindowClosing();
             }
           },
