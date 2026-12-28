@@ -449,7 +449,10 @@ one.
   leading `www.` when what is left has a registrable domain. The field in
   Settings takes a host or a whole address, drops the scheme, port, path and
   a leading `*.`, and refuses anything that is not a plain host name or an
-  IP address. An internationalized name is entered in its `xn--` form.
+  IP address. An internationalized name is entered in its `xn--` form, and
+  an IPv6 address in brackets, as in an address: `[::1]` or
+  `http://[::1]:8080/` is stored as `::1`, which is the host a page on it
+  has. Without brackets it is refused, and so is one with a zone.
 - **Turning the row off** on a page removes every entry that covers the
   page's host, so `example.com` goes when the row is turned off on
   `mail.example.com`. The row then reads Off, which is what was asked.
