@@ -30,6 +30,8 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
+#include "components/javascript_dialogs/app_modal_dialog_controller.h"
+#include "components/javascript_dialogs/app_modal_dialog_queue.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -66,6 +68,28 @@ std::vector<base::WeakPtr<WindowBrowser>> OpenWindowBrowsers(
   return result;
 }
 
+bool AsksToLeave(javascript_dialogs::AppModalDialogController* dialog,
+                 const TabStripModel* model) {
+  return dialog && dialog->IsValid() && dialog->is_before_unload_dialog() &&
+         dialog->web_contents() &&
+         model->GetIndexOfWebContents(dialog->web_contents()) !=
+             TabStripModel::kNoTab;
+}
+
+bool HoldsLeavePrompt(const TabStripModel* model) {
+  javascript_dialogs::AppModalDialogQueue* queue =
+      javascript_dialogs::AppModalDialogQueue::GetInstance();
+  if (AsksToLeave(queue->active_dialog(), model)) {
+    return true;
+  }
+  for (auto dialog = queue->begin(); dialog != queue->end(); ++dialog) {
+    if (AsksToLeave(dialog->get(), model)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 class LeaveAsk {
  public:
   static void Start(std::vector<base::WeakPtr<WindowBrowser>> browsers,
@@ -85,7 +109,8 @@ class LeaveAsk {
         continue;
       }
       window_browser->ReconcileClosing();
-      if (window_browser->AsksToClose()) {
+      if (window_browser->AsksToClose() ||
+          HoldsLeavePrompt(window_browser->browser()->GetTabStripModel())) {
         Finish(false);
         return;
       }
