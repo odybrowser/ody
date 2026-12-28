@@ -19,6 +19,7 @@ for the measurements and their limits.
 | `core/public/page.h` | Core | `Lifecycle`, `LifecycleBlock`, `LifecycleAnswer` and the page's five lifecycle members. |
 | `core/browser/page_lifecycle.h`, `.cc` | Core | The reading of Chromium's state, the eligibility checks and the discard. |
 | `core/renderer/request_counter.h`, `.cc`, `core/browser/request_hold.h`, `.cc` | Core | The count of a page's [requests in flight](#requests-in-flight): a counter in each renderer that can hold new requests back, and the question that adds up a page's frames and keeps a zero standing. |
+| `core/browser/page_connections.h`, `.cc` | Core | The [open sockets and shared workers](#sockets-and-shared-workers) of a page. |
 | `core/browser/page_impl.mm` | Core | The page's freeze vote and the reload of a discarded page. |
 | `core/objc/ODYCore.h`, `.mm` | Core | `ODYPageLifecycle`, `ODYPageLifecycleOutcome` and the same members on `ODYPage`. |
 | `odk/Sources/ODK/PageLifecycle.swift`, `Page.swift` | ODK | `PageLifecycle`, `LifecycleBlock`, `LifecycleOutcome` and the protocol members. |
@@ -110,9 +111,9 @@ the renderer.
 | `recentlyVisible` | Hidden for less than five minutes | ✓ | |
 | `playback` | Audible now or in the last minutes, picture-in-picture | ✓ | ✓ |
 | `capture` | Camera, microphone, window or display capture, mirroring | ✓ | ✓ |
-| `connection` | WebRTC, USB, Bluetooth, HID, serial | ✓ | ✓ |
+| `connection` | WebRTC, USB, Bluetooth, HID, serial. Ody's own: a WebSocket or WebTransport session the document opened | ✓ | ✓ |
 | `unsavedInput` | Form interaction, user edits, a `beforeunload` handler | | ✓ |
-| `pendingWork` | A Web Lock or IndexedDB lock, loading, title or icon updates while hidden. Ody's own: a request in flight | ✓ | ✓ |
+| `pendingWork` | A Web Lock or IndexedDB lock, loading, title or icon updates while hidden. Ody's own: a request in flight, a shared worker the page is connected to | ✓ | ✓ |
 | `notifications` | The site may show notifications | ✓ | ✓ |
 | `devTools` | Developer tools are attached | ✓ | ✓ |
 | `optedOut` | The site is on the engine's exception list, an origin trial opt-out, an extension | ✓ | ✓ |
@@ -141,6 +142,9 @@ Choices made here, each Ody's own where Arc's engine policy was not traced:
 - **Requests in flight are asked of the renderer.** The browser side records
   nothing for them, as the next section says. A freeze asks too, since the
   follow-ups of 2026-12-28.
+- **A socket or a shared worker stops both.** Chromium records neither for a
+  freeze or a discard. [Sockets and shared workers](#sockets-and-shared-workers)
+  has the rule.
 
 ### Requests in flight
 
@@ -213,8 +217,9 @@ still enabled and that the page was not wanted since the sweep began.
 
 | Not counted | Why |
 | --- | --- |
-| WebSocket and WebTransport | They do not go through the loader a throttle joins. A page holding a WebRTC connection is refused by `connection`, a socket alone is not |
-| Requests of a service worker or a shared worker | They belong to no frame |
+| WebSocket and WebTransport | They do not go through the loader a throttle joins. [The socket rule](#sockets-and-shared-workers) covers them instead |
+| Requests of a shared worker | They belong to no frame. A page connected to one is refused whole, by the same section |
+| Requests of a service worker | They belong to no frame, and the worker outlives the page: a discard of the page does not end it |
 | Loads the browser process makes for the page, a navigation included | A navigation is covered by Chromium's own loading reason, `pendingWork` |
 
 Two properties follow from where the count sits:
@@ -227,6 +232,41 @@ Two properties follow from where the count sits:
 - **A held request waits.** A page asked while hidden and then left alone
   starts its deferred requests at most three seconds late. That cost falls
   only on a page the policy asked and then did not discard.
+
+### Sockets and shared workers
+
+Chromium 159 counts a WebSocket and a WebTransport session as no reason
+against a freeze or a discard, and `main` discarded and froze pages with one
+open: seen on the live engine, where the server lost its connections. The
+browser cannot see whether a socket is still open, as the network service
+holds it, so the rule is by document and conservative.
+
+- **A document that opened a socket is kept.** Core marks the document when
+  it asks for a WebSocket (`WillInterceptWebSocket`) or a WebTransport
+  session (`WillCreateWebTransport`), whether or not the connection then
+  succeeds. A marked document in any frame of the page refuses a freeze and a
+  discard with `connection`, and a page that held a freeze vote loses it when
+  the mark is set.
+- **The mark lasts as long as the document.** It stays after the socket
+  closes, across a same-document navigation and across a move to another
+  window. It goes with the document: a navigation to a new document leaves a
+  page that can be frozen and discarded again. A document restored from the
+  back-forward cache is the same document and keeps its mark.
+- **Where the socket was opened.** A subframe's socket marks the subframe's
+  document and so holds the page. A dedicated worker's socket marks the
+  document that owns the worker. A socket a shared or service worker opens
+  names no frame and marks nothing.
+- **A page connected to a shared worker is kept**, with `pendingWork`,
+  whether the worker is its own or one a dedicated worker of it started. The
+  performance manager's graph names a frame's workers. A shared worker's
+  requests and sockets cannot be told apart by page, so the page is kept
+  whole while the worker is there.
+- **A service worker holds nothing.** It is not the page's: it outlives it,
+  and a discard of the page leaves it running.
+
+The cost is a page that opened one socket long ago and closed it: it is
+never frozen or discarded until it loads a new document. That is the price of
+not being able to see the socket.
 
 ### What the app protects
 
@@ -321,6 +361,11 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`RequestHold`**: Owned by the page. It ends on the first of a busy answer, the two-second timer, a disconnected frame, a change of the page's frames and the standing second. Frames are collected before the first question so a reply that arrives at once cannot finish the count early. Ending it closes the pipes, which is what releases the renderers.
 - **`PageImpl::Discard`**, at `counted`: A discard without a standing zero is not made, whoever asks.
 - **`PageImpl::VoteToFreeze`**, at `request_hold_.reset()`: The count before a freeze vote has done its work once the vote is cast, and the page should not sit with its requests held.
+- **`SocketUse`**: A mark on the document, so it ends with it. Chromium reports a socket's request and nothing about its end.
+- **`NoteSocket`**: A dedicated worker has no frame of its own, and the hook gives the frame that owns it. A null frame, a shared or service worker's, marks nothing.
+- **`ContentBrowserClient::WillInterceptWebSocket`, `WillCreateWebTransport`**: The two calls content makes for every socket a frame asks for. Chrome's answer is passed on unchanged.
+- **`UsesSharedWorker`**: Asks the performance manager's graph, the one place that names a frame's workers. A dedicated worker's own workers are followed, as a shared worker can be started from one.
+- **`PageImpl::OnSocketOpened`**: A page that votes to freeze and then opens a socket would freeze with it open. The vote goes and the app is told.
 - **`WindowCoordinator.thaws`**: A bounded wait, twenty tenths of a second, as the engine thaws in its own time and reports it as a state change of the page.
 - **`WindowCoordinator.discard`**, at `voted`: A page thawed for a discard that did not happen gets its vote back, unless a window wanted it meanwhile.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
@@ -530,6 +575,84 @@ requests. The earlier stub scenarios were repeated with the same results. A
 handoff that goes ahead still counts as a want, the one at a window close
 included.
 
+### Post-migration follow-ups
+
+Run on 2026-12-28 on two private builds of the pinned engine in renamed
+scratch copies: one with `main`'s Core at `e5486d37`, called before, and one
+with this branch's, called after. The policy was enabled by launch arguments
+with short thresholds. Every page step was a tool call of the Chrome
+DevTools MCP, and nothing else drove the copies. It was stopped before each
+wait, as its debugger holds every page. What happened is read from two
+places only: the test pages' beacons and socket traffic in the local
+server's log, and a page of a test extension that polled `chrome.tabs` for
+each tab's `discarded` and `frozen` and reported the changes. The
+coordinator's answers were not read, as no probe was used, so a page that
+stayed is known to have stayed and not which block kept it.
+
+Discard after 25 s idle, no freeze:
+
+| Background page | Before | After |
+| --- | --- | --- |
+| Plain | Discarded | Discarded |
+| An open WebSocket | **Discarded.** The server saw the socket close after 29 pings | Kept. 250 pings answered to the end of the run |
+| A WebSocket opened and closed | Discarded | Kept |
+| A WebSocket page that then loaded a new document | Kept in that run, which was not explained. It froze in the freeze run | Discarded |
+| A WebSocket page after a same-document navigation | Discarded | Kept |
+| A WebSocket in a cross-site subframe | Discarded | Kept |
+| A WebSocket in a dedicated worker | Discarded | Kept |
+| Connected to a shared worker that fetches | **Discarded** | Kept |
+| A WebTransport session asked for and refused by the network | Discarded | Kept |
+| Controlled by a service worker | Discarded | Discarded |
+| A fetch that never completes, an event stream | Kept | Kept |
+| A `beforeunload` handler | Kept | Kept |
+| Text typed through the MCP | Not run | Kept |
+| Playing audio | Not run | Kept |
+| Pages that poll | Twelve that fetch again with no pause: two discarded in six minutes | Four that pause 30 ms: all discarded, each with its last request completed |
+| Shown | Kept | Kept |
+
+Freeze after 10 s idle:
+
+| Background page | Before | After |
+| --- | --- | --- |
+| Plain, a service worker's page, a fresh document after a socket | Frozen | Frozen |
+| An open or closed WebSocket, in the page, a subframe or a worker | **Frozen** | Not frozen |
+| Connected to a shared worker | **Frozen** | Not frozen |
+| A fetch that never completes, an event stream | **Frozen** | Not frozen |
+| A page that fetches again 10 or 30 ms after each response | Frozen | Frozen between two requests, or at the retry |
+
+Freeze after 10 s, then discard after 80 s:
+
+| Frozen page | Before | After |
+| --- | --- | --- |
+| Plain, a service worker's page, a fresh document after a socket, a page that polls | **Never discarded**, to the end of the run at 197 s | Thawed for about 100 ms and discarded in the same attempt |
+| A page with a `beforeunload` handler | Never discarded, frozen throughout | At each attempt thawed for about 100 ms, refused and frozen again |
+
+What the runs do not show:
+
+- **The request-start race was not reproduced.** No request was cut by a
+  discard on either build, in pages that started one every 20 to 50 ms. The
+  one aborted request in the logs is from stopping the before copy at the
+  end of its run. That the hold closes the gap is read from the source: the
+  count and the hold share a lock, and a deferred request has not left the
+  renderer.
+- **Why a frozen renderer gives no count** was not traced. The remedy was
+  chosen from the runs: asking after the thaw discards at the first attempt,
+  asking before it never did.
+- A foreground page's requests arrived without a gap over 0.31 s while its
+  neighbours were asked, held and discarded.
+- Capture did not start under the MCP, as `getUserMedia` waited on Ody's
+  prompt. A Peek's anchor, a second window, a debugger and a restore after
+  quit were not run again. Brief 43 and the engine completeness run have
+  them, on the count as it was, and none of their paths changed here.
+- A document from the back-forward cache, a shared worker's own socket and a
+  WebTransport session that connects were not run. The local server speaks
+  no HTTP/3.
+- A trap worth knowing: thirteen pages polling one host starved Chromium's
+  six connections for that host and stalled every page for minutes, on both
+  builds. The polling pages moved to a second host name.
+
+The stub was built and not driven: it has no debugging port.
+
 ## The decision to ship it disabled
 
 Brief 44 allows enabling the policy only after live evidence verifies recovery
@@ -541,21 +664,38 @@ not are now seen on the live engine:
 2. **A request in flight.** The page is asked and refused.
 3. **Peeks.** The anchor of an open Peek was refused as `presented`.
 
+The follow-ups of 2026-12-28 closed two of the four reasons it stayed off:
+
+1. **A request in the gap.** A zero is now held until the discard, by source.
+   The race itself was not reproduced, before or after.
+2. **Work that was not counted.** A socket and a shared worker now keep their
+   page, seen on the live engine.
+
+They also found that the policy as merged could not discard a page it had
+frozen, which is every page it reaches at the default thresholds. That is
+fixed and seen.
+
 It stays disabled, for what is left:
 
-1. **A request can start in the gap** between the renderer's answer and the
-   discard. The gap is small and not closed.
-2. **Some work is not counted**: a WebSocket or WebTransport session without
-   WebRTC, and the requests of a service or shared worker.
-3. **Typed input was sent by a debugging client**, not by the keyboard. The
+1. **Typed input was sent by a debugging client**, not by the keyboard. The
    engine's signal is the same for both by source, and no native key was
    used to confirm it.
-4. **The thresholds are Arc's and untuned**, and the memory numbers are one
+2. **The thresholds are Arc's and untuned**, and the memory numbers are one
    run on one machine.
+3. **The answers were not read in the last runs.** They show what was frozen
+   and discarded, from outside. A run by hand with the policy on, in daily
+   use, has not happened.
+4. **The socket rule is wide.** A page that ever opened a socket is never
+   frozen or discarded until it loads a new document. On a profile full of
+   pages that keep a socket the policy does little, and the memory numbers
+   above came from pages that open none.
 
-Enabling it is the author's decision. The first two are a risk a user would
-meet as a lost request or a dropped live connection in a tab left for four
-hours.
+Enabling it is the author's decision. The recommendation is to keep it off
+in a release and to turn it on in the author's own profile first, with
+`-optimizerEnabled YES`, for a few days of ordinary use. What that would show
+and these runs cannot is a real site that loses something no rule here sees:
+a draft kept in script alone, or work a service worker does for a page that
+is gone.
 
 So `OptimizerSettings.isEnabled` is `false`, `EngineOptimizer.start()` returns
 at once, and no freeze vote or discard is ever requested in a default build.
@@ -568,18 +708,23 @@ discard a page with or without the policy.
   DevTools MCP attached to the copy's debugging port, which dispatches it
   inside the engine. A granted notification permission was not exercised:
   its block is mapped from Chromium's reason and was not seen live.
-- The request count is a snapshot and leaves out WebSocket, WebTransport and
-  the requests of service and shared workers, as
-  [above](#requests-in-flight). A response left unread keeps its page from
-  ever being discarded by the policy.
+- The request count leaves out the requests of a service worker. A response
+  left unread, a socket opened once and a shared worker each keep their page
+  from being frozen or discarded for as long as the document lives, as
+  [above](#sockets-and-shared-workers). A socket a shared or service worker
+  opens is seen by nothing.
+- A page the policy asked and did not discard starts the requests it tried
+  meanwhile up to three seconds late.
+- A frozen page is awake for a moment at each discard attempt, every
+  `retryAfter`.
 - A discard loses what only the renderer held. A page that keeps a draft in
   script without a form field, an edit or a `beforeunload` handler has nothing
   the engine can see.
 - A Peek's own page is outside the content index and gets no request.
 - Chromium's pressure discards and its discard of a growing frozen page were
   not provoked.
-- A freeze was observed on plain pages only. What a frozen page with timers,
-  workers or a service worker misses was not studied.
+- What a frozen page with timers, a dedicated worker or a service worker
+  misses was not studied. A page between two requests of a poll is frozen.
 - Idle time has the resolution of one sweep and restarts at launch: a page
   restored at launch counts as wanted then.
 - The thresholds are Arc's and untuned. `keptRecent` counts pages in every

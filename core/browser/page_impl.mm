@@ -2029,6 +2029,13 @@ void PageImpl::ReleaseFreezeVote() {
   freeze_vote_.reset();
 }
 
+void PageImpl::OnSocketOpened() {
+  if (freeze_vote_) {
+    freeze_vote_.reset();
+    NotifyStateChanged();
+  }
+}
+
 bool PageImpl::HoldsFreezeVote() const {
   return !!freeze_vote_;
 }

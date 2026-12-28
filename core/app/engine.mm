@@ -70,11 +70,13 @@
 #include "components/security_interstitials/core/features.h"
 #include "content/public/app/content_main.h"
 #include "content/public/browser/browser_main_runner.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/main_function_params.h"
 #include "media/base/media_switches.h"
 #include "ody/browser/ad_blocker_service.h"
+#include "ody/browser/page_connections.h"
 #include "ody/browser/page_impl.h"
 #include "ody/browser/profile_services.h"
 #include "ody/browser/session_restoration.h"
@@ -234,6 +236,25 @@ class ContentBrowserClient : public ChromeContentBrowserClient {
     throttles.push_back(
         std::make_unique<AdBlockThrottle>(BrowserAdBlockState(), true));
     return throttles;
+  }
+
+  bool WillInterceptWebSocket(content::RenderFrameHost* frame) override {
+    NoteSocket(frame);
+    return ChromeContentBrowserClient::WillInterceptWebSocket(frame);
+  }
+
+  void WillCreateWebTransport(
+      int process_id,
+      int frame_routing_id,
+      const GURL& url,
+      const url::Origin& initiator_origin,
+      mojo::PendingRemote<network::mojom::WebTransportHandshakeClient>
+          handshake_client,
+      WillCreateWebTransportCallback callback) override {
+    NoteSocket(content::RenderFrameHost::FromID(process_id, frame_routing_id));
+    ChromeContentBrowserClient::WillCreateWebTransport(
+        process_id, frame_routing_id, url, initiator_origin,
+        std::move(handshake_client), std::move(callback));
   }
 
   std::unique_ptr<content::VideoOverlayWindow>

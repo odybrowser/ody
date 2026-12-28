@@ -33,6 +33,8 @@ source_set("ody") {
 
     "browser/page_confirmations.cc",
     "browser/page_confirmations.h",
+    "browser/page_connections.cc",
+    "browser/page_connections.h",
     "browser/page_impl.h",
     "browser/page_impl.mm",
     "browser/page_lifecycle.cc",

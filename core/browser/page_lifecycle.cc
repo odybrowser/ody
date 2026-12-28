@@ -32,6 +32,7 @@
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "ody/browser/page_connections.h"
 #include "ody/browser/page_impl.h"
 #include "third_party/blink/public/mojom/frame/sudden_termination_disabler_type.mojom.h"
 
@@ -237,6 +238,17 @@ base::WeakPtr<PageNode> NodeFor(content::WebContents* contents) {
   return node;
 }
 
+void AddOpenWork(std::vector<LifecycleBlock>& blocks,
+                 content::WebContents* contents,
+                 const PageNode* node) {
+  if (UsesSocket(contents)) {
+    Add(blocks, LifecycleBlock::kConnection);
+  }
+  if (UsesSharedWorker(node)) {
+    Add(blocks, LifecycleBlock::kPendingWork);
+  }
+}
+
 LifecycleAnswer Answer(std::vector<LifecycleBlock> blocks) {
   LifecycleAnswer answer;
   answer.outcome = blocks.empty() ? LifecycleAnswer::Outcome::kDone
@@ -290,6 +302,7 @@ LifecycleAnswer GetFreezeAnswer(content::WebContents* contents) {
   if (content::DevToolsAgentHost::IsDebuggerAttached(contents)) {
     Add(blocks, LifecycleBlock::kDevTools);
   }
+  AddOpenWork(blocks, contents, node.get());
   return Answer(std::move(blocks));
 }
 
@@ -322,6 +335,7 @@ LifecycleAnswer DiscardPage(content::WebContents* contents, bool counted) {
   if (HasBeforeUnloadHandler(contents)) {
     Add(blocks, LifecycleBlock::kUnsavedInput);
   }
+  AddOpenWork(blocks, contents, node.get());
   if (!blocks.empty()) {
     return Answer(std::move(blocks));
   }
