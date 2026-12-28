@@ -1,41 +1,149 @@
 # Ad blocker
 
-Ody's built-in blocker is opt-in in **Settings → General**. Block Ads selects
-EasyList; Block Trackers selects EasyPrivacy. The switches and site exclusions
-apply to every profile, following Arc's native blocker. Site Controls can turn
-blocking off for the current host and offers **Reload Page** to retry resources
-that were already blocked.
+Ody's built-in blocker is opt-in in **Settings → General**, as Arc's is. It
+stays off until **Turn On** is pressed. The switches and site exclusions apply
+to every profile, following Arc's native blocker.
+
+- **Block Ads**, **Block Trackers** and **Block Cookie Banners** each act on a
+  category of filter lists.
+- **Ad Block Settings…** opens a dialog with one row per list.
+- Site Controls has **Block Ads & Trackers** for the current host. Changing it
+  reloads the page, as Dia does.
+- Two reloads of a page within ten seconds offer to turn the blocker off for
+  that site, as Dia does.
 
 ## Lists and updates
 
-The app ships no filter lists. A selected list is downloaded straight from its
-authors the first time the blocker needs it, and updated from there:
+The catalogue is Arc's list manifest of 2026-12-11 without its `bcny` entry:
+42 lists in four categories.
 
-- https://easylist.to/easylist/easylist.txt
-- https://easylist.to/easylist/easyprivacy.txt
+| Category | Lists |
+| --- | --- |
+| Ad blockers | EasyList, uBlock - Ads, uBlock - Unbreak |
+| Trackers | EasyPrivacy, uBlock - Privacy |
+| Cookie banners | EasyList - Cookie Notices, uBlock – Cookie Notices |
+| Regional ad blockers | 35 lists, one for a language or a country |
 
-Nothing is downloaded while the blocker is off, and there is no dependency on
-Arc or Dia servers. Until a list's first download succeeds it has no rules;
-General shows the download and any failure, and the hourly loop retries.
+Each entry keeps the manifest's identifier, display name, category, info
+address and ordered files. `BlockListCatalogue.swift` holds the first three
+categories and `BlockListCatalogue+Regional.swift` the regional ones.
 
-The app owns the catalogue, saved selections, exclusions and update loop, in
-`Features/AdBlocker/`. One `AdBlocker` serves every window and profile, and
-reaches the engine through `BlockListEngine`, which
-`macOS/EngineBlockLists.swift` answers with ODK. ODK only
-carries the selected lists' text and the excluded hosts to the engine, which
-answers whether the rules were applied. Each logical list has ordered URL
-components. `BlockList.json` stores their original text,
-URL, ETag and last-update date; components are joined with LF. The current
-catalogue has one component per list. `AdBlockSettings.json` stores the global
-master switch, selected list IDs and excluded hosts beside the list cache in
-Ody's data directory.
+Arc and Dia download the lists from a mirror on Dia's servers. Ody takes each
+file from the address the mirror's path names, which is its authors' own:
+`easylist.to`, `raw.githubusercontent.com`, `ublockorigin.github.io` and the
+regional projects' hosts. The app ships no list text, and nothing is
+downloaded while the blocker is off or for a list that is not selected.
 
-Cached rules are applied before restored pages open. While enabled, updates run at startup and hourly, with a three-hour
-minimum age per URL. Conditional requests send the saved ETag. A 304 retains
-the old text and timestamp. A failed component retains the previous logical
-list. Successful downloads are written atomically; update errors are shown in
-General without clearing the working rules. These collection rules follow the
-Arc research.
+All 91 files answered on 2026-12-27. Three things to know about them:
+
+- **PersianBlocker** has no rules of its own. Its file is a set of
+  `!#include` lines, the mirror serves the same file, and neither Arc nor Ody
+  follows includes. It stays in the catalogue because Arc lists it.
+- **Two addresses redirect**, and the download follows them: `adblock.ee`
+  to `ubo-et.lepik.io`, and Liste AR to a lower-case file name.
+- **Dia's `bcny` lists are left out.** They are overrides written for Dia and
+  exist only on its servers.
+
+One `AdBlocker` serves every window and profile. It owns the saved selection,
+the exclusions and the update loop in `Features/AdBlocker/`, and reaches the
+engine through `BlockListEngine`, which `macOS/EngineBlockLists.swift` answers
+with ODK. ODK only carries the selected lists' text and the excluded hosts to
+the engine, which answers whether the rules were applied.
+
+`BlockList.json` stores each file's text, address, ETag and last-update date.
+A list's files are joined with LF in the manifest's order.
+`AdBlockSettings.json` stores the master switch, the selected list identifiers
+and the excluded hosts. Both are in Ody's data directory.
+
+Launch does not wait for the rules, as Arc's does not. `AdBlocker.start`
+returns at once and the window opens. The cached text is read and compiled in
+the background, and pages that are already open receive the rules when they
+are ready. Until then a page loads unfiltered.
+
+While enabled, updates run at startup and hourly, with a three-hour minimum
+age per address. Conditional requests send the saved ETag. A 304 retains the
+old text and timestamp. A failed file retains the list's previous text.
+Successful downloads are written atomically. General shows a download in
+progress and any failure. These collection rules follow the Arc research.
+
+## Settings
+
+`AdBlockPreferences` draws the General section. The header button reads
+**Turn On** while the blocker is off and **Turn Off All** while it is on,
+which are Arc's two titles. While it is off the rows below are dimmed and
+disabled, as Arc's are.
+
+Each toggle follows Arc's rule for its category:
+
+| Toggle | Turning it on selects | Turning it off clears | Reads on when |
+| --- | --- | --- | --- |
+| Block Ads | the ad blockers | the ad blockers and every regional list | any of those is selected |
+| Block Trackers | the trackers | the trackers | any tracker list is selected |
+| Block Cookie Banners | the cookie lists | the cookie lists | any cookie list is selected |
+
+A toggle also reads off while the master switch is off. Turn On only flips the
+master switch and keeps the selection. `BlockListToggle` holds the categories
+and `AdBlocker.isOn` and `AdBlocker.set` apply the rule.
+
+Arc's Block Ads also selects the regional lists whose languages match the
+Mac's preferred languages. The lists carry no language in the manifest, so in
+practice it selects none, and Ody has no language matching.
+
+The cookie row has an info symbol beside its title. Its tooltip is Arc's
+sentence: "Blocking cookie banners may cause pages to load incorrectly."
+
+`AdBlockSettingsDialog` is Arc's Advanced Ad Block Settings. Its sizes come
+from Arc 1.172.1's code: 422 wide with 24 of padding, an 18 pt title, 14 pt
+body text, a scrolling area 342 high, sections 16 apart with 14 pt semibold
+titles, and rows 8 apart with 13 pt labels and an info button that opens the
+list's page in a tab. Each row changes one list and leaves the others alone.
+
+## Site toggle and reload
+
+The **Block Ads & Trackers** row in Site Controls excludes the page's host or
+includes it again. `SiteBlockingSwitch` then follows Dia's order:
+
+1. It saves the exclusion and sends it to the engine.
+2. It reloads that page through `PageRequestCenter.reload`, with a prompt to
+   use if the page asks before unloading. No other tab reloads.
+3. If the page has unsaved changes, its `beforeunload` dialog arrives. The
+   dialog shows Dia's words in place of the engine's.
+4. **Reload** goes on with the reload. **Cancel** puts the setting back and
+   leaves the page as it was.
+
+| Change | Prompt |
+| --- | --- |
+| Blocking turned off | Reload webpage? To update ad blocking settings, Ody needs to reload this page. If you continue, changes you made may not be saved. |
+| Blocking turned on | Reload webpage? To remove ads and trackers, Ody needs to reload this page. If you continue, changes you made may not be saved. |
+
+A page without unsaved changes reloads with no prompt. The prompt waits only
+for that reload: it is dropped when the page stops loading, so a later reload
+of the same page shows the engine's ordinary question.
+
+## Reload nudge and follow-up
+
+`ReloadNudge` holds Dia's rule, one per window.
+
+- **What counts:** the reload button, **Refresh the Page** and **Force
+  Refresh the Page**, by menu or shortcut.
+- **Where:** a web page whose host is not excluded, while the blocker is on.
+  `localhost`, its subdomains and IP addresses never count.
+- **When it shows:** on the second counted reload of the same host within
+  ten seconds. A reload on another host starts the count again.
+- **Once per host:** after **Turn Off Ad Blocker** or the close button, it
+  does not return until a reload on another host has been counted. A click
+  outside closes it without that effect.
+
+The popover hangs from the Site Controls button and reads "“site” not working
+correctly? Some sites need ads and trackers to load properly." **Turn Off Ad
+Blocker** excludes the host and reloads through the same switch as the site
+toggle, so a page with unsaved changes asks first and Cancel puts the setting
+back.
+
+When that reload ends on the same address, the same button shows "Did that
+fix the issue?" with a thumbs-down and a thumbs-up button. As in Dia, neither
+answer changes the setting: the host stays excluded and the popover closes.
+Dia records the answer for its makers, and Ody records nothing.
 
 ## Page loading
 
@@ -67,32 +175,134 @@ macOS helpers; those helpers enter `ChromeMainDelegate` rather than Ody's
 browser delegate. The client preserves Chrome's renderer hooks and throttle
 provider. The other adds the top frame's origin to renderer requests.
 
-## Ody choices and limits
+## Whose behaviour each part is
 
-Arc research confirms General as the settings location and global native
-rules/exclusions. Opt-in startup, the two-list catalogue, exact-host matching,
-the explicit Reload button, and Chromium's standard blocked-request error are
-Ody's choices. So is downloading the lists on first use: Arc ships EasyList and
-EasyPrivacy in its app. Excluding `example.com` does not automatically exclude
-`www.example.com`. A frame is exempt when its own host or its top-level host
-is excluded.
+**Arc's, from its code and manifest:**
 
-This slice does not implement Arc's profile-specific extension chooser,
-additional regional/annoyance lists, custom subscriptions or scriptlets.
-Chromium's parser determines supported filter syntax; `+js` rules are omitted.
-`$document` and `$genericblock` exceptions are matched against the request's
-URL rather than the page that loads it, as Arc does, so an allowlisted page's
-own third-party loads are still filtered.
-A service worker has no top frame, so only its own origin is checked against
-the exclusions. This is not a claim of complete Arc or uBlock Origin parity.
+- Settings in General, global rules and exclusions, off until turned on.
+- The catalogue's lists, names, categories, info addresses and file order.
+- The three toggles' category rules and the header button's two titles.
+- The cookie sentence, the advanced dialog's texts, sections and sizes.
+- Launch without waiting for rules, and the update rules.
+
+**Dia's, from its code:**
+
+- The automatic reload after a site change, of that page only.
+- The prompt's title, two messages and buttons, and Cancel undoing the change.
+- The nudge's trigger, its hosts, its once-per-host rule and its texts.
+- The follow-up's texts, its button order and its answers changing nothing.
+- The popovers' sizes: 242 wide inside 16 above and 12 on the other sides,
+  13 pt text, 26-high buttons.
+
+**Ody's own, where Arc's or Dia's choice is unknown or does not fit:**
+
+- **Upstream addresses.** Arc and Dia use Dia's mirror. Ody must not depend
+  on it.
+- **First selection.** A profile with no saved file starts with the ad
+  blockers and trackers selected, which is what Arc selects when its blocker
+  is first set up. A saved selection is kept as it is.
+- **Row controls in the dialog.** Arc's code sets no toggle style there, which
+  on macOS draws a checkbox. Ody uses checkboxes. This was not seen live.
+- **Title weight in the dialog.** The 18 pt size is Arc's. The weight was not
+  recovered and Ody uses semibold.
+- **No Learn More link.** Arc's dialog text ends with a link to a help page
+  that no longer exists.
+- **The cookie sentence as a tooltip.** Arc passes it to a helper beside the
+  info symbol. That helper is likely a tooltip, and Ody shows one.
+- **Site Controls closes on the toggle**, so a prompt is not hidden behind it.
+  What Dia's menu does then is unknown.
+- **The nudge is skipped while a Peek is open**, and its follow-up is dropped
+  if the page is no longer in front when the reload ends. Dia likely retries
+  when the tab is selected again.
+- **The popovers' button text weight, and the accessibility names** Close,
+  No and Yes. Dia's symbols have none.
+- **Follow-up address match.** Dia compares the two addresses in lower case,
+  with `http` read as `https` and `www.` dropped. How it treats the query and
+  fragment is unknown. Ody compares the whole address that way.
+- **Chromium's standard blocked-request error.** Arc has its own code.
+
+## Limits
+
+- **Exclusions match the exact host in Ody's engine.** Arc's and Dia's engine
+  match the whole site: excluding `www.example.com` also stops blocking on
+  `shop.example.com`, with private registries such as `github.io` kept apart.
+  Their apps still store and check the exact host, so the row on the other
+  subdomain reads On. Ody's app does the same as theirs. Ody's engine stops
+  blocking only on the excluded host, and on frames under a page of that
+  host. Matching Arc needs a change in Core.
+- **No scope dialog.** Dia asks whether to turn the blocker off everywhere or
+  for this site when its Privacy switch is turned off. Ody's switch is the
+  master switch and the Site Controls row is the per-site choice.
+- **Left out on purpose:** Arc's own blocked-request error code, its
+  extension-conflict management, the blocked-request count, settings sync and
+  the onboarding step.
+- **Not implemented:** custom subscriptions, scriptlets and `!#include`.
+  Chromium's parser determines supported filter syntax; `+js` rules are
+  omitted.
+- `$document` and `$genericblock` exceptions are matched against the request's
+  address rather than the page that loads it, as Arc does, so an allowlisted
+  page's own third-party loads are still filtered.
+- A service worker has no top frame, so only its own origin is checked against
+  the exclusions.
+
+This is not a claim of complete Arc, Dia or uBlock Origin parity.
 
 ## Verification
 
-Swift and Chromium builds passed. Live checks used a renamed app bundle with
-separate data and Chrome DevTools MCP. They covered network blocking, ordinary
-and dynamically inserted cosmetic targets, cosmetic exceptions, a second
-browser context, live master/exclusion changes, cache restart, ETag/304,
-failed updates retaining working rules, successful rule replacement, and a
-dedicated worker inside a cross-site iframe on an excluded page. The
-settings path was also exercised in the stub engine. Native settings
-click-through and layout were not automated through DevTools.
+The Swift products build. Checks ran on renamed copies of the bundle with
+their own data directories, one on the stub engine and one on the live engine
+with the mock keychain. The live copy used the Chrome DevTools MCP command
+line and a local test site with one request and one element per list.
+
+**Stub engine**
+
+- General reads Turn On with the rows dimmed, then Turn Off All with Block Ads
+  and Block Trackers on and Block Cookie Banners off.
+- Each toggle changes exactly its categories in `AdBlockSettings.json`.
+- The dialog shows the four sections in order. A regional row changes one
+  list, the info button opens the list's page and Done closes it.
+- The site row reloads the page. With the stub's leave question on, the prompt
+  reads Dia's words for both directions, Cancel restores the setting and
+  Reload keeps it. An ordinary reload afterwards asks the engine's question.
+- The nudge shows on the second reload within ten seconds and not after
+  eleven, starts again on another host and stays away after its close button.
+  Turn Off Ad Blocker excludes the host, reloads and shows the follow-up.
+  Cancel in its prompt restores the setting and shows no follow-up.
+
+**Live engine**
+
+- With the five default lists, each list's request is blocked and each
+  list's element hidden, while the cookie, regional and control ones load.
+- Block Cookie Banners blocks the cookie request and hides both cookie
+  elements in the open page, before any reload.
+- EasyList Germany from the dialog blocks and hides its probes, and stops when
+  it is cleared. Block Trackers and Block Ads off release their own lists.
+- The site row reloads the page by itself in both directions.
+- A page changed by a click asks with Dia's words. Cancel leaves the page and
+  the setting as they were. Reload reloads it unfiltered.
+- The nudge, Turn Off Ad Blocker and the follow-up work on a real page.
+- After a clean quit and relaunch, the restored page has its elements hidden
+  and its later requests blocked.
+
+**Measured** on the live copy, five launches each, medians:
+
+| | Rule compile | First window | Browser process | All processes |
+| --- | --- | --- | --- | --- |
+| Launch waits, EasyList and EasyPrivacy (before) | 0.11 s | 0.63 s | 102 MB | 312 MB |
+| Launch does not wait, the same two lists | 0.12 s | 0.50 s | 108 MB | 319 MB |
+| Launch waits, the five default lists | 0.16 s | 0.70 s | 108 MB | 321 MB |
+| Launch does not wait, the five default lists | 0.17 s | 0.50 s | 114 MB | 327 MB |
+
+The two lists are 3.8 MB of text and the five are 6.8 MB. Memory was read
+twelve seconds after launch with one window.
+
+**Not checked**
+
+- The dialog and both popovers were not compared with Arc or Dia on screen.
+  Their sizes come from code.
+- A click outside the nudge, which should leave it free to return.
+- The tooltip on the cookie row.
+- Whether a restored page loaded before its rules arrived. The cookie check
+  shows an open page takes new rules without a reload.
+- Lists beyond the eight probed: the other regional lists were fetched and
+  counted, not loaded into the engine.

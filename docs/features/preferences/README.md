@@ -37,6 +37,11 @@ Members that moved are named where they are now. The
 - **`GeneralPreferencePane.body`**, at `Toggle(`: Ody's own: off and dimmed in a build that has no updater.
 - **`QuitWarning`**: Arc's key. On by default is LIKELY Arc's: it stores only changed settings, and an install was seen holding this one off beside the auto-update setting, which ships on.
 
+`Features/Settings/macOS/AdBlockPreferences.swift` draws General's ad blocker
+section and `AdBlockSettingsDialog.swift` its Advanced Ad Block Settings
+dialog. The [ad blocker](../ad-blocker/README.md) note says which of their
+words and sizes are Arc's.
+
 `Features/Settings/macOS/LinksPreferencePane.swift` keeps these members.
 
 - **`LinksPreferencePane.littleShortcut`**: As Arc's row, which names the shortcut New Little Arc Window has now.
