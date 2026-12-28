@@ -13,16 +13,25 @@ package struct BlockListFeed: Identifiable, Sendable {
     package let category: BlockListCategory
     package let infoURL: URL
     package let urls: [URL]
+    let restated: [String: String]
 
     init(
         _ id: String, _ displayName: String, _ category: BlockListCategory, info: String, base: String = "",
-        _ files: String...
+        restated: [String: String] = [:], _ files: String...
     ) {
         self.id = id
         self.displayName = displayName
         self.category = category
         infoURL = URL(string: info)!
         urls = files.map { URL(string: base + $0)! }
+        self.restated = restated
+    }
+
+    func text(joining files: [String]) -> String {
+        let text = files.joined(separator: "\n")
+        guard !restated.isEmpty else { return text }
+        let lines = Set(text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) })
+        return ([text] + restated.filter { lines.contains($0.key) }.map(\.value).sorted()).joined(separator: "\n")
     }
 }
 

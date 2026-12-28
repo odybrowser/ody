@@ -22,7 +22,7 @@ actor BlockListCache {
         load()
         return BlockListCatalogue.feeds.filter { selected.contains($0.id) }.map { feed in
             let contents = archive?.lists[feed.id] ?? []
-            return contents.isEmpty ? "[Adblock Plus 2.0]" : contents.map(\.text).joined(separator: "\n")
+            return contents.isEmpty ? "[Adblock Plus 2.0]" : feed.text(joining: contents.map(\.text))
         }
     }
 

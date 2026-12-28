@@ -74,7 +74,12 @@ extension BlockListCatalogue {
             "https://easylist-downloads.adblockplus.org/indianlist.txt"),
         BlockListFeed(
             "persian", "PersianBlocker", .regional, info: "https://github.com/MasterKia/PersianBlocker",
-            "https://raw.githubusercontent.com/MasterKia/PersianBlocker/main/PersianBlocker.txt"),
+            base: "https://raw.githubusercontent.com/MasterKia/PersianBlocker/main/",
+            restated: [
+                "@@||api.onclick.ir/ifilo/vast.xml^$xhr,domain=ifilo.net":
+                    "@@||api.onclick.ir/ifilo/vast.xml^$other,domain=ifilo.net"
+            ],
+            "PersianBlockerAds.txt", "PersianBlockerTrackers.txt"),
         BlockListFeed(
             "cold", "Icelandic ABP List", .regional, info: "https://github.com/brave/adblock-lists",
             "https://raw.githubusercontent.com/brave/adblock-lists/master/custom/is.txt"),
