@@ -451,6 +451,16 @@ return when the profile does. The former sidebar reassigned them to the
 default profile. The stub lacks a complete profile list, so it skips
 that check. See [storage launch](../storage/README.md#launch).
 
+## A profile that fails to load
+
+Core loads an engine profile once and gives the result to every caller that
+asked meanwhile. When the load fails, the entry is removed before the callers
+are told, so each gets its one failure and the next request loads again in
+the same session. Before, the failed entry stayed as loaded with no profile
+until quit. A load that finishes after its profile was deleted, or after a
+newer load of the same identifier began, is ignored, so a deleted profile is
+not opened again by its own late answer.
+
 ## Renaming
 
 Edit opens "Rename your Profile" on the Settings window with the name selected.
