@@ -47,7 +47,7 @@ struct GeneralPreferencePane: View {
                         .disabled(!softwareUpdate.hasUpdater)
                     }
                     PreferenceRowDivider()
-                    toggle("Warn before quitting", isOn: $warnsBeforeQuitting)
+                    PreferenceToggle(title: "Warn before quitting", isOn: $warnsBeforeQuitting)
                 }
                 PreferencesPaneSection {
                     PreferenceRow {
@@ -63,35 +63,7 @@ struct GeneralPreferencePane: View {
                         Button("Profile Settings…", action: showProfiles)
                     }
                 }
-                PreferencesPaneSection {
-                    PreferenceRow {
-                        Text("Ad Blocker").bold()
-                    } control: {
-                        Button(adBlocker.isEnabled ? "Turn Off" : "Turn On") {
-                            adBlocker.setEnabled(!adBlocker.isEnabled)
-                        }
-                    }
-                    PreferenceRowDivider()
-                    VStack(spacing: 0) {
-                        listToggle("Block Ads", list: "EasyList")
-                        PreferenceRowDivider()
-                        listToggle("Block Trackers", list: "EasyPrivacy")
-                    }
-                    .disabled(!adBlocker.isEnabled)
-                    .opacity(adBlocker.isEnabled ? 1 : 0.4)
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Applies to all profiles.")
-                    if adBlocker.isDownloading {
-                        Text("Downloading filters…")
-                    } else if adBlocker.isApplying {
-                        ProgressView().controlSize(.small)
-                    }
-                    if let error = adBlocker.error { Text(error) }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
+                AdBlockPreferences(adBlocker: adBlocker)
             }
             .toggleStyle(.switch)
             .padding(.horizontal, 64)
@@ -117,26 +89,6 @@ struct GeneralPreferencePane: View {
         }
     }
 
-    private func listToggle(_ title: String, list: String) -> some View {
-        toggle(
-            title,
-            isOn: Binding {
-                adBlocker.selectedLists.contains(list)
-            } set: {
-                adBlocker.setList(list, enabled: $0)
-            }
-        )
-    }
-
-    private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
-        Toggle(isOn: isOn) {
-            Text(title).frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .controlSize(.mini)
-        .font(.body)
-        .padding(.horizontal, 10)
-        .frame(height: 36)
-    }
 }
 
 enum QuitWarning {

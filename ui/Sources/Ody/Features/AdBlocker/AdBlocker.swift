@@ -44,6 +44,19 @@ package final class AdBlocker {
         changed()
     }
 
+    package func isOn(_ toggle: BlockListToggle) -> Bool {
+        isEnabled && !selectedLists.isDisjoint(with: BlockListCatalogue.ids(in: toggle.categories))
+    }
+
+    package func set(_ toggle: BlockListToggle, on: Bool) {
+        if on {
+            selectedLists.formUnion(BlockListCatalogue.ids(in: [toggle.enabling]))
+        } else {
+            selectedLists.subtract(BlockListCatalogue.ids(in: toggle.categories))
+        }
+        changed()
+    }
+
     package func setList(_ id: String, enabled: Bool) {
         guard BlockListCatalogue.feeds.contains(where: { $0.id == id }) else { return }
         if enabled { selectedLists.insert(id) } else { selectedLists.remove(id) }
@@ -124,7 +137,7 @@ package final class AdBlocker {
 
     private struct Settings: Codable {
         var enabled = false
-        var lists: Set<String> = ["EasyList", "EasyPrivacy"]
+        var lists = BlockListCatalogue.ids(in: [.generic, .privacy])
         var excludedHosts: Set<String> = []
     }
 }
