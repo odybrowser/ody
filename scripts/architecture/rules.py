@@ -84,9 +84,9 @@ RULES = {
 
 PLATFORM_IMPORTS = (
     PlatformImport(
-        "ui/Sources/Ody/Features/LittleOdy/LittleController.swift",
+        "ui/Sources/Ody/Features/LittleOdy/LittleSession.swift",
         "CoreGraphics",
-        "CGRect.zero. On a Mac the member is CoreGraphics's, and Foundation has it on other platforms.",
+        "CGPoint and CGSize are Codable through CoreGraphics on a Mac, and through Foundation on other platforms.",
     ),
     PlatformImport(
         "ui/Sources/OdyPersistence/Backups/BackupManifest.swift",
