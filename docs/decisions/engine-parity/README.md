@@ -195,6 +195,32 @@ around that line is what has to be decided first.
    log list, a profile without the component, and a machine behind an
    inspecting proxy.
 
+### Who each step waits on
+
+A second pass on 2026-12-28 sorted that list by who can act. It read the
+pinned source again and changed nothing: nobody was contacted, no list of
+Chrome's was used to enforce anything and the default is as it was.
+
+| Step | Waits on | State |
+| --- | --- | --- |
+| 1. Contact and permission | The author, and then Chrome's CT team | Not started. Everything that turns enforcement on for a user waits on it |
+| 2. A log list Ody may rely on | The author's choice, after the answer to step 1 | Open. The compiled list and the component are both Chrome's lists, so neither is free of the permission |
+| 3. A release cadence | The author | Open. It follows from step 2 |
+| 4. A switch | Nobody outside. Ody has no remote configuration, so this is its own piece of work | Not built, and not started here: a switch for a feature that is off is unused code |
+| 5. What the user sees | Nobody outside | Read: Chrome's interstitial offers a way past this error. `IsFatalError` in `ssl_error_options_mask.cc` lists `ERR_CERTIFICATE_TRANSPARENCY_REQUIRED` with the errors a user may proceed through. Ody shows Chrome's certificate interstitials already. Not seen for this error, as no site failed in the runs above |
+| 6. Exemptions | Nobody outside | Read: `ProfileNetworkContextService` hands `CertificateTransparencyEnforcementDisabledForUrls` and its key-hash companions to the network service from the profile's preferences, with no reference to the feature. A build without Google branding reads managed policy under its own bundle identifier (`ChromeBrowserPolicyConnector`). So a managed Mac could exempt a host in Ody. Not run: it needs a managed preference on the machine |
+| 7. A test plan | Nobody outside, for the runs with the feature given on the command line of a scratch copy | Two of its rows are in the table above. The rest were not run here, as they prove nothing until step 1 is answered |
+
+The command-line runs are a developer's own test of the pinned engine and
+ship nothing. A default build of Ody enforces nothing and uses no log list
+for enforcement, whether or not the component is on disk.
+
+What the author has to do is step 1 and, from its answer, the choices in
+steps 2 and 3. What can be done here without the author is a scratch run of
+step 7's remaining rows and a managed-preference check of step 6. Neither
+was started, so nothing here stands between the author and that first
+message.
+
 ## Notifications
 
 Chromium posts a page's notification through `NSUserNotificationCenter`
@@ -451,8 +477,9 @@ apart from the others:
 ## Open decisions
 
 - **Certificate Transparency.** Whether Ody turns enforcement on, as Arc
-  does. [What enforcement needs](#what-enforcement-needs) lists the steps,
-  and the first is the author's contact with Chrome's CT team.
+  does. [What enforcement needs](#what-enforcement-needs) lists the steps
+  and [who each waits on](#who-each-step-waits-on). The first is the
+  author's contact with Chrome's CT team.
 - **Blocked pop-ups.** The surface is built as Ody's own design and has not
   been looked at by the author.
 - **Infobars.** The banner is Ody's own design and has not been looked at
