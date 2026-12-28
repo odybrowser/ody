@@ -12,12 +12,15 @@ extension CaptureController {
         }
         page.captureFullPage { [weak self] image in
             progress.cancel()
-            guard let self, let host = self.host,
-                let image = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-            else { return }
+            guard let self, let host = self.host else { return }
+            guard let image = image?.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                return host.show(.failed, on: pageID)
+            }
             let bitmap = NSBitmapImageRep(cgImage: image)
             let tagged = host.window?.colorSpace.flatMap(bitmap.retagging(with:)) ?? bitmap
-            guard let jpeg = tagged.representation(using: .jpeg, properties: [:]) else { return }
+            guard let jpeg = tagged.representation(using: .jpeg, properties: [:]) else {
+                return host.show(.failed, on: pageID)
+            }
             let base = CaptureFileName.base(for: title)
             let name =
                 host.downloadFolder.map { folder in

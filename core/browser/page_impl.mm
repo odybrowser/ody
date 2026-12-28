@@ -80,6 +80,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
+#include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "ody/browser/devtools_impl.h"
 #include "ody/browser/page_confirmations.h"
 #include "ody/browser/page_lifecycle.h"
@@ -181,8 +182,8 @@ class FullPageCapture : public content::DevToolsAgentHostClient {
   static void Start(content::WebContents* contents,
                     Page::SnapshotCallback callback) {
     auto* capture = new FullPageCapture(contents, std::move(callback));
-    content::GetMaxTextureSize(
-        base::BindOnce(&FullPageCapture::Send, base::Unretained(capture)));
+    content::GetMaxTextureSize(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+        base::BindOnce(&FullPageCapture::Send, base::Unretained(capture)), 0));
   }
 
   void DispatchProtocolMessage(content::DevToolsAgentHost* agent_host,
@@ -218,6 +219,10 @@ class FullPageCapture : public content::DevToolsAgentHostClient {
     static constexpr std::string_view kCommand =
         R"({"id":1,"method":"Page.captureScreenshot","params":)"
         R"({"fromSurface":true,"captureBeyondViewport":true}})";
+    if (max_texture_size <= 0) {
+      Answer(std::string());
+      return;
+    }
     if (contents_) {
       agent_ = content::DevToolsAgentHost::GetOrCreateFor(contents_.get());
     }
