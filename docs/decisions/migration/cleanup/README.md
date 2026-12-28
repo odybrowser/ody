@@ -386,10 +386,13 @@ temporary and nothing was retired.
   a pending fetch on the live engine and was removed before the first
   commit. The gap is listed in the
   [limits](../../../features/page-lifecycle/README.md#limits).
-- [ ] **44 · Decide whether to enable the policy.** `OptimizerSettings.isEnabled`
-  is false and no setting shows it. The `optimizerEnabled` preference and its
-  thresholds are permanent development overrides, not an adapter. Enabling
-  by default waits for the checks named in the
+- [ ] **44 · Decide whether to enable the policy by default.**
+  `OptimizerSettings.isEnabled` is false. Since the Memory Saver controls of
+  2026-12-28 the `optimizerEnabled` preference is the switch in Settings ▸
+  General, off by default, so a user can turn the policy on. Its thresholds
+  stay permanent development overrides, not an adapter. The controls added
+  no temporary code. Turning it on by default waits for the checks named in
+  the
   [decision](../../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled).
 
 ## Phase 9 · Domain modules

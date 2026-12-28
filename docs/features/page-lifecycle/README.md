@@ -1,15 +1,16 @@
 # Page lifecycle and background optimizer
 
-**Proactive optimization ships disabled.** [EngineOptimizer][optimizer]
-starts its timer only when enabled. Lifecycle reporting and recovery
-from an engine discard work independently of the timer.
+**Proactive optimization is the Memory Saver setting, off by default.**
+[EngineOptimizer][optimizer] runs its timer only while
+[the switch](#memory-saver) in Settings is on. Lifecycle reporting and
+recovery from an engine discard work independently of the timer.
 
 [optimizer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Optimizer/macOS/EngineOptimizer.swift
 
 A background page can be frozen or discarded by the engine while its Ody page
 stays. The app says which pages it no longer wants and for how long. The
 engine says whether touching one is safe, does it, and reports what actually
-happened. See [why the policy is off](#the-decision-to-ship-it-disabled)
+happened. See [why the policy is off by default](#the-decision-to-ship-it-disabled)
 for the measurements and their limits.
 
 ## Where it lives
@@ -26,8 +27,10 @@ for the measurements and their limits.
 | `odk/Sources/ODKLive/ChromiumPage.swift`, `ChromiumPageLifecycle.swift` | Live adapter | The mapping from Core. |
 | `odk/Sources/ODKStub/StubLifecycle.swift`, `StubPage.swift` | Stub | A [stand-in](../engine-stub/README.md#stub-lifecycle) that refuses and recovers. |
 | `ui/Sources/Ody/Features/Windows/LiveLifecycle.swift`, `WindowCoordinator+Lifecycle.swift` | `OdyApplication` | The app's own holds and the one path to a page's requests. |
-| `ui/Sources/Ody/Features/Optimizer` | `OdyApplication` | `OptimizerSettings`, `BackgroundPolicy` and `BackgroundOptimizer`. |
-| `ui/Sources/Ody/Features/Optimizer/macOS` | `Ody` | `EngineOptimizer`, which reads the preferences and runs the sweeps. |
+| `ui/Sources/Ody/Features/Optimizer` | `OdyApplication` | `OptimizerSettings`, `BackgroundPolicy` and `BackgroundOptimizer`. `UsageClock`, the [time a page is charged](#the-usage-clock). `KeptHosts` and `KeptSites`, the [sites kept active](#sites-kept-active). |
+| `ui/Sources/Ody/Features/Optimizer/macOS` | `Ody` | `EngineOptimizer`, which reads the preferences, follows the switch and runs the sweeps. `UsageActivity`, which says whether the Mac is in use. `KeptSiteSwitch`, the Site Controls row's state. |
+| `ui/Sources/Ody/Features/Settings/macOS/MemorySaverPreferences.swift` | `Ody` | The Performance section of Settings ▸ General. |
+| `ui/Sources/Ody/Features/Navigation/macOS/SiteSettingsSection.swift` | `Ody` | The Keep Site Active row of Site Controls. |
 
 ## Six different endings
 
@@ -211,8 +214,9 @@ asynchronous for this. Each reads the app's holds first, asks, and after the
 answer checks that its task was not cancelled, that the index still holds the
 same page for the content and that no window asked for the content
 meanwhile. Any of those gives `unknown` and no request. `BackgroundOptimizer.sweep`
-runs one sweep at a time, and before each action checks that the policy is
-still enabled and that the page was not wanted since the sweep began.
+runs one sweep at a time, and before each action checks that the policy was
+not turned off or on since the sweep began, that the page was not wanted
+since then and that its site is not kept active.
 
 | Counted | Until |
 | --- | --- |
@@ -287,6 +291,7 @@ the count, as the main actor ran other work meanwhile.
 | `moving` | The page is being made, transferred, or a handoff is waiting |
 | `closing` | The page or its window is closing |
 | `leaving` | A quit is in progress, or the page's window is asking its pages to leave |
+| `keptActive` | The page's committed or pending address is on a [site kept active](#sites-kept-active) in its profile |
 
 A page under an app hold is refused and loses any vote. `ensure` and `handOff`
 release the vote and stamp the content as wanted once the request goes ahead,
@@ -308,31 +313,209 @@ commits.
 
 | Setting | Default | Preference | Source |
 | --- | --- | --- | --- |
-| `isEnabled` | `false` | `optimizerEnabled` | Ody's own |
+| `isEnabled` | `false` | `optimizerEnabled` | Ody's own. The [Memory Saver](#memory-saver) switch writes it |
 | `interval` | 300 s | `optimizerInterval` | Arc's optimizer tick |
-| `freezeAfter` | 30 min | `optimizerFreezeAfter` | Arc |
-| `discardAfter` | 4 h | `optimizerDiscardAfter` | Arc |
+| `freezeAfter` | 30 min of use | `optimizerFreezeAfter` | Arc, and Dia 1.61.0 |
+| `discardAfter` | 4 h of use | `optimizerDiscardAfter` | Arc, and Dia 1.61.0 |
+| `fallbackAfter` | 24 h | `optimizerFallbackAfter` | Dia 1.61.0 |
 | `keptRecent` | 10 | `optimizerKeptRecent` | Arc keeps its ten most recent tabs from a discard |
 | `retryAfter` | 15 min | `optimizerRetryAfter` | Ody's own |
 
-The Arc values are from a static read of its optimizer. They were not tuned
-against Ody and are development overrides only: no setting shows them. The
-preferences are read once at launch.
+The Arc and Dia values are from static reads of their optimizers. They were
+not tuned against Ody. Only `optimizerEnabled` has a setting. The others are
+development overrides, read once at launch, and no setting shows them.
 
-- A page's idle time starts when it was last presented or last wanted by a
-  window, to the resolution of one sweep.
-- A presented page and a discarded page get no action.
-- A page idle for `discardAfter` that is not among the `keptRecent` most
-  recently used is asked to discard.
-- Otherwise a page idle for `freezeAfter` without a vote is asked to vote.
+- A page is **used** when it is presented or when a window last wanted it,
+  to the resolution of one sweep. Its idle time is counted from then on
+  [the usage clock](#the-usage-clock).
+- A presented page, a page on a [site kept active](#sites-kept-active) and a
+  discarded page get no action.
+- A page idle for `discardAfter` of use, or last used `fallbackAfter` ago by
+  the wall clock, is asked to discard unless it is among the `keptRecent`
+  most recently used.
+- Otherwise a page idle for `freezeAfter` of use without a vote is asked to
+  vote.
 - A discard and a freeze vote are noted apart. A page whose discard waits
   and that holds no vote is asked to vote, so a page thawed for a discard
   that found it busy does not stay awake until the next attempt.
 - A request whose last answer was not `done` waits `retryAfter` before it is
   asked again.
-- Turning the policy off releases every vote. A request that was waiting on
-  a count when it was turned off ends the sweep, and a vote it cast is
-  released.
+
+Auto-archive is separate and unchanged: it closes a tab's row by the tab's
+age, whatever the switch and the list say.
+
+### Memory Saver
+
+Settings ▸ General has a Performance section with one switch, Memory Saver,
+off by default. It writes the `optimizerEnabled` preference that
+`-optimizerEnabled YES` always set, so an install that turned the policy on
+by hand shows the switch on.
+
+`EngineOptimizer` observes the preference and follows it at once, wherever
+it was written:
+
+| Change | What happens |
+| --- | --- |
+| Turned on | Every live page counts as used now, so nothing is frozen or discarded for what it did while the switch was off. The timer starts |
+| Turned off | The timer and the sweep in progress are cancelled, every freeze vote is released, and what the policy had noted is dropped |
+| Turned off while a request waits on its count | The request is not made: the coordinator answers a cancelled task with `unknown`. If it was made in the same instant, a vote it cast is released |
+| Off and on again within one sweep | The earlier sweep ends at its next step. `BackgroundOptimizer.run` counts the changes, so a sweep never continues under a later setting |
+
+A launch argument still wins over the stored value, as for any preference:
+in a run started with `-optimizerEnabled YES` the switch shows on and
+turning it off in Settings changes nothing until the next launch without
+the argument.
+
+A page that was discarded stays discarded when the switch goes off, and loads
+when shown, as always. Turning the switch off stops Ody's own requests only.
+[Pressure handling](#memory-pressure) and every engine guard stay as they
+are.
+
+### The usage clock
+
+Dia 1.61.0 counts a tab's idle time only while the browser is in use, and
+Ody does the same. A page left open on Friday is not four hours idle on
+Monday morning because the Mac slept through the weekend.
+
+`UsageClock` is a reading that advances only while the Mac is **in use**:
+Ody is the frontmost application, it is not hidden, a window of it is
+visible, the Mac and its displays are awake, the session is the active one,
+the screen is not locked and no screen saver runs. `UsageActivity` tells
+the optimizer when that changes. A page's idle time for `freezeAfter` and
+`discardAfter` is the clock's reading now less its reading when the page was
+last used.
+
+- **A gap the clock was not told about counts for little.** Each step of the
+  clock adds at most two sweep intervals. A sleep that sent no notice, or a
+  timer that stalled, cannot charge hours to a page.
+- **A page shown through a pause is not aged.** A presented page is used at
+  every sweep and whenever use stops or starts again, so a page in front
+  when the lid closed is as fresh after it opens.
+- **The wall clock is the fallback.** A page last used `fallbackAfter` ago
+  is due for a discard however little the browser was in use. This is Dia's
+  24 h fallback for an idle background tab. It asks through the same path,
+  so every hold of the app and the engine, the site list and the
+  `keptRecent` most recent pages still apply. Dia's own exemptions for it
+  were not traced, so those are Ody's.
+- **There is no fallback for a freeze.** A page is asked to vote only for
+  time in use.
+- Use restarts at launch: a page restored at launch counts as wanted then,
+  and the clock reads zero.
+
+### Sites kept active
+
+A profile has a list of sites that Memory Saver leaves alone. A page on one
+is never asked to vote or to discard by the policy, and a vote it holds is
+released. The list is one owner, `KeptSites`, with two editors:
+
+- **Settings ▸ General ▸ Performance** lists the sites of one profile, with
+  a profile picker when there are several, a field to add one and a remove
+  button on each row.
+- **Site Controls** has a Keep Site Active row for the page in front, On or
+  Off, which adds or removes the page's site in the profile of its tab.
+
+Both are dimmed while Memory Saver is off, as the list has no effect then.
+The list itself is kept.
+
+**Where it is stored.** `MemorySaverSites.json` in Ody's data directory,
+as `{"sites": {"<profile id>": ["host", …]}}`, written whole at each change.
+Deleting a profile removes its list. Nothing is written to Chromium's
+preferences: see [Chromium's own Memory Saver](#chromiums-own-memory-saver)
+for why Chromium's exception list is not the store.
+
+**What is exempt.** Only the policy's own requests: `WindowCoordinator`
+answers `refused: keptActive` before the engine is asked. The engine's
+pressure discards, its Battery Saver freezing and its discard of a frozen
+page whose memory grows are not affected, and neither is Auto-archive.
+
+**Matching.** An entry is a host name. Only `http` and `https` pages have
+one.
+
+| Entry | Covers | Does not cover |
+| --- | --- | --- |
+| `example.com` | `example.com`, `www.example.com`, `mail.example.com`, on any port and either scheme | `notexample.com`, `example.com.evil.test`, `example.org` |
+| `mail.example.com` | `mail.example.com`, `a.mail.example.com` | `example.com`, `docs.example.com` |
+| `localhost`, `wiki.corp`, `192.168.1.10`, `co.uk` | That exact host | Anything under it |
+
+- A host is compared in lower case and without a trailing dot.
+- A subdomain is covered only at a dot boundary, and only when the entry has
+  a registrable domain on the public suffix list, read through the
+  `RegistrableDomain` that link routing already uses. A public suffix, a
+  single-label host, an IP address and a name whose ending is not on the
+  list, such as `.localhost`, `.test` or a company's own, cover themselves
+  alone. So no entry can cover every site under `co.uk`, and an intranet
+  host needs an entry for each name.
+- **What is added.** The Site Controls row adds the page's host, without a
+  leading `www.` when what is left has a registrable domain. The field in
+  Settings takes a host or a whole address, drops the scheme, port, path and
+  a leading `*.`, and refuses anything that is not a plain host name or an
+  IP address. An internationalized name is entered in its `xn--` form.
+- **Turning the row off** on a page removes every entry that covers the
+  page's host, so `example.com` goes when the row is turned off on
+  `mail.example.com`. The row then reads Off, which is what was asked.
+
+**Navigation.** The list is asked for the page's committed address and for
+the address it is loading, at each sweep and again before each request. A
+page that navigates onto a kept site is exempt from its next sweep on and
+loses its vote there. A page that navigates away is an ordinary page again,
+with the idle time it already had. A redirect counts where it lands.
+
+**A change applies at once**, in every window and Space of the profile:
+
+| Change | Effect |
+| --- | --- |
+| A site is added | Every live page on it loses its freeze vote in the same turn, so a frozen one thaws. A request for one that is waiting on its count is not made if the count has not answered, and its answer is not noted |
+| A site is removed | Its pages are ordinary again at the next sweep, with the idle time they had |
+| A page on it was already discarded | It stays discarded and loads when shown. Loading it in the background would spend the memory the user asked to save. Ody's own |
+
+**Private windows.** An Incognito window reads its profile's list, so a site
+kept active in the profile is kept there too. A choice made in an Incognito
+window's Site Controls is held in memory for that Incognito session, applies
+only to it and is never written. It ends with the session's last window.
+From an Incognito window the row cannot turn off a site the profile keeps:
+it shows On, dimmed, and says the profile's settings keep it. So a private
+visit leaves no trace in the file, and cannot change what the profile does.
+
+### Chromium's own Memory Saver
+
+Chromium 159 has a Memory Saver of its own, and Ody's engine carries it
+unchanged: no Ody patch or Core file touches it. It is a second, separate
+policy. Read from the pinned source at 159.0.8154.113 unless a row says it
+was run.
+
+| | Ody's Memory Saver | Chromium's Memory Saver |
+| --- | --- | --- |
+| Switch | `optimizerEnabled` in Ody's preferences | `performance_tuning.high_efficiency_mode.state` in Local State, for every profile |
+| Default | Off | Off (`kDisabled`). No feature turns it on |
+| Turned on by | Settings ▸ General | `chrome://settings/performance`, an enterprise policy, or a Local State that already holds it |
+| Timer | The sweep, on the usage clock | One timer per tab from when it is hidden: 2, 4 or 6 hours by `high_efficiency_mode.aggressiveness`, not counting time asleep. A tab shown again more than 15 times (5 at the longest setting) gets none |
+| Acts on | Pages in the content index | Every tab of the engine. An Ody page is one, as Core discards it through the same tab handle |
+| Asks | `Page::Discard`: Ody's holds, the request count, sockets, shared workers, `beforeunload`, then Chromium's eligibility | Chromium's eligibility only |
+| Site list | `MemorySaverSites.json` | `performance_tuning.tab_discarding.exceptions_with_time` and `exceptions_managed`, in each profile's preferences |
+| Freezes | Yes, by vote | No |
+
+What follows from that:
+
+- **With both off, nothing is proactive.** This is a default install.
+- **Chromium's can discard what Ody's would not.** With Chromium's switch
+  on, a hidden tab is discarded after its hours whatever Ody's switch says,
+  whether or not its site is kept active in Ody, whether or not it is among
+  the ten most recent, and without Ody's request count, socket, shared
+  worker and `beforeunload` rules. Both timers run if both switches are on.
+- **Chromium's list also stops Ody's.** A site on Chromium's exception list
+  is refused by the engine as `optedOut`, for Ody's discard and, as Chromium
+  159 has freezing follow that list, for Ody's freeze vote. Chromium's list
+  also keeps a page from a pressure discard. That is why Keep Site Active is
+  not stored there: the brief keeps pressure handling as it is.
+- **Neither switch reaches these.** The engine discards the least important
+  eligible tab under critical memory pressure, discards a frozen page whose
+  memory keeps growing, and under Battery Saver freezes a hidden page that
+  uses much CPU without any vote. None of them asks Ody's switch or list.
+  Chromium's list protects a page from the first and the third.
+- **Ody writes none of Chromium's preferences**, and does not hide
+  `chrome://settings/performance`. A user who turns Chromium's Memory Saver
+  on there has two policies. Whether to pin Chromium's off, hide its page or
+  move its exception list is an engine change and waits on the author.
 
 ### Memory pressure
 
@@ -383,6 +566,41 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`WindowCoordinator.discard`**, after `thaws`: The wait is a suspension like the count's, so the page and its stamp are compared with what they were before it. `busy` takes its own stamp afterwards and would not see a want that came and went during the wait.
 - **`BackgroundPolicy.noted`**: Keyed by the action, not the page, so a refused discard does not keep a page from its freeze vote and a refused vote does not delay a discard.
 - **`BackgroundOptimizer.sweep`**, after each request: A freeze now suspends too, and the setter that releases every vote can run meanwhile. A vote cast after that is released there.
+- **`BackgroundOptimizer.run`**: Counts the changes of the switch. `isEnabled` alone cannot tell a sweep that the policy was turned off and on again while it waited.
+- **`BackgroundOptimizer.setEnabled`**: Turning on stamps every live page as used now, so time spent with the switch off is never charged. Turning off releases every vote. Both drop what the policy noted, as a new `BackgroundPolicy` is made.
+- **`BackgroundOptimizer.setInUse`**: A presented page is stamped at the edge too, so a page in front when use stopped is not aged by the pause, and one in front when it starts again begins fresh.
+- **`BackgroundOptimizer.uses`**: Each page's last use as a date, for the fallback and the order of recent pages, and as a clock reading, for time in use. Pruned to the live pages at each sweep.
+- **`BackgroundOptimizer.page`**, at `wanted > use.at`: A want between two sweeps is stamped with the reading of this sweep, as the reading at the want is not known. It errs toward a fresher page.
+- **`BackgroundOptimizer.page`**, at `isKept`: A page that navigated onto a kept site while frozen loses its vote at the next sweep.
+- **`BackgroundOptimizer.keptSitesChanged`**: Asks every live page, as an entry covers subdomains and each page has two addresses.
+- **`BackgroundOptimizer.sweep`**, at `names(.keptActive)`: A refusal for a kept site is not noted, so a site taken off the list is asked at the next sweep and not after `retryAfter`.
+- **`BackgroundPolicy.actions`**, at `isDue`: The fallback is wall-clock time since the last use and only makes a discard due. Everything after it is the same path.
+- **`OptimizerSettings.enabledKey`**: The one name the engine optimizer, the Settings switch and the Site Controls row read.
+- **`OptimizerSettings.longestStep`**: Two sweep intervals. A sweep steps the clock once per interval, so a longer step means the process did not run.
+- **`UsageClock`**: A reading that only grows. Idle time is a difference of two readings, so nothing has to be corrected when use stops.
+- **`UsageClock.advance`**, at `max(0,`: A wall clock set back adds nothing.
+- **`UsageActivity`**: Dia's conditions as its static read gave them: frontmost, visible, awake, unlocked, no screen saver. The lock and screen saver notices are distributed notifications macOS posts without a public constant.
+- **`UsageActivity.Pause`**: A set, as pauses overlap: the screen locks and then the display sleeps, and waking the display does not unlock it.
+- **`UsageActivity.isInUse`**: False until the first reading, and Ody is active by the time the optimizer starts.
+- **`EngineOptimizer.init`**, at `defaults.observe`: The preference can be written by the switch, by `defaults` or by a launch argument. Observing it gives one path for all of them. The handler hops to the main actor, as a change made by another process arrives off it.
+- **`UserDefaults.optimizerEnabled`**: Key-value observing needs a property with the key's own name.
+- **`EngineOptimizer.follow`**: Cancels the sweep task before it tells the optimizer, so a request waiting on a count sees a cancelled task. The timer runs only between `start()` and `stop()`, as before.
+- **`KeptHosts.host`**: Only `http` and `https` pages have a site. Lower case and without a trailing dot, so `Example.COM.` is `example.com`.
+- **`KeptHosts.entry(from:)`**: Parsed as a URL, so a scheme, port, path and user name fall away. What is left must be letters, digits, hyphens and underscores between dots, or an IPv6 address.
+- **`KeptHosts.entry(for:)`**: `www.` is dropped only when the rest has a registrable domain, so `www.example.com` is stored as `example.com` and a host named `www.localhost` stays whole.
+- **`KeptHosts.covers`**: The dot is part of the suffix, so `notexample.com` is not under `example.com`. The registrable domain is asked of the entry, not the host.
+- **`KeptSites.saved`, `unsaved`**: Saved entries by profile, and an Incognito session's own by context. Only `saved` is written.
+- **`KeptSites.setKept`**: Off removes every covering entry, so the row reads Off afterwards. In an Incognito context it touches `unsaved` only, which is why the row is disabled there for a site the profile keeps.
+- **`KeptSites.init`**: Reads the file once. Nothing is pruned at launch: the engine has not listed every profile when the application scope is made, and a prune there emptied the file on the live engine. A profile's list goes with `forget`, from `removeProfile`.
+- **`KeptSites.endPrivateSessions`**: Called where the stores change, with the contexts that have no store left.
+- **`KeptSites.changed`**: The optimizer's hook. The views read the observable properties.
+- **`LivePage.addresses`**: The committed address and the one being loaded. A page on its way to a kept site is kept, and so is one on its way off it until the navigation commits.
+- **`WindowCoordinator.keepsActive`**: A closure, so `Features/Windows` does not name the optimizer's list.
+- **`LifecycleHold.keptActive`**: An app hold like the other four, so the two request paths refuse a kept page whoever asks.
+- **`KeptSiteSwitch.isSetByProfile`**: True only in an Incognito window, where the profile's entry cannot be changed.
+- **`MemorySaverPreferences`**: Ody's own section, words and layout. Arc has no such setting and Dia's was not copied. The list is dimmed and disabled while the switch is off and is kept.
+- **`MemorySaverPreferences.profile`**: The first profile until one is chosen. The picker shows only with more than one profile, and the caption then says the switch is for all of them and the list for one.
+- **`SiteSettingsSection.body`**, at `Keep Site Active`: Ody's own row, after the ad blocker's. Disabled while Memory Saver is off, with a tooltip that says why.
 - **`StyleSheetRequest`** in `page_operations.cc`: One request owns its endpoint until a reply, a process exit or the deadline.
 - **`StyleSheetRequest::OnDeadline`**: A crash can close the pipe before Chromium reports the process exit, so a closed pipe at the deadline is reported as disconnected and not as timed out.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
@@ -684,6 +902,98 @@ off while a freeze waits on its count, and the vote that followed a busy
 count. The first two need an interleaving within a fraction of a second,
 which no step of the MCP can place.
 
+### Memory Saver controls
+
+Run on 2026-12-28. No Chromium build was made. The live engine was the
+build of the pinned engine that the engine completeness run left, with that
+branch's Core: it lacks the request hold, the socket and shared worker rules
+and the delegate method added after it, none of which this change touches.
+The app side was this branch, assembled against it into a renamed scratch
+copy with its own data directory, its own preferences domain and the mock
+keychain.
+
+**The rules, without an engine.** A temporary executable target linked
+`OdyApplication` and drove `BackgroundOptimizer`, `WindowCoordinator`,
+`KeptSites` and `KeptHosts` with a scripted engine and dated sweeps. It was
+never committed. About eighty checks passed:
+
+| Area | Checked |
+| --- | --- |
+| Host matching | The table [above](#sites-kept-active), typed entries with a scheme, port, path, `*.`, upper case and a trailing dot, and refusals of text that is no host |
+| The clock | Counts only in use. A gap of eight hours it was not told of counts as ten minutes. A wall clock set back adds nothing |
+| Thresholds | A vote at 30 minutes of use, a discard at 4 hours of use. 23 hours in the background gives neither, 24 hours gives the fallback discard, which still keeps the most recent pages |
+| Shown pages | A presented page is never asked. A page shown through a 30 hour sleep is not aged |
+| Kept sites | Never asked to vote or discard. Adding a site thaws its frozen pages in the same turn and only in that profile. Turning the row off on a subdomain removes the covering entry. A page is kept from the sweep after it navigates onto a site and is ordinary after it navigates off |
+| Private windows | A choice is held in memory and is never in the file. It ends with the session. A private window cannot remove a profile's entry. A reload of the list reads what was saved, and deleting a profile removes its list |
+| Races | A site added while a discard waits on its count stops the discard and notes nothing. The switch turned off during a count gives no discard and releases every vote. On again restarts idle time. A vote cast after the turn-off is released |
+
+**On the live engine.** Every page step was a tool call of the Chrome
+DevTools MCP, which was stopped before each wait as its debugger holds every
+page. Tabs were opened in the background of the copy's window through a
+test extension's `chrome.tabs.create`. What happened is read from the test
+pages' beacons in the local server's log and from the same extension's poll
+of each tab's `discarded` and `frozen`. The switch was changed by writing
+`optimizerEnabled` in the copy's own preferences domain while it ran, which
+is the same key-value observation the Settings switch triggers. The copy was
+launched in the background with a sweep every 5 s, a vote after 20 s of use,
+a discard after 60 s of use, a fallback after 120 s and no recent pages
+kept.
+
+| Step | Seen |
+| --- | --- |
+| Five background tabs, `kept.localhost` on the profile's list, the copy never the active application | Nothing at 20 s or 60 s. At 122 s the four unlisted tabs were discarded together, by the fallback. `kept.localhost` stayed, not frozen and not discarded. `sub.kept.localhost` was discarded, as `.localhost` has no registrable domain |
+| `optimizerEnabled` written off while running | The discarded tabs stayed discarded, for 45 s in one run, until the tool attached and loaded them. Loaded again, they were left alone for the 160 s the switch stayed off, past the 120 s that had discarded them before |
+| `optimizerEnabled` written on while running | The same tabs were discarded 123 s later, so their idle time began when the switch went on. `kept.localhost` stayed to the end. The file was unchanged |
+| A real suffix: `rig-kept.com` on the list, with `sub.rig-kept.com` and `notrig-kept.com`, each mapped to the local server by a resolver rule | `rig-kept.com` and `sub.rig-kept.com` stayed. `notrig-kept.com` was discarded with the plain tab |
+| The same run, after the copy became the active application for a time through no step of the run (another scratch copy of Ody was being launched on the same Mac) | The two unlisted tabs were frozen 78 s after they were made, where a run that was never active froze nothing, then thawed and discarded at 126 s. The two listed tabs were not frozen |
+
+An earlier build pruned the list at launch against the engine's profiles.
+On a new data directory the engine had not listed the profile yet, the file
+was emptied and the listed tabs were discarded with the others. The prune
+was removed, and the runs above are after that.
+
+**Chromium's own Memory Saver**, in the same copy:
+
+| Step | Seen |
+| --- | --- |
+| A new data directory | Neither Local State nor the profile's preferences holds `performance_tuning`. Chromium's Memory Saver is off |
+| `chrome://settings/performance` opened in a background tab | It loads, titled "Settings - Performance". The MCP refuses `chrome:` pages, so nothing on it was pressed |
+| Local State seeded with `high_efficiency_mode.state` 2 and `aggressiveness` 2, and the profile's preferences with `other.localhost` in `exceptions_with_time`, then launched | Both were read back unchanged after launch |
+| Ody's policy on, `other.localhost` in the background | Not frozen and not discarded while the plain tab beside it was both. Chromium's list stops Ody's requests |
+| Ody's switch off, six background tabs left for Chromium's two hours | Not finished when this was written. Until it is, that Chromium's timer discards Ody's pages is read from the source only |
+
+The MCP attaching loads every discarded tab again. Seen twice: tabs that
+had stayed discarded, for 45 s after the switch went off in one run, loaded
+in the second the tool attached. A run that attaches it after a discard starts
+that page's idle time again.
+
+**By hand**, as no native control was pressed. The Settings section and the
+Site Controls row were built, and were not opened in a run:
+
+1. Open Settings ▸ General. Under Performance, Memory Saver is off, and the
+   list below it is dimmed. The info button says what it does.
+2. Turn it on. The list is enabled. Type `Example.com/path` and press
+   Return: the row reads `example.com`. Type `not a site`: the caption asks
+   for an address and nothing is added. Remove the row with its button.
+   With VoiceOver the button reads "Remove example.com" and the field names
+   the profile.
+3. With two profiles, the row has a profile picker and the caption says
+   Memory Saver applies to all profiles. A site added under one profile is
+   not listed under the other.
+4. On a site, open Site Controls: Keep Site Active reads Off. Press it. It
+   reads On, and the site is listed in Settings under that tab's profile.
+   Press it again and the entry is gone from Settings.
+5. Turn Memory Saver off in Settings. The row in Site Controls is dimmed
+   and its tooltip says Memory Saver is off.
+6. In an Incognito window on a site the profile keeps, the row is On and
+   dimmed. On another site, turn it on, close every Incognito window, open
+   one again: the row is Off, and `MemorySaverSites.json` never held it.
+7. With Memory Saver on, leave a tab in the background while using Ody for
+   half an hour. It freezes: a page that counts in its title stops. Select
+   it and it runs on. Lock the screen for half an hour instead and it does
+   not freeze.
+8. Quit and relaunch: the switch and the list are as they were left.
+
 ## The decision to ship it disabled
 
 Brief 44 allows enabling the policy only after live evidence verifies recovery
@@ -706,7 +1016,8 @@ They also found that the policy as merged could not discard a page it had
 frozen, which is every page it reaches at the default thresholds. That is
 fixed and seen.
 
-It stays disabled, for what is left:
+Since 2026-12-28 it is a setting, Memory Saver in Settings ▸ General, with
+a list of sites to leave alone. It stays off by default, for what is left:
 
 1. **Typed input was sent by a debugging client**, not by the keyboard. The
    engine's signal is the same for both by source, and no native key was
@@ -721,15 +1032,16 @@ It stays disabled, for what is left:
    pages that keep a socket the policy does little, and the memory numbers
    above came from pages that open none.
 
-Enabling it is the author's decision. The recommendation is to keep it off
-in a release and to turn it on in the author's own profile first, with
-`-optimizerEnabled YES`, for a few days of ordinary use. What that would show
+Turning it on by default is the author's decision. The recommendation is to
+keep the default off and to turn the switch on in the author's own profile
+first, for a few days of ordinary use. What that would show
 and these runs cannot is a real site that loses something no rule here sees:
 a draft kept in script alone, or work a service worker does for a page that
 is gone.
 
-So `OptimizerSettings.isEnabled` is `false`, `EngineOptimizer.start()` returns
-at once, and no freeze vote or discard is ever requested in a default build.
+So `OptimizerSettings.isEnabled` is `false`, `EngineOptimizer` starts no
+timer until the switch is turned on, and no freeze vote or discard is ever
+requested in an install that left it off.
 The recovery fixes are always on, because Chromium's pressure handling can
 discard a page with or without the policy.
 
@@ -760,8 +1072,29 @@ discard a page with or without the policy.
   misses was not studied. A page between two requests of a poll is frozen.
 - Idle time has the resolution of one sweep and restarts at launch: a page
   restored at launch counts as wanted then.
-- The thresholds are Arc's and untuned. `keptRecent` counts pages in every
-  window and profile together.
+- The thresholds are Arc's and Dia's and untuned. `keptRecent` counts pages
+  in every window and profile together.
+- Whether the Mac is in use is read from notifications. One that never
+  arrives leaves the clock running or stopped until the next one, and a
+  running clock is bounded only by the two-interval step. The lock and
+  screen saver notices have no public constant. None of them was provoked
+  in a run: the clock's rules were checked with dated sweeps, and on the
+  live engine only active against not active was seen.
+- Use is the whole application's. A window on another desktop, or one
+  covered by another of Ody's windows, counts as in use while Ody is the
+  active application.
+- A site kept active is exempt from Ody's policy only. Chromium still
+  discards it under memory pressure, freezes it under Battery Saver and
+  discards it by its own Memory Saver if that was turned on.
+- A page already discarded when its site is added stays discarded until it
+  is shown.
+- The list matches hosts, not paths or ports, and an internationalized name
+  must be typed in its `xn--` form.
+- Chromium's own Memory Saver and exception list are untouched and can be
+  changed on `chrome://settings/performance`, as
+  [above](#chromiums-own-memory-saver).
+- The Settings section and the Site Controls row were not opened in a run.
+  The steps [by hand](#memory-saver-controls) cover them.
 - Measurements are from one machine, one run each, on synthetic pages that
   hold a fixed block of memory.
 
