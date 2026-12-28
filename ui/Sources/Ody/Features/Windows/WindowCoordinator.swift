@@ -29,6 +29,8 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     var quitPrompts = QuitPrompts()
     var reopenHandles: [ContentKey: ClosedPageSessionID] = [:]
     var reclosing: [PageID: PendingReclose<Engine.Page>] = [:]
+    var recovering: Set<ContentKey> = []
+    var awaitingHandle: [ContentKey: UInt64] = [:]
 
     package init(engine: Engine) {
         self.engine = engine

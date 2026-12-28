@@ -4,6 +4,7 @@ struct PendingReclose<Page> {
     let page: Page
     let key: ContentKey
     let closed: @MainActor (ContentID, ClosedPageSessionID) -> Void
+    var lost: @MainActor () -> Void = {}
 }
 
 extension WindowCoordinator {
@@ -43,29 +44,44 @@ extension WindowCoordinator {
         _ made: MadePage<Engine.Page>?, for key: ContentKey, restoring handle: ClosedPageSessionID?,
         madeFor window: WindowID
     ) {
-        guard let made else {
-            if let handle { hand(handle, for: key, backTo: window) }
+        guard let handle else {
+            made?.page.release()
             return
         }
-        guard made.restored, index.pages[made.page.id] == nil else { return made.page.release() }
-        reclosing[made.page.id] = PendingReclose(page: made.page, key: key) { [weak self] _, handle in
-            self?.hand(handle, for: key, backTo: window)
+        guard let made else { return settle(handle, for: key, backTo: window) }
+        guard made.restored, index.pages[made.page.id] == nil else {
+            made.page.release()
+            return settle(nil, for: key, backTo: window)
         }
+        reclosing[made.page.id] = PendingReclose(
+            page: made.page, key: key,
+            closed: { [weak self] _, handle in self?.settle(handle, for: key, backTo: window) },
+            lost: { [weak self] in self?.settle(nil, for: key, backTo: window) })
         subscribe(made.page)
         made.page.requestClose()
     }
 
-    private func hand(_ handle: ClosedPageSessionID, for key: ContentKey, backTo window: WindowID) {
+    private func settle(_ handle: ClosedPageSessionID?, for key: ContentKey, backTo window: WindowID) {
+        recovering.remove(key)
+        if let generation = awaitingHandle.removeValue(forKey: key), let pending = creations[key],
+            pending.generation == generation
+        {
+            return make(key, generation: generation, for: pending.maker, restoring: handle)
+        }
+        guard let handle else { return }
         guard let host = runtimes[window]?.host else { return stage([key.content: handle], in: key.context) }
         host.kept(handle, for: key.content, in: key.context)
     }
 
     func reclosed(_ page: PageID, with handle: ClosedPageSessionID?) {
-        guard let ended = reclosing.removeValue(forKey: page), let handle else { return }
+        guard let ended = reclosing.removeValue(forKey: page) else { return }
+        guard let handle else { return ended.lost() }
         ended.closed(ended.key.content, handle)
     }
 
     func recloseCancelled(_ page: PageID) {
-        reclosing.removeValue(forKey: page)?.page.release()
+        guard let ended = reclosing.removeValue(forKey: page) else { return }
+        ended.page.release()
+        ended.lost()
     }
 }

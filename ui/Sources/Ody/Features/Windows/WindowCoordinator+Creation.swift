@@ -25,8 +25,18 @@ extension WindowCoordinator {
         failures[key] = nil
         creations[key] = PendingCreation(generation: generation, maker: window, requesters: [window])
         openBrowser(for: window, in: key.context)
-        let engine = engine
         let handle = reopenHandles.removeValue(forKey: key)
+        if handle == nil, recovering.contains(key) {
+            awaitingHandle[key] = generation
+        } else {
+            make(key, generation: generation, for: window, restoring: handle)
+        }
+        return .creating
+    }
+
+    func make(_ key: ContentKey, generation: UInt64, for window: WindowID, restoring handle: ClosedPageSessionID?) {
+        if handle != nil { creations[key]?.restoring = true }
+        let engine = engine
         Task { [weak self] in
             let made = await engine.makePage(for: window, in: key.context, restoring: handle)
             guard let self else {
@@ -35,11 +45,11 @@ extension WindowCoordinator {
             }
             finish(key, generation: generation, with: made, restoring: handle, for: window)
         }
-        return .creating
     }
 
     package func cancelCreation(_ key: ContentKey) {
         guard let pending = creations.removeValue(forKey: key) else { return }
+        if pending.restoring { recovering.insert(key) }
         let holder = index.contents[key]?.holder
         index.clear(key, generation: pending.generation)
         if let holder { notify(holder) }
