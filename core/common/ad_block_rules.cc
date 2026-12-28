@@ -110,8 +110,6 @@ bool AdBlockRules::Blocks(const network::ResourceRequest& request,
     return false;
   }
   IndexedRulesetMatcher matcher(mapping_.GetMemoryAsSpan<const uint8_t>());
-  // As Arc: $document and $genericblock are matched against the request's URL,
-  // not its document's.
   if (matcher.ShouldDisableFilteringForDocument(
           request.url, origin, proto::ACTIVATION_TYPE_DOCUMENT)) {
     return false;
@@ -218,9 +216,6 @@ void AdBlockThrottle::WillStartRequest(network::ResourceRequest* request,
   if (!snapshot.rules) {
     return;
   }
-  // As Arc: the page is known only from the request. A renderer's requests
-  // carry their top frame's origin (a Chromium patch); the browser's carry it
-  // in their isolation info.
   if (snapshot.IsExcluded(request->request_initiator.value_or(
           url::Origin::Create(request->url))) ||
       (request->top_frame_origin &&
