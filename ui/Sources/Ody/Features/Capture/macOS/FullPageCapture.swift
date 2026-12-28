@@ -31,9 +31,12 @@ extension CaptureController {
                 } ?? base
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(name)
                 .appendingPathExtension("jpeg")
-            try? jpeg.write(to: file)
+            let written = (try? jpeg.write(to: file)) != nil
+            fullPage = (file, pageID, written ? nil : jpeg)
             pasteboard.clearContents()
-            pasteboard.setData(jpeg, forType: NSPasteboard.PasteboardType("public.jpeg"))
+            guard pasteboard.setData(jpeg, forType: NSPasteboard.PasteboardType("public.jpeg")) else {
+                return host.show(.copyFailed, on: pageID)
+            }
             host.show(.fullPageCopied(file), on: pageID)
         }
     }
@@ -41,9 +44,19 @@ extension CaptureController {
     func saveFullPage(_ file: URL) {
         guard let host else { return }
         host.dismissNotice()
-        guard let saved = host.downloadFolder?.appendingPathComponent(file.lastPathComponent),
-            (try? FileManager.default.moveItem(at: file, to: saved)) != nil
-        else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([saved])
+        let held = fullPage?.file == file ? fullPage : nil
+        do {
+            guard let folder = host.downloadFolder else { throw CocoaError(.fileNoSuchFile) }
+            let saved = folder.appendingPathComponent(file.lastPathComponent)
+            if let jpeg = held?.unwritten {
+                try jpeg.write(to: saved, options: .withoutOverwriting)
+            } else {
+                try FileManager.default.moveItem(at: file, to: saved)
+            }
+            fullPage = nil
+            NSWorkspace.shared.activateFileViewerSelecting([saved])
+        } catch {
+            if let held { host.show(.saveFailed(file, reason: error.localizedDescription), on: held.page) }
+        }
     }
 }

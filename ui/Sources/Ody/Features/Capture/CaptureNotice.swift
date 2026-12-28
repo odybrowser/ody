@@ -3,6 +3,7 @@ import Foundation
 package enum CaptureNotice: Sendable, Equatable {
     case failed, inProgress, copied, copyFailed, messagesUnavailable
     case fullPageCopied(URL)
+    case saveFailed(URL, reason: String)
 
     package var text: String? {
         switch self {
@@ -11,7 +12,7 @@ package enum CaptureNotice: Sendable, Equatable {
         case .copied: "Copied Image"
         case .copyFailed: "Couldn’t copy capture"
         case .messagesUnavailable: "Messages is unavailable"
-        case .fullPageCopied: nil
+        case .fullPageCopied, .saveFailed: nil
         }
     }
 }
