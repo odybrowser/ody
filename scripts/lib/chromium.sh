@@ -67,16 +67,26 @@ engine_source() {
     git -C "$repo_root" rev-parse HEAD:core HEAD:chromium | paste -sd' ' -
 }
 
+diff_settings=(-c diff.algorithm=myers -c diff.context=3 -c diff.interHunkContext=0 -c diff.indentHeuristic=true
+  -c diff.renames=true -c diff.noprefix=false -c diff.mnemonicPrefix=false -c diff.relative=false
+  -c diff.suppressBlankEmpty=false -c core.attributesFile=/dev/null)
+diff_options=(--no-ext-diff --no-textconv --no-color --full-index)
+
+range_patches() {
+  GIT_ATTR_NOSYSTEM=1 git -C "${2:-$chromium_src}" "${diff_settings[@]}" log --reverse -p "${diff_options[@]}" \
+    --format='commit %H' "$1" |
+    git patch-id --stable
+}
+
 # range_patch_ids <range> [repository]
 range_patch_ids() {
-  git -C "${2:-$chromium_src}" log --reverse -p --format='commit %H' "$1" | git patch-id --stable | cut -d' ' -f1
+  range_patches "$@" | cut -d' ' -f1
 }
 
 # format_series <range> <output directory>, in the series' repository
 format_series() {
-  git -c diff.noprefix=false -c diff.mnemonicPrefix=false -c diff.relative=false \
-    format-patch --quiet --zero-commit --no-signature --no-numbered --full-index \
-    --output-directory "$2" "$1"
+  GIT_ATTR_NOSYSTEM=1 git "${diff_settings[@]}" format-patch "${diff_options[@]}" --quiet --zero-commit --no-signature \
+    --no-numbered --output-directory "$2" "$1"
 }
 
 # series_patch_ids [patch directory]
