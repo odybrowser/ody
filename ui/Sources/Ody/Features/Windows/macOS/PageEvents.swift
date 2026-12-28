@@ -77,6 +77,7 @@ final class PageEvents {
                 dialog.accept()
                 return true
             }
+            if case .beforeUnload = dialog.kind { pages.runtime.leavePromptShown(on: PageID(id)) }
             requests.ask(dialog, on: PageID(id))
             peeks.transition.restore(id)
             if let anchor = pages.anchor(of: id), records.content(ContentID(anchor.rawValue)) == nil,

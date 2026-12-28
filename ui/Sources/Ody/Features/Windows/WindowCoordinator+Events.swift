@@ -14,7 +14,7 @@ extension WindowCoordinator {
 
     private func route(_ event: Engine.PageEvent, from page: Engine.Page) {
         let id = page.id
-        let signal = engine.signal(of: event)
+        let signal = engine.signal(of: event, from: page)
         if case .closed = signal, isShuttingDown { return }
         if signal == .closeCancelled, let key = index.key(of: id), index.contents[key]?.phase == .closing {
             index.setPhase(.live, of: key)
