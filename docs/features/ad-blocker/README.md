@@ -135,8 +135,11 @@ of the same page shows the engine's ordinary question.
   outside closes it without that effect.
 
 The popover hangs from the Site Controls button and reads "“site” not working
-correctly? Some sites need ads and trackers to load properly." **Turn Off Ad
-Blocker** excludes the host and reloads through the same switch as the site
+correctly? Some sites need ads and trackers to load properly." In a split it
+hangs from the focused pane's button, or from that pane's Site Settings button
+in Developer Mode, and the sidebar's field takes no part. A pane too narrow
+to show its button still shows the popover, where the button would be. **Turn
+Off Ad Blocker** excludes the host and reloads through the same switch as the site
 toggle, so a page with unsaved changes asks first and Cancel puts the setting
 back.
 
@@ -214,6 +217,8 @@ provider. The other adds the top frame's origin to renderer requests.
 - **The nudge is skipped while a Peek is open**, and its follow-up is dropped
   if the page is no longer in front when the reload ends. Dia likely retries
   when the tab is selected again.
+- **The nudge in a split** hangs from the focused pane. Where Dia shows it in
+  a split is unknown.
 - **The popovers' button text weight, and the accessibility names** Close,
   No and Yes. Dia's symbols have none.
 - **Follow-up address match.** Dia compares the two addresses in lower case,
@@ -268,6 +273,10 @@ line and a local test site with one request and one element per list.
   eleven, starts again on another host and stays away after its close button.
   Turn Off Ad Blocker excludes the host, reloads and shows the follow-up.
   Cancel in its prompt restores the setting and shows no follow-up.
+- In a split, the nudge hangs from the focused pane's button, one popover at
+  a time, in either pane, with the page toolbar off and on, in a pane 230
+  points wide and in a Developer Mode pane. The follow-up was checked in one
+  pane. A single page still shows the nudge from the sidebar's field.
 
 **Live engine**
 
