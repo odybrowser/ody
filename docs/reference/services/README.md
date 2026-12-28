@@ -37,6 +37,11 @@ let preferences = context.preferences
 preferences.asksWhereToSaveDownloads = true
 ```
 
+A profile's normal and incognito contexts return the same `preferences` and
+`extensions` objects in both adapters. Core gives a profile one preferences
+delegate, so a second wrapper would take the delegate from the first and
+leave it stale. `downloads` and `makeAutocomplete()` stay per context.
+
 Until preferences load, `downloadDirectory` is `nil` and `searchEngines`
 is empty. To change search providers, choose an existing engine with
 `setDefaultSearchEngine(_:)`. Calling `addSearchEngine(_:)` with a keyword
