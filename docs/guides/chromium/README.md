@@ -127,10 +127,23 @@ directly. An untracked patch will be absent from `git diff --stat`.
 Include it with the corresponding Core changes in your Ody commit.
 
 **Apply runs in the opposite direction.** It reconstructs the branches
-from the saved patches. If the [apply step][apply] reports unexported
-commits, inspect them and export the ones you intend to keep before
-rebuilding. For a version change or a conflict during `git am`, follow
-[Update Chromium][upgrade].
+from the saved patches. A commit on the branch counts as saved when the
+series holds it now or held it in any earlier revision of
+`chromium/patches`. A patch that was exported again, changed for a new
+version or dropped because Chromium took it never stops the rebuild.
+
+The [apply step][apply] stops only for a commit the series never held
+and names it. Nothing is dropped for you.
+
+- **On the pinned revision** run `scripts/patches.sh export` to keep it.
+- **On an older revision** export refuses the old base. Rename the branch
+  as the message says, rerun, cherry-pick the commit onto the rebuilt
+  branch and export.
+- **Without `refs/ody/base`** the branch's own commits can't be told from
+  the series. Apply stops with the same rename.
+
+`FORCE=1` drops the named commits. For a version change or a conflict
+during `git am`, follow [Update Chromium][upgrade].
 
 ## Verify the native change
 
