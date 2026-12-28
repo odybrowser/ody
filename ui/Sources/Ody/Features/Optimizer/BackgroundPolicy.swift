@@ -4,17 +4,19 @@ package struct BackgroundPage: Equatable, Sendable {
     package var key: ContentKey
     package var lifecycle: LiveLifecycle
     package var isPresented: Bool
+    package var isKept: Bool
     package var holdsFreezeVote: Bool
     package var usedAt: Date
     package var usage: TimeInterval
 
     package init(
-        key: ContentKey, lifecycle: LiveLifecycle, isPresented: Bool, holdsFreezeVote: Bool, usedAt: Date,
-        usage: TimeInterval
+        key: ContentKey, lifecycle: LiveLifecycle, isPresented: Bool, isKept: Bool, holdsFreezeVote: Bool,
+        usedAt: Date, usage: TimeInterval
     ) {
         self.key = key
         self.lifecycle = lifecycle
         self.isPresented = isPresented
+        self.isKept = isKept
         self.holdsFreezeVote = holdsFreezeVote
         self.usedAt = usedAt
         self.usage = usage
@@ -49,7 +51,7 @@ package struct BackgroundPolicy: Sendable {
     package func actions(for pages: [BackgroundPage], at now: Date) -> [BackgroundAction] {
         let recent = Set(pages.sorted { $0.usedAt > $1.usedAt }.prefix(settings.keptRecent).map(\.key))
         return pages.sorted { $0.usedAt < $1.usedAt }.compactMap { page in
-            guard !page.isPresented, page.lifecycle != .discarded else { return nil }
+            guard !page.isPresented, !page.isKept, page.lifecycle != .discarded else { return nil }
             let discard = BackgroundAction.discard(page.key)
             let freeze = BackgroundAction.freeze(page.key)
             let isDue =
