@@ -115,7 +115,8 @@ accepted and save prompts are declined.
    (`isLeavingForQuit`). The request is kept and runs when the close or the
    leave check is cancelled, or the quit returns to browsing. It is dropped
    when the page closes, and when the holding window closes the waiting window
-   makes the page anew.
+   makes the page anew. While the waiting window is closing itself the request
+   stays, and runs when that close is cancelled.
 2. The receiver's browser is opened and the entry is marked as transferring.
    The source may keep a frame for its placeholder.
 3. `Page.move(toWindow:)` answers. On refusal the entry returns to live, the
@@ -146,12 +147,26 @@ window of the profile lists. A page whose row cannot follow is handed back to
 the window it came from, by the transfer above without a kept frame, so no
 window holds a page it does not list: a pane of an ordinary split, whose row
 holds the other panes too, and a tab whose store refused the edit. `arrived`
-answers whether the window took the page. The hand-back's own answer is not
-acted on. A deferred one resumes like any deferred transfer. After a refused
-or ineligible one the receiving window still holds the page, shows it nowhere
-and installs nothing for it, and the window that lists the row asks for it
-again when the row is selected or the window becomes key, as for any page
-another window holds. A window of the other browsing mode is not a
+answers whether the window took the page.
+
+A hand-back that does not happen at once leaves the receiving window holding
+the page, shown nowhere and with nothing installed for it. No page is dropped
+and nothing is tried again on a timer.
+
+| The hand-back | Then |
+| --- | --- |
+| Is deferred, as the receiving window is asking its pages to leave or a quit is | It resumes like any deferred transfer. When that window closes instead, the page was asked with its others and ends with it, and the listing window makes the page anew |
+| Is refused by the engine | The listing window shows a placeholder and asks again when the row is selected or the window becomes key, as for any refused transfer |
+| Is ineligible, which only a listing window that is closing makes it | It is kept as a deferred transfer and runs when that close is cancelled. A deferred transfer to a closing window is kept the same way and no longer spent on an attempt that cannot succeed |
+
+One case is left. When the listing window's close goes through, its rows are
+in a closed window and the page stays with the receiving window until that
+window closes, where it is asked like its others, the app quits, or the
+closed window is reopened, when its row takes the page back as it is. It
+needs an engine-made move of a page whose row cannot follow, during the close
+of the window that lists it. Ending the page with that window would mean
+moving it into a closing window to be asked there, which was not tried on an
+engine. A window of the other browsing mode is not a
 receiver. Ody's own: Arc's handling of an extension's move was not traced.
 
 Each pane of a split is its own content and moves by its own answer. A pane the
