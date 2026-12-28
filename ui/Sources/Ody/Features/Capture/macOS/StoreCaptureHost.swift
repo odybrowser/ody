@@ -28,6 +28,8 @@ final class StoreCaptureHost: CaptureHost {
     func show(_ notice: CaptureNotice, on page: UUID) {
         if case .fullPageCopied(let file) = notice {
             scope?.features.toasts.present(.screenshotCopied(file), at: .windowContent(page))
+        } else if case .fullPageCopyFailed(let file) = notice {
+            scope?.features.toasts.present(.screenshotCopyFailed(file), at: .windowContent(page))
         } else if case .saveFailed(let file, let reason) = notice {
             scope?.features.toasts.present(.screenshotSaveFailed(file, reason: reason), at: .windowContent(page))
         } else if let text = notice.text {

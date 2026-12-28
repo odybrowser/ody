@@ -15,6 +15,7 @@ package enum ToastMessage: Equatable, Sendable {
     case splitViewFull
     case copiedQuote
     case screenshotCopied(URL)
+    case screenshotCopyFailed(URL)
     case screenshotSaveFailed(URL, reason: String)
     case popupBlocked(count: Int)
 
@@ -48,7 +49,8 @@ package enum ToastMessage: Equatable, Sendable {
         case .backgroundTabCreated(_, let space): space.map { "New Tab Created in \($0)" } ?? "New Tab Created"
         case .importSucceeded: "Success! We imported all of your stuff"
         case .popupBlocked(let count): count == 1 ? "Pop-up blocked" : "\(count) pop-ups blocked"
-        case .webContentConsumedHotkey, .undo, .copiedInfo, .copiedQuote, .screenshotCopied, .screenshotSaveFailed:
+        case .webContentConsumedHotkey, .undo, .copiedInfo, .copiedQuote, .screenshotCopied, .screenshotCopyFailed,
+            .screenshotSaveFailed:
             nil
         }
     }
