@@ -27,7 +27,7 @@ struct SidebarAddressField: View {
         let field = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let hasPage = features.chrome.address != nil && !address.awaitsPane
         let prompts = features.permissionPromptShown(inPeekToolbar: false).wrappedValue
-        let nudges = !address.inSplit && features.reloadNudge.popover != nil
+        let nudges = !address.inSplit && features.reloadNudge.name != nil
         let controlsVisible = hasPage && (revealed || showingSiteControls || prompts || nudges)
         let pinned =
             hasPage

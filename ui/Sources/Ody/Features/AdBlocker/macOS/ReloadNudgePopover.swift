@@ -3,7 +3,7 @@ import SwiftUI
 extension WindowFeatures {
     var reloadNudgeShown: Binding<Bool> {
         Binding(
-            get: { self.reloadNudge.popover != nil },
+            get: { self.reloadNudge.name != nil },
             set: { shown in if !shown { self.reloadNudge.dismissed() } })
     }
 }
@@ -13,8 +13,8 @@ struct ReloadNudgePopover: ViewModifier {
 
     func body(content: Self.Content) -> some View {
         content.popover(isPresented: features.reloadNudgeShown, arrowEdge: .bottom) {
-            if let popover = features.reloadNudge.popover {
-                ReloadNudgeView(controller: features.reloadNudge, popover: popover)
+            if let name = features.reloadNudge.name {
+                ReloadNudgeView(controller: features.reloadNudge, name: name)
             }
         }
     }
