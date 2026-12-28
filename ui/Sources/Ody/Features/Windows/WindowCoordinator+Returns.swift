@@ -20,6 +20,7 @@ extension WindowCoordinator {
             deferredHandoffs[key] = window
             if runtimes[window]?.isAskingToLeave == false { cancelClose(window) }
         }
+        if let page = page(of: key), isAway(page.id) { host(of: page.id)?.stranded(page) }
     }
 
     func sendHome(_ key: ContentKey) {
