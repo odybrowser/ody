@@ -156,7 +156,7 @@ let sharedFeatureSources: [String: [String]] = [
         "WindowCoordinator+Closing.swift",
         "WindowCoordinator+Creation.swift", "WindowCoordinator+Events.swift", "WindowCoordinator+Handoff.swift",
         "WindowCoordinator+Lifecycle.swift", "WindowCoordinator+Quit.swift", "WindowCoordinator+Reopen.swift",
-        "WindowCoordinator+WindowClose.swift",
+        "WindowCoordinator+Returns.swift", "WindowCoordinator+WindowClose.swift",
         "WindowCoordinator.swift", "WindowHost.swift", "WindowKind.swift", "WindowLayoutActions.swift",
         "WindowLayoutPage.swift", "WindowMembership.swift", "WindowRecords.swift", "WindowRuntime.swift",
         "WindowSelection+Next.swift", "WindowSelection.swift", "WindowState.swift",
