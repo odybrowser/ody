@@ -106,6 +106,7 @@ final class StubPage: Page, MediaSession {
     @ObservationIgnored private var suppressesDialogs = false
     @ObservationIgnored private var pendingDialog: PageDialog?
     @ObservationIgnored private var leaveDialog: (dialog: PageDialog, isShown: Bool)?
+    @ObservationIgnored private var leaveReplies: [(Bool) -> Void] = []
     @ObservationIgnored private var permissionQueue: [[PermissionKind]] = []
     @ObservationIgnored private var shownPermissionRequest: PagePermissionRequest?
     @ObservationIgnored private var hasPlayedVideo = false
@@ -648,6 +649,7 @@ final class StubPage: Page, MediaSession {
             return reply(
                 kind == .alert || kind == .beforeUnload(isReload: true) || kind == .beforeUnload(isReload: false))
         }
+        if case .beforeUnload = kind, leaveDialog != nil { return leaveReplies.append(reply) }
         dialogsShown += 1
         let host = url?.host().map { "\($0) says" } ?? ""
         let dialog = PageDialog(
@@ -657,8 +659,11 @@ final class StubPage: Page, MediaSession {
         ) { [weak self] accepted, _, suppress in
             if suppress { self?.suppressesDialogs = true }
             let wasShown = self?.leaveDialog?.isShown ?? true
+            let joined = self?.leaveReplies ?? []
             self?.leaveDialog = nil
+            self?.leaveReplies = []
             reply(accepted)
+            joined.forEach { $0(accepted) }
             if case .beforeUnload = kind, wasShown { Self.showNextLeaveDialog(after: true) }
         }
         if case .beforeUnload = kind {
