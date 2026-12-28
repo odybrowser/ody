@@ -236,10 +236,12 @@ does.
   and `Spaces/macOS/SpaceEditorController+Theme.swift` reads a default that
   holds an `NSColor`.
 
-One portable file, `LittleOdy/LittleController.swift`, imports CoreGraphics
-for `CGRect.zero`. Foundation on other platforms provides the same member.
-`LittleFrames.swift` and `LittleSession.swift` imported it too until
-Phase 12 and build the same code without it. The import is one of the two
+One portable file, `LittleOdy/LittleSession.swift`, imports CoreGraphics:
+a saved window frame is `Codable` through `CGPoint` and `CGSize`, and on a
+Mac those conformances belong to CoreGraphics. Foundation on other
+platforms provides them. `LittleFrames.swift` and `LittleController.swift`
+imported it too until Phase 12. The first did not need it, and the second
+writes `CGRect()` where it wrote `CGRect.zero`. The import is one of the two
 [exceptions](../../architecture/checks/README.md#exceptions) the
 architecture check allows in portable code.
 
