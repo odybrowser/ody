@@ -6,8 +6,11 @@ extension ApplicationScope {
     func createProfile(named name: String) async -> ProfileID? {
         guard let id = await engine.createBrowserContext(userVisibleName: name) else { return nil }
         let profile = ProfileID(id)
+        guard (try? storage.openContext(profile)) != nil else {
+            _ = engine.deleteBrowserContext(id: id)
+            return nil
+        }
         SiteSearchMigrations.seed(engine.browserContext(id: id))
-        guard (try? storage.openContext(profile)) != nil else { return nil }
         recognizeWindows()
         didCreateProfile(profile)
         return profile
