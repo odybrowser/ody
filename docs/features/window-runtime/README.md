@@ -314,6 +314,10 @@ into an approved page in that time ended with the quit unasked.
   took a key down or a character, which the shortcut handling already reads.
   The engine maps it to `PageSignal.input`, and the coordinator notes it for a
   page of a window that holds an approval, the window being asked included.
+  When several windows are asked again they are asked one at a time, and a
+  window still waiting for its turn holds no approval. A page of such a
+  window that consumes a key stops counting as answered, so its "Leave
+  site?" is shown at its window's turn.
 - **The page decides.** The second ask runs the page's own `beforeunload`. A
   page without a handler, or one with nothing unsaved, shows nothing, so
   typing in an ordinary page costs no prompt. A page edited and then put in
@@ -549,10 +553,12 @@ that no click caused.
 ## Limits
 
 - Approval is kept by window and by page, for a quit and for a window's close.
-  A window that gained a page is asked whole, so a page that already agreed can
-  show its "Leave site?" a second time. A page that was asked and gets unsaved
-  input afterwards is not asked again. A page that keeps opening pages keeps
-  the quit or the close asking.
+  A closing window that gained a page is asked whole, so a page that already
+  agreed can show its "Leave site?" a second time, and a page of it that was
+  asked and gets unsaved input afterwards is not asked again. A quit shows an
+  approved page no second prompt unless it consumed a key since, as
+  [Quitting](#quitting) has it. A page that keeps opening pages keeps the quit
+  or the close asking.
 - A page still being made when the quit commits is not waited for. Its tab is
   saved and loads at the next launch.
 - A page that arrives in a closing window is asked there. It is not handed to
