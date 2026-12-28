@@ -47,7 +47,9 @@ extension WindowCoordinator {
         guard destination.host?.arrived(page, as: binding.role, from: source.id) == false,
             let key = index.key(of: id)
         else { return }
-        handOff(key, to: source.id, keepingFrame: false)
+        if handOff(key, to: source.id, keepingFrame: false).content == .ineligible {
+            deferredHandoffs[key] = source.id
+        }
     }
 
     func retrievePeek(anchoredAt key: ContentKey, for destination: WindowRuntime<Engine>) {
@@ -64,9 +66,9 @@ extension WindowCoordinator {
     }
 
     func resumeHandoff(of key: ContentKey) {
-        guard let receiver = deferredHandoffs.removeValue(forKey: key),
-            runtimes[receiver]?.host?.presents(key.content) == true
-        else { return }
+        guard let receiver = deferredHandoffs[key], runtimes[receiver]?.isClosing != true else { return }
+        deferredHandoffs[key] = nil
+        guard runtimes[receiver]?.host?.presents(key.content) == true else { return }
         handOff(key, to: receiver)
     }
 
@@ -74,6 +76,10 @@ extension WindowCoordinator {
         for key in Array(deferredHandoffs.keys) where index.contents[key]?.holder == window {
             resumeHandoff(of: key)
         }
+    }
+
+    func resumeHandoffs(to window: WindowID) {
+        for (key, receiver) in deferredHandoffs where receiver == window { resumeHandoff(of: key) }
     }
 
     func departure(of page: PageID, from window: WindowID) -> Date {

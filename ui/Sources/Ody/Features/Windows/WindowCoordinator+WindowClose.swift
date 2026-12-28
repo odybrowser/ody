@@ -32,6 +32,7 @@ extension WindowCoordinator {
         runtime.isClosing = false
         runtime.isAskingToLeave = false
         resumeHandoffs(from: window)
+        resumeHandoffs(to: window)
         for window in windows { notify(window) }
     }
 
