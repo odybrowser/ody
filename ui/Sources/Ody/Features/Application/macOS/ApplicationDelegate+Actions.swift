@@ -133,7 +133,7 @@ extension ApplicationDelegate {
         }
         DialogSheet.present(on: window, onDismiss: ended) { [app] dismiss in
             BrowserImportView(
-                imports: app.features.imports, engine: app.engine,
+                imports: app.features.imports, engine: app.engine, window: scope.id.rawValue,
                 currentSpace: { [weak scope] in scope?.selection.shownSpace.rawValue },
                 dismiss: dismiss,
                 succeed: {

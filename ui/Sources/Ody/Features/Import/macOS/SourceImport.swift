@@ -64,7 +64,9 @@ struct SourceImport {
 }
 
 extension ImportController {
-    func apply(_ request: SourceImport, currentSpace: UUID?, show: (UUID) -> Void) async throws -> SourceImport.Result {
+    func apply(
+        _ request: SourceImport, in window: UUID, currentSpace: UUID?, show: (UUID) -> Void
+    ) async throws -> SourceImport.Result {
         guard canImport else { throw ImportError.save }
         guard request.problem(existing: destinations) == nil else { throw ImportError.destination }
         let source = request.source
@@ -86,7 +88,8 @@ extension ImportController {
                 space = existing
                 do { if let job { try history.add(job) } } catch { throw ImportError.save }
             } else {
-                space = try commit(ImportPlacement(spaces: [.init(profile: id)]), history: job.map { [$0] } ?? [])
+                space = try commit(
+                    ImportPlacement(spaces: [.init(profile: id)]), history: job.map { [$0] } ?? [], in: window)
             }
             if request.destination == nil {
                 SiteSearchMigrations.seed(engine.browserContext(id: id))
