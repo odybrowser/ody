@@ -330,7 +330,9 @@ preferences are read once at launch.
   that found it busy does not stay awake until the next attempt.
 - A request whose last answer was not `done` waits `retryAfter` before it is
   asked again.
-- Turning the policy off releases every vote.
+- Turning the policy off releases every vote. A request that was waiting on
+  a count when it was turned off ends the sweep, and a vote it cast is
+  released.
 
 ### Memory pressure
 
@@ -380,6 +382,7 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`WindowCoordinator.discard`**, at `voted`: A page thawed for a discard that the engine refused gets its vote back. It is reached only after a zero count, in the same turn, so nothing can have wanted the page since.
 - **`WindowCoordinator.discard`**, after `thaws`: The wait is a suspension like the count's, so the page and its stamp are compared with what they were before it. `busy` takes its own stamp afterwards and would not see a want that came and went during the wait.
 - **`BackgroundPolicy.noted`**: Keyed by the action, not the page, so a refused discard does not keep a page from its freeze vote and a refused vote does not delay a discard.
+- **`BackgroundOptimizer.sweep`**, after each request: A freeze now suspends too, and the setter that releases every vote can run meanwhile. A vote cast after that is released there.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
 - **`WindowCoordinator.discard`**, after the `await`: The main actor ran other work while the renderer answered. The page, its index entry and its stamp are compared with what they were, and a cancelled task stops there.
 - **`BackgroundOptimizer.isSweeping`**: A sweep now suspends at each discard, and the timer can fire again before it ends.
