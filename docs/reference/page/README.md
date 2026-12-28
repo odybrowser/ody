@@ -120,6 +120,12 @@ routing a dialog. Moving a page leaves that consumer in place.
 - `.dialogDismissed` means the engine withdrew the dialog. Dismiss its UI
   without sending a reply.
 
+The two calls that wait for the renderer or the GPU always answer.
+`hoveredElementRect(at:)` returns `nil` when the frame goes away before it
+replies, and `captureFullPage` calls back with `nil` when the GPU process is
+gone or the capture cannot be drawn. Core runs a reply the engine dropped with
+that empty value, once.
+
 ## Freeze and discard
 
 The engine can stop a background page's tasks or drop its renderer while the

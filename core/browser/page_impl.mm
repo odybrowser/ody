@@ -1105,24 +1105,26 @@ void PageImpl::HoveredElementRect(double x,
       nullptr);
   frame->ExecuteJavaScriptInIsolatedWorld(
       base::UTF8ToUTF16(script),
-      base::BindOnce(
-          [](HoveredElementCallback callback, base::Value value) {
-            const base::DictValue* rect = value.GetIfDict();
-            std::optional<double> x =
-                rect ? rect->FindDouble("x") : std::nullopt;
-            std::optional<double> y =
-                rect ? rect->FindDouble("y") : std::nullopt;
-            std::optional<double> width =
-                rect ? rect->FindDouble("width") : std::nullopt;
-            std::optional<double> height =
-                rect ? rect->FindDouble("height") : std::nullopt;
-            if (!x || !y || !width || !height) {
-              callback(false, 0, 0, 0, 0);
-              return;
-            }
-            callback(true, *x, *y, *width, *height);
-          },
-          std::move(callback)),
+      mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+          base::BindOnce(
+              [](HoveredElementCallback callback, base::Value value) {
+                const base::DictValue* rect = value.GetIfDict();
+                std::optional<double> x =
+                    rect ? rect->FindDouble("x") : std::nullopt;
+                std::optional<double> y =
+                    rect ? rect->FindDouble("y") : std::nullopt;
+                std::optional<double> width =
+                    rect ? rect->FindDouble("width") : std::nullopt;
+                std::optional<double> height =
+                    rect ? rect->FindDouble("height") : std::nullopt;
+                if (!x || !y || !width || !height) {
+                  callback(false, 0, 0, 0, 0);
+                  return;
+                }
+                callback(true, *x, *y, *width, *height);
+              },
+              std::move(callback)),
+          base::Value()),
       ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
 
