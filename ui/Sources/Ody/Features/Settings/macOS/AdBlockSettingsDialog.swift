@@ -50,12 +50,14 @@ struct AdBlockSettingsDialog: View {
             ) {
                 Text(feed.displayName).font(.system(size: 13))
             }
+            Spacer()
             Button {
                 openInfo(feed.infoURL)
             } label: {
                 Image(systemName: "info.circle").font(.system(size: 13)).foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .padding(.trailing, 20)
             .accessibilityLabel("About \(feed.displayName)")
         }
     }
