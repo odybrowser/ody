@@ -41,8 +41,12 @@ extension WindowCoordinator {
     package func hasAnsweredForQuit(_ page: PageID) -> Bool { answeredForQuit.contains(page) }
 
     func noteInputForQuit(on page: PageID) {
-        guard let window = index.pages[page]?.window, askedForQuit[window]?.contains(page) == true else { return }
-        editedForQuit.insert(page)
+        guard let window = index.pages[page]?.window else { return }
+        if askedForQuit[window]?.contains(page) == true {
+            editedForQuit.insert(page)
+        } else {
+            answeredForQuit.remove(page)
+        }
     }
 
     private func stayAfterQuit() {
