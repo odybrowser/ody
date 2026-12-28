@@ -1,3 +1,4 @@
+import Foundation
 import ODK
 import OdyApplication
 import OdyIdentity
@@ -11,6 +12,8 @@ final class EnginePage: LivePage {
         self.page = page
         id = PageID(page.id)
     }
+
+    var addresses: [URL] { [page.committedURL, page.url].compactMap(\.self) }
 
     func move(to window: WindowID) -> Bool { page.move(toWindow: window.rawValue) }
     func requestClose() { page.close() }

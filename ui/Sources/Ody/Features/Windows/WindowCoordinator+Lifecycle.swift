@@ -17,6 +17,10 @@ extension WindowCoordinator {
         }
     }
 
+    package func isKeptActive(_ key: ContentKey) -> Bool {
+        page(of: key)?.addresses.contains { keepsActive($0, key.context) } ?? false
+    }
+
     package func discard(_ key: ContentKey) async -> LifecycleAnswer {
         guard let page = page(of: key) else { return .unknown }
         if let refusal = refusal(of: key) { return refusal }
@@ -96,6 +100,7 @@ extension WindowCoordinator {
         }
         if isShuttingDown || isLeavingForQuit || runtime?.isAskingToLeave != false { holds.insert(.leaving) }
         if isPresented(key) { holds.insert(.presented) }
+        if isKeptActive(key) { holds.insert(.keptActive) }
         return holds
     }
 }

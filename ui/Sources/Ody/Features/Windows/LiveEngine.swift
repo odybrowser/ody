@@ -1,8 +1,10 @@
+import Foundation
 import OdyIdentity
 
 @MainActor
 package protocol LivePage: AnyObject {
     var id: PageID { get }
+    var addresses: [URL] { get }
     func move(to window: WindowID) -> Bool
     func requestClose()
     func release()

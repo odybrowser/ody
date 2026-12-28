@@ -32,6 +32,7 @@ extension ApplicationScope {
         for window in windows.all { window.features.commandBar.forget(profile.rawValue) }
         commandBarProfileStates.forget(profile.rawValue)
         features.accounts.profileRemoved(profile.rawValue)
+        optimizer.sites.forget(profile)
         return true
     }
 

@@ -19,6 +19,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     var departures: [PageID: [WindowID: Date]] = [:]
     var deferredHandoffs: [ContentKey: WindowID] = [:]
     package internal(set) var wantedAt: [ContentKey: Date] = [:]
+    package var keepsActive: (URL, ContextID) -> Bool = { _, _ in false }
     var closingGroups: [UUID: ClosingGroup] = [:]
     var closingPages: [PageID: UUID] = [:]
     var delivering: PageID?

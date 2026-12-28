@@ -47,6 +47,10 @@ package final class BackgroundOptimizer<Engine: LiveEngine> {
         }
     }
 
+    package func keptSitesChanged() {
+        for key in coordinator.liveContents where coordinator.isKeptActive(key) { coordinator.releaseFreeze(of: key) }
+    }
+
     package func sweep(at now: Date = .now) async {
         guard settings.isEnabled, !isSweeping else { return }
         isSweeping = true
@@ -61,19 +65,21 @@ package final class BackgroundOptimizer<Engine: LiveEngine> {
         let pages = keys.map { page($0, wanted: wanted[$0], at: now) }
         for action in policy.actions(for: pages, at: now) {
             guard run == self.run, !Task.isCancelled else { return }
-            guard coordinator.wantedAt[action.key] == wanted[action.key] else { continue }
+            guard coordinator.wantedAt[action.key] == wanted[action.key], !coordinator.isKeptActive(action.key)
+            else { continue }
             let answer =
                 switch action {
                 case .freeze(let key): await coordinator.freeze(key)
                 case .discard(let key): await coordinator.discard(key)
                 }
             guard run == self.run else { return coordinator.releaseFreeze(of: action.key) }
-            policy.note(answer, to: action, at: now)
+            if !answer.names(.keptActive) { policy.note(answer, to: action, at: now) }
         }
     }
 
     private func page(_ key: ContentKey, wanted: Date?, at now: Date) -> BackgroundPage {
         let isPresented = coordinator.isPresented(key)
+        let isKept = coordinator.isKeptActive(key)
         var use = uses[key] ?? PageUse(at: wanted ?? now, reading: clock.reading)
         if isPresented {
             use = PageUse(at: now, reading: clock.reading)
@@ -81,8 +87,9 @@ package final class BackgroundOptimizer<Engine: LiveEngine> {
             use = PageUse(at: wanted, reading: clock.reading)
         }
         uses[key] = use
+        if isKept { coordinator.releaseFreeze(of: key) }
         return BackgroundPage(
-            key: key, lifecycle: coordinator.lifecycle(of: key) ?? .active, isPresented: isPresented,
+            key: key, lifecycle: coordinator.lifecycle(of: key) ?? .active, isPresented: isPresented, isKept: isKept,
             holdsFreezeVote: coordinator.holdsFreezeVote(key), usedAt: use.at, usage: clock.reading - use.reading)
     }
 }

@@ -50,7 +50,8 @@ final class ApplicationScope {
     ) {
         self.engine = engine
         self.runtime = runtime
-        optimizer = EngineOptimizer(runtime: runtime)
+        optimizer = EngineOptimizer(
+            runtime: runtime, sites: KeptSites(directory: directory, registrableDomain: RegistrableDomain.of))
         self.storage = storage
         let initial = BrowserProfile.initialID
         features = ApplicationFeatures(
@@ -197,6 +198,7 @@ final class ApplicationScope {
             }
             liveFolders.prune()
             runtime.keepReopenHandles { stores.store($0.context)?.owner(of: $0.content) != nil }
+            optimizer.sites.endPrivateSessions { stores.store($0) == nil }
             recognizeWindows()
             for window in windows.all { window.reconcile() }
         } while reconcileAgain

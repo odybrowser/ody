@@ -4,16 +4,20 @@ import OdyApplication
 @MainActor
 final class EngineOptimizer {
     let background: BackgroundOptimizer<ODKEngine>
+    let sites: KeptSites
     private let defaults: UserDefaults
     private let activity = UsageActivity()
     private var observation: NSKeyValueObservation?
     private var sweeps: Task<Void, Never>?
     private var isStarted = false
 
-    init(runtime: PageRuntime, defaults: UserDefaults = .standard) {
+    init(runtime: PageRuntime, sites: KeptSites, defaults: UserDefaults = .standard) {
+        self.sites = sites
         self.defaults = defaults
         background = BackgroundOptimizer(
             coordinator: runtime, settings: OptimizerSettings(defaults), isInUse: activity.isInUse)
+        runtime.keepsActive = { [sites] url, context in sites.keeps(url, in: context) }
+        sites.changed = { [background] in background.keptSitesChanged() }
         activity.changed = { [background] in background.setInUse($0) }
         observation = defaults.observe(\.optimizerEnabled) { [weak self] _, _ in
             Task { @MainActor in self?.follow() }
