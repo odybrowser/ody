@@ -55,6 +55,10 @@ When adding a shared file, include it in `sharedFeatureSources`, whichever
 target builds it. When adding a feature’s first native folder, include it in
 `nativeFeatureFolders`. Check that SwiftPM assigns each file to exactly one
 target. Keep resources and the framework runpath intact in both products.
+`scripts/check_architecture.py` checks the lists, the assignment and the
+resources against the files, and the
+[architecture check](../../architecture/checks/README.md#add-a-feature)
+walks through a new feature.
 
 `sharedFeatureSources` stays a list of files. `Ody` can only leave them out
 by name: SwiftPM's `exclude` takes no pattern, and giving `Ody` a `sources`
@@ -88,7 +92,8 @@ A feature folder's shared files become a target when three things hold.
 Each builds alone with `swift build --target OdyMedia` and imports
 Foundation, Observation and `OdyIdentity` at most. The files that use a
 feature import its module by name: `import OdyMedia`. No module re-exports
-another.
+another. The [architecture check](../../architecture/checks/README.md#dependencies)
+holds each target to this.
 
 To add one, check the three conditions against the compiler's index as the
 [domain modules decision](../domain-modules/README.md#how-it-was-measured)
@@ -231,8 +236,12 @@ does.
   and `Spaces/macOS/SpaceEditorController+Theme.swift` reads a default that
   holds an `NSColor`.
 
-Three portable files in `LittleOdy/` import CoreGraphics for `CGRect`
-arithmetic. Foundation on other platforms provides the same types.
+One portable file, `LittleOdy/LittleController.swift`, imports CoreGraphics
+for `CGRect.zero`. Foundation on other platforms provides the same member.
+`LittleFrames.swift` and `LittleSession.swift` imported it too until
+Phase 12 and build the same code without it. The import is one of the two
+[exceptions](../../architecture/checks/README.md#exceptions) the
+architecture check allows in portable code.
 
 ## File boundaries
 

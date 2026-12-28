@@ -21,6 +21,7 @@ const sidebars = {
         page("architecture/startup", "Startup and shutdown"),
         page("architecture/ui", "UI architecture"),
         page("decisions/feature-folders", "Feature folders and targets"),
+        page("architecture/checks", "Architecture check"),
         page("architecture/odk", "ODK"),
         page("architecture/core", "Core"),
         page("architecture/chromium", "Chromium"),

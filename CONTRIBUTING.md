@@ -62,6 +62,17 @@ for the databases, and a target each for the rules of ten features, such as
 [feature folders](docs/decisions/feature-folders/README.md#targets-and-packaging)
 says which target a new file belongs to.
 
+`scripts/check_architecture.py` checks that each file is in the folder and
+target it belongs to, that the lists in `ui/Package.swift` match the files,
+and that no target or import crosses a boundary: portable code naming
+AppKit or ODK, a feature target reaching another feature, or the app
+library naming an engine adapter. It takes about two seconds and needs no
+build and no Chromium checkout. Run it before committing a change that
+adds, moves or renames a Swift file or edits an import or a manifest. Every
+pull request runs it too. The
+[architecture check](docs/architecture/checks/README.md) has the rules and
+an example of adding a feature.
+
 The adapter imports `core/objc/ODYCore.h` itself, as the `ODYCore` module, and
 `OdyLive` links the Chromium framework, as Arc links ArcCore. At build time
 `odk/Sources/ODYCore/Chromium Framework.tbd` stands for the framework: it names

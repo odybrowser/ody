@@ -14,6 +14,7 @@ operation and follow its callers before introducing a new API.
 | Edit a draft from a SwiftUI view | [Add a SwiftUI component](ui/README.md) |
 | Introduce a rule shared across windows | [Add a mutation](../programming/state/README.mdx#add-a-mutation) |
 | Store a value across launches | [Add a saved field](../programming/persistence/README.md#add-a-saved-field) |
+| Start a feature folder that the manifest and the targets accept | [Add a feature](../architecture/checks/README.md#add-a-feature) |
 
 ## Cross the engine boundary
 

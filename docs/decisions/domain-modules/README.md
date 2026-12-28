@@ -213,7 +213,10 @@ that edits the files for another reason.
   contents. Their targets receive that package through `OdyDomain` and do
   not declare it. `--explicit-target-dependency-import-check` reports
   nothing under the default build system, so the manifest was compared with
-  the imports by hand.
+  the imports by hand. Phase 12 declared the package in `OdyApplication`,
+  `OdyPersistence` and `Ody`, and the
+  [architecture check](../../architecture/checks/README.md#imports) now
+  refuses an import its target does not declare.
 - 91 of the domain's 462 `package` declarations are referenced only inside
   it. Most are rejection and violation cases and record fields. Five are
   helper methods: `keepsAddress(_:)`, `subtreeDepth(of:)`,

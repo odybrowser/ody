@@ -11,6 +11,7 @@ panes. Only one window holds a given live page at a time.
 - [Find the owner](../decisions/application/README.md) or [look up a term](../decisions/vocabulary/README.md).
 - [Follow a page between windows](../learn/page-ownership/README.mdx) or [trace a rename](../programming/state/README.mdx).
 - [Find a source folder](#current-folder-structure) or [check the target dependencies](#target-dependencies).
+- [Check a change against both](checks/README.md) with one command.
 
 ## Four layers
 
@@ -194,6 +195,7 @@ Ody
 ├─ the ten feature targets
 ├─ ODK
 ├─ DomainParser
+├─ IdentifiedCollections
 └─ Sparkle
 
 OdyApplication
@@ -202,13 +204,15 @@ OdyApplication
 ├─ OdyCapture
 ├─ OdyLinkRouting
 ├─ OdyProfiles
-└─ OdyUpdates
+├─ OdyUpdates
+└─ IdentifiedCollections
 
 OdyPersistence
 ├─ OdyApplication
 ├─ OdyDomain
 ├─ OdyIdentity
-└─ GRDB
+├─ GRDB
+└─ IdentifiedCollections
 
 OdyDomain
 ├─ OdyIdentity
@@ -242,6 +246,10 @@ Only `ODKLive` imports `ODYCore`, the Clang module that exposes
 `core/objc/ODYCore.h` to Swift. At link time, `Chromium Framework.tbd`
 stands in for the framework. That lets contributors compile both products
 without a Chromium checkout. Running `OdyLive` requires the framework.
+
+`scripts/check_architecture.py` holds the manifests, the folders and every
+import to this map. The [architecture check](checks/README.md) lists its
+rules, what it cannot see and how to add a feature that passes.
 
 ## How to read this documentation
 

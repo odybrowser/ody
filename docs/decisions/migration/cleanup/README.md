@@ -492,6 +492,34 @@ top bar colour rules on fixed inputs. Not reached: real pointer and keyboard
 input, a recorded shortcut, a thumbnail the engine made, and menu validation
 with a key window, since the copies ran in the background.
 
+## Phase 12 · Architecture check
+
+Phase 12 added `scripts/check_architecture.py` and its pull request
+workflow. It changes no behaviour and introduced no temporary code. The
+[architecture check](../../../architecture/checks/README.md) lists the
+rules, the two exceptions and what still needs a reader.
+
+- [x] **Replace the one-off comparisons.** Phase 11 compared the manifest
+  lists with the files by a script that was not kept, and Phase 14 read
+  the membership from `swift package describe` by hand. The command does
+  both on every pull request, with no file count and no copy of the lists.
+- [x] **Fix what it found without a baseline.** `OdyApplication`,
+  `OdyPersistence` and `Ody` declare IdentifiedCollections, which four of
+  their files import. `LittleFrames.swift` and `LittleSession.swift` lost
+  an `import CoreGraphics` they did not need. Two imports stay as named
+  exceptions: CoreGraphics in `LittleController.swift` and CryptoKit in
+  `BackupManifest.swift`. The check fails when an exception goes stale.
+  `scripts/check_architecture.py` prints no violation.
+- [x] **Keep the induced violations out of the source.** 41 changes were
+  made to a scratch copy of `ui/`, `odk/` and the scripts, and the example
+  feature was added to the working tree and removed. Neither the harness
+  nor a fixture was committed. `git status` was clean after each, and
+  `rg -n 'ReadingList|MediaProbe|OdyExtras' ui odk scripts` finds nothing.
+
+`OdyStub` and `OdyLive` build in debug and release. No app was launched,
+since no file changed beyond three dependency declarations and two import
+lines whose object code is the same.
+
 ## Phase 13 · Tab owners
 
 Phase 13 moved the tab owners and the page locks into `OdyApplication`
