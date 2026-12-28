@@ -59,10 +59,11 @@ extension SiteSettingsController {
             guard let scope, let page = scope.front.page,
                 let context = scope.selection.current.flatMap({ scope.records.key(of: $0)?.context })
             else { return nil }
-            return Subject(page: page, context: scope.app.runtime.engine.context(context))
+            return Subject(page: page, context: scope.app.runtime.engine.context(context), id: context)
         }
         showDetails = { [weak scope] in scope?.peekActions.openSiteSettings() }
         blocking = SiteBlockingSwitch(blocker: scope.app.adBlocker, requests: scope.app.features.requests)
         previews = { [weak scope] in scope?.kind == .regular ? scope?.app.features.accounts.preferences : nil }
+        keptSites = scope.app.optimizer.sites
     }
 }
