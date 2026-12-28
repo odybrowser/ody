@@ -10,6 +10,7 @@ struct SiteSettingsSection: View {
     let dismiss: () -> Void
     @State private var changed: [SiteSetting] = []
     @State private var hovering = false
+    @AppStorage(OptimizerSettings.enabledKey) private var memorySaverIsOn = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -48,6 +49,14 @@ struct SiteSettingsSection: View {
                         : on
                             ? "The built-in ad blocker is turned on for this site."
                             : "The built-in ad blocker is disabled for this site.")
+            }
+            if let kept = settings.keptSite {
+                let on = kept.isOn
+                SiteSettingRow(title: "Keep Site Active", value: on ? "On" : "Off", symbol: "bolt.fill", isOn: on) {
+                    kept.toggle()
+                }
+                .disabled(!memorySaverIsOn || kept.isSetByProfile)
+                .odyToolTip(kept.explanation(memorySaverIsOn: memorySaverIsOn))
             }
             if let site = RecentPagesSite(url: chrome.frontPage?.url), let previews = settings.previews() {
                 let on = previews.isEnabled(site)

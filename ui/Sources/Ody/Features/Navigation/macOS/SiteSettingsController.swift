@@ -1,18 +1,22 @@
 import Foundation
 import ODK
 import OdyAdBlocker
+import OdyApplication
+import OdyIdentity
 
 @MainActor
 final class SiteSettingsController {
     struct Subject {
         let page: any Page
         let context: any BrowserContext
+        let id: ContextID
     }
 
     var subject: () -> Subject? = { nil }
     var showDetails: () -> Void = {}
     var blocking: SiteBlockingSwitch?
     var previews: () -> PreviewPreferences? = { nil }
+    var keptSites: KeptSites?
 
     var isAvailable: Bool { ["http", "https", "chrome"].contains(subject()?.page.url?.scheme) }
 
@@ -44,6 +48,12 @@ final class SiteSettingsController {
     }
 
     var adBlocker: AdBlocker? { blocking?.blocker }
+
+    var keptSite: KeptSiteSwitch? {
+        guard let keptSites, let subject = subject(), let url = subject.page.url, KeptHosts.host(of: url) != nil
+        else { return nil }
+        return KeptSiteSwitch(sites: keptSites, context: subject.id, url: url)
+    }
 
     func toggleBlocking(on page: any Page) {
         guard let blocking, let url = page.url else { return }
