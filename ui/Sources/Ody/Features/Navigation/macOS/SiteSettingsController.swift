@@ -26,6 +26,18 @@ final class SiteSettingsController {
             + [SiteSetting(type: .automaticPictureInPicture, value: pictureInPicture == .block ? .block : .allow)]
     }
 
+    var canChangePopups: Bool { ["http", "https"].contains(subject()?.page.url?.scheme) }
+
+    var allowsPopups: Bool {
+        guard let subject = subject(), let url = subject.page.url else { return false }
+        return subject.context.changedSiteSettings(for: url)?.first { $0.type == .popups }?.value.isAllowed == true
+    }
+
+    func allowPopups(_ allowed: Bool) {
+        guard canChangePopups, let subject = subject(), let url = subject.page.url else { return }
+        subject.context.setSiteSetting(.popups, to: allowed ? .allow : .block, for: url)
+    }
+
     func toggle(_ setting: SiteSetting) {
         guard let subject = subject(), let url = subject.page.url else { return }
         subject.context.setSiteSetting(setting.type, to: setting.value.isAllowed ? .block : .allow, for: url)
