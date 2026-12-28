@@ -123,6 +123,7 @@ class WindowBrowser : public TabStripModelObserver {
   // ArcCore never expects there.
   void ReportIfCreated();
   void ReconcileClosing();
+  void AdoptTabs();
 
   const raw_ptr<BrowserWindowInterface> browser_;
   std::unique_ptr<ExtensionsContainerImpl> extensions_container_;
