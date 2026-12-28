@@ -11,6 +11,10 @@ package protocol TabPages: AnyObject {
     @discardableResult
     func ensure(_ content: ContentID) -> Ensured?
     func stage(_ handles: [ContentID: ClosedPageSessionID], in context: ContextID)
+    func reclose(
+        _ contents: [ContentID], in context: ContextID,
+        closed: @escaping @MainActor (ContentID, ClosedPageSessionID) -> Void
+    ) -> [ContentID: ClosedPageSessionID]
     func ensurePresented()
     @discardableResult
     func load(_ url: URL, in content: ContentID) -> PageID?

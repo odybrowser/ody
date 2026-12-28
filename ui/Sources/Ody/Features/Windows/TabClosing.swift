@@ -41,6 +41,8 @@ package final class TabClosing {
         self.undo = undo
         closed.shownSpace = { [selection] in selection.shownSpace }
         closed.onReopen = { [weak self] in self?.reopened($0) }
+        closed.reclose = { [pages] in pages.reclose($0, in: $1, closed: $2) }
+        closed.stage = { [pages] in pages.stage($0, in: $1) }
     }
 
     package var canReopen: Bool {

@@ -31,6 +31,13 @@ extension WindowPages: TabPages {
         runtime.stage(handles, in: context)
     }
 
+    func reclose(
+        _ contents: [ContentID], in context: ContextID,
+        closed: @escaping @MainActor (ContentID, ClosedPageSessionID) -> Void
+    ) -> [ContentID: ClosedPageSessionID] {
+        runtime.reclose(contents, in: context, closed: closed)
+    }
+
     func settlesClose(of content: ContentID) -> Bool {
         contents[content].map { runtime.settlesClose(of: PageID($0.id)) } ?? false
     }

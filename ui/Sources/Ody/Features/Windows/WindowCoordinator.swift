@@ -25,6 +25,7 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     var leaveCheck: LeaveCheck?
     var askedForQuit: [WindowID: Set<PageID>] = [:]
     var reopenHandles: [ContentKey: ClosedPageSessionID] = [:]
+    var reclosing: [PageID: PendingReclose<Engine.Page>] = [:]
 
     package init(engine: Engine) {
         self.engine = engine
