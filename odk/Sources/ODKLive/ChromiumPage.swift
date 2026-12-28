@@ -447,6 +447,8 @@ final class ChromiumPage: Page, MediaSession {
     private func finish() {
         page = nil
         state = nil
+        dialogs = [:]
+        permissionRequests = [:]
         extensionRequests = [:]
         for confirmation in confirmations { confirmation.closed() }
         confirmations = []

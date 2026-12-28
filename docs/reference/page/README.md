@@ -169,6 +169,15 @@ Use `drop()` to release a page the app no longer needs. It ends the event
 stream without requesting a user close. Do not wait for `.closed` after a
 drop.
 
+The end of the event stream withdraws every request the page still had
+open: its dialogs, its permission requests and its extension requests.
+Neither adapter sends `.dialogDismissed`, `.permissionRequestClosed` or
+`.extensionRequestClosed` for them, and both release their own references.
+Dismiss the UI without a reply. Ody does this in one place for a tab and
+for a Peek, [when the page's consumer ends][ended]. `confirmations` is
+observed state and needs no call: both adapters end each one and empty the
+list at the same moment.
+
 [protocol]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/Page.swift
 [creation]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/BrowserContext.swift
 [engine-page]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/macOS/EnginePage.swift
@@ -181,3 +190,4 @@ drop.
 [policy]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODKLive/ChromiumPage.swift
 [consumer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Windows/WindowCoordinator+Events.swift
 [dialog]: https://github.com/odybrowser/ody/blob/main/odk/Sources/ODK/PageRequests.swift
+[ended]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Application/macOS/PageRouting.swift
