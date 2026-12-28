@@ -11,6 +11,7 @@ RULES_FILE = "scripts/architecture/rules.py"
 
 PORTABLE_SYSTEM_MODULES = ("Foundation", "Observation", "Dispatch", "Synchronization", "RegexBuilder", "Swift")
 ENGINE_ADAPTERS = ("ODKLive", "ODKStub")
+ENGINE_MODULES = ENGINE_ADAPTERS + ("ODYCore",)
 
 
 @dataclass(frozen=True)
@@ -110,5 +111,5 @@ def allowed_targets(rule: Rule, features: set[str]) -> set[str]:
     return named | features if FEATURE_TARGETS in rule.targets else named
 
 
-def allows_product(rule: Rule, product: str) -> bool:
-    return product in rule.products or (ANY_PACKAGE in rule.products and product not in ENGINE_ADAPTERS)
+def allows_module(rule: Rule, module: str) -> bool:
+    return module in rule.products or (ANY_PACKAGE in rule.products and module not in ENGINE_MODULES)

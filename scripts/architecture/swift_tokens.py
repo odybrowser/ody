@@ -28,6 +28,9 @@ def tokens(source: str) -> Iterator[Token]:
         elif starts_string(source, position):
             yield Token(line, '""', position)
             position, line = after_string(source, position, line)
+        elif starts_regex(source, position):
+            yield Token(line, '""', position)
+            position, line = after_regex(source, position, line)
         elif character == "`":
             closing = source.find("`", position + 1)
             closing = end - 1 if closing < 0 else closing
@@ -59,6 +62,18 @@ def hashes_at(source: str, position: int) -> int:
 def starts_string(source: str, position: int) -> bool:
     opening = position + hashes_at(source, position)
     return source[opening : opening + 1] == '"'
+
+
+def starts_regex(source: str, position: int) -> bool:
+    hashes = hashes_at(source, position)
+    return hashes > 0 and source[position + hashes : position + hashes + 1] == "/"
+
+
+def after_regex(source: str, position: int, line: int) -> tuple[int, int]:
+    closing = "/" + "#" * hashes_at(source, position)
+    end = source.find(closing, position + len(closing))
+    end = len(source) if end < 0 else end + len(closing)
+    return end, line + source.count("\n", position, end)
 
 
 def after_comment(source: str, position: int, line: int) -> tuple[int, int]:
