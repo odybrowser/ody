@@ -6,7 +6,7 @@ import OdyIdentity
 package protocol PeekHost: AnyObject {
     var front: PeekFront? { get }
     var blocksExit: Bool { get }
-    var shownSpaceName: String? { get }
+    var destinationName: String? { get }
     var exitBinding: PeekDismissal.ExitBinding { get }
     var splitOffer: PeekSplitOffer? { get }
 
@@ -35,7 +35,7 @@ package final class PeekController: CommandHandling {
         case .expand:
             return CommandState(
                 isEnabled: front != nil,
-                title: front != nil ? "Open in \(host?.shownSpaceName ?? "")" : "Expand Peek", isHidden: front == nil)
+                title: front != nil ? "Open in \(host?.destinationName ?? "")" : "Expand Peek", isHidden: front == nil)
         }
     }
 
@@ -54,7 +54,6 @@ package final class PeekController: CommandHandling {
         guard let host, let front = host.front, let situation = host.situation(expanding: front.source) else {
             return
         }
-        if case .archived = front.source { archived = nil }
         host.expand(front, as: PeekExpansion(situation))
     }
 

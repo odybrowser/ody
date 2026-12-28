@@ -60,7 +60,7 @@ package final class WindowArchive: ArchiveReader {
 
     package func restore(_ id: UUID) {
         let entry = ArchiveEntryID(id)
-        guard let store = store(holding: entry), let list = destination(of: entry, in: store) else { return }
+        guard let (store, list) = destination(of: entry) else { return }
         let tab = TabID.fresh()
         _ = try? store.commit([.restoreArchived(entry, as: tab, into: list, at: 0), .markViewed(tab, at: .now)])
         refresh()
@@ -86,9 +86,13 @@ package final class WindowArchive: ArchiveReader {
         stores.regularStores.first { $0.records.archive[id: entry] != nil }
     }
 
-    private func destination(of entry: ArchiveEntryID, in store: TabStore) -> ContainerKey? {
-        var spaces = [shownSpace(), stores.directory.references.first { $0.context == store.context }?.space]
-        if case .space(let origin) = store.records.archive[id: entry]?.origin { spaces.insert(origin, at: 0) }
-        return spaces.lazy.compactMap { store.ordinaryList(of: self.window, showing: $0) }.first
+    package func destination(
+        of entry: ArchiveEntryID, preferring preferred: [SpaceID?] = []
+    ) -> (store: TabStore, list: ContainerKey)? {
+        guard let store = store(holding: entry) else { return nil }
+        var spaces = preferred
+        if case .space(let origin) = store.records.archive[id: entry]?.origin { spaces.append(origin) }
+        spaces += [shownSpace(), stores.directory.references.first { $0.context == store.context }?.space]
+        return spaces.lazy.compactMap { store.ordinaryList(of: self.window, showing: $0) }.first.map { (store, $0) }
     }
 }

@@ -323,6 +323,12 @@ window closes. The set of stores is read again with each directory change and
 when a followed store ends, so a profile created or deleted while the window
 is open is followed or let go, with one subscription per store.
 
+`destination(of:preferring:)` is the one rule for where an entry returns: a
+preferred Space first, then the entry's own, the shown one and the context's
+first, each only if it is a Space of the entry's own store that this window
+lists. Restore in the Library and Expand on a Peek over an entry both use
+it.
+
 Ody's own, and open:
 
 - A removed Favorite is filed under its Space. The legacy Archive files it

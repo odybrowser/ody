@@ -288,6 +288,12 @@ behind it; the entry stays.
 
 - **Expand** removes the entry and puts the tab, selected, at the top of the
   unpinned section of the Space the window shows, ignoring routes, as Arc does.
+  An entry of another profile than the shown Space's cannot go there, as its
+  page belongs to its own profile. It goes to the Space the Library's Restore
+  would choose in that profile, the window switches to it, and the Peek's
+  toolbar names that Space. Ody's own: Arc's Expand across profiles was not
+  seen. The tab is committed before the preview is dismissed, so a refused
+  commit leaves the Peek and the entry as they were.
   When another window has already brought the entry back, Expand selects that tab
   instead of adding a second row, Ody's own choice after Arc's ⇧⌘T, which
   selects a tab that is already open.
