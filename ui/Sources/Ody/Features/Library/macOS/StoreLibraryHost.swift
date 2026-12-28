@@ -35,17 +35,10 @@ final class StoreLibraryHost: LibraryHost {
 
     private func restore(_ id: UUID, in scope: WindowScope) {
         let entry = ArchiveEntryID(id)
-        let shown = scope.selection.shownSpace
-        guard let store = scope.app.stores.regularStores.first(where: { $0.records.archive[id: entry] != nil }),
-            let record = store.records.archive[id: entry]
+        guard let record = scope.app.stores.regularStores.lazy.compactMap({ $0.records.archive[id: entry] }).first
         else { return }
-        var origin: SpaceID?
-        if case .space(let space) = record.origin, store.space(space) != nil { origin = space }
-        let routed = scope.app.routedSpace(for: record.content.address, from: shown)
-        let spaces = [routed, origin, shown, scope.app.firstSpace(of: store.context.profile)].compactMap { $0 }
-        guard let list = spaces.lazy.compactMap({ store.ordinaryList(of: scope.id, showing: $0) }).first else {
-            return
-        }
+        let routed = scope.app.routedSpace(for: record.content.address, from: scope.selection.shownSpace)
+        guard let (store, list) = scope.archive.destination(of: entry, preferring: [routed]) else { return }
         let content = record.content.id
         let tab = TabID(content.rawValue)
         guard (try? store.commit([.restoreArchived(entry, as: tab, into: list, at: 0)])) != nil else { return }

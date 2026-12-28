@@ -23,7 +23,13 @@ final class StorePeekHost: PeekHost {
             || scope.peeks.front?.isTextFieldActive == true
     }
 
-    var shownSpaceName: String? { scope.flatMap { $0.records.space($0.selection.shownSpace)?.name } }
+    var destinationName: String? {
+        guard let scope else { return nil }
+        let shown = scope.selection.shownSpace
+        guard case .archived(let entry) = front?.source else { return scope.records.space(shown)?.name }
+        return scope.archive.destination(of: entry, preferring: [shown]).flatMap { scope.records.space($0.list.space) }?
+            .name
+    }
 
     var exitBinding: PeekDismissal.ExitBinding {
         guard let binding = scope?.app.keyBindings.state.bindings["exit"], binding.shortcut != nil else {
@@ -55,10 +61,10 @@ final class StorePeekHost: PeekHost {
         let shown = scope.selection.shownSpace
         switch source {
         case .archived(let entry):
-            let store = scope.app.stores.regularStores.first { $0.records.archive[id: entry] != nil }
+            let destination = scope.archive.destination(of: entry, preferring: [shown])
             return PeekExpansion.Situation(
-                source: source, shownSpace: shown, sourceProfile: store?.context.profile,
-                destinationProfile: records.profile(of: shown))
+                source: source, shownSpace: shown, sourceProfile: destination?.store.context.profile,
+                destinationProfile: destination.flatMap { records.profile(of: $0.list.space) })
         case .content(let content):
             let routed = scope.app.routedSpace(for: scope.peeks.page(over: content)?.url, from: shown)
             return PeekExpansion.Situation(

@@ -57,6 +57,7 @@ final class PeekActions {
             scope.switching.select(content)
         case (.archived(let entry), .reveal(let space)):
             guard let page = scope.pages.peeks[PeekAnchor(entry.rawValue)] else { return }
+            scope.features.peek.preview(nil)
             scope.peeks.discard(page)
             scope.switching.selectSpace(space)
         case (.archived(let entry), .restore(let adoptingPage)):
@@ -67,19 +68,19 @@ final class PeekActions {
 
     private func restore(_ entry: ArchiveEntryID, adoptingPage: Bool) {
         guard let page = scope.pages.peeks[PeekAnchor(entry.rawValue)],
-            let store = scope.app.stores.regularStores.first(where: { $0.records.archive[id: entry] != nil }),
-            let content = store.records.archive[id: entry]?.content.id,
-            let list = store.ordinaryList(of: scope.id, showing: shown)
+            let (store, list) = scope.archive.destination(of: entry, preferring: [shown]),
+            let content = store.records.archive[id: entry]?.content.id
         else { return }
-        if !adoptingPage { scope.peeks.discard(page) }
         let tab = TabID(content.rawValue)
         let edits: [TabEdit] = [
             .restoreArchived(entry, as: tab, into: list, at: 0),
             .reportPage(content, title: page.title, address: page.url), .markViewed(tab, at: .now),
         ]
         guard (try? store.commit(edits)) != nil else { return }
+        scope.features.peek.preview(nil)
         scope.state.created(content)
-        if adoptingPage { scope.pages.reinstall(page, for: content) }
+        if adoptingPage { scope.pages.reinstall(page, for: content) } else { scope.peeks.discard(page) }
+        scope.switching.selectSpace(list.space)
         scope.switching.select(content)
     }
 
