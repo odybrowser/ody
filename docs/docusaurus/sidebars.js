@@ -156,6 +156,7 @@ const sidebars = {
       items: [
         page("decisions/domain", "Tab domain"),
         page("decisions/domain-modules", "Domain and feature targets"),
+        page("decisions/engine-parity", "Engine parity and hardening"),
         page("decisions/ui-architecture", "Controller contracts"),
         page("decisions/controllers", "Controller design"),
         page("decisions/presentation", "Presentation design"),
