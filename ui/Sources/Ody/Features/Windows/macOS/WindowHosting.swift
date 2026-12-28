@@ -89,5 +89,12 @@ final class WindowHosting: WindowHost {
         scope.pages.keepFrameLater(of: page.page, for: content)
     }
 
+    func stranded(_ page: EnginePage) {
+        let requests = scope.features.requests
+        for dialog in requests.dialogs.pending(on: PageID(page.page.id)) {
+            if case .beforeUnload = dialog.kind { requests.answer(dialog, accepting: false) }
+        }
+    }
+
     func membership() -> WindowMembership { scope.selection.membership }
 }

@@ -16,6 +16,7 @@ package protocol WindowHost<Engine>: AnyObject {
     func took(_ page: Engine.Page, as role: PageRole, from source: WindowID)
     func arrived(_ page: Engine.Page, as role: PageRole, from source: WindowID) -> Bool
     func missed(_ page: Engine.Page, for content: ContentID)
+    func stranded(_ page: Engine.Page)
     func kept(_ handle: ClosedPageSessionID, for content: ContentID, in context: ContextID)
     func membership() -> WindowMembership
 }

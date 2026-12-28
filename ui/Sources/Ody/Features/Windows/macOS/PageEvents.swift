@@ -71,6 +71,10 @@ final class PageEvents {
         let requests = features.requests
         switch event {
         case .dialog(let dialog):
+            if case .beforeUnload = dialog.kind, pages.runtime.isAway(PageID(id)) {
+                dialog.cancel()
+                return true
+            }
             if case .beforeUnload = dialog.kind,
                 pages.runtime.hasAnsweredForQuit(PageID(id)) || (pages.shown?.id != id && peeks.front?.id != id)
             {
