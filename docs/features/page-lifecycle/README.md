@@ -18,7 +18,7 @@ for the measurements and their limits.
 | --- | --- | --- |
 | `core/public/page.h` | Core | `Lifecycle`, `LifecycleBlock`, `LifecycleAnswer` and the page's five lifecycle members. |
 | `core/browser/page_lifecycle.h`, `.cc` | Core | The reading of Chromium's state, the eligibility checks and the discard. |
-| `core/renderer/request_counter.h`, `.cc`, `core/browser/page_operations.cc` | Core | The count of a page's [requests in flight](#requests-in-flight): a counter in each renderer and the question that adds up a page's frames. |
+| `core/renderer/request_counter.h`, `.cc`, `core/browser/request_hold.h`, `.cc` | Core | The count of a page's [requests in flight](#requests-in-flight): a counter in each renderer that can hold new requests back, and the question that adds up a page's frames and keeps a zero standing. |
 | `core/browser/page_impl.mm` | Core | The page's freeze vote and the reload of a discarded page. |
 | `core/objc/ODYCore.h`, `.mm` | Core | `ODYPageLifecycle`, `ODYPageLifecycleOutcome` and the same members on `ODYPage`. |
 | `odk/Sources/ODK/PageLifecycle.swift`, `Page.swift` | ODK | `PageLifecycle`, `LifecycleBlock`, `LifecycleOutcome` and the protocol members. |
@@ -165,6 +165,28 @@ frame does not reply within two seconds, and when a navigation starts or a
 frame is created, deleted or swapped while the question is out. An answer
 from before such a change describes another document.
 
+**A zero is held.** Until the follow-ups of 2026-12-28 the answer was a
+snapshot: a request that started after the renderer answered and before the
+discard landed was lost with the renderer, in a gap measured at 9 to 15 ms.
+Now a frame that answers zero also stops starting requests. Its throttle
+defers each new one in `WillStartRequest`, so nothing has left the renderer,
+and the count and the hold are taken under one lock, so no request can slip
+between them. The hold ends when the first of these happens:
+
+| The hold ends | Then |
+| --- | --- |
+| The discard lands | The renderer is gone, and the deferred requests with it. None was sent |
+| The browser lets go: the page votes to freeze, is asked again, moves to another window or is unbound, or the standing second runs out | The asking pipe closes and the deferred requests start |
+| The frame is shown | They start at once, so a page brought forward does not wait |
+| Three seconds pass in the renderer | They start. This is the backstop for a browser that never lets go |
+| The frame goes | Nothing is left to start |
+
+In the browser the answer is a `RequestHold` the page owns. It **stands**
+once every frame answered zero and until one second later, a navigation
+starts or a frame is created, deleted or swapped. `Page::Discard` discards
+only while a zero stands. Without one it still names every block it finds and
+otherwise answers `unknown`, so no caller can discard a page it did not count.
+
 **A frozen page is thawed first.** A frozen renderer does not answer the
 count: seen on the live engine, where a frozen page was never discarded at
 all, on this branch and on `main` before it. `WindowCoordinator.discard`
@@ -202,12 +224,9 @@ Two properties follow from where the count sits:
   its loader. Such a page is refused for as long as the response object lives.
   That is the safe direction, and a page that does this is never frozen or
   discarded by the policy.
-- **The answer is a snapshot.** A request that starts after the renderer
-  answered and before the discard lands is lost with the renderer. The window
-  measured 9 to 15 ms on the live engine. Closing it would take stopping the
-  page's tasks before the question, and a freeze is a vote the engine acts on
-  in its own time. See
-  [why the policy is off](#the-decision-to-ship-it-disabled).
+- **A held request waits.** A page asked while hidden and then left alone
+  starts its deferred requests at most three seconds late. That cost falls
+  only on a page the policy asked and then did not discard.
 
 ### What the app protects
 
@@ -295,7 +314,13 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`CountingThrottle`**: A URL loader throttle has no hook for a request that completes, only for the steps before it. Its lifetime is the loader's, so the count is taken in the constructor and given back in the destructor.
 - **`CountingThrottle::DetachFromCurrentSequence`**: Empty, as the throttle holds only its frame token and the counts are behind a lock. A worker's throttle is created on one thread and destroyed on another.
 - **`CountRequest`**: A request without a frame token, a service or shared worker's, gets no throttle.
-- **`RequestCount`** in `page_operations.cc`: Owns itself and ends on the first of every reply, the two-second timer, a disconnected frame and a change of the page's frames. Frames are collected before the first question so a reply that arrives at once cannot finish the count early.
+- **`Requests::Hold`**: Counts and holds under the same lock a new request takes to be counted, so a request is either in the answer or deferred.
+- **`CountingThrottle::WillStartRequest`**: Defers a request that starts under a hold and resumes itself when the hold's time is up, as nothing else would. A request deferred here has not reached the network. The first ones of a held frame wait for the hold's end, and each has its own timer because a throttle can outlive the frame's entry.
+- **`kHold`** in `request_counter.cc`, three seconds: Longer than the browser's answer and standing time together, so the browser decides when a hold ends and this only bounds a browser that does not.
+- **`PageOperations::CountRequests`** in the renderer: A zero is tied to the pipe that asked. The browser closes that pipe to let go, and `WasShown` lets go too.
+- **`RequestHold`**: Owned by the page. It ends on the first of a busy answer, the two-second timer, a disconnected frame, a change of the page's frames and the standing second. Frames are collected before the first question so a reply that arrives at once cannot finish the count early. Ending it closes the pipes, which is what releases the renderers.
+- **`PageImpl::Discard`**, at `counted`: A discard without a standing zero is not made, whoever asks.
+- **`PageImpl::VoteToFreeze`**, at `request_hold_.reset()`: The count before a freeze vote has done its work once the vote is cast, and the page should not sit with its requests held.
 - **`WindowCoordinator.thaws`**: A bounded wait, twenty tenths of a second, as the engine thaws in its own time and reports it as a state change of the page.
 - **`WindowCoordinator.discard`**, at `voted`: A page thawed for a discard that did not happen gets its vote back, unless a window wanted it meanwhile.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.

@@ -43,6 +43,8 @@ source_set("ody") {
     "browser/profile_document.cc",
     "browser/profile_services.cc",
     "browser/profile_services.h",
+    "browser/request_hold.cc",
+    "browser/request_hold.h",
     "browser/session_restoration.h",
     "browser/session_restoration.mm",
     "browser/site_settings_impl.cc",

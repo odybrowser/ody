@@ -16,7 +16,9 @@ namespace ody {
 std::unique_ptr<blink::URLLoaderThrottle> CountRequest(
     base::optional_ref<const blink::LocalFrameToken> frame);
 
-uint32_t RequestsInFlight(const blink::LocalFrameToken& frame);
+uint32_t HoldRequests(const blink::LocalFrameToken& frame);
+
+void ReleaseRequests(const blink::LocalFrameToken& frame);
 
 }
 
