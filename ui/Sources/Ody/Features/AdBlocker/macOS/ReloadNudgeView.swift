@@ -33,15 +33,15 @@ struct ReloadNudgeView: View {
                 .frame(width: isNudge ? 158 : 241, alignment: .leading)
                 .padding(.bottom, isNudge ? 5 : 11)
             if isNudge {
-                ReloadNudgeButton(tint: nil, radius: 8, action: controller.turnOff) {
+                ReloadNudgeButton(tint: nil, radius: 8, bleed: 0, action: controller.turnOff) {
                     Text(ReloadNudge.action).font(.system(size: 13, weight: .medium))
                 }
             } else {
                 HStack(spacing: 5) {
-                    ReloadNudgeButton(tint: .red, radius: 10, action: controller.close) {
+                    ReloadNudgeButton(tint: .red, radius: 10, bleed: 3, action: controller.close) {
                         Image(systemName: "hand.thumbsdown.fill").accessibilityLabel("No")
                     }
-                    ReloadNudgeButton(tint: .green, radius: 10, action: controller.close) {
+                    ReloadNudgeButton(tint: .green, radius: 10, bleed: 3, action: controller.close) {
                         Image(systemName: "hand.thumbsup.fill").accessibilityLabel("Yes")
                     }
                 }
@@ -73,6 +73,7 @@ struct ReloadNudgeView: View {
 private struct ReloadNudgeButton<Label: View>: View {
     let tint: Color?
     let radius: CGFloat
+    let bleed: CGFloat
     let action: () -> Void
     @ViewBuilder let label: Label
     @State private var hovering = false
@@ -86,7 +87,9 @@ private struct ReloadNudgeButton<Label: View>: View {
                 .padding(.horizontal, 10)
                 .frame(maxWidth: .infinity)
                 .frame(height: 26)
-                .background(fill, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .background {
+                    RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill).padding(.vertical, -bleed)
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
