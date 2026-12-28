@@ -5,7 +5,8 @@ shows where the stores, window owners and native views fit together.
 
 The settings window has Arc's five panes. Each pane takes the owners it
 edits: the profile queries, the Space records, the shortcut client, the ad
-blocker, the link routes and the Peek link preferences.
+blocker, the sites Memory Saver keeps active, the link routes and the Peek
+link preferences.
 
 ## Where it lives
 
@@ -41,6 +42,12 @@ Members that moved are named where they are now. The
 section and `AdBlockSettingsDialog.swift` its Advanced Ad Block Settings
 dialog. The [ad blocker](../ad-blocker/README.md) note says which of their
 words and sizes are Arc's.
+
+`Features/Settings/macOS/MemorySaverPreferences.swift` draws General's
+Performance section: the Memory Saver switch and a profile's list of sites
+kept active. The [page lifecycle](../page-lifecycle/README.md#memory-saver)
+note has its rules and its members' decisions. The section, its words and
+its layout are Ody's own.
 
 `Features/Settings/macOS/LinksPreferencePane.swift` keeps these members.
 

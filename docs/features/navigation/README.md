@@ -160,6 +160,8 @@ From `SiteControlsView.swift`, which is gone. Its members are in `Features/Navig
 - **`SiteSettingRow.init`**: Arc draws every content setting with a gear.
 - **`SiteSettingValue.isAllowed`**: As Arc: allowed for the session counts, asking doesn't.
 - **`SiteSettingType.title`**: Chrome's names in title case, as Arc shows them.
+- **`SiteSettingsController.keptSite`**: Ody's own Keep Site Active row, for an `http` or `https` page. It edits the profile's list of [sites Memory Saver keeps active](../page-lifecycle/README.md#sites-kept-active), the same list Settings shows, through the context of the tab in front.
+- **`SiteSettingsController.Subject.id`**: The context's identity beside the engine's context, as the list is keyed by profile and an Incognito choice by context.
 
 ### Copying links
 
