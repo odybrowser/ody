@@ -72,10 +72,12 @@ package final class StorageCoordinator: TabJournal {
         return store
     }
 
+    package var canCloseContexts: Bool { !isFrozen && !isSuperseded }
+
     @discardableResult
     package func closeContext(_ profile: ProfileID) -> Bool {
         let context = ContextID(profile: profile, mode: .regular)
-        guard !isFrozen, !isSuperseded, stores.closeRegular(profile: profile) else { return false }
+        guard canCloseContexts, stores.closeRegular(profile: profile) else { return false }
         queues[context] = nil
         retireContext(context)
         report()

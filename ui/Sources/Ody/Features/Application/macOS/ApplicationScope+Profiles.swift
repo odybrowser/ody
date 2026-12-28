@@ -13,15 +13,21 @@ extension ApplicationScope {
         return profile
     }
 
+    func windowsOwningSpace(in profile: ProfileID) -> Int {
+        guard let store = stores.store(ContextID(profile: profile, mode: .regular)) else { return 0 }
+        return windows.all.count { store.records.ownSpace(of: $0.id) != nil }
+    }
+
     func removeProfile(_ profile: ProfileID) -> Bool {
         let context = ContextID(profile: profile, mode: .regular)
-        guard stores.directory.references.allSatisfy({ $0.context.profile != profile }) else { return false }
-        for window in windows.all {
-            runtime.endOwner(of: window.id, in: context)
-            window.features.commandBar.forget(profile.rawValue)
-        }
+        guard stores.directory.references.allSatisfy({ $0.context.profile != profile }),
+            windowsOwningSpace(in: profile) == 0, storage.coordinator.canCloseContexts
+        else { return false }
+        for window in windows.all { runtime.endOwner(of: window.id, in: context) }
         guard engine.deleteBrowserContext(id: profile.rawValue) else { return false }
         storage.coordinator.closeContext(profile)
+        for window in windows.all { window.features.commandBar.forget(profile.rawValue) }
+        commandBarProfileStates.forget(profile.rawValue)
         features.accounts.profileRemoved(profile.rawValue)
         return true
     }

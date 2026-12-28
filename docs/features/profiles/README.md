@@ -465,8 +465,13 @@ profile name; the Spaces keep theirs.
 
 [ProfileDeletionFacts][deletion] blocks an unknown or default profile,
 a profile still used by a Space, an active import or a pending move.
-After engine deletion Ody closes the context and removes its database
-from the generation. See [profile lifetime](../store-shell/README.md#profiles).
+A profile is also in use while a Little Ody or standalone window has its own
+Space there, which no shared Space shows. `removeProfile` checks the same
+facts again and that the storage can close a context, before it ends any page
+owner or asks the engine. After engine deletion Ody closes the context,
+removes its database from the generation and forgets the profile's command
+bar state, including an answer that arrives later. See
+[profile lifetime](../store-shell/README.md#profiles).
 
 [editor]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Spaces/macOS/SpaceEditing.swift
 [translation]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Import/ImportTranslation.swift

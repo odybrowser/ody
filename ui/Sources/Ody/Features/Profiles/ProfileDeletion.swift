@@ -19,13 +19,17 @@ package struct ProfileDeletionFacts: Equatable, Sendable {
     package var isKnown: Bool
     package var isDefault: Bool
     package var spaces: Int
+    package var windows: Int
     package var isImporting: Bool
     package var hasPendingMove: Bool
 
-    package init(isKnown: Bool = true, isDefault: Bool, spaces: Int, isImporting: Bool, hasPendingMove: Bool) {
+    package init(
+        isKnown: Bool = true, isDefault: Bool, spaces: Int, windows: Int = 0, isImporting: Bool, hasPendingMove: Bool
+    ) {
         self.isKnown = isKnown
         self.isDefault = isDefault
         self.spaces = spaces
+        self.windows = windows
         self.isImporting = isImporting
         self.hasPendingMove = hasPendingMove
     }
@@ -34,7 +38,7 @@ package struct ProfileDeletionFacts: Equatable, Sendable {
         guard isKnown else { return .refused }
         if isImporting { return .importing }
         if isDefault { return .isDefault }
-        if spaces > 0 { return .inUse }
+        if spaces > 0 || windows > 0 { return .inUse }
         if hasPendingMove { return .movePending }
         return nil
     }
