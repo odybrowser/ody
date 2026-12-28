@@ -77,6 +77,7 @@ class PageImpl : public Page,
       content::WebContents* contents);
   static void CloseAll();
   void OnLifecycleChanged();
+  void CountRequests(RequestCountCallback callback) override;
   std::vector<BlockedPopup> GetBlockedPopups() const override;
   void OpenBlockedPopup(int32_t id) override;
   void BlockedUrlAdded(int32_t id, const GURL& url) override;

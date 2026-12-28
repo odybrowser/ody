@@ -377,6 +377,7 @@ ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPage : NSObject
     (NSIndexSet* _Nullable* _Nullable)blocks;
 - (void)releaseFreezeVote;
 @property(nonatomic, readonly) BOOL holdsFreezeVote;
+- (void)countRequestsWithCompletion:(void (^)(NSInteger count))completion;
 @property(nonatomic, readonly)
     NSDictionary<NSNumber*, NSString*>* blockedPopups;
 - (void)openBlockedPopup:(int32_t)identifier;

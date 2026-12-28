@@ -375,6 +375,7 @@ class Page {
   // for its bubble to close.
   using AutofillSaveReply = std::function<void(bool save)>;
   using ConfirmationReply = std::function<void(ConfirmationAnswer answer)>;
+  using RequestCountCallback = std::function<void(std::optional<int> count)>;
 
   class Observer {
    public:
@@ -516,6 +517,7 @@ class Page {
   virtual LifecycleAnswer VoteToFreeze() = 0;
   virtual void ReleaseFreezeVote() = 0;
   virtual bool HoldsFreezeVote() const = 0;
+  virtual void CountRequests(RequestCountCallback callback) = 0;
   virtual std::vector<BlockedPopup> GetBlockedPopups() const = 0;
   virtual void OpenBlockedPopup(int32_t id) = 0;
   // While the page captures from them, as ArcCore's media session reports.

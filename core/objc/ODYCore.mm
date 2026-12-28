@@ -945,6 +945,16 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
   return _page && _page->HoldsFreezeVote();
 }
 
+- (void)countRequestsWithCompletion:(void (^)(NSInteger count))completion {
+  if (!_page) {
+    completion(-1);
+    return;
+  }
+  _page->CountRequests([completion](std::optional<int> count) {
+    completion(count.value_or(-1));
+  });
+}
+
 - (NSDictionary<NSNumber*, NSString*>*)blockedPopups {
   NSMutableDictionary<NSNumber*, NSString*>* popups =
       [NSMutableDictionary dictionary];
