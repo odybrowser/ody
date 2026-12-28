@@ -10,6 +10,8 @@ struct ReloadNudgeView: View {
             HStack(alignment: .top, spacing: 6) {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
+                    .lineSpacing(2)
+                    .padding(.top, 2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(action: controller.close) {
@@ -20,11 +22,13 @@ struct ReloadNudgeView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.top, 1)
                 .accessibilityLabel("Close")
             }
             Text(message)
                 .font(.system(size: 13))
                 .lineSpacing(2)
+                .padding(.top, 2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: isNudge ? 158 : 241, alignment: .leading)
                 .padding(.bottom, isNudge ? 5 : 11)
