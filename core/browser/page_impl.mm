@@ -85,6 +85,7 @@
 #include "ody/browser/page_confirmations.h"
 #include "ody/browser/page_lifecycle.h"
 #include "ody/browser/profile_services.h"
+#include "ody/browser/request_hold.h"
 #include "ody/browser/window_browser.h"
 #include "services/media_session/public/mojom/media_session.mojom.h"
 #include "skia/ext/skia_utils_mac.h"
@@ -425,6 +426,7 @@ void PageImpl::Bind(content::WebContents* contents) {
 void PageImpl::Unbind() {
   StopObservingNotices();
   freeze_vote_.reset();
+  request_hold_.reset();
   favicon_observation_.Reset();
   find_observation_.Reset();
   finding_ = false;
@@ -470,6 +472,7 @@ void PageImpl::OnMovedToBrowser(WindowBrowser* window_browser) {
     return;
   }
   set_inner(nullptr);
+  request_hold_.reset();
   window_browser_ = window_browser->GetWeakPtr();
   Bind(contents);
   if (observer_) {
@@ -2002,7 +2005,10 @@ LifecycleAnswer PageImpl::Discard() {
   if (!web_contents() || closing_) {
     return {};
   }
-  return DiscardPage(web_contents());
+  const bool counted = request_hold_ && request_hold_->IsStanding();
+  LifecycleAnswer answer = DiscardPage(web_contents(), counted);
+  request_hold_.reset();
+  return answer;
 }
 
 LifecycleAnswer PageImpl::VoteToFreeze() {
@@ -2015,6 +2021,7 @@ LifecycleAnswer PageImpl::VoteToFreeze() {
         std::make_unique<performance_manager::freezing::FreezingVote>(
             web_contents());
   }
+  request_hold_.reset();
   return answer;
 }
 

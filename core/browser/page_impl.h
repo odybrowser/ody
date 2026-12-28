@@ -48,6 +48,7 @@ namespace ody {
 
 class DevToolsImpl;
 class PageConfirmations;
+class RequestHold;
 class WindowBrowser;
 
 // One of the app's pages: a //chrome tab in its window's Browser. The
@@ -382,6 +383,7 @@ class PageImpl : public Page,
   std::optional<SkColor4f> root_background_color_;
   bool ready_to_display_ = false;
   std::unique_ptr<performance_manager::freezing::FreezingVote> freeze_vote_;
+  std::unique_ptr<RequestHold> request_hold_;
   bool has_focus_ = false;
   std::u16string selected_text_;
   // As ArcCore drops its find completion on stopFind: results that come after

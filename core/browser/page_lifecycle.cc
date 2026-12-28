@@ -293,7 +293,7 @@ LifecycleAnswer GetFreezeAnswer(content::WebContents* contents) {
   return Answer(std::move(blocks));
 }
 
-LifecycleAnswer DiscardPage(content::WebContents* contents) {
+LifecycleAnswer DiscardPage(content::WebContents* contents, bool counted) {
   if (GetPageLifecycle(contents) == Lifecycle::kDiscarded) {
     return Answer({LifecycleBlock::kDiscarded});
   }
@@ -322,11 +322,11 @@ LifecycleAnswer DiscardPage(content::WebContents* contents) {
   if (HasBeforeUnloadHandler(contents)) {
     Add(blocks, LifecycleBlock::kUnsavedInput);
   }
-  if (result != CanDiscardResult::kEligible && blocks.empty()) {
-    return {};
-  }
   if (!blocks.empty()) {
     return Answer(std::move(blocks));
+  }
+  if (result != CanDiscardResult::kEligible || !counted) {
+    return {};
   }
   LifecycleAnswer answer;
   answer.outcome = helper->ImmediatelyDiscardMultiplePages(

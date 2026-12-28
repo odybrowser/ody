@@ -1,6 +1,7 @@
 #include "ody/renderer/content_renderer_client.h"
 
 #include <map>
+#include <optional>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -212,12 +213,19 @@ class PageOperations : public content::RenderFrameObserver,
  public:
   explicit PageOperations(content::RenderFrame* frame)
       : RenderFrameObserver(frame) {
+    receivers_.set_disconnect_handler(base::BindRepeating(
+        &PageOperations::OnDisconnected, base::Unretained(this)));
     frame->GetAssociatedInterfaceRegistry()
         ->AddInterface<mojom::PageOperations>(
             base::BindRepeating(&PageOperations::Bind, base::Unretained(this)));
   }
 
  private:
+  struct Hold {
+    mojo::ReceiverId asker;
+    blink::LocalFrameToken frame;
+  };
+
   void Bind(mojo::PendingAssociatedReceiver<mojom::PageOperations> receiver) {
     receivers_.Add(this, std::move(receiver));
   }
@@ -236,14 +244,40 @@ class PageOperations : public content::RenderFrameObserver,
   }
 
   void CountRequests(CountRequestsCallback callback) override {
+    Release();
     auto* frame = render_frame()->GetWebFrame();
-    std::move(callback).Run(
-        frame ? RequestsInFlight(frame->GetLocalFrameToken()) : 0);
+    uint32_t count = 0;
+    if (frame) {
+      const blink::LocalFrameToken token = frame->GetLocalFrameToken();
+      count = HoldRequests(token);
+      if (count == 0) {
+        hold_ = Hold{receivers_.current_receiver(), token};
+      }
+    }
+    std::move(callback).Run(count);
   }
 
-  void OnDestruct() override { delete this; }
+  void OnDisconnected() {
+    if (hold_ && hold_->asker == receivers_.current_receiver()) {
+      Release();
+    }
+  }
+
+  void Release() {
+    if (auto hold = std::exchange(hold_, std::nullopt)) {
+      ReleaseRequests(hold->frame);
+    }
+  }
+
+  void WasShown() override { Release(); }
+
+  void OnDestruct() override {
+    Release();
+    delete this;
+  }
 
   mojo::AssociatedReceiverSet<mojom::PageOperations> receivers_;
+  std::optional<Hold> hold_;
 };
 
 class ThrottleProvider : public blink::URLLoaderThrottleProvider {
