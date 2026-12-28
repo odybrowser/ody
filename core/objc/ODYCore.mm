@@ -48,6 +48,9 @@
 - (void)pageConsumedKey:(unsigned short)keyCode
           modifierFlags:(NSEventModifierFlags)modifierFlags
                    type:(ody::KeyEventType)type;
+- (void)pageConfirmation:(const ody::Confirmation&)confirmation
+                   reply:(ody::Page::ConfirmationReply)reply;
+- (void)pageConfirmationClosed:(uint64_t)identifier;
 - (void)pageFindMatches:(int)numberOfMatches
      activeMatchOrdinal:(int)activeMatchOrdinal;
 - (BOOL)pageCanNavigateExternally:(ody::NavigationDirection)direction;
@@ -380,6 +383,13 @@ class PageObserverBridge : public ody::Page::Observer {
                          unsigned long modifier_flags,
                          ody::KeyEventType type) override {
     [page_ pageConsumedKey:key_code modifierFlags:modifier_flags type:type];
+  }
+  void OnPageConfirmation(const ody::Confirmation& confirmation,
+                          ody::Page::ConfirmationReply reply) override {
+    [page_ pageConfirmation:confirmation reply:std::move(reply)];
+  }
+  void OnPageConfirmationClosed(uint64_t id) override {
+    [page_ pageConfirmationClosed:id];
   }
   void OnPageFindResult(int number_of_matches,
                         int active_match_ordinal) override {
@@ -933,6 +943,23 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 - (BOOL)holdsFreezeVote {
   return _page && _page->HoldsFreezeVote();
+}
+
+- (NSDictionary<NSNumber*, NSString*>*)blockedPopups {
+  NSMutableDictionary<NSNumber*, NSString*>* popups =
+      [NSMutableDictionary dictionary];
+  if (_page) {
+    for (const ody::BlockedPopup& popup : _page->GetBlockedPopups()) {
+      popups[@(popup.id)] = ToNSString(popup.url);
+    }
+  }
+  return popups;
+}
+
+- (void)openBlockedPopup:(int32_t)identifier {
+  if (_page) {
+    _page->OpenBlockedPopup(identifier);
+  }
 }
 
 - (void)exitFullscreen {
@@ -1604,6 +1631,45 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 - (void)pageThumbnail:(NSImage*)thumbnail {
   [self.delegate page:self thumbnailReady:thumbnail];
+}
+
+- (void)pageConfirmation:(const ody::Confirmation&)confirmation
+                   reply:(ody::Page::ConfirmationReply)reply {
+  ODYPageConfirmationKind kind = ODYPageConfirmationKindExtensionDebugger;
+  switch (confirmation.kind) {
+    case ody::Confirmation::Kind::kExtensionDebugger:
+      break;
+    case ody::Confirmation::Kind::kIncognitoConnection:
+      kind = ODYPageConfirmationKindIncognitoConnection;
+      break;
+    case ody::Confirmation::Kind::kDevToolsFolder:
+      kind = ODYPageConfirmationKindDevToolsFolder;
+      break;
+  }
+  [self.delegate page:self
+      didRequestConfirmation:confirmation.id
+                        kind:kind
+                     message:ToNSString(confirmation.message)
+                 acceptLabel:confirmation.accept_label.empty()
+                                 ? nil
+                                 : ToNSString(confirmation.accept_label)
+                 cancelLabel:confirmation.cancel_label.empty()
+                                 ? nil
+                                 : ToNSString(confirmation.cancel_label)
+                       reply:^(ODYPageConfirmationAnswer answer) {
+                         switch (answer) {
+                           case ODYPageConfirmationAnswerAccept:
+                             return reply(ody::ConfirmationAnswer::kAccept);
+                           case ODYPageConfirmationAnswerCancel:
+                             return reply(ody::ConfirmationAnswer::kCancel);
+                           case ODYPageConfirmationAnswerDismiss:
+                             return reply(ody::ConfirmationAnswer::kDismiss);
+                         }
+                       }];
+}
+
+- (void)pageConfirmationClosed:(uint64_t)identifier {
+  [self.delegate page:self didCloseConfirmation:identifier];
 }
 
 - (void)pageConsumedKey:(unsigned short)keyCode
