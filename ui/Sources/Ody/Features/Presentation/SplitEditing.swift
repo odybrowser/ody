@@ -106,9 +106,9 @@ package final class SplitEditing {
                 let list = records.ordinaryList(in: records.space(of: content) ?? space)
             else { continue }
             let id = UUID()
+            let kept = Content(id: ContentID(id), address: record.address, title: record.title, mute: record.mute)
             let copy = Tab(
-                id: TabID(id), contents: [Content(id: ContentID(id), address: record.address, title: record.title)],
-                viewedAt: .now)
+                id: TabID(id), contents: [kept], customTitle: tab.customTitle, icon: tab.icon, viewedAt: .now)
             takes.append(.replaceShared(tab.id, with: copy, movingTo: list, at: 0))
             copies.append((content, ContentID(id)))
         }
