@@ -118,9 +118,14 @@ are gone; the queue's `changed` is what the coordinator reports from.
 ## Launch
 
 1. With no `selection.json` and no stored generation, a data directory that
-   holds `sidebar.json` or `windows.json` is [imported](#importing-the-legacy-files),
-   and one that holds neither gets a first generation: a "Personal" Space in
-   the default profile with one tab in one window, origin `firstLaunch`. Once
+   holds `sidebar.json` is [imported](#importing-the-legacy-files). One
+   without it that holds a dated copy of it that reads is refused as an
+   import whose sidebar cannot be read, and the alert below offers the copy.
+   Any other directory gets a first generation: a "Personal" Space in
+   the default profile with one tab in one window, origin `firstLaunch`.
+   `windows.json` or the session mapping alone does not change that. They
+   hold window records and session links and no tab, so there is nothing to
+   import, and they stay where they are. Once
    a selection exists the legacy files are never imported again. Either
    writer writes `import.json`
    naming its generation before it moves the generation into place and
@@ -158,6 +163,14 @@ without its window records, when it reads, and each dated legacy copy. The
 choice is imported into the first generation. The legacy files stay as they
 were.
 
+A missing `sidebar.json` beside a dated copy that reads is refused the same
+way, as `sourceUnreadable("sidebar.json")`, and the choice is imported with
+the `windows.json` that is there. Before, that directory got a first
+generation, and the copies were never offered again: they serve only a
+refused first import. A dated copy that does not read counts for nothing, so
+a directory with only such copies starts clean and keeps them. The next
+launch of a refused directory decides again from what it finds.
+
 A refused launch prints `storage did not open` with the reason to standard
 error. The import's accounting and issues are in the generation's
 `legacy_import` table.
@@ -186,8 +199,9 @@ Favorites, pinned and ordinary tabs, window tabs, splits, folders, Archive
 entries, windows, selections and session links. An imbalance, a field that
 differs after writing or a source file that changed during the import discards
 the staged generation and reports `importRefused`. So does a `sidebar.json` or
-`windows.json` that exists and cannot be read or decoded: only a file that is
-absent counts as first launch, and the next launch tries again. A session
+`windows.json` that exists and cannot be read or decoded. An absent
+`windows.json` is imported without, an absent `sidebar.json` with no dated
+copy that reads counts as first launch, and the next launch tries again. A session
 mapping that exists and cannot be read is imported around and reported as
 `sessionsUnreadable`.
 
@@ -369,10 +383,45 @@ frozen only when the quit commits, after the final write succeeded.
   every 30 s for the rest of the session and finishes at the next launch.
 - A quarantined context keeps the session links it was stored with.
 - A reopened closed window gets fresh pages, not the engine's closed session.
-- Old generations are kept, and nothing removes them.
+- Old generations are kept, and nothing removes them. The reasons and what a
+  removal would need are under [Superseded generations](#superseded-generations).
 - The Restore Data window and the alert of a refused launch were built and
   their source exercised by the rehearsals of briefs 39 and 40. Neither was
   driven by real input.
+
+## Superseded generations
+
+A generation stops being the selected one only when a Restore selects
+another: Help ▸ Restore Data, or a restore from the alert of a refused launch.
+A legacy import and a first launch write the first generation, and one that
+was interrupted is removed at the next launch. Nothing reads a superseded
+generation afterwards. Launch opens the selected one, a backup copies the
+selected one, and `storedGenerations()` only tells an empty `Storage/` from a
+damaged one. Each stays on disk whole, with its application database and
+every context database, so the directory grows by one copy of the databases
+for each Restore, without a bound.
+
+Nothing removes them until a retention is decided, because a superseded
+generation can be the only copy of what a Restore replaced:
+
+- A Restore from the running app takes a verified `preRestore` backup of the
+  generation it replaces, and backups rotate by the tiers above. When that
+  backup has rotated out, the generation is what is left of that state.
+- A restore from a refused launch replaces a generation that could not be
+  opened and takes no backup of it. Its files are the only copy, and what a
+  repair would start from.
+- A backup with the same revisions and row counts as a generation does not
+  prove the two hold the same content.
+
+Proposed for a removal, and not built:
+
+- Keep the selected generation and its parent always, and never touch a
+  generation that a refused launch left unopened.
+- Remove an older one only when a backup of it verifies and a digest of each
+  database's content matches the generation's, and that backup is either kept
+  out of rotation or the shorter recovery window was agreed to.
+- Remove only after a launch has opened the selected generation, and by
+  moving the folder aside before deleting it.
 
 ## Retired scaffolding
 

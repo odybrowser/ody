@@ -11,8 +11,8 @@ with the window.
 
 | Action | Edit ▸ Undo reads | Comes back |
 | --- | --- | --- |
-| Archive a tab: ⌘W, a row's ✕, Remove Favorite | Archive Tab | The tab where it was. The one the window was showing is shown again, with its history; any other is a row without a page |
-| Clear, Archive Tabs Below | Clear Tab, Clear Tabs | Every tab the close took, at once, a split it took as that split |
+| Archive a tab: ⌘W, a row's ✕, Remove Favorite | Archive Tab | The tab where it was. The one the window was showing is shown again, with its history; any other is a row without a page, and gets its history when it is first selected |
+| Clear, Archive Tabs Below | Clear Tab, Clear Tabs | Every tab the close took, at once, a split it took as that split with the history of each pane |
 | Close a Peek | Close Peek | The Peek, over its tab |
 | A change in the [theme editor](../space-theme/README.md) | Update Theme | The Space's theme before it; an open editor starts over from it |
 
@@ -26,7 +26,12 @@ The replayed action registers its own while the undo runs, which is what
 makes Redo: AppKit files a step registered during an undo on the redo side.
 
 - **Redo** closes the same tabs again. Nothing is selected in place of a tab
-  that was showing, as in Arc.
+  that was showing, as in Arc. The next undo brings them back with their
+  history again.
+- **A step that could not finish stays.** An undo that leaves part of its
+  close behind keeps its step, and a close made right after that press goes
+  above it. The [tab model](../tab-model/README.md#closing-undo-and-reopen)
+  has both rules.
 - **⌘Z and ⇧⌘T are one record.** A close is a group in the window's
   [closed tabs](../sidebar/README.md), and the undo step only names the group.
   ⌘Z brings the whole group back; ⇧⌘T one tab at a time, a split closed whole

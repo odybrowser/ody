@@ -221,7 +221,19 @@ ones, so edits made meanwhile from any window stay:
 
 A reopened tab leaves the Archive. The reopen handles given at the close, the
 engine's closed-page sessions, are handed back once with the tabs they belong
-to. They never leave memory.
+to, each for its own content. The window stages them with the coordinator as
+[reopen handles](../window-runtime/README.md#reopen-handles), and a content's
+handle goes to the engine when its page is first made: at once for the tab
+that is selected and for every pane of a selected split, and at its first
+activation for a tab that came back as a row. So every tab of a group and
+every pane of a split comes back with its history where the engine still has
+it, not only the one that had the focus.
+
+A handle is used once. One that was not used goes with its tab into the next
+close of it, by ⌘W or by a redo, and is dropped when the tab leaves its
+context another way: to the Library, to another profile, or with its Space.
+Handles never leave memory. A tab that was not activated before a relaunch
+loads its saved address, as does one whose handle the engine no longer has.
 
 `Reopened` is read from the commit that restored, not from the group:
 
@@ -250,6 +262,16 @@ several presses gets its redo step with the press that brings back the last of
 it, and that redo closes all of it again as one group. Until then it has none,
 and a group that ⇧⌘T finished has none, as after any ⇧⌘T.
 
+A redo checks that its edit would be accepted, then has the engine close the
+pages its undo made before it archives their tabs, so the close it files holds
+their handles and the handles of the tabs that were never activated, and the
+next undo brings the history back. Ody's own, as Arc's redo was not traced for
+this: before, the redo archived the records and the pages were dropped without
+a closed session, so a second undo loaded the saved address. The pages close
+as pages no window holds, so a "Leave site?" of one is accepted, as the drop
+never asked. A handle arrives after the redo's step is filed and joins its
+group then. An undo pressed before it has arrived loads the saved address.
+
 `WindowUndoRegistrar` registers each step in its own undo group and removes a
 consumed one with `removeAllActions(withTarget:)`, both as `ArcUndoManager`
 does. AppKit ends a group when the application handles an event, so steps are
@@ -262,9 +284,15 @@ redoes it as soon as the undo has returned: at the manager's next checkpoint,
 which an undo, a redo and `canRedo` each post before they read the stacks, or
 on the next main-actor turn, whichever is first. The steps that were waiting to
 be redone stay as they were. The undo manager doesn't retain a target, so the
-registrar holds that action's until it has run. An undoable change registered
-before the step is back clears it with everything else waiting to be redone,
-as AppKit does for any new change, and the items are left to ⇧⌘T.
+registrar holds that action's until it has run.
+
+The registrar brings a waiting step back before it registers a step of its own
+or opens a group for one, so a close that settles between the press and the
+next turn lands above the kept step and both stay: the newer change is undone
+first and the retry after it. Before, that registration cleared the kept step
+with everything else waiting to be redone. An undoable change that something
+else registers on the window's undo manager in that time still clears it, as
+AppKit does for any new change, and the items are left to ⇧⌘T.
 
 ### The Archive and the Library
 
@@ -326,9 +354,11 @@ The rules the sweep keeps:
   contents. A tab without a date, and a tab some window presents, is stamped
   with the sweep's time and not archived.
 - A due tab without a live page is archived at once. One with a live page
-  is closed first, and archived only when every page closed: a page that
-  stayed, or one that was already closing for someone else, leaves the tab
-  as it was.
+  is closed first, and archived only when every page closed. A tab with a
+  page that stayed after its "Leave site?" is stamped with the time of that
+  answer, so it is due again one interval later and not at the next sweep. A
+  tab whose page was already closing for someone else is left as it was, and
+  the next sweep reads it again.
 - A Little window is archived when every tab was last active before its
   interval and none is live and in use. The host reports a page that is
   audible, or has the camera or the microphone on, as in use.
@@ -337,10 +367,12 @@ The host answers the Little sweep window by window, so a window's tabs are
 read after the windows before it were archived, as they were when the loop
 stood in one native file.
 
-Open: the sidebar note says a tab whose page stayed counts as viewed and is
-not asked again for another interval. The sweep stamps no date for it, so
-the next sweep asks again. Phase 13B kept what the code did and left the
-rule to its own change.
+The stamp at the answer is the rule the sidebar note gives. The engine brings
+an asking page forward before its prompt, and showing a tab stamps it too, so
+the sweep's own stamp is what holds when the page could not be shown, and
+whatever the window did with the selection meanwhile. Before, the sweep
+stamped nothing for a kept tab and a page that was not selected was asked
+again 15 minutes later.
 
 ## Converting the legacy state
 
