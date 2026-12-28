@@ -1,4 +1,7 @@
+#include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/scoped_observation.h"
@@ -9,6 +12,7 @@
 #include "content/public/browser/render_process_host_observer.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "ody/browser/page_impl.h"
 #include "ody/common/page_operations.mojom.h"
@@ -93,7 +97,71 @@ class StyleSheetRequest : public content::RenderProcessHostObserver {
   base::OneShotTimer timer_;
 };
 
+class RequestCount : public content::WebContentsObserver {
+ public:
+  RequestCount(content::WebContents* page, Page::RequestCountCallback callback)
+      : content::WebContentsObserver(page), callback_(std::move(callback)) {
+    std::vector<Frame*> frames;
+    page->GetPrimaryMainFrame()->ForEachRenderFrameHost([&](Frame* frame) {
+      if (BelongsToPage(frame, page) && frame->IsRenderFrameLive()) {
+        frames.push_back(frame);
+      }
+    });
+    waiting_ = frames.size();
+    timer_.Start(FROM_HERE, base::Seconds(2), this, &RequestCount::Fail);
+    for (Frame* frame : frames) {
+      auto& remote = remotes_.emplace_back();
+      frame->GetRemoteAssociatedInterfaces()->GetInterface(&remote);
+      remote.set_disconnect_handler(
+          base::BindOnce(&RequestCount::Fail, base::Unretained(this)));
+      remote->CountRequests(
+          base::BindOnce(&RequestCount::OnReply, base::Unretained(this)));
+    }
+  }
+
+ private:
+  void OnReply(uint32_t count) {
+    total_ += count;
+    if (--waiting_ == 0) {
+      Finish(total_);
+    }
+  }
+
+  void Fail() { Finish(std::nullopt); }
+
+  void DidStartNavigation(content::NavigationHandle* handle) override {
+    Fail();
+  }
+  void RenderFrameCreated(Frame* frame) override { Fail(); }
+  void RenderFrameDeleted(Frame* frame) override { Fail(); }
+  void RenderFrameHostChanged(Frame* old_host, Frame* new_host) override {
+    Fail();
+  }
+  void WebContentsDestroyed() override { Fail(); }
+
+  void Finish(std::optional<int> count) {
+    auto callback = std::move(callback_);
+    delete this;
+    callback(count);
+  }
+
+  Page::RequestCountCallback callback_;
+  std::vector<mojo::AssociatedRemote<mojom::PageOperations>> remotes_;
+  size_t waiting_ = 0;
+  int total_ = 0;
+  base::OneShotTimer timer_;
+};
+
 }  // namespace
+
+void PageImpl::CountRequests(RequestCountCallback callback) {
+  auto* page = web_contents();
+  if (!page || closing_ || !page->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+    callback(std::nullopt);
+    return;
+  }
+  new RequestCount(page, std::move(callback));
+}
 
 std::vector<std::string> PageImpl::FrameIDs() const {
   std::vector<std::string> ids;

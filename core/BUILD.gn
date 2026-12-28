@@ -101,6 +101,8 @@ source_set("ody") {
     "public/site_settings.h",
     "renderer/content_renderer_client.cc",
     "renderer/content_renderer_client.h",
+    "renderer/request_counter.cc",
+    "renderer/request_counter.h",
     "utility/importer/chrome_importer.cc",
     "utility/importer/chrome_importer.h",
     "utility/importer/database_copy.cc",

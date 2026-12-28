@@ -16,6 +16,7 @@
 #include "ody/common/ad_block_rules.h"
 #include "ody/common/ad_blocker.mojom.h"
 #include "ody/common/page_operations.mojom.h"
+#include "ody/renderer/request_counter.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
 #include "third_party/blink/public/platform/url_loader_throttle_provider.h"
@@ -234,6 +235,12 @@ class PageOperations : public content::RenderFrameObserver,
     std::move(callback).Run(true);
   }
 
+  void CountRequests(CountRequestsCallback callback) override {
+    auto* frame = render_frame()->GetWebFrame();
+    std::move(callback).Run(
+        frame ? RequestsInFlight(frame->GetLocalFrameToken()) : 0);
+  }
+
   void OnDestruct() override { delete this; }
 
   mojo::AssociatedReceiverSet<mojom::PageOperations> receivers_;
@@ -252,6 +259,9 @@ class ThrottleProvider : public blink::URLLoaderThrottleProvider {
       const network::ResourceRequest& request) override {
     auto throttles = chrome_->CreateThrottles(token, request);
     throttles.push_back(std::make_unique<AdBlockThrottle>(state_, false));
+    if (auto counting = CountRequest(token)) {
+      throttles.push_back(std::move(counting));
+    }
     return throttles;
   }
   void SetOnline(bool online) override { chrome_->SetOnline(online); }
