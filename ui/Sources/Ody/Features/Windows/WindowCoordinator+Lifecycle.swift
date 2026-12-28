@@ -23,11 +23,11 @@ extension WindowCoordinator {
         guard page.lifecycle != .discarded else { return request(key) { $0.discard() } }
         let voted = page.holdsFreezeVote
         let stamp = wantedAt[key]
-        guard await thaws(page) else { return .unknown }
-        let answer = await busy(key) ?? request(key) { $0.discard() }
-        if voted, answer != .done, !Task.isCancelled, self.page(of: key) === page, wantedAt[key] == stamp {
-            _ = request(key) { $0.voteToFreeze() }
-        }
+        let thawed = await thaws(page)
+        guard thawed, self.page(of: key) === page, wantedAt[key] == stamp else { return .unknown }
+        if let busy = await busy(key) { return busy }
+        let answer = request(key) { $0.discard() }
+        if voted, answer != .done { _ = request(key) { $0.voteToFreeze() } }
         return answer
     }
 
