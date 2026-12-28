@@ -5,10 +5,7 @@ extension WindowCoordinator {
     package func failed(_ key: ContentKey) -> Bool { failures[key] != nil }
 
     @discardableResult
-    package func ensure(
-        _ key: ContentKey, for window: WindowID, restoring handle: ClosedPageSessionID? = nil,
-        keepingFrame: Bool = true
-    ) -> Ensured {
+    package func ensure(_ key: ContentKey, for window: WindowID, keepingFrame: Bool = true) -> Ensured {
         guard let runtime = runtimes[window] else { return .unavailable }
         if let entry = index.contents[key] {
             if entry.holder == window {
@@ -29,6 +26,7 @@ extension WindowCoordinator {
         creations[key] = PendingCreation(generation: generation, maker: window, requesters: [window])
         openBrowser(for: window, in: key.context)
         let engine = engine
+        let handle = reopenHandles.removeValue(forKey: key)
         Task { [weak self] in
             let made = await engine.makePage(for: window, in: key.context, restoring: handle)
             guard let self else {

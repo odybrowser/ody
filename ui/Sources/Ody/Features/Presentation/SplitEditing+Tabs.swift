@@ -59,7 +59,7 @@ extension SplitEditing {
         guard (try? store.commit(.insertTab(copy, into: parent, at: index + 1))) != nil else { return }
         for content in copy.contents.ids {
             state.created(content)
-            pages.ensure(content, restoring: nil)
+            pages.ensure(content)
         }
     }
 

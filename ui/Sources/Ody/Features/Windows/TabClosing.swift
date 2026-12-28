@@ -153,11 +153,12 @@ package final class TabClosing {
             else { continue }
             unhide(link, folder)
         }
+        pages.stage(reopened.handles, in: reopened.context)
         guard let focused = reopened.focused ?? (reopened.restored.count == 1 ? reopened.contents.first : nil),
             let space = records.space(of: focused)
         else { return }
         switching.selectSpace(space)
         switching.leaveLibrary()
-        switching.select(focused, restoring: reopened.handles[focused])
+        switching.select(focused)
     }
 }

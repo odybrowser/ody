@@ -77,7 +77,7 @@ package final class TabOpening {
     package func openRouted(_ url: URL, in space: SpaceID, background: Bool = false, from opener: PageID? = nil) {
         guard !background else {
             guard let content = insert(make(url: url), atTopOf: space) else { return }
-            pages.ensure(content, restoring: nil)
+            pages.ensure(content)
             return announce(content, opener)
         }
         leaveLibrary()
@@ -87,7 +87,7 @@ package final class TabOpening {
 
     package func openInBackground(_ url: URL, from opener: PageID?) {
         guard let content = insert(make(url: url), atTopOf: selection.shownSpace) else { return }
-        pages.ensure(content, restoring: nil)
+        pages.ensure(content)
         announce(content, opener)
     }
 
@@ -98,7 +98,7 @@ package final class TabOpening {
 
     package func load(_ url: URL, in content: ContentID) {
         waiting.cancel(content)
-        let ensured = pages.ensure(content, restoring: nil)
+        let ensured = pages.ensure(content)
         if let page = pages.load(url, in: content) { return focus(page) }
         switch ensured {
         case .creating, .joined: waiting.hold(url, for: content, until: .creation)

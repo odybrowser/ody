@@ -196,6 +196,7 @@ final class ApplicationScope {
                     .context.profile.rawValue
             }
             liveFolders.prune()
+            runtime.keepReopenHandles { stores.store($0.context)?.owner(of: $0.content) != nil }
             recognizeWindows()
             for window in windows.all { window.reconcile() }
         } while reconcileAgain
