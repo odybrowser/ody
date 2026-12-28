@@ -33,10 +33,8 @@ struct NavigationButtons: View {
                     ) {
                         if isLoading {
                             page?.stopLoading()
-                        } else if developerReload, reloadState == "forceReload" {
-                            page?.reloadBypassingCache()
                         } else {
-                            page?.reload()
+                            navigation.reload(target, bypassingCache: developerReload && reloadState == "forceReload")
                         }
                     }
                     if developerReload {
@@ -57,13 +55,13 @@ struct NavigationButtons: View {
     private func reloadMenu() -> NSMenu {
         let menu = NSMenu()
         let modes = [
-            ("Reload", "reload", "reloadPage", { page?.reload() }),
-            ("Refresh (Ignore Cache)", "forceReload", "forceReloadPage", { page?.reloadBypassingCache() }),
+            ("Reload", "reload", "reloadPage", false),
+            ("Refresh (Ignore Cache)", "forceReload", "forceReloadPage", true),
         ]
-        for (title, state, binding, reload) in modes {
+        for (title, state, binding, bypassingCache) in modes {
             let item = MenuActionItem(title) {
                 reloadState = state
-                reload()
+                navigation.reload(page.map(PageNavigationTarget.init), bypassingCache: bypassingCache)
             }
             item.state = reloadState == state ? .on : .off
             let shortcut = keyBindings.state.shortcut(for: binding)

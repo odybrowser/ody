@@ -37,6 +37,7 @@ struct SiteControlsButton: View {
         .background {
             if hostsPermissionPrompt {
                 Color.clear.modifier(PermissionPromptPopover(features: features, inPeekToolbar: false))
+                Color.clear.modifier(ReloadNudgePopover(features: features))
             }
         }
     }

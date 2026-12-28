@@ -129,6 +129,7 @@ final class WindowHosts {
         features.toasts.host = toastHost
         features.capture.host = captureHost
         features.siteSettings.attach(scope)
+        features.reloadNudge.attach(scope)
         attachCommandBar(to: scope)
     }
 

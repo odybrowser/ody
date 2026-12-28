@@ -46,8 +46,9 @@ package final class NavigationController: CommandHandling {
         switch command {
         case .back: goBack(target)
         case .forward: target?.perform(.forward)
-        case .reload: target?.perform(.reload)
-        case .forceReload, .clearCacheAndRefresh: target?.perform(.reloadBypassingCache)
+        case .reload: reload(target)
+        case .forceReload: reload(target, bypassingCache: true)
+        case .clearCacheAndRefresh: target?.perform(.reloadBypassingCache)
         case .clearCookiesAndRefresh: target?.perform(.clearCookiesAndRefresh)
         case .stop: target?.perform(.stop)
         case .zoom(let step): if let target { zoom(step, target) }
@@ -64,6 +65,12 @@ package final class NavigationController: CommandHandling {
         case .copyURLAsMarkdown: host.copyAddress(.markdown)
         case .copyURLAsQuote: host.copyAddress(.quote)
         }
+    }
+
+    package func reload(_ target: (any NavigationTarget)?, bypassingCache: Bool = false) {
+        guard let target else { return }
+        target.perform(bypassingCache ? .reloadBypassingCache : .reload)
+        host?.reloaded(target.page)
     }
 
     private func canZoom(_ step: ZoomStep, _ target: any NavigationTarget) -> Bool {

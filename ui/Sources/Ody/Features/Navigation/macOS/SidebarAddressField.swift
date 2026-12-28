@@ -27,7 +27,8 @@ struct SidebarAddressField: View {
         let field = RoundedRectangle(cornerRadius: 12, style: .continuous)
         let hasPage = features.chrome.address != nil && !address.awaitsPane
         let prompts = features.permissionPromptShown(inPeekToolbar: false).wrappedValue
-        let controlsVisible = hasPage && (revealed || showingSiteControls || prompts)
+        let nudges = features.reloadNudge.popover != nil
+        let controlsVisible = hasPage && (revealed || showingSiteControls || prompts || nudges)
         let pinned =
             hasPage
             ? PinnedExtensionLayout.addressFieldActions(
@@ -116,7 +117,7 @@ struct SidebarAddressField: View {
             }
         }
         .onHover { hovering = $0 }
-        .onChange(of: showingSiteControls || prompts) {
+        .onChange(of: showingSiteControls || prompts || nudges) {
             layout.setHold(.popover, $1)
         }
     }

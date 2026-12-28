@@ -16,6 +16,7 @@ final class WindowFeatures {
     let navigation: NavigationController
     let find: FindController
     let siteSettings = SiteSettingsController()
+    let reloadNudge = ReloadNudgeController()
     let switcher = SwitcherController()
     let peek: PeekController
     let little: LittleController

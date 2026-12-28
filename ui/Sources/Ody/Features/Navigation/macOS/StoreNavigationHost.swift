@@ -46,6 +46,8 @@ final class StoreNavigationHost: NavigationHost {
             relativeTo: NSRect(x: view.bounds.midX, y: top, width: 1, height: 1), of: view, preferredEdge: .minY)
     }
 
+    func reloaded(_ page: PageID) { scope?.features.reloadNudge.reloaded(page) }
+
     func announceZoom(_ percent: Int, on page: PageID) {
         scope?.features.toasts.present(.zoomChanged("\(percent)%"), at: .windowContent(page.rawValue))
     }

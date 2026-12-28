@@ -14,6 +14,7 @@ package protocol NavigationHost: AnyObject {
     func copyAddress(_ form: AddressCopy)
     func share(_ address: URL)
     func announceZoom(_ percent: Int, on page: PageID)
+    func reloaded(_ page: PageID)
 }
 
 package enum AddressSharing {
