@@ -49,6 +49,10 @@ package struct BackupSummary: Equatable, Sendable, Codable {
 enum FileDigest {
     static func sha256(of url: URL) throws -> (bytes: Int, digest: String) {
         let data = try Data(contentsOf: url, options: .mappedIfSafe)
-        return (data.count, SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined())
+        return (data.count, sha256(data))
+    }
+
+    static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 }

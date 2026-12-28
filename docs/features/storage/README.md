@@ -33,8 +33,10 @@ Everything is under `Storage/` in the data directory.
 | `generations/<id>/manifest.json` | The generation's origin (`legacyImport`, `firstLaunch` or `restore`), its parent and the backup it came from. |
 | `generations/<id>/application.sqlite` | The ordered Space references, each window with its kind, shown Space and selection by Space, the closed windows, the last Space, the session generation and the import's records. |
 | `generations/<id>/contexts/<profile>.sqlite` | One regular context: Spaces, windows, folders, tabs with their contents in order, membership, Archive and transfer records. |
+| `generations/.superseded-<id>/` | A [superseded generation](#superseded-generations) set aside for removal. A later launch deletes it or puts it back. |
 | `staging/` | A generation being written. Moved into `generations/` whole, or discarded. |
 | `backups/<UTC time>-<id>/` | A manifest with each file's size, digest, revision and row counts, and a copy of every database. |
+| `backups/<UTC time>-<id>/pin.json` | Only in a backup that stands for a removed generation: that generation's id and the content digest of each database. Rotation never removes a backup that has one. |
 
 Each database carries an `application_id` of its kind, a `user_version` and
 GRDB's migration list, runs with a rollback journal and `synchronous = FULL`,
@@ -44,8 +46,9 @@ context has no file:
 `StorageCoordinator` journals no change of an incognito store, `ClosedWindows`
 records no private window, and transfers refuse a private endpoint.
 
-An earlier generation is never deleted or rewritten. Nothing removes old
-ones yet.
+An earlier generation is never rewritten. One is deleted only as a proven
+duplicate of a pinned backup, as [Superseded generations](#superseded-generations)
+describes.
 
 ## Writing
 
@@ -300,7 +303,9 @@ stage that could not be cleared is discarded by the same loop.
 [quit](#quitting) does and refuses if anything is unsaved. `BackupStore` then
 copies each database with `VACUUM INTO` into a staging folder, writes the
 manifest, verifies the set and only then renames it into place and rotates
-older ones. A quarantined context is copied byte for byte with its journal.
+older ones. Rotation counts a [pinned](#superseded-generations) backup in its
+tier and never removes it. A quarantined context is copied byte for byte with
+its journal.
 Retention is
 Arc's documented tiers, as for the dated copies Ody made before: the newest 10 of today, one
 a day for the 10 days before, one a week for the month before that, one a
@@ -383,8 +388,10 @@ frozen only when the quit commits, after the final write succeeded.
   every 30 s for the rest of the session and finishes at the next launch.
 - A quarantined context keeps the session links it was stored with.
 - A reopened closed window gets fresh pages, not the engine's closed session.
-- Old generations are kept, and nothing removes them. The reasons and what a
-  removal would need are under [Superseded generations](#superseded-generations).
+- A superseded generation is removed only when a pinned backup is proven to
+  hold the same content. Every other one stays, so `Storage/` still grows
+  without a bound. [Superseded generations](#superseded-generations) has the
+  rule and what stays.
 - The Restore Data window and the alert of a refused launch were built and
   their source exercised by the rehearsals of briefs 39 and 40. Neither was
   driven by real input.
@@ -397,31 +404,135 @@ A legacy import and a first launch write the first generation, and one that
 was interrupted is removed at the next launch. Nothing reads a superseded
 generation afterwards. Launch opens the selected one, a backup copies the
 selected one, and `storedGenerations()` only tells an empty `Storage/` from a
-damaged one. Each stays on disk whole, with its application database and
-every context database, so the directory grows by one copy of the databases
-for each Restore, without a bound.
+damaged one. A superseded generation stays on disk whole, with its
+application database and every context database, unless it is removed as a
+duplicate.
 
-Nothing removes them until a retention is decided, because a superseded
-generation can be the only copy of what a Restore replaced:
+### What is removed
 
-- A Restore from the running app takes a verified `preRestore` backup of the
-  generation it replaces, and backups rotate by the tiers above. When that
-  backup has rotated out, the generation is what is left of that state.
-- A restore from a refused launch replaces a generation that could not be
-  opened and takes no backup of it. Its files are the only copy, and what a
-  repair would start from.
-- A backup with the same revisions and row counts as a generation does not
-  prove the two hold the same content.
+After a launch has opened the selected generation, `BrowserStorage` hands the
+others to `SupersededGenerations` on a detached task at utility priority. The
+launch itself only lists `generations/`, and starts nothing when the selected
+generation is the only folder there. Nothing starts either when the launch
+quarantined a context, a transfer is unresolved or writing is frozen.
 
-Proposed for a removal, and not built:
+A generation is removed only when all of this holds:
 
-- Keep the selected generation and its parent always, and never touch a
-  generation that a refused launch left unopened.
-- Remove an older one only when a backup of it verifies and a digest of each
-  database's content matches the generation's, and that backup is either kept
-  out of rotation or the shorter recovery window was agreed to.
-- Remove only after a launch has opened the selected generation, and by
-  moving the folder aside before deleting it.
+- It is not the selected generation and not the selected one's parent.
+- No import is pending, `staging/` is empty and `Storage/` holds no
+  `selection.unreadable-*` file from a refused launch. Any of the three stops
+  the whole pass, and so does a selection or a selected manifest that does not
+  read.
+- Its folder holds exactly `manifest.json`, `application.sqlite` and
+  `contexts/` with one `<profile>.sqlite` per context. A journal, a hidden
+  file or any other entry keeps it.
+- Its manifest reads and names it, and it opens read-only as a launch opens
+  it, with no context quarantined.
+- A backup names it as its generation, has no quarantined copy, holds the
+  same files, verifies, and each of its databases has the same content digest
+  as the generation's.
+
+The content digest is SHA-256 over a database's `application_id`, its
+`user_version`, every `sqlite_master` entry and every row of every table, each
+value with its storage type, the rows ordered by all their columns. It is
+taken a megabyte at a time, each piece hashed together with the digest so
+far, through the hash `BackupManifest.swift` already has, so the persistence
+target imports nothing new. File bytes
+differ between a database and its `VACUUM INTO` copy, and two databases with
+the same revision and row counts can hold different content, so neither
+decides.
+
+### Steps
+
+1. `pin.json` is written into the proving backup: the generation's id and the
+   digest of each database. It is written under another name, synced with
+   `F_FULLFSYNC`, renamed into place, and the folder is synced.
+2. The pin is read back, the backup verified again and its databases compared
+   with the pin.
+3. The generation's folder is renamed to `generations/.superseded-<id>`, which
+   `storedGenerations()` skips.
+4. At a later launch, a pinned backup of that id that still verifies and
+   still matches its pin lets the folder be deleted. When there is none, the
+   folder is renamed back.
+
+A launch never deletes a folder it set aside itself, so the pin has survived a
+relaunch before anything is deleted. Each step can stop anywhere. A pin with
+its generation still in place is proven again. A folder set aside waits for
+its pin's check. A deletion that stopped half way finishes, because the proof
+is in the pin and not in the folder.
+
+`BackupStore.rotate` is the only code that removes a backup. It skips one
+with a `pin.json`, readable or not, so a pinned backup has no expiry and the
+tiers of the others are counted as before. Restore Data lists a pinned backup
+like any other.
+
+### What stays
+
+- The selected generation and its parent, always.
+- A generation whose backup rotated out before this was built, or whose
+  backup differs in content. A Restore from the running app takes the
+  `preRestore` backup in the same main-actor turn that supersedes the storage,
+  so the two are equal unless something changed the files afterwards.
+- A generation that a restore from a refused launch replaced. It could not be
+  opened and no backup of it was taken. While it is the parent the rule keeps
+  it, and afterwards it has no equal backup or does not open.
+- Anything unreadable or quarantined, a folder with entries the layout does
+  not name, and a folder whose name is no generation id.
+
+This is not a bound on growth. A removal trades the generation for its
+backup, which then stays for good: one copy of the databases per Restore
+remains where there were two until the backup rotated out. A generation that
+cannot be proven a duplicate stays whole, and each launch examines it again,
+off the main thread.
+
+### How it was checked
+
+On 2026-12-28, on disposable fixtures only. No profile of a person was
+opened, and nothing outside a scratch folder was written or removed.
+
+A harness target, added for the run and removed before the commit, built
+each fixture through the storage's own types: a first generation, edits, a
+backup, a Restore through `RestoreOperation`, and so on. It then called
+`SupersededGenerations.settle()` and `BackupStore.rotate` and read the folders.
+All 29 checks passed:
+
+| Case | Result |
+| --- | --- |
+| One Restore | The parent and the selected generation are both kept |
+| Two Restores | The first generation is set aside, proven by the `preRestore` backup of the first Restore, and the pin is on disk before the folder moves |
+| The same pass again | Nothing is deleted in the pass that set the folder aside |
+| Rotation three years later, between the two passes | Every unpinned backup is removed and the pinned one stays |
+| The next pass | The folder is deleted |
+| A Restore from the pinned backup afterwards | Gives back the content of the generation that was removed |
+| A pin whose generation is still in place | Proven again and the pin rewritten |
+| A deletion stopped half way | Finished at the next pass |
+| A pin whose digests no longer match the backup | The folder is renamed back |
+| The backup removed or damaged while the folder is aside | The folder is renamed back and kept, as `noEqualBackup` |
+| A backup with the same revision and row counts and different content | Kept |
+| A folder with an extra file | Kept |
+| A context database that does not open, an application database that does not open | Kept, as `quarantined` and `unreadable` |
+| A pending import, a staged generation, a `selection.unreadable-*` file | Nothing is examined |
+| No backup at all, a folder that is no generation id | Kept, left alone |
+| A capture's own rotation | Keeps the pinned backup |
+
+In the app, a renamed scratch copy on the live engine was launched three
+times on a fixture with two Restores behind it, and stopped from outside
+each time:
+
+| Launch | `generations/` | The proving backup |
+| --- | --- | --- |
+| Before | Three folders | No pin |
+| First | The first generation as `.superseded-<id>`, the parent and the selected one | `pin.json` |
+| Second | The parent and the selected one | `pin.json` |
+| Third | The same | The same |
+
+Each launch opened its window on the selected generation and added its own
+launch backup, as before.
+
+Not run: a power loss between the steps. The interrupted states were built by
+hand, one for each step, and `F_FULLFSYNC` is taken on its documentation.
+Read errors of the disk under a database were not staged either: a database
+that does not open stands for them.
 
 ## Retired scaffolding
 
