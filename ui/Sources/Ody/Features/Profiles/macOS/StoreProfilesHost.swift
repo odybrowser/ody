@@ -32,6 +32,7 @@ final class StoreProfilesHost: ProfilesHost {
         return ProfileDeletionFacts(
             isKnown: app.profiles.contains { $0.id == profile }, isDefault: profile == defaultProfile,
             spaces: app.stores.directory.references.count { $0.context.profile == profile },
+            windows: app.windowsOwningSpace(in: profile),
             isImporting: app.features.imports.history.running.contains(profile.rawValue),
             hasPendingMove: app.storage.transfers.blocksDeletion(of: profile))
     }
