@@ -24,6 +24,8 @@ final class ChromiumPage: Page, MediaSession {
     private(set) var navigationResult: NavigationResult?
     private(set) var lifecycle = PageLifecycle.active
     private(set) var holdsFreezeVote = false
+    private(set) var blockedPopups: [BlockedPopup] = []
+    private(set) var confirmations: [PageConfirmation] = []
     private(set) var isCameraOn = false
     private(set) var isMicrophoneOn = false
     private(set) var isRecording = false
@@ -133,6 +135,7 @@ final class ChromiumPage: Page, MediaSession {
         page?.releaseFreezeVote()
         holdsFreezeVote = false
     }
+    func openBlockedPopup(_ id: Int32) { page?.openBlockedPopup(id) }
     private func ask(
         _ request: (ODYPage, AutoreleasingUnsafeMutablePointer<NSIndexSet?>) -> ODYPageLifecycleOutcome
     ) -> LifecycleOutcome {
@@ -231,6 +234,8 @@ final class ChromiumPage: Page, MediaSession {
         let lifecycle = PageLifecycle(core: page.lifecycle)
         if lifecycle != self.lifecycle { self.lifecycle = lifecycle }
         if page.holdsFreezeVote != holdsFreezeVote { holdsFreezeVote = page.holdsFreezeVote }
+        let popups = [BlockedPopup](core: page.blockedPopups)
+        if popups != blockedPopups { blockedPopups = popups }
         if page.isCameraOn != isCameraOn { isCameraOn = page.isCameraOn }
         if page.isMicrophoneOn != isMicrophoneOn { isMicrophoneOn = page.isMicrophoneOn }
         if page.isRecording != isRecording { isRecording = page.isRecording }
@@ -387,6 +392,15 @@ final class ChromiumPage: Page, MediaSession {
         if page != nil { continuation.yield(.thumbnail(thumbnail)) }
     }
 
+    fileprivate func confirmationRequested(_ confirmation: PageConfirmation) {
+        if page != nil { confirmations.append(confirmation) }
+    }
+
+    fileprivate func confirmationClosed(_ id: UInt64) {
+        guard let index = confirmations.firstIndex(where: { $0.id == id }) else { return }
+        confirmations.remove(at: index).closed()
+    }
+
     fileprivate func consumedKey(_ keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, type: KeyEventType) {
         if page != nil { continuation.yield(.consumedKey(keyCode: keyCode, modifierFlags: modifierFlags, type: type)) }
     }
@@ -419,6 +433,8 @@ final class ChromiumPage: Page, MediaSession {
         page = nil
         state = nil
         extensionRequests = [:]
+        for confirmation in confirmations { confirmation.closed() }
+        confirmations = []
         // The engine closes a page's dialogs after the page reports closed.
         for dialog in webDialogs.values { continuation.yield(.webDialogClosed(dialog)) }
         webDialogs = [:]
@@ -530,6 +546,23 @@ final class PageDelegate: NSObject, ODYPageDelegate {
         if let type = KeyEventType(rawValue: type.rawValue) {
             content?.consumedKey(keyCode, modifierFlags: modifierFlags, type: type)
         }
+    }
+
+    func page(
+        _ page: ODYPage, didRequestConfirmation identifier: UInt64, kind: ODYPageConfirmationKind, message: String,
+        acceptLabel: String?, cancelLabel: String?, reply: @escaping (ODYPageConfirmationAnswer) -> Void
+    ) {
+        guard let kind = PageConfirmation.Kind(rawValue: kind.rawValue) else { return }
+        content?.confirmationRequested(
+            PageConfirmation(
+                id: identifier, kind: kind, message: message, acceptLabel: acceptLabel, cancelLabel: cancelLabel
+            ) { answer in
+                if let answer = ODYPageConfirmationAnswer(rawValue: answer.rawValue) { reply(answer) }
+            })
+    }
+
+    func page(_ page: ODYPage, didCloseConfirmation identifier: UInt64) {
+        content?.confirmationClosed(identifier)
     }
 
     func page(_ page: ODYPage, didFindMatches numberOfMatches: Int32, activeMatchOrdinal: Int32) {
