@@ -146,7 +146,12 @@ window of the profile lists. A page whose row cannot follow is handed back to
 the window it came from, by the transfer above without a kept frame, so no
 window holds a page it does not list: a pane of an ordinary split, whose row
 holds the other panes too, and a tab whose store refused the edit. `arrived`
-answers whether the window took the page. A window of the other browsing mode is not a
+answers whether the window took the page. The hand-back's own answer is not
+acted on. A deferred one resumes like any deferred transfer. After a refused
+or ineligible one the receiving window still holds the page, shows it nowhere
+and installs nothing for it, and the window that lists the row asks for it
+again when the row is selected or the window becomes key, as for any page
+another window holds. A window of the other browsing mode is not a
 receiver. Ody's own: Arc's handling of an extension's move was not traced.
 
 Each pane of a split is its own content and moves by its own answer. A pane the
