@@ -3,7 +3,9 @@
 Choose a guide by the boundary your change crosses. Start with an existing
 operation and follow its callers before introducing a new API.
 
-## Work in the Mac app
+<a id="work-in-the-mac-app"></a>
+
+## Work in the UI layer
 
 | Goal | Guide |
 | --- | --- |

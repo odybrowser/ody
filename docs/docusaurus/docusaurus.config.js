@@ -7,7 +7,7 @@ const repoUrl = "https://github.com/odybrowser/ody";
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: "Ody",
-  tagline: "Contributor handbook for a native macOS browser built on Chromium",
+  tagline: "Contributor handbook for Ody, a browser built on Chromium",
   favicon: "img/ody.png",
   url: "https://odybrowser.github.io",
   baseUrl: "/ody/",

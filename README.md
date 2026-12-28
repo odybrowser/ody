@@ -47,7 +47,7 @@ The first Chromium build downloads roughly 100 GB and can take several hours.
 
 ## Explore the code
 
-- [`ui/`](ui/) — Shared browser logic and the macOS interface built with SwiftUI and AppKit.
+- [`ui/`](ui/) — The UI layer, including shared feature logic and platform-specific views.
 - [`odk/`](odk/) — Swift protocols, with the stub engine and the Chromium adapter as separate libraries.
 - [`core/`](core/) — Ody’s integration with Chromium.
 - [`chromium/`](chromium/) — The pinned Chromium version, build flags and patches.

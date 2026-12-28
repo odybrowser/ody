@@ -20,9 +20,9 @@ and the app replies to the caller.
 
 ```text
 ┌───────────────────────────┐
-│ Ody · macOS application   │
+│ UI · Product features     │
 │ Stores and window scopes  │
-│ AppKit and SwiftUI        │
+│ Commands and views        │
 └─────────────┬─────────────┘
               ▼
 ┌───────────────────────────┐
@@ -45,7 +45,7 @@ and the app replies to the caller.
 
 | Layer | Responsibility |
 | --- | --- |
-| [UI](ui/README.mdx) | Product state, native presentation, windows and user decisions |
+| [UI](ui/README.mdx) | Shared product state, window behavior, commands and platform-specific views |
 | [ODK](odk/README.mdx) | Swift engine interface, live adapter and stub |
 | [Core](core/README.mdx) | Objective-C++ and C++ adapters, object lifetimes and integration with Chromium |
 | [Chromium](chromium/README.md) | Navigation, rendering, networking, storage and browser services |
