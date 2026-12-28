@@ -474,6 +474,7 @@ class Page {
     virtual void OnPageInteracted() = 0;
     // A beforeunload handler kept the page after Close().
     virtual void OnPageCloseCancelled() = 0;
+    virtual void OnPageMovedToWindow(const std::string& window_id) = 0;
     virtual void OnPageClosed(std::optional<int32_t> session_id) = 0;
 
    protected:

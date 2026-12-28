@@ -33,6 +33,20 @@ extension WindowCoordinator {
         return Handoff(content: .moved, peek: outstanding ? .refused : peek.map { _ in .moved })
     }
 
+    func moved(_ id: PageID, to window: WindowID) {
+        guard let binding = index.pages[id], binding.window != window, let source = runtimes[binding.window],
+            let destination = runtimes[window], destination.kind.isPrivate == binding.context.isPrivate,
+            let page = source.owners[binding.context]?.page(binding.role),
+            destination.owner(in: binding.context).page(binding.role) == nil
+        else { return }
+        if let key = index.key(of: id), deferredHandoffs[key] == window { deferredHandoffs[key] = nil }
+        openBrowser(for: window, in: binding.context)
+        relocate(page, as: binding.role, in: binding.context, from: source, to: destination)
+        notify(source.id)
+        notify(window)
+        destination.host?.arrived(page, as: binding.role, from: source.id)
+    }
+
     func retrievePeek(anchoredAt key: ContentKey, for destination: WindowRuntime<Engine>) {
         let anchor = PeekAnchor(key.content.rawValue)
         guard destination.accepts(key.context),

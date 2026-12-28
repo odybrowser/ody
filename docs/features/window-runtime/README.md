@@ -133,6 +133,17 @@ the engine refuses the move, so a later transfer does not load it. When the
 holding window closes instead, the page made anew for the waiting window loads
 it.
 
+The engine can also move a tab between two of the app's windows on its own, as
+an extension's `chrome.tabs.move` does. Core keeps the tab's `PageImpl`, points
+it at the receiving browser, installs its delegate there and reports
+`.movedToWindow`. `moved(_:to:)` then does step 4 for a move that already
+happened: owners and index change together, and `WindowHost.arrived` runs what
+`took` runs. A lone ordinary tab's row goes to the receiving window's list of
+the same Space first, since an ordinary tab is in one window's list and the
+page is now in the other. Pins, Favorites and split panes keep their rows. A
+window of the other browsing mode is not a receiver. Ody's own: Arc's handling
+of an extension's move was not traced.
+
 Each pane of a split is its own content and moves by its own answer. A pane the
 engine refuses stays with its holder and the receiver shows a placeholder for
 it; the next selection asks for the outstanding pane only. A Peek moves after

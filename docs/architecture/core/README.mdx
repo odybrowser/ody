@@ -191,7 +191,13 @@ app that the page closed.
   the original profile, detaches the tab and inserts it there. It rebinds
   the same contents. The tab keeps history, helpers and session ID.
   [The UI checks the result](../../learn/page-ownership/README.mdx)
-  before it changes holders.
+  before it changes holders. Chromium can make the same move itself, as for
+  an extension's `chrome.tabs.move`. `WindowBrowser` then finds the inserted
+  contents already has a `PageImpl`, and `OnMovedToBrowser` points it at the
+  receiving browser, binds it there and tells Swift with
+  `page:didMoveToWindowWithIdentifier:`. The app's own pages were adopted
+  as they went in, so an insert is reported as a new page only for contents
+  without one.
 - **Replace.** [WindowBrowser][strip] receives `kReplaced` and calls
   [Rebind][bind]. The page survives while its `WebContents` changes.
   Pair each new observer in `Bind` with cleanup in `Unbind`.

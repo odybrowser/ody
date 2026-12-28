@@ -335,6 +335,7 @@ NS_SWIFT_UI_ACTOR
     decidePolicyForNavigationToURL:(NSURL*)url
                        disposition:(nullable NSNumber*)disposition;
 - (void)pageDidCancelClose:(ODYPage*)page;
+- (void)page:(ODYPage*)page didMoveToWindowWithIdentifier:(NSString*)windowID;
 // `sessionID` is -1 when Chrome kept no record of the tab.
 - (void)page:(ODYPage*)page didCloseWithSessionID:(int32_t)sessionID;
 @end

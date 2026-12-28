@@ -94,6 +94,16 @@ if the source is gone, the destination browser is unavailable or the tab
 cannot be detached. [StubPage][stub] always returns `true`, so a stub run
 cannot exercise refusal.
 
+### A move the engine makes
+
+`.movedToWindow(UUID)` reports that the engine placed the page in another of
+the app's windows without being asked, as an extension's `chrome.tabs.move`
+does. The page object, its `id` and its event stream are the same. The live
+adapter has already bound the page to the receiving browser, so treat the
+event as a `move(toWindow:)` that returned `true`:
+[update the holder](../../features/window-runtime/README.md#handoff) and
+install the view in the named window. The stub never sends it.
+
 Follow the handoff in [Two windows, one live page](../../learn/page-ownership/README.mdx).
 
 ## Events and decisions
