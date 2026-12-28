@@ -10,6 +10,7 @@ struct DeveloperToolbar<Trailing: View>: View {
     let content: ContentID
     let page: any Page
     var showSidebar: (() -> Void)?
+    var inPane = false
     @ViewBuilder let trailing: Trailing
     @State private var showingSiteControls = false
     @State private var showingExtensions = false
@@ -48,8 +49,11 @@ struct DeveloperToolbar<Trailing: View>: View {
                 }
             }
             .background {
-                if ordinaryToolbarShown && page.id == features.chrome.frontPage?.id {
+                let isFront = page.id == features.chrome.frontPage?.id
+                if ordinaryToolbarShown && isFront {
                     Color.clear.modifier(PermissionPromptPopover(features: features, inPeekToolbar: false))
+                }
+                if (ordinaryToolbarShown || inPane) && isFront {
                     Color.clear.modifier(ReloadNudgePopover(features: features))
                 }
             }

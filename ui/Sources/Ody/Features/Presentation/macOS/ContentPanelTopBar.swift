@@ -33,7 +33,7 @@ struct ContentPanelTopBar: View {
 
     var body: some View {
         if developer, let page = features.chrome.page(of: content) {
-            DeveloperToolbar(features: features, content: content, page: page) { paneActions }
+            DeveloperToolbar(features: features, content: content, page: page, inPane: true) { paneActions }
         } else {
             regularToolbar
         }
