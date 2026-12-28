@@ -8,7 +8,9 @@
 #include "components/subresource_filter/core/common/first_party_origin.h"
 #include "components/subresource_filter/core/common/indexed_ruleset.h"
 #include "components/subresource_filter/tools/ruleset_converter/rule_stream.h"
+#include "extensions/common/constants.h"
 #include "net/base/net_errors.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "services/network/public/cpp/resource_request.h"
 
 namespace ody {
@@ -175,7 +177,14 @@ std::string AdBlockRules::Styles(const GURL& url,
 }
 
 bool AdBlockSnapshot::IsExcluded(const url::Origin& origin) const {
-  return std::ranges::contains(excluded_hosts, origin.host());
+  if (origin.scheme() == extensions::kExtensionScheme) {
+    return true;
+  }
+  return std::ranges::any_of(excluded, [&](const url::Origin& site) {
+    return net::registry_controlled_domains::SameDomainOrHost(
+        site, origin,
+        net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
+  });
 }
 
 AdBlockState::AdBlockState() = default;
@@ -188,9 +197,14 @@ void AdBlockState::SetRules(scoped_refptr<AdBlockRules> rules) {
   base::AutoLock guard(lock_);
   snapshot_.rules = std::move(rules);
 }
-void AdBlockState::SetExcludedHosts(std::vector<std::string> hosts) {
+void AdBlockState::SetExcludedHosts(const std::vector<std::string>& hosts) {
+  std::vector<url::Origin> excluded;
+  excluded.reserve(hosts.size());
+  for (const auto& host : hosts) {
+    excluded.push_back(url::Origin::Create(GURL("https://" + host)));
+  }
   base::AutoLock guard(lock_);
-  snapshot_.excluded_hosts = std::move(hosts);
+  snapshot_.excluded = std::move(excluded);
 }
 
 AdBlockThrottle::AdBlockThrottle(scoped_refptr<AdBlockState> state,

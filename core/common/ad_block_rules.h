@@ -34,7 +34,7 @@ class AdBlockRules : public base::RefCountedThreadSafe<AdBlockRules> {
 
 struct AdBlockSnapshot {
   scoped_refptr<AdBlockRules> rules;
-  std::vector<std::string> excluded_hosts;
+  std::vector<url::Origin> excluded;
   bool IsExcluded(const url::Origin& origin) const;
 };
 
@@ -43,7 +43,7 @@ class AdBlockState : public base::RefCountedThreadSafe<AdBlockState> {
   AdBlockState();
   AdBlockSnapshot Get() const;
   void SetRules(scoped_refptr<AdBlockRules> rules);
-  void SetExcludedHosts(std::vector<std::string> hosts);
+  void SetExcludedHosts(const std::vector<std::string>& hosts);
 
  private:
   friend class base::RefCountedThreadSafe<AdBlockState>;
