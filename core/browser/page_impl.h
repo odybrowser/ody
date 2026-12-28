@@ -4,6 +4,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
@@ -11,6 +12,7 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
+#include "components/blocked_content/url_list_manager.h"
 #include "components/favicon/core/favicon_driver.h"
 #include "components/favicon/core/favicon_driver_observer.h"
 #include "components/find_in_page/find_result_observer.h"
@@ -45,6 +47,7 @@ class FreezingVote;
 namespace ody {
 
 class DevToolsImpl;
+class PageConfirmations;
 class WindowBrowser;
 
 // One of the app's pages: a //chrome tab in its window's Browser. The
@@ -55,6 +58,7 @@ class PageImpl : public Page,
                  public content::WebContentsObserver,
                  public content::RenderWidgetHost::InputEventObserver,
                  public content::RenderWidgetHostObserver,
+                 public blocked_content::UrlListManager::Observer,
                  public favicon::FaviconDriverObserver,
                  public find_in_page::FindResultObserver,
                  public media_session::mojom::MediaSessionObserver,
@@ -73,6 +77,11 @@ class PageImpl : public Page,
       content::WebContents* contents);
   static void CloseAll();
   void OnLifecycleChanged();
+  std::vector<BlockedPopup> GetBlockedPopups() const override;
+  void OpenBlockedPopup(int32_t id) override;
+  void BlockedUrlAdded(int32_t id, const GURL& url) override;
+  void OnUrlListManagerDestroying(
+      blocked_content::UrlListManager* manager) override;
   // Before the browser starts.
   static void InstallFrameObservers();
   // The history swipe's questions for the app, by the page's WebContents.
@@ -98,6 +107,9 @@ class PageImpl : public Page,
   // From Chrome's extension install prompt and uninstall dialog.
   void RequestExtension(const ExtensionRequest& request, ExtensionReply reply);
   void CloseExtensionRequest(const ExtensionRequest& request);
+  void RequestConfirmation(const Confirmation& confirmation,
+                           ConfirmationReply reply);
+  void CloseConfirmation(uint64_t id);
   // From Chrome's password controller, through TabDialogsImpl.
   void RequestPasswordSave(const PasswordSaveRequest& request,
                            PasswordSaveReply reply);
@@ -342,6 +354,8 @@ class PageImpl : public Page,
   void SubscribeToThumbnail();
   void OnThumbnail(gfx::ImageSkia image);
   void LoadIfDiscarded();
+  void ObserveNotices(content::WebContents* contents);
+  void StopObservingNotices();
   void NotifyStateChanged();
   void NotifyClosed(std::optional<SessionID> session_id);
   // As ArcCore, which asks the app from OpenURLFromTab and AddNewContents
@@ -387,6 +401,10 @@ class PageImpl : public Page,
   bool observing_thumbnails_ = false;
   std::unique_ptr<ThumbnailImage::Subscription> thumbnail_subscription_;
   std::unique_ptr<DevToolsImpl> devtools_;
+  std::unique_ptr<PageConfirmations> confirmations_;
+  base::ScopedObservation<blocked_content::UrlListManager,
+                          blocked_content::UrlListManager::Observer>
+      popup_observation_{this};
   base::WeakPtr<TabSharingUI> tab_sharing_ui_;
   base::WeakPtrFactory<PageImpl> weak_factory_{this};
 };

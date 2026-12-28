@@ -39,6 +39,18 @@ typedef NS_ENUM(NSInteger, ODYPageLifecycle) {
   ODYPageLifecycleDiscarded,
 };
 
+typedef NS_ENUM(NSInteger, ODYPageConfirmationKind) {
+  ODYPageConfirmationKindExtensionDebugger,
+  ODYPageConfirmationKindIncognitoConnection,
+  ODYPageConfirmationKindDevToolsFolder,
+};
+
+typedef NS_ENUM(NSInteger, ODYPageConfirmationAnswer) {
+  ODYPageConfirmationAnswerAccept,
+  ODYPageConfirmationAnswerCancel,
+  ODYPageConfirmationAnswerDismiss,
+};
+
 typedef NS_ENUM(NSInteger, ODYPageLifecycleOutcome) {
   ODYPageLifecycleOutcomeDone,
   ODYPageLifecycleOutcomeRefused,
@@ -267,6 +279,14 @@ NS_SWIFT_UI_ACTOR
 - (void)page:(ODYPage*)page
     didCloseExtensionRequest:(ODYPageExtensionRequest*)request;
 - (void)page:(ODYPage*)page
+    didRequestConfirmation:(uint64_t)identifier
+                      kind:(ODYPageConfirmationKind)kind
+                   message:(NSString*)message
+               acceptLabel:(nullable NSString*)acceptLabel
+               cancelLabel:(nullable NSString*)cancelLabel
+                     reply:(void (^)(ODYPageConfirmationAnswer answer))reply;
+- (void)page:(ODYPage*)page didCloseConfirmation:(uint64_t)identifier;
+- (void)page:(ODYPage*)page
     didSubmitCredentials:(ODYPagePasswordSaveRequest*)request;
 - (void)page:(ODYPage*)page
     didSubmitCreditCardInfo:(ODYPageAutofillSaveRequest*)request;
@@ -357,6 +377,9 @@ ODY_EXPORT NS_SWIFT_UI_ACTOR @interface ODYPage : NSObject
     (NSIndexSet* _Nullable* _Nullable)blocks;
 - (void)releaseFreezeVote;
 @property(nonatomic, readonly) BOOL holdsFreezeVote;
+@property(nonatomic, readonly)
+    NSDictionary<NSNumber*, NSString*>* blockedPopups;
+- (void)openBlockedPopup:(int32_t)identifier;
 @property(nonatomic, readonly, getter=isCameraOn) BOOL cameraOn;
 @property(nonatomic, readonly, getter=isMicrophoneOn) BOOL microphoneOn;
 // The page captures the camera and the microphone, as Chrome's media recording

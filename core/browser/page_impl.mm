@@ -81,6 +81,7 @@
 #include "content/public/common/referrer.h"
 #include "content/public/common/url_constants.h"
 #include "ody/browser/devtools_impl.h"
+#include "ody/browser/page_confirmations.h"
 #include "ody/browser/page_lifecycle.h"
 #include "ody/browser/profile_services.h"
 #include "ody/browser/window_browser.h"
@@ -413,9 +414,11 @@ void PageImpl::Bind(content::WebContents* contents) {
     SubscribeToThumbnail();
   }
   ObserveMainWidget();
+  ObserveNotices(contents);
 }
 
 void PageImpl::Unbind() {
+  StopObservingNotices();
   freeze_vote_.reset();
   favicon_observation_.Reset();
   find_observation_.Reset();
@@ -457,7 +460,11 @@ void PageImpl::OnRemovedFromStrip(std::optional<SessionID> session_id) {
 }
 
 void PageImpl::SetObserver(Page::Observer* observer) {
+  StopObservingNotices();
   observer_ = observer;
+  if (content::WebContents* contents = web_contents()) {
+    ObserveNotices(contents);
+  }
 }
 
 void* PageImpl::NativeView() const {
@@ -1955,6 +1962,7 @@ void PageImpl::OnInputEventAck(const content::RenderWidgetHost& widget_host,
 }
 
 void PageImpl::WebContentsDestroyed() {
+  StopObservingNotices();
   StopObservingMainWidget();
   media_session_receiver_.reset();
   favicon_observation_.Reset();

@@ -195,6 +195,30 @@ struct ExtensionRequest {
   std::vector<std::string> permissions;
 };
 
+struct BlockedPopup {
+  int32_t id = 0;
+  std::string url;
+};
+
+struct Confirmation {
+  enum class Kind {
+    kExtensionDebugger,
+    kIncognitoConnection,
+    kDevToolsFolder,
+  };
+  uint64_t id = 0;
+  Kind kind = Kind::kExtensionDebugger;
+  std::string message;
+  std::string accept_label;
+  std::string cancel_label;
+};
+
+enum class ConfirmationAnswer {
+  kAccept,
+  kCancel,
+  kDismiss,
+};
+
 // Chrome asks whether to keep the password of a sign-in, as ArcCore's login
 // credentials save request does.
 struct PasswordSaveRequest {
@@ -350,6 +374,7 @@ class Page {
   // Only the first call counts. Dropping it unanswered leaves Chrome waiting
   // for its bubble to close.
   using AutofillSaveReply = std::function<void(bool save)>;
+  using ConfirmationReply = std::function<void(ConfirmationAnswer answer)>;
 
   class Observer {
    public:
@@ -442,6 +467,9 @@ class Page {
     // A swipe the app allowed has ended, as ArcCore's WillExternallyNavigate.
     virtual void OnPageWillNavigateExternally(
         NavigationDirection direction) = 0;
+    virtual void OnPageConfirmation(const Confirmation& confirmation,
+                                    ConfirmationReply reply) = 0;
+    virtual void OnPageConfirmationClosed(uint64_t id) = 0;
     // A beforeunload handler kept the page after Close().
     virtual void OnPageCloseCancelled() = 0;
     virtual void OnPageClosed(std::optional<int32_t> session_id) = 0;
@@ -488,6 +516,8 @@ class Page {
   virtual LifecycleAnswer VoteToFreeze() = 0;
   virtual void ReleaseFreezeVote() = 0;
   virtual bool HoldsFreezeVote() const = 0;
+  virtual std::vector<BlockedPopup> GetBlockedPopups() const = 0;
+  virtual void OpenBlockedPopup(int32_t id) = 0;
   // While the page captures from them, as ArcCore's media session reports.
   virtual bool IsCameraOn() const = 0;
   virtual bool IsMicrophoneOn() const = 0;
