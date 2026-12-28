@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 
 package struct WindowFrame: Codable, Sendable {
