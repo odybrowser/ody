@@ -17,8 +17,17 @@ extension WindowCoordinator {
         }
     }
 
-    package func discard(_ key: ContentKey) -> LifecycleAnswer {
-        request(key) { $0.discard() }
+    package func discard(_ key: ContentKey) async -> LifecycleAnswer {
+        guard let asked = index.contents[key]?.page, let page = page(of: key) else { return .unknown }
+        if let refusal = refusal(of: key) { return refusal }
+        guard page.lifecycle != .discarded else { return request(key) { $0.discard() } }
+        let stamp = wantedAt[key]
+        let requests = await page.requestsInFlight()
+        guard !Task.isCancelled, index.contents[key]?.page == asked, self.page(of: key) === page,
+            wantedAt[key] == stamp, let requests
+        else { return .unknown }
+        guard requests == 0 else { return .refused([.pendingWork]) }
+        return request(key) { $0.discard() }
     }
 
     package func freeze(_ key: ContentKey) -> LifecycleAnswer {
@@ -40,13 +49,16 @@ extension WindowCoordinator {
     }
 
     private func request(_ key: ContentKey, _ ask: (Engine.Page) -> LifecycleAnswer) -> LifecycleAnswer {
+        guard let page = page(of: key) else { return .unknown }
+        return refusal(of: key) ?? ask(page)
+    }
+
+    private func refusal(of key: ContentKey) -> LifecycleAnswer? {
         guard let entry = index.contents[key], let id = entry.page, let page = page(of: key) else { return .unknown }
         let holds = holds(on: key, entry: entry, page: id)
-        guard holds.isEmpty else {
-            page.releaseFreezeVote()
-            return .refused(holds)
-        }
-        return ask(page)
+        guard !holds.isEmpty else { return nil }
+        page.releaseFreezeVote()
+        return .refused(holds)
     }
 
     private func holds(on key: ContentKey, entry: ContentIndex.Entry, page: PageID) -> Set<LifecycleHold> {

@@ -25,6 +25,7 @@ final class EnginePage: LivePage {
     }
 
     var holdsFreezeVote: Bool { page.holdsFreezeVote }
+    func requestsInFlight() async -> Int? { await page.requestsInFlight() }
     func discard() -> LifecycleAnswer { LifecycleAnswer(page.discard()) }
     func voteToFreeze() -> LifecycleAnswer { LifecycleAnswer(page.voteToFreeze()) }
     func releaseFreezeVote() { page.releaseFreezeVote() }

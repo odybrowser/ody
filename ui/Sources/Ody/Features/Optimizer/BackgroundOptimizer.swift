@@ -5,6 +5,7 @@ package final class BackgroundOptimizer<Engine: LiveEngine> {
     package private(set) var policy: BackgroundPolicy
     private let coordinator: WindowCoordinator<Engine>
     private var seen: [ContentKey: Date] = [:]
+    private var isSweeping = false
 
     package init(coordinator: WindowCoordinator<Engine>, settings: OptimizerSettings) {
         self.coordinator = coordinator
@@ -19,8 +20,10 @@ package final class BackgroundOptimizer<Engine: LiveEngine> {
         }
     }
 
-    package func sweep(at now: Date = .now) {
-        guard settings.isEnabled else { return }
+    package func sweep(at now: Date = .now) async {
+        guard settings.isEnabled, !isSweeping else { return }
+        isSweeping = true
+        defer { isSweeping = false }
         let keys = coordinator.liveContents
         let live = Set(keys)
         seen = seen.filter { live.contains($0.key) }
@@ -38,10 +41,13 @@ package final class BackgroundOptimizer<Engine: LiveEngine> {
                 holdsFreezeVote: coordinator.holdsFreezeVote(key),
                 idleSince: max(seen[key] ?? now, wanted ?? .distantPast))
         }
+        let wanted = coordinator.wantedAt
         for action in policy.actions(for: pages, at: now) {
+            guard settings.isEnabled, !Task.isCancelled else { return }
+            guard coordinator.wantedAt[action.key] == wanted[action.key] else { continue }
             switch action {
             case .freeze(let key): policy.note(coordinator.freeze(key), to: action, at: now)
-            case .discard(let key): policy.note(coordinator.discard(key), to: action, at: now)
+            case .discard(let key): policy.note(await coordinator.discard(key), to: action, at: now)
             }
         }
     }

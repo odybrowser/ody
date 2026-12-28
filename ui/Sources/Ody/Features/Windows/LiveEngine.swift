@@ -8,6 +8,7 @@ package protocol LivePage: AnyObject {
     func release()
     var lifecycle: LiveLifecycle { get }
     var holdsFreezeVote: Bool { get }
+    func requestsInFlight() async -> Int?
     func discard() -> LifecycleAnswer
     func voteToFreeze() -> LifecycleAnswer
     func releaseFreezeVote()
