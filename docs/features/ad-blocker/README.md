@@ -8,7 +8,8 @@ to every profile, following Arc's native blocker.
   category of filter lists.
 - **Ad Block Settings…** opens a dialog with one row per list.
 - Site Controls has **Block Ads & Trackers** for the current host. Changing it
-  reloads the page, as Dia does.
+  reloads the page, as Dia does. The engine stops blocking on the whole site
+  that host belongs to, as Arc's and Dia's does.
 - Two reloads of a page within ten seconds offer to turn the blocker off for
   that site, as Dia does.
 
@@ -36,9 +37,11 @@ downloaded while the blocker is off or for a list that is not selected.
 
 All 91 files answered on 2026-12-27. Three things to know about them:
 
-- **PersianBlocker** has no rules of its own. Its file is a set of
-  `!#include` lines, the mirror serves the same file, and neither Arc nor Ody
-  follows includes. It stays in the catalogue because Arc lists it.
+- **PersianBlocker** has no effect. Its file holds no rules, only
+  `!#include` lines that name other files. The mirror Arc and Dia download
+  from serves the same file, and the engine in Arc, Dia and Ody does not
+  follow includes. So selecting it blocks nothing in any of the three. It
+  stays in the catalogue because Arc and Dia list it.
 - **Two addresses redirect**, and the download follows them: `adblock.ee`
   to `ubo-et.lepik.io`, and Liste AR to a lower-case file name.
 - **Dia's `bcny` lists are left out.** They are overrides written for Dia and
@@ -120,6 +123,24 @@ A page without unsaved changes reloads with no prompt. The prompt waits only
 for that reload: it is dropped when the page stops loading, so a later reload
 of the same page shows the engine's ordinary question.
 
+### The row and the engine read an exclusion differently
+
+The app stores the page's host as it is and the row reads Off only on that
+exact host. The engine stops blocking on every host of the same site. After
+the row is turned off on `www.example.com`:
+
+| Page | Blocking | Row reads |
+| --- | --- | --- |
+| `www.example.com` | off | Off |
+| `shop.example.com`, `example.com` | off | On |
+| `www.example.org` | on | On |
+
+Arc and Dia have the same mismatch: their apps keep a set of host strings and
+their engine compares sites. Ody mirrors it and does not correct the row.
+Turning the row off and on again on `shop.example.com` adds and removes that
+host only, so the site stays unblocked until `www.example.com` is turned back
+on.
+
 ## Reload nudge and follow-up
 
 `ReloadNudge` holds Dia's rule, one per window.
@@ -173,6 +194,27 @@ frame in their isolation info. Blink already knows the top frame for frames
 and dedicated workers; a Chromium patch copies it onto the network request,
 where Arc added the same field. It is not sent over Mojo.
 
+Each of those origins is compared with the excluded hosts by site, as ArcCore
+compares them. `AdBlockState::SetExcludedHosts` turns every host into the
+origin of `https://` plus the host. `AdBlockSnapshot::IsExcluded` then answers
+yes when Chromium's `SameDomainOrHost` does for any of them, with private
+registries counted:
+
+- **Same site.** `www.example.com`, `shop.example.com` and `example.com`
+  share the registrable domain `example.com`, so excluding one excludes all.
+- **Private registries stay apart.** `alpha.github.io` and `beta.github.io`
+  are different sites, because `github.io` is a registry on the public
+  suffix list.
+- **Hosts without a registrable domain** match only themselves: an IP address
+  or `localhost`.
+- **Extension origins are always excluded.** A `chrome-extension` origin
+  counts as excluded whatever the list holds, so a web frame inside an
+  extension's page is not filtered. Requests an extension starts itself were
+  already left alone, since only requests from web origins are matched.
+
+The cosmetic stylesheet uses the same check on the frame's address and on the
+top frame's origin.
+
 Two small Chromium patches support this. One installs Ody's renderer client in
 macOS helpers; those helpers enter `ChromeMainDelegate` rather than Ody's
 browser delegate. The client preserves Chrome's renderer hooks and throttle
@@ -183,6 +225,7 @@ provider. The other adds the top frame's origin to renderer requests.
 **Arc's, from its code and manifest:**
 
 - Settings in General, global rules and exclusions, off until turned on.
+- Exclusions matched by site in the engine and by exact host in the app.
 - The catalogue's lists, names, categories, info addresses and file order.
 - The three toggles' category rules and the header button's two titles.
 - The cookie sentence, the advanced dialog's texts, sections and sizes.
@@ -228,13 +271,9 @@ provider. The other adds the top frame's origin to renderer requests.
 
 ## Limits
 
-- **Exclusions match the exact host in Ody's engine.** Arc's and Dia's engine
-  match the whole site: excluding `www.example.com` also stops blocking on
-  `shop.example.com`, with private registries such as `github.io` kept apart.
-  Their apps still store and check the exact host, so the row on the other
-  subdomain reads On. Ody's app does the same as theirs. Ody's engine stops
-  blocking only on the excluded host, and on frames under a page of that
-  host. Matching Arc needs a change in Core.
+- **The row can read On where nothing is blocked.** The engine excludes a
+  whole site and the app checks the exact host, as Arc and Dia do. See
+  [the table above](#the-row-and-the-engine-read-an-exclusion-differently).
 - **No scope dialog.** Dia asks whether to turn the blocker off everywhere or
   for this site when its Privacy switch is turned off. Ody's switch is the
   master switch and the Site Controls row is the per-site choice.
@@ -277,6 +316,8 @@ line and a local test site with one request and one element per list.
   a time, in either pane, with the page toolbar off and on, in a pane 230
   points wide and in a Developer Mode pane. The follow-up was checked in one
   pane. A single page still shows the nudge from the sidebar's field.
+- Resting the pointer on the cookie row's info symbol shows the tooltip with
+  Arc's sentence.
 
 **Live engine**
 
@@ -292,6 +333,36 @@ line and a local test site with one request and one element per list.
 - The nudge, Turn Off Ad Blocker and the follow-up work on a real page.
 - After a clean quit and relaunch, the restored page has its elements hidden
   and its later requests blocked.
+- A click outside the nudge closes it and two more reloads show it again.
+  Its close button closes it and two more reloads do not.
+
+**Live engine, site matching**
+
+These ran on a copy whose engine was linked from this branch's Core with the
+objects of an existing Chromium build. Core was not rebuilt in full. The test
+site answered for every host, with one rule for a third-party ad host and one
+cosmetic rule. Each page loaded an image from the ad host, held one element
+for the cosmetic rule, and could add a dedicated worker that fetched from the
+ad host, a frame from another site, and a frame served by the ad host. That
+last frame is a navigation, which only the browser's throttle sees. A blocked
+request never reached the test server.
+
+| Excluded | Page | Result |
+| --- | --- | --- |
+| nothing | every page | image, worker and ad frame blocked, element hidden |
+| `www.example.com` | `www.example.com`, `shop.example.com`, `example.com` | all loaded and shown, in the page and in its frame from another site |
+| `www.example.com` | `www.example.org` | blocked and hidden |
+| `www.example.com` | `www.example.org` with a frame from `shop.example.com` | the page blocked and hidden, the frame loaded and shown |
+| `shop.example.com` | `www.example.com`, `example.com` | loaded and shown |
+| `alpha.github.io` | `alpha.github.io` | loaded and shown |
+| `alpha.github.io` | `beta.github.io`, `github.io` | blocked and hidden |
+
+- The row was turned off and on through Site Controls, and open pages
+  followed after their reload.
+- With `www.example.com` excluded, the row on `shop.example.com` and on
+  `beta.github.io` read On.
+- After a quit and relaunch with `www.example.com` saved, `shop.example.com`
+  loaded unfiltered and `www.example.org` was filtered.
 
 **Measured** on the live copy, five launches each, medians:
 
@@ -309,8 +380,8 @@ twelve seconds after launch with one window.
 
 - The dialog and both popovers were not compared with Arc or Dia on screen.
   Their sizes come from code.
-- A click outside the nudge, which should leave it free to return.
-- The tooltip on the cookie row.
+- A web frame inside an extension's page, which the engine now leaves
+  unfiltered.
 - Whether a restored page loaded before its rules arrived. The cookie check
   shows an open page takes new rules without a reload.
 - Lists beyond the eight probed: the other regional lists were fetched and

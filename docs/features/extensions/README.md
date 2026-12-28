@@ -104,7 +104,7 @@ Members that moved are named where they are now. The
 From `AddressControls.swift`, which is gone. Its members are in `Features/Extensions/macOS/PinnedExtensionButton.swift`, `Features/Navigation/macOS/ToolbarAddressLabel.swift`, `Features/Navigation/macOS/SiteControlsButton.swift`, `Features/Extensions/macOS/ExtensionPickerHost.swift`.
 
 - **`SiteControlsButton`**: Arc's Site Controls button, which its permission prompt hangs from too, on websites and Arc's own pages. Ody's own: disabled on other pages, which Arc's research didn't cover.
-- **`SiteControlsButton.hostsPermissionPrompt`**: One button of the window hangs the permission prompt: Arc's split has two, and its prompt goes with the first one to close.
+- **`SiteControlsButton.hostsPermissionPrompt`**: One button of the window hangs the permission prompt: Arc's split has two, and its prompt goes with the first one to close. In a split that one is the sidebar field's button while the field is shown, and the focused pane's Site Controls button while Show Toolbar hides the field. Arc's split was seen with the toolbar off only, so the second case is Ody's own.
 - **`SiteControlsButton.page`**: As Arc: the page whose address sits beside it, a Peek's while one is up.
 - **`SiteControlsButton.body`**, at `.onChange(of: [page?.id.uuidString, page?.url?.host()]) { showingSiteControls = fals …`: As Arc: another tab or another site closes it, a navigation within the site doesn't. Where Arc draws the site's edge is unknown; the host is Ody's own.
 - **`ExtensionPickerHost`**: Arc's `extensionPickerMonitor`, on the Site Controls button that shows the picker.
