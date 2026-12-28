@@ -20,4 +20,4 @@ uint32_t RequestsInFlight(const blink::LocalFrameToken& frame);
 
 }  // namespace ody
 
-#endif  // ODY_RENDERER_REQUEST_COUNTER_H_
+#endif
