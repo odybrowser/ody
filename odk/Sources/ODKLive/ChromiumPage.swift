@@ -399,7 +399,8 @@ final class ChromiumPage: Page, MediaSession {
     }
 
     fileprivate func confirmationRequested(_ confirmation: PageConfirmation) {
-        if page != nil { confirmations.append(confirmation) }
+        guard page != nil, !confirmations.contains(where: { $0.id == confirmation.id }) else { return }
+        confirmations.append(confirmation)
     }
 
     fileprivate func confirmationClosed(_ id: UInt64) {
