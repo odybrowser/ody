@@ -8,6 +8,7 @@ struct GeneralPreferencePane: View {
     @Bindable var previews: PreviewPreferences
     @Bindable var softwareUpdate: SoftwareUpdate
     @State private var showsPreviews = false
+    let openHelp: (URL) -> Void
     let showProfiles: () -> Void
     @AppStorage(QuitWarning.key) private var warnsBeforeQuitting = QuitWarning.isOnByDefault
     @State private var showsUpdateInfo = false
@@ -63,7 +64,7 @@ struct GeneralPreferencePane: View {
                         Button("Profile Settings…", action: showProfiles)
                     }
                 }
-                AdBlockPreferences(adBlocker: adBlocker)
+                AdBlockPreferences(adBlocker: adBlocker, openInfo: openHelp)
             }
             .toggleStyle(.switch)
             .padding(.horizontal, 64)

@@ -3,6 +3,8 @@ import SwiftUI
 
 struct AdBlockPreferences: View {
     let adBlocker: AdBlocker
+    let openInfo: (URL) -> Void
+    @State private var showsAdvanced = false
 
     var body: some View {
         PreferencesPaneSection {
@@ -28,9 +30,18 @@ struct AdBlockPreferences: View {
                             .odyToolTip("Blocking cookie banners may cause pages to load incorrectly.")
                     }
                 }
+                PreferenceRowDivider()
+                PreferenceRow {
+                    Text("Advanced Settings")
+                } control: {
+                    Button("Ad Block Settings…") { showsAdvanced = true }
+                }
             }
             .disabled(!adBlocker.isEnabled)
             .opacity(adBlocker.isEnabled ? 1 : 0.4)
+        }
+        .sheet(isPresented: $showsAdvanced) {
+            AdBlockSettingsDialog(adBlocker: adBlocker, openInfo: openInfo)
         }
         VStack(alignment: .leading, spacing: 4) {
             Text("Applies to all profiles.")
