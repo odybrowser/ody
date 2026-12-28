@@ -524,6 +524,22 @@ void WindowBrowser::OnWindowClosing() {
   closing_ = true;
 }
 
+void WindowBrowser::OnLeaveDeclined() {
+  if (!closing_) {
+    return;
+  }
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&WindowBrowser::ReconcileClosing,
+                                weak_factory_.GetWeakPtr()));
+}
+
+void WindowBrowser::ReconcileClosing() {
+  if (closing_ &&
+      !UnloadController::From(browser_)->is_attempting_to_close_browser()) {
+    closing_ = false;
+  }
+}
+
 bool WindowBrowser::StaysOpenEmpty() const {
   return !close_requested_ && browser_->GetTabStripModel()->empty() &&
          observer() && !browser_shutdown::IsTryingToQuit();
