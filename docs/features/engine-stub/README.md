@@ -110,7 +110,7 @@ December 26, 2026 when the browser gained its restore batches.
 - **`StubNotices`**: A page's blocked pop-ups and confirmations without an engine, so the toast, the Site Controls section and the banner run on the stub. Added with the engine completeness phase.
 - **`block`**, from the page's "Open a blocked pop-up" button: Stands for a `window.open` without a gesture. The blocked address is the page's cross-origin link target.
 - **`take`**, from `StubPage.openBlockedPopup`: As the engine: the pop-up opens as a foreground tab and leaves the list, and an ID that is gone opens nothing.
-- **`clearBlocked`**: As Chromium's helper, which drops a tab's blocked pop-ups when it navigates.
+- **`clearBlocked`**, from `StubPage.startLoading`: As Chromium's helper, which drops a tab's blocked pop-ups when it navigates. Every load starts there: a new address, Back, Forward and a reload.
 - **`ask`**, from the page's "Ask a confirmation" button: An incognito connection request in Chromium's words, with Allow and Deny. Any answer ends it, as the engine removes an answered infobar.
 - **`endAll`**, from `StubPage.drop`: A page that ends closes its confirmations unanswered, as Core does when the page's `WebContents` goes.
 - **`requests`**: Stands for the renderer's count of requests in flight: one while the page loads or on a host starting with `fetching.`, none otherwise, and no answer for a host starting with `silent.`, as a renderer that does not reply.

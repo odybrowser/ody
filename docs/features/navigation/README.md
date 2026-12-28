@@ -48,7 +48,9 @@ tab. Ody says so in three places, all its own design, as Arc does not block:
 - **A section** at the top of Site Controls, `BlockedPopupsSection`: one row
   for each blocked pop-up with its host and path, the full address as its
   tooltip, and Open. Under them the site's Pop-Ups and Redirects setting,
-  for a page with an `http` or `https` address.
+  for a page with an `http` or `https` address, unless the Settings section
+  below already lists it. That section shows every setting the site has
+  changed, so the row stands in one place and the two cannot disagree.
 
 Open calls `Page.openBlockedPopup` and closes the popover. The engine opens
 the pop-up as the page asked for it, so it arrives as any pop-up does: a

@@ -333,6 +333,12 @@ The rules it keeps:
 - **It ends with its infobar.** When Chromium removes the infobar, because
   another tab answered, the debugger detached, DevTools closed or the page
   went away, the banner goes without an answer being sent.
+- **A page that arrives later gets it.** Chromium adds the extension
+  debugger's infobar to a tab as it joins a window, before Ody's page has
+  its delegate. `ODYPage` keeps the confirmations that are open and hands
+  them to a delegate when one is set, and the live page ignores an
+  identifier it already lists. Without this a tab or a private window
+  opened while a debugger was attached had no banner. Found in review.
 - **It moves with the page.** A page handed to another window keeps its
   `WebContents` and its confirmations. A discard gives the page a new
   `WebContents`: the old one's confirmations close and the new one's are
@@ -344,7 +350,9 @@ Seen on the live engine with a test extension: the banner's entry appeared
 on every page with Chromium's message, survived a tear-off, ended on a
 closed tab without touching the others, and an answer on one page closed
 all of them with the extension told `canceled_by_user`. Dismissing did the
-same. On the stub a confirmation appears, follows a tear-off and is
+same. A tab and a private window opened while the debugger was attached
+each had one entry, where before the review fix they had none, and the
+button on the later tab closed every entry and answered once. On the stub a confirmation appears, follows a tear-off and is
 answered once.
 
 ### What is not bridged
@@ -433,7 +441,9 @@ apart from the others:
   What was checked is the state they draw from and the engine calls their
   buttons make, through the probe. Their look and their native clicks are
   unverified, on the live engine and on the stub.
-- **Traps.** A script the MCP evaluates carries a user gesture, so a pop-up
+- **Traps.** An extension the MCP installs lands in Chromium's `Default`
+  profile, which holds no Ody window, so the test extension was given at
+  launch with `--load-extension`. A script the MCP evaluates carries a user gesture, so a pop-up
   it opens is not blocked: the blocked ones came from the page's own timers.
   Attaching puts a debugger on every page and loads discarded tabs, so
   discards were asked with it stopped.
