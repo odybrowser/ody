@@ -9,9 +9,11 @@ package final class ClosedTabs {
     package let window: WindowID
     package var shownSpace: () -> SpaceID? = { nil }
     package var onReopen: (Reopened) -> Void = { _ in }
+    package var reclose: Reclosing = { _, _, _ in [:] }
+    package var stage: ([ContentID: ClosedPageSessionID], ContextID) -> Void = { _, _ in }
     let stores: ContextStores
     private let undo: any UndoRegistering
-    private var groups: [CloseGroup] = []
+    var groups: [CloseGroup] = []
 
     package init(window: WindowID, stores: ContextStores, undo: any UndoRegistering) {
         self.window = window
@@ -30,24 +32,26 @@ package final class ClosedTabs {
     package func close(
         _ tabs: [TabID], in context: ContextID, named name: String, reason: ArchiveRecord.Reason = .manual,
         at date: Date = .now, focused: ContentID? = nil, handles: [ContentID: ClosedPageSessionID] = [:],
-        expecting: [Expectation] = []
+        expecting: [Expectation] = [], as id: CloseGroup.ID = UUID()
     ) throws(EditRejection) -> CloseGroup.ID {
         let store = try store(context, showing: tabs)
         let closed = tabs.compactMap { store.records.closedTab($0) }
         try store.commit([.expect(expecting), .archive(tabs, reason, at: date)])
-        return push(context, name, closed.map(ClosedItem.tab), focused, handles)
+        return push(id, context, name, closed.map(ClosedItem.tab), focused, handles)
     }
 
     @discardableResult
     package func close(
         _ content: ContentID, in context: ContextID, named name: String, reason: ArchiveRecord.Reason = .manual,
-        at date: Date = .now, handle: ClosedPageSessionID? = nil, expecting: [Expectation] = []
+        at date: Date = .now, handle: ClosedPageSessionID? = nil, expecting: [Expectation] = [],
+        as id: CloseGroup.ID = UUID()
     ) throws(EditRejection) -> CloseGroup.ID {
         let owner = stores.store(context)?.owner(of: content)
         let store = try store(context, showing: owner.map { [$0] } ?? [])
         let closed = store.records.closedContent(content, detachedAs: .fresh())
         try store.commit([.expect(expecting), .archiveContent(content, reason, at: date)])
-        return push(context, name, closed.map { [.content($0)] } ?? [], content, handle.map { [content: $0] } ?? [:])
+        let handles = handle.map { [content: $0] } ?? [:]
+        return push(id, context, name, closed.map { [.content($0)] } ?? [], content, handles)
     }
 
     @discardableResult
@@ -56,7 +60,7 @@ package final class ClosedTabs {
         return settle(restore([item], of: group), in: group.id).reopened
     }
 
-    private func store(_ context: ContextID, showing tabs: [TabID]) throws(EditRejection) -> TabStore {
+    func store(_ context: ContextID, showing tabs: [TabID]) throws(EditRejection) -> TabStore {
         guard let store = stores.store(context) else { throw EditRejection(.targetUnavailable, "\(context)") }
         for tab in tabs {
             guard store.tab(tab) != nil else { throw EditRejection(.unknownRecord, "\(tab)") }
@@ -66,11 +70,10 @@ package final class ClosedTabs {
     }
 
     private func push(
-        _ context: ContextID, _ name: String, _ items: [ClosedItem], _ focused: ContentID?,
+        _ id: CloseGroup.ID, _ context: ContextID, _ name: String, _ items: [ClosedItem], _ focused: ContentID?,
         _ handles: [ContentID: ClosedPageSessionID]
     ) -> CloseGroup.ID {
-        let group = CloseGroup(
-            id: UUID(), context: context, name: name, focused: focused, items: items, handles: handles)
+        let group = CloseGroup(id: id, context: context, name: name, focused: focused, items: items, handles: handles)
         groups.append(group)
         if groups.count > Self.limit { groups.removeFirst() }
         undo.register(name, id: group.id) { [weak self] in self?.undoClose(group.id) }
@@ -85,17 +88,6 @@ package final class ClosedTabs {
             undo.keep(group.name, id: id) { [weak self] in self?.undoClose(id) }
         } else if !recloses.isEmpty {
             undo.register(group.name, id: UUID()) { [weak self] in self?.closeAgain(recloses, of: group) }
-        }
-    }
-
-    private func closeAgain(_ recloses: [Reclose], of group: CloseGroup) {
-        let expecting = recloses.map { Expectation.contents($0.tab, $0.contents) }
-        if recloses.count == 1, let pane = recloses[0].pane {
-            _ = try? close(pane, in: group.context, named: group.name, expecting: expecting)
-        } else {
-            _ = try? close(
-                recloses.map(\.tab), in: group.context, named: group.name, focused: group.focused,
-                expecting: expecting)
         }
     }
 

@@ -14,8 +14,8 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "Archive": [
         "ArchiveEntry+Record.swift", "AutoArchive.swift", "AutoArchiveHost.swift", "AutoArchiveThreshold.swift",
-        "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs.swift", "DeferredUndo.swift",
-        "Restoration.swift", "UndoRegistering.swift", "UndoStrings.swift", "WindowArchive.swift",
+        "CloseGroup.swift", "ClosedTabs+ClosingResult.swift", "ClosedTabs+Reclose.swift", "ClosedTabs.swift",
+        "DeferredUndo.swift", "Restoration.swift", "UndoRegistering.swift", "UndoStrings.swift", "WindowArchive.swift",
     ],
     "Capture": [
         "CaptureCommand.swift", "CaptureFileName.swift", "CaptureNotice.swift", "CaptureSession.swift",

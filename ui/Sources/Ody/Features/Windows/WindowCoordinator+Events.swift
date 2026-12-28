@@ -19,7 +19,10 @@ extension WindowCoordinator {
         if signal == .closeCancelled, let key = index.key(of: id), index.contents[key]?.phase == .closing {
             index.setPhase(.live, of: key)
         }
-        if case .closed(let handle) = signal { noteOutcome(.closed(handle), of: id) }
+        if case .closed(let handle) = signal {
+            noteOutcome(.closed(handle), of: id)
+            reclosed(id, with: handle)
+        }
         delivering = id
         if !engine.intercepts(event, from: page) {
             if let binding = index.pages[id], let host = runtimes[binding.window]?.host {
@@ -34,6 +37,7 @@ extension WindowCoordinator {
             if index.pages[id] != nil { unbind(id) }
             resolveClose(of: id, as: .released)
         case .closeCancelled:
+            recloseCancelled(id)
             resolveClose(of: id, as: .kept)
             if let key = index.key(of: id) { resumeHandoff(of: key) }
         case .other: break
@@ -42,6 +46,7 @@ extension WindowCoordinator {
 
     private func finished(_ page: PageID) {
         subscriptions[page] = nil
+        reclosing[page] = nil
         engine.ended(page)
         if index.pages[page] != nil { unbind(page) }
     }
