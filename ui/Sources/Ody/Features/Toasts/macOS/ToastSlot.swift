@@ -7,6 +7,7 @@ extension View {
         let pageLocation = page.map { Toast.Location.windowContent($0.id) }
         let locations = [pageLocation, isContentCard ? .contentCard : nil].compactMap(\.self)
         return overlay(alignment: .topTrailing) { ToastSlot(toasts: toasts, locations: locations, inset: 8) }
+            .modifier(PageNotices(toasts: toasts, page: page))
     }
 
     func windowToast(of toasts: ToastCenter) -> some View {

@@ -20,6 +20,10 @@ struct SiteControlsView: View {
             }
             ExtensionsSection(extensions: features.extensions, dismiss: dismiss)
                 .padding(.bottom, 15)
+            if let page, !page.blockedPopups.isEmpty {
+                BlockedPopupsSection(page: page, settings: features.siteSettings, dismiss: dismiss)
+                    .padding(.bottom, 15)
+            }
             SiteSettingsSection(
                 settings: features.siteSettings, developer: features.developer, chrome: features.chrome,
                 dismiss: dismiss)

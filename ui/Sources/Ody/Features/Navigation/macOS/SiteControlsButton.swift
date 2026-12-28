@@ -12,14 +12,21 @@ struct SiteControlsButton: View {
 
     var body: some View {
         let page = features.chrome.frontPage
+        let blocked = page?.blockedPopups.count ?? 0
         Button {
             showingSiteControls = true
         } label: {
             Image(systemName: "slider.horizontal.2.square")
                 .font(.system(size: 16))
                 .frame(width: size.width, height: size.height)
+                .overlay(alignment: .topTrailing) {
+                    if blocked > 0 {
+                        Circle().fill(.orange).frame(width: 7, height: 7).offset(x: -3, y: 3)
+                    }
+                }
         }
         .accessibilityLabel("Site Control Center")
+        .accessibilityValue(blocked == 0 ? "" : blocked == 1 ? "1 pop-up blocked" : "\(blocked) pop-ups blocked")
         .disabled(!features.siteSettings.isAvailable)
         .modifier(
             ExtensionPickerHost(
