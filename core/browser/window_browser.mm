@@ -83,7 +83,14 @@ class LeaveAsk {
   void Next() {
     while (next_ < browsers_.size()) {
       WindowBrowser* window_browser = browsers_[next_++].get();
-      if (!window_browser || window_browser->closing()) {
+      if (!window_browser) {
+        continue;
+      }
+      if (window_browser->AsksToClose()) {
+        Finish(false);
+        return;
+      }
+      if (window_browser->closing()) {
         continue;
       }
       // The controller can answer before it returns, and again with false
@@ -552,6 +559,12 @@ void WindowBrowser::AdoptTabs() {
                        weak_factory_.GetWeakPtr(),
                        model->GetWebContentsAt(index)->GetWeakPtr()));
   }
+}
+
+bool WindowBrowser::AsksToClose() const {
+  const UnloadController* controller = UnloadController::From(browser_);
+  return closing_ && controller->is_attempting_to_close_browser() &&
+         controller->TabsNeedBeforeUnloadFired();
 }
 
 bool WindowBrowser::StaysOpenEmpty() const {
