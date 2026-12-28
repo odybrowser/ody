@@ -97,10 +97,9 @@ package struct BackupStore: Sendable {
     package func rotate(_ retention: BackupRetention, now: Date = .now) -> [String] {
         let backups = list()
         let expired = Set(retention.expired(backups.map { (id: $0.id, date: $0.date) }, now: now))
-        for backup in backups where expired.contains(backup.id) {
-            try? FileManager.default.removeItem(at: backup.url)
-        }
-        return expired.sorted()
+        let removed = backups.filter { expired.contains($0.id) && !BackupPin.isPresent(in: $0.url) }
+        for backup in removed { try? FileManager.default.removeItem(at: backup.url) }
+        return removed.map(\.id).sorted()
     }
 
     private func file(

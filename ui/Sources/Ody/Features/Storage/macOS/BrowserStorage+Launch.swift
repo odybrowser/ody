@@ -23,6 +23,7 @@ extension BrowserStorage {
                 throw StorageFault.missing("contexts")
             }
             storage.keepLaunchBackup()
+            storage.settleSupersededGenerations()
             return (storage, launch)
         } catch let failure as LegacyImportFailure {
             launch.outcome = "importRefused"
