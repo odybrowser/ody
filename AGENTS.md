@@ -47,7 +47,11 @@ in commits or pull requests.
 
 Present the plan and wait for an explicit yes before writing code. Format with
 `swift format --in-place --recursive ui odk` and clang-format from
-`.local/chromium/depot_tools` before committing. Verify on the stub and on the
+`.local/chromium/depot_tools` before committing. Run
+`scripts/check_architecture.py` after adding, moving or renaming a Swift
+file or editing an import or a manifest. Its
+[rules](docs/architecture/checks/README.md) say what it checks and what
+still needs a reader. Verify on the stub and on the
 live engine with a renamed copy of the bundle, never by driving the author's
 own running Ody.
 

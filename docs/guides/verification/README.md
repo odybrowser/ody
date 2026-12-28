@@ -12,6 +12,7 @@ check should exercise the behavior that matters to the user.
 | Shared state | Rename a pin in two standard windows showing its Space. | Check independent selection, normal quit and relaunch using the same development data. |
 | ODK contract | Build both products and check the stub’s implementation. | Exercise the live adapter and inspect the failure or cancellation path. |
 | Core or Chromium | Rebuild with `scripts/build.sh`. | Run `scripts/run.sh` and verify the affected path on the rebuilt engine. |
+| A new, moved or renamed Swift file, an import or a manifest | `scripts/check_architecture.py` | Build both products. The [check](../../architecture/checks/README.md) compiles nothing. |
 | Documentation | Run `bun run build` in `docs/docusaurus`. | Run `bun run serve` and check links, search and diagrams under `/ody/`. |
 
 ### Compile without launching
