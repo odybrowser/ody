@@ -18,6 +18,16 @@ struct AdBlockPreferences: View {
                 PreferenceToggle(title: "Block Ads", isOn: binding(.ads))
                 PreferenceRowDivider()
                 PreferenceToggle(title: "Block Trackers", isOn: binding(.trackers))
+                PreferenceRowDivider()
+                PreferenceToggle(isOn: binding(.cookieBanners)) {
+                    HStack(spacing: 4) {
+                        Text("Block Cookie Banners")
+                        Image(systemName: "info.circle")
+                            .font(.system(size: 13))
+                            .foregroundStyle(.secondary)
+                            .odyToolTip("Blocking cookie banners may cause pages to load incorrectly.")
+                    }
+                }
             }
             .disabled(!adBlocker.isEnabled)
             .opacity(adBlocker.isEnabled ? 1 : 0.4)
