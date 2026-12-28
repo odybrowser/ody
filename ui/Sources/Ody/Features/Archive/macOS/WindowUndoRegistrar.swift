@@ -20,6 +20,7 @@ final class WindowUndoRegistrar: NSObject, UndoRegistering {
 
     func register(_ name: String, id: UUID, _ action: @escaping @MainActor () -> Void) {
         guard let manager else { return }
+        bringBack()
         let target = Target()
         targets[id] = target
         registrations += 1
@@ -61,6 +62,7 @@ final class WindowUndoRegistrar: NSObject, UndoRegistering {
 
     func grouped(_ body: () -> Void) {
         guard let manager else { return body() }
+        bringBack()
         manager.beginUndoGrouping()
         body()
         manager.endUndoGrouping()
