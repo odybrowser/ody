@@ -47,9 +47,10 @@ The job compiles nothing. Build `OdyStub` and `OdyLive` on a Mac as
   `featureModules` are read through those lists, so the check holds no copy
   of them and no count of files.
 - **The source tree** under `ui/Sources` and `odk/Sources`.
-- **Each file's imports.** A small lexer skips comments and string literals
-  and reads the attributes and the `#if` blocks around an import. It reads
-  every branch of an `#if`, so the result is the same on a Mac and on Linux.
+- **Each file's imports.** A small lexer skips comments, string literals
+  and `#/…/#` regex literals, and reads the attributes and the `#if` blocks
+  around an import. It reads every branch of an `#if`, so the result is the
+  same on a Mac and on Linux.
 - **The rules** in [scripts/architecture/rules.py][rules]: what each target
   may depend on, the modules portable code may import, and the exceptions.
 
@@ -86,7 +87,7 @@ A target may declare the dependencies in its row and no other.
 | `OdyDomain` | `OdyIdentity` | OrderedCollections, IdentifiedCollections |
 | `OdyApplication` | `OdyIdentity`, `OdyDomain`, feature targets | IdentifiedCollections |
 | `OdyPersistence` | `OdyIdentity`, `OdyDomain`, `OdyApplication`, feature targets | GRDB, IdentifiedCollections |
-| `Ody` | Every target above | Any, except `ODKLive` and `ODKStub` |
+| `Ody` | Every target above | Any that provides neither adapter nor `ODYCore` |
 | `OdyLive` | `Ody` | `ODKLive` |
 | `OdyStub` | `Ody` | `ODKStub` |
 | `ODK` | None | Any |
@@ -95,7 +96,8 @@ A target may declare the dependencies in its row and no other.
 
 The rows above `Ody` are portable. Their packages are named one by one
 because a package can need the Mac, as Sparkle does. The native targets may
-add a package freely.
+add a package freely. A product of `odk` is judged by the targets it
+provides, so a new product name over `ODYCore` or an adapter opens nothing.
 
 - **A reversed edge** is refused with the direction it should take:
   `OdyDomain` importing `OdyApplication`, or `OdyApplication` importing
@@ -121,10 +123,10 @@ add a package freely.
 | No `@_exported import` | No module re-exports another, so a file's imports say what it uses |
 | No file imports its own module | The compiler ignores it with a warning |
 
-An attribute or an access level does not change the rule:
-`@preconcurrency import DomainParser` and `private import AppKit` are read
-as imports of those modules, and `import struct Foundation.URL` as an
-import of Foundation.
+An attribute, an access level or an escaped name does not change the rule:
+`@preconcurrency import DomainParser`, `private import AppKit` and
+``import `AppKit` `` are read as imports of those modules, and
+`import struct Foundation.URL` as an import of Foundation.
 
 A platform import inside `#if os(macOS)` or `#if canImport(AppKit)` is
 still reported in a portable file. Conditional compilation leaves the Mac
@@ -297,13 +299,15 @@ fixed them without a baseline.
 - `BackupManifest.swift` imports CryptoKit, which no document had recorded.
   It is the other exception.
 
-41 disposable changes were then made to a scratch copy of the tree, each
-run through the command and thrown away. Seven were valid: a listed
+45 disposable changes were then made to a scratch copy of the tree, each
+run through the command and thrown away. Eight were valid: a listed
 portable file, a new feature in `OdyApplication`, the same feature as its
 own target, a feature with one half, a native framework, attributed and
-toolchain imports, and a package added to `Ody`. All passed. 34 broke one
-rule each across the three tables above and all failed, with the file or
-manifest and the fix in the message. The reading list above was also added
+toolchain imports, a package added to `Ody`, and the text of an import
+inside a regex literal. All passed. 37 broke one rule each across the
+three tables above and all failed, with the file or manifest and the fix
+in the message. Three of them came from review: an escaped module name and
+a product of `odk` that renames `ODYCore` or an adapter. The reading list above was also added
 to the working tree in both forms, checked, built into `OdyStub` and
 removed.
 
