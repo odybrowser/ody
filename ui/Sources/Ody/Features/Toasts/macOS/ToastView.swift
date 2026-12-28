@@ -93,18 +93,8 @@ struct ToastView: View {
                 }
             }
             .padding(.horizontal, 12)
-        case .screenshotCopied(let file):
-            HStack(spacing: 8) {
-                label("Screenshot Copied to Clipboard")
-                Button {
-                    onSave(file)
-                } label: {
-                    keyCap("Save", foreground, padding: 8)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 8)
+        case .screenshotCopied(let file): screenshot("Screenshot Copied to Clipboard", file, foreground)
+        case .screenshotCopyFailed(let file): screenshot("Couldn’t Copy Screenshot", file, foreground)
         case .screenshotSaveFailed(let file, let reason):
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -126,6 +116,20 @@ struct ToastView: View {
         default:
             label(toast.message.text ?? "").padding(.horizontal, 12)
         }
+    }
+
+    private func screenshot(_ text: String, _ file: URL, _ foreground: Color) -> some View {
+        HStack(spacing: 8) {
+            label(text)
+            Button {
+                onSave(file)
+            } label: {
+                keyCap("Save", foreground, padding: 8)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
     }
 
     private func label(_ text: String) -> some View {

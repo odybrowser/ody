@@ -35,7 +35,7 @@ extension CaptureController {
             fullPage = (file, pageID, written ? nil : jpeg)
             pasteboard.clearContents()
             guard pasteboard.setData(jpeg, forType: NSPasteboard.PasteboardType("public.jpeg")) else {
-                return host.show(.copyFailed, on: pageID)
+                return host.show(.fullPageCopyFailed(file), on: pageID)
             }
             host.show(.fullPageCopied(file), on: pageID)
         }
