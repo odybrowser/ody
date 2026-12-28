@@ -4,6 +4,7 @@
 #include "content/public/browser/web_contents.h"
 #include "ody/browser/page_confirmations.h"
 #include "ody/browser/page_impl.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 namespace ody {
@@ -77,6 +78,22 @@ void PageImpl::RequestConfirmation(const Confirmation& confirmation,
 void PageImpl::CloseConfirmation(uint64_t id) {
   if (observer_) {
     observer_->OnPageConfirmationClosed(id);
+  }
+}
+
+void PageImpl::OnInteracted() {
+  if (observer_) {
+    observer_->OnPageInteracted();
+  }
+}
+
+void PageImpl::OnPaste() {
+  OnInteracted();
+}
+
+void PageImpl::DidGetUserInteraction(const blink::WebInputEvent& event) {
+  if (event.GetType() == blink::WebInputEvent::Type::kMouseDown) {
+    OnInteracted();
   }
 }
 

@@ -51,6 +51,7 @@
 - (void)pageConfirmation:(const ody::Confirmation&)confirmation
                    reply:(ody::Page::ConfirmationReply)reply;
 - (void)pageConfirmationClosed:(uint64_t)identifier;
+- (void)pageInteracted;
 - (void)pageFindMatches:(int)numberOfMatches
      activeMatchOrdinal:(int)activeMatchOrdinal;
 - (BOOL)pageCanNavigateExternally:(ody::NavigationDirection)direction;
@@ -391,6 +392,7 @@ class PageObserverBridge : public ody::Page::Observer {
   void OnPageConfirmationClosed(uint64_t id) override {
     [page_ pageConfirmationClosed:id];
   }
+  void OnPageInteracted() override { [page_ pageInteracted]; }
   void OnPageFindResult(int number_of_matches,
                         int active_match_ordinal) override {
     [page_ pageFindMatches:number_of_matches
@@ -1680,6 +1682,10 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 - (void)pageConfirmationClosed:(uint64_t)identifier {
   [self.delegate page:self didCloseConfirmation:identifier];
+}
+
+- (void)pageInteracted {
+  [self.delegate pageDidReceiveInteraction:self];
 }
 
 - (void)pageConsumedKey:(unsigned short)keyCode

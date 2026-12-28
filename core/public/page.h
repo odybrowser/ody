@@ -471,6 +471,7 @@ class Page {
     virtual void OnPageConfirmation(const Confirmation& confirmation,
                                     ConfirmationReply reply) = 0;
     virtual void OnPageConfirmationClosed(uint64_t id) = 0;
+    virtual void OnPageInteracted() = 0;
     // A beforeunload handler kept the page after Close().
     virtual void OnPageCloseCancelled() = 0;
     virtual void OnPageClosed(std::optional<int32_t> session_id) = 0;
