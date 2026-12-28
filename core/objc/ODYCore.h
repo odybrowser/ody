@@ -286,6 +286,7 @@ NS_SWIFT_UI_ACTOR
                cancelLabel:(nullable NSString*)cancelLabel
                      reply:(void (^)(ODYPageConfirmationAnswer answer))reply;
 - (void)page:(ODYPage*)page didCloseConfirmation:(uint64_t)identifier;
+- (void)pageDidReceiveInteraction:(ODYPage*)page;
 - (void)page:(ODYPage*)page
     didSubmitCredentials:(ODYPagePasswordSaveRequest*)request;
 - (void)page:(ODYPage*)page

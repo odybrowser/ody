@@ -54,6 +54,14 @@ void Report(base::WeakPtr<content::WebContents> contents) {
   }
 }
 
+void ReportEdit(base::WeakPtr<content::WebContents> contents) {
+  PageImpl* page =
+      contents ? PageImpl::FromWebContents(contents.get()) : nullptr;
+  if (page) {
+    page->OnInteracted();
+  }
+}
+
 class LifecycleRelay : public resource_coordinator::LifecycleUnitObserver,
                        public performance_manager::PageNodeObserver {
  public:
@@ -79,6 +87,14 @@ class LifecycleRelay : public resource_coordinator::LifecycleUnitObserver,
   void OnPageLifecycleStateChanged(const PageNode* page_node) override {
     content::GetUIThreadTaskRunner({})->PostTask(
         FROM_HERE, base::BindOnce(&Report, page_node->GetWebContents()));
+  }
+
+  void OnHadUserEditsChanged(const PageNode* page_node) override {
+    if (!page_node->HadUserEdits()) {
+      return;
+    }
+    content::GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE, base::BindOnce(&ReportEdit, page_node->GetWebContents()));
   }
 };
 

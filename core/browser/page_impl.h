@@ -83,6 +83,8 @@ class PageImpl : public Page,
   void BlockedUrlAdded(int32_t id, const GURL& url) override;
   void OnUrlListManagerDestroying(
       blocked_content::UrlListManager* manager) override;
+  void OnPaste() override;
+  void DidGetUserInteraction(const blink::WebInputEvent& event) override;
   // Before the browser starts.
   static void InstallFrameObservers();
   // The history swipe's questions for the app, by the page's WebContents.
@@ -111,6 +113,7 @@ class PageImpl : public Page,
   void RequestConfirmation(const Confirmation& confirmation,
                            ConfirmationReply reply);
   void CloseConfirmation(uint64_t id);
+  void OnInteracted();
   // From Chrome's password controller, through TabDialogsImpl.
   void RequestPasswordSave(const PasswordSaveRequest& request,
                            PasswordSaveReply reply);
