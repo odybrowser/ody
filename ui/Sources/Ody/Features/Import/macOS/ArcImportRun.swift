@@ -9,7 +9,7 @@ struct ArcImportResult {
 }
 
 extension ImportController {
-    func apply(_ selection: BrowserImport) async throws -> ArcImportResult {
+    func apply(_ selection: BrowserImport, in window: UUID) async throws -> ArcImportResult {
         guard canImport else { throw ImportError.save }
         guard !selection.selectedSpaces.isEmpty, selection.problem(existing: destinations) == nil else {
             throw ImportError.destination
@@ -36,7 +36,7 @@ extension ImportController {
                     result.history.append(.init(source: source, destination: id, name: profile.name))
                 }
             }
-            result.firstSpace = try commit(placement, history: result.history)
+            result.firstSpace = try commit(placement, history: result.history, in: window)
             for (_, id) in created { SiteSearchMigrations.seed(engine.browserContext(id: id)) }
             if let id = created.last?.id { host?.profileCreated(id) }
             return result

@@ -23,10 +23,9 @@ final class StoreImportHost: ImportHost {
         return (spaces.first { $0.rawValue == current } ?? spaces.first)?.rawValue
     }
 
-    func stage(_ placement: ImportPlacement) throws -> UUID {
-        guard let app, let window = app.windows.regular.first?.id ?? app.windows.all.first?.id else {
-            throw ImportError.save
-        }
+    func stage(_ placement: ImportPlacement, in window: UUID) throws -> UUID {
+        let window = WindowID(window)
+        guard let app, app.windows.regular.contains(where: { $0.id == window }) else { throw ImportError.save }
         let profiles = Set(placement.spaces.map(\.profile) + placement.profiles.map(\.destination))
         for profile in profiles where app.stores.store(ContextID(profile: ProfileID(profile), mode: .regular)) == nil {
             guard (try? app.storage.openContext(ProfileID(profile))) != nil else { throw ImportError.destination }

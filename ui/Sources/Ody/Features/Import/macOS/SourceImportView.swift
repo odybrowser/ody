@@ -7,6 +7,7 @@ struct SourceImportView: View {
     let source: ImportSourceProfile
     let imports: ImportController
     let engine: any BrowserApplication
+    let window: UUID
     let currentSpace: () -> UUID?
     let dismiss: () -> Void
     let succeed: () -> Void
@@ -23,13 +24,14 @@ struct SourceImportView: View {
     @FocusState private var isNaming: Bool
 
     init(
-        source: ImportSourceProfile, imports: ImportController, engine: any BrowserApplication,
+        source: ImportSourceProfile, imports: ImportController, engine: any BrowserApplication, window: UUID,
         currentSpace: @escaping () -> UUID?, dismiss: @escaping () -> Void, succeed: @escaping () -> Void,
         open: @escaping (UUID) -> Void, progress: Binding<String?>
     ) {
         self.source = source
         self.imports = imports
         self.engine = engine
+        self.window = window
         self.currentSpace = currentSpace
         self.dismiss = dismiss
         self.succeed = succeed
@@ -157,7 +159,7 @@ struct SourceImportView: View {
         Task {
             defer { progress = nil }
             do {
-                let result = try await imports.apply(plan, currentSpace: currentSpace(), show: open)
+                let result = try await imports.apply(plan, in: window, currentSpace: currentSpace(), show: open)
                 self.result = result
                 if !result.bookmarks.isEmpty || result.unreadable.contains(.bookmarks) {
                     step = .bookmarks

@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 struct BrowserImportView: View {
     let imports: ImportController
     let engine: any BrowserApplication
+    let window: UUID
     let currentSpace: () -> UUID?
     let dismiss: () -> Void
     let succeed: () -> Void
@@ -35,7 +36,8 @@ struct BrowserImportView: View {
                 FullDiskAccessView(dismiss: dismiss, next: { step = .other(profile) }, restart: relaunch)
             case .other(let profile):
                 SourceImportView(
-                    source: profile, imports: imports, engine: engine, currentSpace: currentSpace, dismiss: dismiss,
+                    source: profile, imports: imports, engine: engine, window: window, currentSpace: currentSpace,
+                    dismiss: dismiss,
                     succeed: succeed, open: open, progress: $progress)
             default:
                 VStack(alignment: .leading, spacing: 18) {
@@ -89,7 +91,7 @@ struct BrowserImportView: View {
                 if let previous {
                     result = previous
                 } else {
-                    result = try await imports.apply(plan)
+                    result = try await imports.apply(plan, in: window)
                 }
                 if !result.history.isEmpty { progress = "Importing browsing history…" }
                 step = .done(await imports.importHistory(of: result))

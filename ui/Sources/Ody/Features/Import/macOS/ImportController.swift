@@ -11,7 +11,7 @@ protocol ImportHost: AnyObject {
     var sidebarProfiles: [UUID] { get }
     var importedSpaces: Set<String> { get }
     func space(of profile: UUID, preferring current: UUID?) -> UUID?
-    func stage(_ placement: ImportPlacement) throws -> UUID
+    func stage(_ placement: ImportPlacement, in window: UUID) throws -> UUID
     func writeStaged() throws
     func adoptStaged()
     func pin(_ nodes: [ImportedNode], titled title: String, in space: UUID, of profile: UUID) -> Bool
@@ -62,11 +62,11 @@ final class ImportController {
 
     func accepts(_ destination: UUID) -> Bool { canImport && destinations.contains { $0.id == destination } }
 
-    func commit(_ placement: ImportPlacement, history jobs: [ImportHistory.Job]) throws -> UUID {
+    func commit(_ placement: ImportPlacement, history jobs: [ImportHistory.Job], in window: UUID) throws -> UUID {
         guard let host, host.canWrite else { throw ImportError.save }
         let first: UUID
         do {
-            first = try host.stage(placement)
+            first = try host.stage(placement, in: window)
             try history.commit(jobs, firstSpace: first) { try host.writeStaged() }
         } catch {
             throw ImportError.save

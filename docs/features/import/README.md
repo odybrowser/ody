@@ -37,6 +37,10 @@ From `ImportFeature/BrowserImport.swift`, which is gone. Its members are in `Fea
 - **`BrowserImport.Result.importingHistory`**: The engine reads and writes history. Only start after the sidebar commits, and retry just what failed.
 - **`BrowserImport.destination`**: Restoring a sidebar leaves its newer Profiles in the engine without a Favorites root.
 
+Decided after the move:
+
+- **`ImportHost.stage`**: Takes the window the import sheet is on. Unpinned tabs go to that window's list, as an import started in the front window shows its tabs there; before, they went to the oldest regular window. Pins and Favorites stay shared. A window that closed before staging refuses the import with the save error, Ody's own.
+
 ### Import views and native code
 
 From `ImportFeature/ArcMarkdown.swift`, now `Features/Import/macOS/ArcMarkdown.swift`.
