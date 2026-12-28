@@ -69,8 +69,11 @@ package final class AutoArchive {
         if !resting.isEmpty { _ = try? store.commit(.archive(resting.map(\.id), .auto, at: now)) }
         for tab in live {
             host.close(tab.contents.ids.elements, in: context) { [weak store] result in
-                guard result.kept.isEmpty, result.busy.isEmpty else { return }
-                _ = try? store?.commit(.archive([tab.id], .auto, at: .now))
+                if !result.kept.isEmpty {
+                    _ = try? store?.commit(.markViewed(tab.id, at: .now))
+                } else if result.busy.isEmpty {
+                    _ = try? store?.commit(.archive([tab.id], .auto, at: .now))
+                }
             }
         }
     }
