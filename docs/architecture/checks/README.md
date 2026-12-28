@@ -141,11 +141,16 @@ an exception no longer matches an import.
 
 | File | Module | Why |
 | --- | --- | --- |
-| `Features/LittleOdy/LittleController.swift` | CoreGraphics | `CGRect.zero`. On a Mac the member belongs to CoreGraphics, and Foundation has it on other platforms |
+| `Features/LittleOdy/LittleSession.swift` | CoreGraphics | `WindowFrame` is `Codable` through `CGPoint` and `CGSize`. On a Mac those conformances belong to CoreGraphics, and Foundation has them on other platforms |
 | `OdyPersistence/Backups/BackupManifest.swift` | CryptoKit | SHA-256 of a backup file. Foundation has none, and swift-crypto offers the same call on other platforms |
 
 Add one only for a file that stays portable in its decisions. A file that
 needs a Mac framework for what it does belongs under `macOS/`.
+
+Name the file that needs the module. A conformance reaches every file of a
+target once one of them imports its module, so `LittleSession.swift` also
+compiles when only another file of `OdyApplication` imports CoreGraphics.
+A member such as `CGRect.zero` needs the import in the file that writes it.
 
 ## What it cannot see
 
@@ -284,10 +289,11 @@ fixed them without a baseline.
   IdentifiedCollections in four files and received it through `OdyDomain`.
   Each now declares the package.
 - Three portable files of `LittleOdy/` imported CoreGraphics.
-  `LittleFrames.swift` and `LittleSession.swift` did not need it: their
-  object code has the same symbols and the same instructions without the
-  import. `LittleController.swift` uses `CGRect.zero` and keeps the import
-  as an exception.
+  `LittleFrames.swift` did not need it. `LittleController.swift` needed it
+  for `CGRect.zero` alone and now writes `CGRect()`, the same rectangle of
+  four zeros, which Foundation provides. `LittleSession.swift` needs it
+  for the `Codable` conformances of `CGPoint` and `CGSize` in a saved
+  window frame, and keeps the import as an exception.
 - `BackupManifest.swift` imports CryptoKit, which no document had recorded.
   It is the other exception.
 
@@ -301,9 +307,10 @@ manifest and the fix in the message. The reading list above was also added
 to the working tree in both forms, checked, built into `OdyStub` and
 removed.
 
-`OdyStub` and `OdyLive` build in debug and release with the manifest change.
-No app was launched: the change adds three declarations of a package the
-targets already linked and removes two import lines.
+`OdyStub` and `OdyLive` build in debug and release with the changes. No
+app was launched: the phase adds three declarations of a package the
+targets already linked, removes two import lines and writes one zero
+rectangle another way.
 
 [ui]: https://github.com/odybrowser/ody/blob/main/ui/Package.swift
 [rules]: https://github.com/odybrowser/ody/blob/main/scripts/architecture/rules.py

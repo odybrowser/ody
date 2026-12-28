@@ -505,9 +505,10 @@ rules, the two exceptions and what still needs a reader.
   both on every pull request, with no file count and no copy of the lists.
 - [x] **Fix what it found without a baseline.** `OdyApplication`,
   `OdyPersistence` and `Ody` declare IdentifiedCollections, which four of
-  their files import. `LittleFrames.swift` and `LittleSession.swift` lost
-  an `import CoreGraphics` they did not need. Two imports stay as named
-  exceptions: CoreGraphics in `LittleController.swift` and CryptoKit in
+  their files import. `LittleFrames.swift` lost an `import CoreGraphics`
+  it did not need, and `LittleController.swift` lost its own by writing
+  `CGRect()` for `CGRect.zero`. Two imports stay as named exceptions:
+  CoreGraphics in `LittleSession.swift` and CryptoKit in
   `BackupManifest.swift`. The check fails when an exception goes stale.
   `scripts/check_architecture.py` prints no violation.
 - [x] **Keep the induced violations out of the source.** 41 changes were
@@ -517,8 +518,8 @@ rules, the two exceptions and what still needs a reader.
   `rg -n 'ReadingList|MediaProbe|OdyExtras' ui odk scripts` finds nothing.
 
 `OdyStub` and `OdyLive` build in debug and release. No app was launched,
-since no file changed beyond three dependency declarations and two import
-lines whose object code is the same.
+since no file changed beyond three dependency declarations, two import
+lines and one zero rectangle written as `CGRect()`.
 
 ## Phase 13 · Tab owners
 
