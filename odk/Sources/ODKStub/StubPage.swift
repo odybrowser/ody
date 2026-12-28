@@ -44,6 +44,16 @@ final class StubPage: Page, MediaSession {
     func discard() -> LifecycleOutcome { stubLifecycle.discard(lifecycleFacts) }
     func voteToFreeze() -> LifecycleOutcome { stubLifecycle.vote(lifecycleFacts) }
     func releaseFreezeVote() { stubLifecycle.release() }
+    private var notices = StubNotices()
+    var blockedPopups: [BlockedPopup] { notices.blocked }
+    func openBlockedPopup(_ id: Int32) {
+        if let popup = notices.take(id) { open(.foregroundTab, to: popup.url) }
+    }
+    fileprivate func blockPopup() { notices.block(linkTarget(crossOrigin: true)) }
+    var confirmations: [PageConfirmation] { notices.confirmations }
+    fileprivate func askConfirmation() {
+        notices.ask(for: url?.host() ?? "stub") { [weak self] id in self?.notices.end(id) }
+    }
     private(set) var isCameraOn = false
     private(set) var isMicrophoneOn = false
     var isRecording: Bool { isCameraOn && isMicrophoneOn }
@@ -198,6 +208,7 @@ final class StubPage: Page, MediaSession {
     }
 
     func load(_ url: URL) {
+        notices.clearBlocked()
         if historyIndex + 1 <= history.count { history.removeSubrange((historyIndex + 1)...) }
         history.append(url)
         historyIndex = history.count - 1
@@ -428,6 +439,7 @@ final class StubPage: Page, MediaSession {
     }
 
     func drop() {
+        notices.endAll()
         load?.cancel()
         if Self.sharedPage === self { Self.share(nil) }
         if pictureInPictureController != nil {
@@ -446,12 +458,12 @@ final class StubPage: Page, MediaSession {
         hostingView = NSView()
     }
 
-    func open(_ disposition: OpenDisposition, byPage: Bool = true) {
+    func open(_ disposition: OpenDisposition, byPage: Bool = true, to address: URL? = nil) {
         guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         StubPage.openedCount += 1
         components.path = "/opened-\(StubPage.openedCount)"
         components.query = nil
-        guard let target = components.url else { return }
+        guard let target = address ?? components.url else { return }
         switch navigationPolicy?(target, disposition) {
         case .ignore: return
         case .littleWindow: return context.makeCreatedBrowser(opening: target)
@@ -928,6 +940,8 @@ private struct StubPageView: View {
                             Button("Confirm") { page.confirm() }
                             Button("Prompt") { page.prompt() }
                             Button("Alert in 3 s") { page.alertLater() }
+                            Button("Open a blocked pop-up") { page.blockPopup() }
+                            Button("Ask a confirmation") { page.askConfirmation() }
                             Toggle("Ask before closing", isOn: Bindable(page).asksBeforeClosing)
                                 .toggleStyle(.checkbox)
                             Toggle("Consume shortcuts", isOn: Bindable(page).consumesShortcuts)

@@ -22,3 +22,9 @@ extension LifecycleOutcome {
         }
     }
 }
+
+extension [BlockedPopup] {
+    init(core: [NSNumber: String]) {
+        self = core.map { BlockedPopup(id: $0.key.int32Value, url: URL(string: $0.value)) }.sorted { $0.id < $1.id }
+    }
+}
