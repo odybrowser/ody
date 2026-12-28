@@ -34,6 +34,11 @@ enum PageRouting {
             locks.forget(PageID(id))
             media.pageClosed(id)
         }
+        runtime.engine.asksToLeave = { page in
+            scope(page)?.features.requests.dialogs.pending(on: PageID(page)).contains {
+                if case .beforeUnload = $0.kind { true } else { false }
+            } == true
+        }
         runtime.engine.intercept = { event, page in
             switch event {
             case .pictureInPicture(let event): media.handle(event, for: page.id)

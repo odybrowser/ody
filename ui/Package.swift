@@ -150,7 +150,7 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "Windows": [
         "ClosingGroup.swift", "ContentIndex.swift", "ContentKey.swift", "Handoff.swift", "LeaveCheck.swift",
-        "LiveEngine.swift", "LiveLifecycle.swift", "PendingCreation.swift", "SerialGate.swift",
+        "LiveEngine.swift", "LiveLifecycle.swift", "PendingCreation.swift", "QuitPrompts.swift", "SerialGate.swift",
         "TabClosing+Finish.swift", "TabClosing+Groups.swift", "TabClosing.swift", "TabOpening.swift", "TabPages.swift",
         "TabSwitching+Order.swift", "TabSwitching.swift", "WindowChromeCommand.swift", "WindowContextController.swift",
         "WindowCoordinator+Closing.swift",

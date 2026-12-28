@@ -33,7 +33,10 @@ extension ApplicationDelegate {
                 stayed: { [updates] in updates.updateRelaunchCancelled() },
                 captureFinalState: { [app, quitPeeks] in quitPeeks.capture(in: app) },
                 discardFinalState: { [app, quitPeeks] in quitPeeks.takeBack(in: app) },
-                resolve: { [quitFailure] in await quitFailure.resolve($0) },
+                resolve: { [quitFailure] in
+                    runtime.waitedForQuit()
+                    return await quitFailure.resolve($0)
+                },
                 cancelLeave: { runtime.cancelLeaveForQuit() },
                 commit: { [weak self] in self?.commitQuit() }))
     }

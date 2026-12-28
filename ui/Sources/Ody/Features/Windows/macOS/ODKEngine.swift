@@ -11,6 +11,7 @@ final class ODKEngine: LiveEngine {
     var pageBegan: (any ODK.Page) -> Void = { _ in }
     var pageEnded: (UUID) -> Void = { _ in }
     var intercept: (ODK.PageEvent, any ODK.Page) -> Bool = { _, _ in false }
+    var asksToLeave: (UUID) -> Bool = { _ in false }
 
     init(_ application: any BrowserApplication) {
         self.application = application
@@ -41,11 +42,12 @@ final class ODKEngine: LiveEngine {
 
     func events(of page: EnginePage) -> AsyncStream<ODK.PageEvent> { page.page.events }
 
-    func signal(of event: ODK.PageEvent) -> PageSignal {
+    func signal(of event: ODK.PageEvent, from page: EnginePage) -> PageSignal {
         switch event {
         case .closed(let session): .closed(session.map { ClosedPageSessionID(rawValue: $0.rawValue) })
         case .closeCancelled: .closeCancelled
-        case .consumedKey(_, _, let type): type == .keyUp ? .other : .input
+        case .consumedKey(_, _, let type): type == .keyUp || asksToLeave(page.page.id) ? .other : .input
+        case .interacted: asksToLeave(page.page.id) ? .other : .input
         default: .other
         }
     }

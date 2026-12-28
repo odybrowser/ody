@@ -47,7 +47,7 @@ package protocol LiveEngine: AnyObject {
         for window: WindowID, in context: ContextID, restoring handle: ClosedPageSessionID?
     ) async -> MadePage<Page>?
     func events(of page: Page) -> AsyncStream<PageEvent>
-    func signal(of event: PageEvent) -> PageSignal
+    func signal(of event: PageEvent, from page: Page) -> PageSignal
     func began(_ page: Page)
     func ended(_ page: PageID)
     func intercepts(_ event: PageEvent, from page: Page) -> Bool
