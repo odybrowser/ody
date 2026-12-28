@@ -26,7 +26,7 @@ Choose a path below. Each numbered step opens the implementation.
       ["WindowPages → WindowCoordinator", "ensure(content)", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L5-L11"],
       ["ODKLive → Core", "profile.createPage(…)", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L221"],
-      ["Core", "PageImpl::Create", "core/app/engine.mm#L405-L446"],
+      ["Core", "PageImpl::Create", "core/app/engine.mm#L403-L444"],
       ["ODKLive", "ChromiumPage · fresh", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L215-L224"],
       ["Holding window", "created → install → load", "main:ui/Sources/Ody/Features/Windows/macOS/WindowHosting.swift"]
     ],
@@ -38,7 +38,7 @@ Choose a path below. Each numbered step opens the implementation.
       ["WindowPages → WindowCoordinator", "ensure(…restoring:)", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["BrowserContext", "makePage(…)", "odk/Sources/ODK/BrowserContext.swift#L8-L11"],
       ["ODKLive → Core", "sessionID.rawValue", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L215"],
-      ["Core", "PageImpl::Restore", "core/app/engine.mm#L435-L446"],
+      ["Core", "PageImpl::Restore", "core/app/engine.mm#L433-L444"],
       ["ODKLive", "ChromiumPage · restored", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L215-L224"],
       ["Holding window", "created → install", "main:ui/Sources/Ody/Features/Windows/macOS/WindowHosting.swift"]
     ],
@@ -61,7 +61,7 @@ Choose a path below. Each numbered step opens the implementation.
     steps: [
       ["Window A", "Reserve the content", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["ODKLive", "await makePage(…)", "odk/Sources/ODKLive/ChromiumBrowserApplication.swift#L207-L222"],
-      ["Core", "LoadBrowserContext", "core/app/engine.mm#L405-L427"],
+      ["Core", "LoadBrowserContext", "core/app/engine.mm#L403-L425"],
       ["Core → ODKLive", "New page arrives", "core/objc/ODYCore.mm#L2510-L2521"],
       ["WindowCoordinator", "Find a window that wants it", "main:ui/Sources/Ody/Features/Windows/WindowCoordinator+Creation.swift"],
       ["No window wants it", "page.drop()", "odk/Sources/ODKLive/ChromiumPage.swift#L186-L189"]
