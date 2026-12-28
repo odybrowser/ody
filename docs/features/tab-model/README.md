@@ -319,7 +319,9 @@ window the entry's context doesn't recognize restores nothing.
 Its Space filters are the directory's order. Each window's reader follows the
 directory's changes and every regular store's, and reads both again when the
 directory is published or a store reports a changed Space or entry, until the
-window closes.
+window closes. The set of stores is read again with each directory change and
+when a followed store ends, so a profile created or deleted while the window
+is open is followed or let go, with one subscription per store.
 
 Ody's own, and open:
 

@@ -12,6 +12,7 @@ package final class WindowArchive: ArchiveReader {
     @ObservationIgnored private let stores: ContextStores
     @ObservationIgnored private let window: WindowID
     @ObservationIgnored private let lifetime = ControllerLifetime()
+    @ObservationIgnored private var followed: [ContextID: TabStore] = [:]
 
     package init(window: WindowID, stores: ContextStores) {
         self.window = window
@@ -19,12 +20,21 @@ package final class WindowArchive: ArchiveReader {
     }
 
     package func start() {
-        refresh()
+        follow()
         let directory = stores.directoryChanges()
         lifetime.run(ObjectIdentifier(stores)) { [weak self] in
-            for await _ in directory { self?.refresh() }
+            for await _ in directory { self?.follow() }
         }
-        for store in stores.regularStores {
+    }
+
+    private func follow() {
+        let current = stores.regularStores
+        for context in Array(followed.keys) where !current.contains(where: { $0.context == context }) {
+            lifetime.cancel(context)
+            followed[context] = nil
+        }
+        for store in current where followed[store.context] !== store {
+            followed[store.context] = store
             let changes = store.changes()
             lifetime.run(store.context) { [weak self] in
                 for await change in changes {
@@ -36,8 +46,12 @@ package final class WindowArchive: ArchiveReader {
                     else { continue }
                     refresh()
                 }
+                guard !Task.isCancelled, let self else { return }
+                if followed[store.context] === store { followed[store.context] = nil }
+                follow()
             }
         }
+        refresh()
     }
 
     package func end() {
