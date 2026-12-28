@@ -30,12 +30,14 @@ extension ClosedTabs {
         }
     }
 
-    private func adopt(
-        _ handle: ClosedPageSessionID, of content: ContentID, into id: CloseGroup.ID, in context: ContextID
+    package func adopt(
+        _ handle: ClosedPageSessionID, of content: ContentID, into id: CloseGroup.ID? = nil, in context: ContextID
     ) {
-        guard let index = groups.firstIndex(where: { $0.id == id }),
-            groups[index].items.contains(where: { $0.contents.contains(content) })
-        else { return stage([content: handle], context) }
-        groups[index].handles[content] = handle
+        let holding = groups.lastIndex { group in
+            (id == nil || group.id == id) && group.context == context
+                && group.items.contains { $0.contents.contains(content) }
+        }
+        guard let holding else { return stage([content: handle], context) }
+        groups[holding].handles[content] = handle
     }
 }
