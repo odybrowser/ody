@@ -511,13 +511,25 @@ so the rules are Core's:
   its page then, and a page that was reported is not reported twice. The
   check runs a turn after `BeforeUnloadFired(false)`: a refusal that is one
   of several pending answers leaves the mark until Chromium has cancelled
-  the whole close.
+  the whole close. Ody's leave check runs the same check on each browser
+  before it reads the mark, so one that starts inside that turn asks the
+  browser's pages as it asks any other's.
 - Ody's own leave check, for a window's close or a quit, is refused when it
   reaches a browser whose close by an extension still has a page to ask
   (`WindowBrowser::AsksToClose`). It used to pass over every marked browser,
   so the window or the app went on while that prompt was up. A mark with no
-  question behind it refuses nothing: the test is the mark, a close the
-  controller is attempting and a page it has yet to ask.
+  question behind it refuses nothing: the test is the mark, a close that is
+  queued or that the controller is attempting, and a page it has yet to ask.
+- A close is queued from `BrowserWindowImpl::Close`, which sets the mark,
+  until the task it posts hands the close to Chromium's controller
+  (`WindowBrowser::OnCloseStarted`). The controller is idle for that turn,
+  so a leave check of Ody's that started inside it took the browser for one
+  with no question left and went on, and the window's close or the quit
+  then ended a page with unsaved text unasked. A queued close refuses the
+  leave check as one being attempted does. It lasts one turn of the run
+  loop: the next close command or quit meets the close itself. A queued
+  close also keeps its mark from the check above, which would else clear the
+  mark of a close that follows an abandoned one in the same turn.
 - A close by an extension that arrives while Ody's leave check is asking the
   same browser is dropped (`WindowBrowser::AnswersLeaveCheck`). Chromium
   ignores a close while that check runs, so the mark would stand for a close
@@ -822,7 +834,10 @@ that clang-format writes.
 - **`WindowBrowser::AdoptParked`**: The app's own pages were adopted as they went in, so they are passed over. Ody's own: a parked tab with no session of the last run goes to the observer as a page Chrome opened, where ADK hands every parked tab over as restored. Chrome restores a Browser's selected tab shown, so a restored one is hidden until its view joins a window, as the app's own pages are.
 - **`WindowBrowser::OnTabStripModelChanged`**, at `kInserted`: A tab is reported from a task, as the app's own page is adopted right after it goes in. As ADK's restoration delegate: while a session restore is awaited a new tab is parked, not reported, and never in incognito.
 - **`WindowBrowser::AdoptInserted`**, at `if (closing_)`: Ody's own. Only a tab with no page is held back while an extension's close runs. A page that has an owner is reported, so the coordinator is not left believing it is where it was.
-- **`WindowBrowser::AsksToClose`**: Ody's own. A browser counts as asked by an extension's close only while Chromium's controller is attempting the close and has a page left to ask, so a mark that outlived its close cannot refuse a window's close or a quit.
+- **`WindowBrowser::AsksToClose`**: Ody's own. A browser counts as asked by an extension's close only while the close is queued or Chromium's controller is attempting it, and a page is left to ask, so a mark that outlived its close cannot refuse a window's close or a quit.
+- **`WindowBrowser::OnCloseStarted`**: Ody's own. Called from the task `PostWindowClosing` posts, right before `UnloadController::OnWindowClosing`, so `close_queued_` is true for exactly the turn in which the mark is set and the controller has not heard of the close. It is a flag of its own because the controller's idle state reads the same before a close starts and after one is abandoned.
+- **`LeaveAsk::Next`**, at `ReconcileClosing`: Ody's own. The mark of an abandoned close is cleared here and not only from the task `OnLeaveDeclined` posts, so a leave check cannot pass over a browser whose close Chromium has already cancelled. It also clears a mark that a close abandoned without a refusal left behind.
+- **`WindowBrowser::ReconcileClosing`**, at the empty strip: A close whose pages ask nothing leaves the controller idle and ends every tab in the same task, so an empty strip is a close that went through, not one that was abandoned, and keeps its mark.
 - **`WindowBrowser::AnswersLeaveCheck`**: Ody's own. Set by `LeaveAsk` around its own question, never read from the controller's state, which Chromium's profile deletion shares (`chrome::CloseAllBrowsersWithProfile` asks the same way and then closes the window).
 - **`QuitCoordinator.request`** (was `applicationShouldTerminate`): As Arc: running downloads are asked about first, then the pages; a page whose `beforeunload` handler stays cancels the quit.
 - **`QuitPrompts`**: Counts the times a quit left the user free to act, a "Leave site?" shown or the failure prompt up, and remembers for each window the count when its check began. An approval older than the last such time is asked again. It also keeps which pages showed a prompt and were allowed to leave, since only those may be accepted unseen: a page that showed nothing has not answered anything.
@@ -1111,15 +1126,32 @@ named.
 | The extension window's page asks, answered Stay, then closed again and answered Leave | Stay keeps the tab, its text and its document. Leave closes the window. `chrome.windows.remove` returns at once without an error both times | The same |
 | `chrome.windows.remove` of the regular window's browser, the pane asking | Stay keeps both panes. Leave ends that browser's tabs, the Ody window stays open, and its next row loads in a new engine browser within 40 ms | The same |
 
+A third private link, of this Core with the queued close added, ran four of
+the cases later the same day, in the same way: the pane moved in during the
+prompt and answered Leave, the same answered Stay with the second close, the
+move and the close in one turn answered Stay, and the tab made during the
+prompt answered Stay. Each gave the result of the right-hand column, to the
+same tab IDs, text, documents, prompts and stored rows. Every close in them
+set the queued flag and its posted task cleared it: a flag left set would
+have kept the mark after each Stay, and the tab made in the window then
+would have had no row.
+
 **Not run.** The Chrome DevTools MCP starts no window close and no quit of
-Ody's, so two of the rules under [Closing a window](#closing-a-window) were
-built, linked and read, and their code ran only on the path that changes
-nothing:
+Ody's, so three of the rules under [Closing a window](#closing-a-window)
+were built, linked and read, and their code ran only on the path that
+changes nothing, or not at all:
 
 - The refusal of Ody's leave check at a browser an extension's close is
   still asking. `WindowBrowser::AsksToClose` was never called.
 - The dropped close. `WindowBrowser::AnswersLeaveCheck` ran on every close
   above and answered no each time.
+- The queued close and the leave check's own clearing of an abandoned
+  close's mark. Both need a leave check of Ody's, and both need it inside
+  one turn of the run loop: after `chrome.windows.remove` set the mark and
+  before the posted task starts the close, or after a page refused and
+  before the posted check. A native ⌘Q or window close can land there, as
+  AppKit's events are served between Chromium's tasks, but no key press or
+  tool call can be timed to it, so neither is a by-hand step below either.
 
 Also not run: a return that waits or is refused, so no page stayed away
 through a close; a window that shows two profiles; a second regular window;
@@ -1166,9 +1198,14 @@ page that asks:
   and that tab stays, the close is abandoned after the pages that had agreed
   ran their `pagehide`. They stay open as they are. This is Chromium's order
   and Core does not change it.
-- Core clears a browser's closing mark when one of its pages refuses. A
-  close that Chromium abandons any other way leaves the mark, and Ody's
-  leave check then passes that browser over. No such way is known.
+- Core clears a browser's closing mark when one of its pages refuses, and
+  when Ody's leave check reaches the browser. A close that Chromium abandons
+  any other way keeps the mark until that leave check, so a tab made in the
+  browser meanwhile gets its row only then. No such way is known.
+- A window's close or a quit that starts in the turn in which an
+  extension's close of a browser with a page to ask is queued is cancelled
+  with nothing shown. The prompt of the extension's close follows in the
+  next turn.
 - An address waiting for a page is dropped with its window. When the window
   that entered it closes before the page is made, the tab's saved address
   loads.
