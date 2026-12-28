@@ -209,7 +209,6 @@ final class StubPage: Page, MediaSession {
     }
 
     func load(_ url: URL) {
-        notices.clearBlocked()
         if historyIndex + 1 <= history.count { history.removeSubrange((historyIndex + 1)...) }
         history.append(url)
         historyIndex = history.count - 1
@@ -774,6 +773,7 @@ final class StubPage: Page, MediaSession {
     }
 
     private func startLoading() {
+        notices.clearBlocked()
         _ = stubLifecycle.wake()
         statusText = nil
         load?.cancel()
