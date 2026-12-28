@@ -41,4 +41,10 @@ struct StubNotices {
         for confirmation in confirmations { confirmation.closed() }
         confirmations = []
     }
+
+    nonisolated static func requests(at url: URL?, isLoading: Bool) -> Int? {
+        guard let host = url?.host() else { return nil }
+        if host.hasPrefix("silent.") { return nil }
+        return host.hasPrefix("fetching.") || isLoading ? 1 : 0
+    }
 }

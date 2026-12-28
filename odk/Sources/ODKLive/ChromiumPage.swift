@@ -135,6 +135,12 @@ final class ChromiumPage: Page, MediaSession {
         page?.releaseFreezeVote()
         holdsFreezeVote = false
     }
+    func requestsInFlight() async -> Int? {
+        guard let page else { return nil }
+        return await withCheckedContinuation { continuation in
+            page.countRequests { count in continuation.resume(returning: count < 0 ? nil : count) }
+        }
+    }
     func openBlockedPopup(_ id: Int32) { page?.openBlockedPopup(id) }
     private func ask(
         _ request: (ODYPage, AutoreleasingUnsafeMutablePointer<NSIndexSet?>) -> ODYPageLifecycleOutcome
