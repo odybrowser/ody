@@ -11,6 +11,7 @@ struct SettingsClients {
     let spaces: any SpaceRecords
     let keyBindings: KeyBindingsClient
     let adBlocker: AdBlocker
+    let keptSites: KeptSites
     let linkRouting: LinkRoutingClient
 }
 
