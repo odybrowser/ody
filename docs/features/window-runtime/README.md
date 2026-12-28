@@ -155,18 +155,30 @@ and nothing is tried again on a timer.
 
 | The hand-back | Then |
 | --- | --- |
-| Is deferred, as the receiving window is asking its pages to leave or a quit is | It resumes like any deferred transfer. When that window closes instead, the page was asked with its others and ends with it, and the listing window makes the page anew |
+| Is deferred, as the receiving window is asking its pages to leave or a quit is | It resumes like any deferred transfer. When that window closes instead, the page ends with it and the listing window makes the page anew |
 | Is refused by the engine | The listing window shows a placeholder and asks again when the row is selected or the window becomes key, as for any refused transfer |
 | Is ineligible, which only a listing window that is closing makes it | It is kept as a deferred transfer and runs when that close is cancelled. A deferred transfer to a closing window is kept the same way and no longer spent on an attempt that cannot succeed |
 
-One case is left. When the listing window's close goes through, its rows are
-in a closed window and the page stays with the receiving window until that
-window closes, where it is asked like its others, the app quits, or the
-closed window is reopened, when its row takes the page back as it is. It
-needs an engine-made move of a page whose row cannot follow, during the close
-of the window that lists it. Ending the page with that window would mean
-moving it into a closing window to be asked there, which was not tried on an
-engine. A window of the other browsing mode is not a
+While the receiving window holds such a page, the page's "Leave site?" has
+no window to show it. `PageEvents.handled` accepts a `beforeunload` question
+from a page that is neither shown nor the front Peek, and the receiving
+window cannot reveal the page, as `TabSwitching.reveal` needs a row it lists.
+So when that window closes, or the app quits, before the listing window took
+the page back, the engine asks the page and the question is accepted unseen:
+edits in it can be lost without a prompt. This is read from the source and
+was not run. It is the failure an ordinary tab handed to a window that does
+not list it had, described under [Closing a window](#closing-a-window).
+
+One case leaves the page there with no open window to take it back. When the
+listing window's close goes through, its rows are in a closed window. The
+page stays live and unseen with the receiving window until that window
+closes or the app quits, with the risk above, or until the closed window is
+reopened, when its row takes the page back as it is. It needs an engine-made
+move of a page whose row cannot follow, during the close of the window that
+lists it. No behaviour was chosen for it yet. Cancelling that close when the
+page is stranded, and handing the page back through `cancelClose`, is one
+candidate; ending the page with its window means moving it into a closing
+window to be asked there. Neither was tried on an engine. A window of the other browsing mode is not a
 receiver. Ody's own: Arc's handling of an extension's move was not traced.
 
 Each pane of a split is its own content and moves by its own answer. A pane the
