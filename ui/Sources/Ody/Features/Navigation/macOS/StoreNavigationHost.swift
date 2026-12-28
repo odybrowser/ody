@@ -60,7 +60,7 @@ extension SiteSettingsController {
             return Subject(page: page, context: scope.app.runtime.engine.context(context))
         }
         showDetails = { [weak scope] in scope?.peekActions.openSiteSettings() }
-        adBlocker = scope.app.adBlocker
+        blocking = SiteBlockingSwitch(blocker: scope.app.adBlocker, requests: scope.app.features.requests)
         previews = { [weak scope] in scope?.kind == .regular ? scope?.app.features.accounts.preferences : nil }
     }
 }

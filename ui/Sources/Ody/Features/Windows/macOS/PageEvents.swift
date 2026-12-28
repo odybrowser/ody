@@ -77,7 +77,7 @@ final class PageEvents {
                 dialog.accept()
                 return true
             }
-            requests.dialogs.ask(dialog, on: PageID(id))
+            requests.ask(dialog, on: PageID(id))
             peeks.transition.restore(id)
             if let anchor = pages.anchor(of: id), records.content(ContentID(anchor.rawValue)) == nil,
                 peeks.archived != anchor
@@ -85,7 +85,7 @@ final class PageEvents {
                 peeks.library.view(.archive)
                 peeks.controller.preview(ArchiveEntryID(anchor.rawValue))
             }
-        case .dialogDismissed(let dialog): requests.dialogs.take(dialog)
+        case .dialogDismissed(let dialog): requests.dismissed(dialog)
         case .permissionRequest(let request): requests.permissions.ask(request, on: PageID(id))
         case .permissionRequestClosed(let request): requests.permissions.take(request)
         case .extensionRequest(let request): requests.extensions.ask(request, on: PageID(id))

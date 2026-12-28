@@ -1,4 +1,5 @@
 import ODK
+import OdyDialogs
 import SwiftUI
 
 struct DialogView: View {
@@ -36,11 +37,11 @@ struct DialogView: View {
 
     private var panel: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !dialog.title.isEmpty {
-                Text(dialog.title).font(.system(size: 13, weight: .semibold))
+            if !title.isEmpty {
+                Text(title).font(.system(size: 13, weight: .semibold))
             }
-            if !dialog.message.isEmpty {
-                Text(dialog.message)
+            if !message.isEmpty {
+                Text(message)
                     .font(.system(size: 13))
                     .lineLimit(12)
                     .truncationMode(.tail)
@@ -62,7 +63,7 @@ struct DialogView: View {
                     Button(action: cancel) { Text("Cancel").frame(maxWidth: .infinity) }
                         .keyboardShortcut(.cancelAction)
                 }
-                Button(action: accept) { Text("OK").frame(maxWidth: .infinity) }
+                Button(action: accept) { Text(reload?.accept ?? "OK").frame(maxWidth: .infinity) }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
             }
@@ -74,7 +75,11 @@ struct DialogView: View {
 
     private var cancellable: Bool { dialog.kind != .alert }
 
-    private var wide: Bool { dialog.message.count > 90 || dialog.message.contains("\n") }
+    private var reload: ReloadPrompt? { requests.reloadPrompt(of: dialog) }
+    private var title: String { reload?.title ?? dialog.title }
+    private var message: String { reload?.message ?? dialog.message }
+
+    private var wide: Bool { message.count > 90 || message.contains("\n") }
 
     private func accept() {
         requests.answer(dialog, accepting: true, text: text, suppress: suppress)

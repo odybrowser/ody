@@ -11,7 +11,7 @@ final class SiteSettingsController {
 
     var subject: () -> Subject? = { nil }
     var showDetails: () -> Void = {}
-    var adBlocker: AdBlocker?
+    var blocking: SiteBlockingSwitch?
     var previews: () -> PreviewPreferences? = { nil }
 
     var isAvailable: Bool { ["http", "https", "chrome"].contains(subject()?.page.url?.scheme) }
@@ -29,5 +29,12 @@ final class SiteSettingsController {
     func toggle(_ setting: SiteSetting) {
         guard let subject = subject(), let url = subject.page.url else { return }
         subject.context.setSiteSetting(setting.type, to: setting.value.isAllowed ? .block : .allow, for: url)
+    }
+
+    var adBlocker: AdBlocker? { blocking?.blocker }
+
+    func toggleBlocking(on page: any Page) {
+        guard let blocking, let url = page.url else { return }
+        blocking.set(blocking.blocker.isExcluded(url), on: page)
     }
 }
