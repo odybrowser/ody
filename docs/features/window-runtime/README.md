@@ -579,10 +579,19 @@ into an approved page in that time ended with the quit unasked.
 - **The signals** are two page events the engine maps to `PageSignal.input`.
   `PageEvent.consumedKey` is the engine's report that the page took a key
   down or a character, which the shortcut handling already reads.
-  `PageEvent.interacted` is new and carries three reports of Chromium's: a
-  pointer press in the page (`DidGetUserInteraction`), a paste, from the
-  menu too (`OnPaste`), and a document's first user edit, however it was
-  made (`OnHadUserEditsChanged`). The coordinator notes either for a page of
+  `PageEvent.interacted` carries five reports of Chromium's: a pointer press
+  in the page (`DidGetUserInteraction`), a paste, from the menu too
+  (`OnPaste`), a document's first user edit, however it was made
+  (`OnHadUserEditsChanged`), a caret or selection change the renderer sends
+  while its widget handles input (`OnTextSelectionRangeChanged`), and a user
+  activation of the main frame (`FrameReceivedUserActivation`). The fourth is
+  how text from an input method, dictation, the emoji picker or a text
+  replacement shows: each commits through the widget's input method calls and
+  moves the caret, with no key the page consumes. The fifth is how a drop
+  shows: Blink raises an activation when it performs one, in the frame and in
+  each of its ancestors. All five are evidence of input, not of an edit. They
+  only take "already answered" away from a page, and whether anything is
+  unsaved stays the page's `beforeunload` to say. The coordinator notes either for a page of
   a window that holds an approval, the window being asked included. When
   several windows are asked again they are asked one at a time, and a window
   still waiting for its turn holds no approval. A page of such a window that
@@ -606,15 +615,20 @@ into an approved page in that time ended with the quit unasked.
   one, and each further round needs a prompt shown or the failure prompt up
   in the round before. A page that takes input and always prompts asks once
   more for each round of it and stops when the input does.
-- **Not seen.** A change made with no key, press or paste in a page that
-  already answered a prompt, when its document was edited before: text from
-  an input method, dictation or a drop, and a change the page's script makes
-  on its own. Chromium reports a document's user edits once, and the
-  renderer's per-change report (`WebLocalFrameClient::DidChangeContents`) is
-  not forwarded by content's `RenderFrameImpl`. Carrying it to the browser
-  would take a Chromium patch and a new channel, which was left out as wider
-  than this rule. A page that showed no prompt the first time is covered by
-  the confirmation round instead, whatever changed it.
+- **Not seen.** A change with no input behind it, in a page that already
+  answered a prompt and whose document was edited before: one the page's
+  script makes on its own, from a timer or the network. A script that moves
+  the selection is not reported either, as the renderer sends a selection
+  only while its widget handles an input event or a select-range request
+  (`RenderFrameImpl::DidChangeSelection`). Chromium reports a document's user
+  edits once, and the renderer's per-change report
+  (`WebLocalFrameClient::DidChangeContents`) is not forwarded by content's
+  `RenderFrameImpl`. Carrying it to the browser would take a Chromium patch
+  and a new channel, which was left out as wider than this rule. Not traced,
+  and so possibly unseen in such a page: Cut, Delete, Undo and Redo from Ody's
+  menus, a spelling replacement from the context menu, and an autofill. A
+  page that showed no prompt the first time is covered by the confirmation
+  round instead, whatever changed it.
 
 An attempt that ends tells the updater its relaunch was cancelled. The next
 attempt starts from the first step and asks the pages again.
@@ -762,6 +776,8 @@ they had and say who holds the rule now.
 - **`QuitPrompts`**: Counts the times a quit left the user free to act, a "Leave site?" shown or the failure prompt up, and remembers for each window the count when its check began. An approval older than the last such time is asked again. It also keeps which pages showed a prompt and were allowed to leave, since only those may be accepted unseen: a page that showed nothing has not answered anything.
 - **`ODKEngine.asksToLeave`**: Set by `PageRouting`, as the requests live in the window scopes and the engine adapter knows none.
 - **`PageImpl::DidGetUserInteraction`**: Only a pointer press is passed on. Keys arrive as `consumedKey`, and a scroll or a touch gesture edits nothing.
+- **`PageImpl::OnTextSelectionRangeChanged`**: Ody's own. Besides keeping the selected text, it reports an interaction. A selection moved by input is no proof of an edit, and the quit rule does not need one: it asks the page, and the page answers.
+- **`PageImpl::FrameReceivedUserActivation`**: Ody's own. Only the main frame's is passed on, as Chromium raises a subframe's on every ancestor as well, so one report covers a drop anywhere in the page.
 - **`QuitDownloadsPrompt`**: Arc's words and keys: Return closes, Esc keeps browsing. Arc draws its own panel over the key window; a sheet there is Ody's, as for its quit warning. Closing lets the engine cancel them and delete their partial files, Ody's own: Arc's stay behind.
 - **`QuitFailurePrompt`**: Ody's own. Arc's quit was not seen to report a failed write.
 - **`ApplicationScope.flushForQuit`** (was `SidebarStore.flush`): Captures the session links, the windows and the last Space and writes every queue now, and says whether every write succeeded, so a quit can wait for them. The links are written before quitting unloads pages, as Arc's mapping is.
@@ -924,6 +940,63 @@ unsaved text and a `beforeunload` handler:
 8. Close a Little window that shows no page, by Esc and by clicking another
    window, and close the last tab of a standalone and of an incognito
    window. Each closes at once, as before.
+
+### Post-migration follow-ups
+
+Run on 2026-12-28 on a private build of the pinned engine with this branch's
+Core, in a renamed scratch copy with throwaway data. Every step in a page or
+through an extension was a tool call of the Chrome DevTools MCP, and nothing
+else drove the copy. It can start no quit and no window close of Ody's, and
+no probe was used in its place.
+
+**Input with no key or press.** The two reports added to
+`PageEvent.interacted` were built and linked, and neither was seen firing:
+their only reader is the quit, which the MCP cannot start.
+
+| Kind | What it shows | State |
+| --- | --- | --- |
+| Page side, through the MCP | Eight characters with no key on the keyboard, filled into a text area, arrived as eight `insertText` inputs with no `keydown` and a selection change after each. So such text reaches a page with no key the page consumes | Run |
+| Source | The renderer sends a selection to the browser only while its widget handles an input event or a select-range request (`RenderFrameImpl::DidChangeSelection`), and an input method's commit is handled as one. A drop raises a user activation in its frame and each ancestor (`DragController::PerformDrop`) | Read |
+| Engine to quit | A page that takes such input after its approval is asked again | **Not run.** By hand, below |
+
+A selection change is not an edit, and none of this says a page changed. It
+says the user did something in the page, which is all the rule needs: the
+page's own `beforeunload` then decides.
+
+By hand, with two windows that each show a page with a `beforeunload`
+handler that prompts once its text area holds text, such as:
+
+```html
+<title>Guard</title>
+<textarea id="t"></textarea>
+<script>
+addEventListener("beforeunload", event => { if (t.value) event.preventDefault() })
+</script>
+```
+
+Type a letter in each, so each prompts, and press ⌘Q. The first window's
+"Leave site?" shows. Answer Leave, and while the second window's prompt is
+up do one of these in the first window's page. Then answer Leave on the
+second:
+
+1. Nothing. The quit commits. This is the control.
+2. Compose a character with an input method, as Japanese Kana, and commit
+   it. The first page is asked again.
+3. Dictate a word (Edit ▸ Start Dictation). Asked again.
+4. Pick an emoji from the picker (⌃⌘Space). Asked again.
+5. Drag a text file from Finder onto the text area. Asked again.
+6. Drag text from another app onto the text area. Asked again.
+7. Click in the page beside the text area. Asked again, as before this
+   change.
+8. Choose Edit ▸ Undo from the menu bar after typing. **It may not ask**:
+   [Quitting](#quitting) lists it under Not seen, as untraced. Note what
+   happens.
+9. In a page whose script fills the text area from a timer, wait for it.
+   **Not expected to ask.** This is the limit that stays.
+
+In each case the second prompt of a page appears once and Stay ends the
+quit with every window open. No case should show a prompt for a page that
+was not touched, and none should show the same prompt twice in one round.
 
 ## Limits
 

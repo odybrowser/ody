@@ -97,4 +97,12 @@ void PageImpl::DidGetUserInteraction(const blink::WebInputEvent& event) {
   }
 }
 
+void PageImpl::FrameReceivedUserActivation(
+    content::RenderFrameHost* render_frame_host) {
+  if (web_contents() &&
+      render_frame_host == web_contents()->GetPrimaryMainFrame()) {
+    OnInteracted();
+  }
+}
+
 }

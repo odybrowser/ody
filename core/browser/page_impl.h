@@ -85,6 +85,8 @@ class PageImpl : public Page,
       blocked_content::UrlListManager* manager) override;
   void OnPaste() override;
   void DidGetUserInteraction(const blink::WebInputEvent& event) override;
+  void FrameReceivedUserActivation(
+      content::RenderFrameHost* render_frame_host) override;
   // Before the browser starts.
   static void InstallFrameObservers();
   // The history swipe's questions for the app, by the page's WebContents.
