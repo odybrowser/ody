@@ -791,7 +791,10 @@ Kept from `WindowModel.swift`, `ApplicationDelegate.swift`, `SidebarStore.swift`
 and `SessionRestorationClient.swift`, where they stood as comments or as entries
 of the [window model notes](../window-model/README.md). Brief 41 retired the
 first, the third and the last of those files. Their entries keep the names
-they had and say who holds the rule now.
+they had and say who holds the rule now. The entries for `LeaveAsk`,
+`QuitUnloader` and `WindowBrowser` stood as comments in
+`core/browser/window_browser.mm`, which keeps only the namespace closers
+that clang-format writes.
 
 - **One consumer** (`WindowCoordinator.subscribe`, was `listen`): The stream has one consumer, so a page gets one loop for its life, delivering to whichever window holds it.
 - **`PageRouting`** (was `LegacyPageRouting`), at `page.canNavigateExternally`: As Arc's `webContentCanExternallyNavigate`: only back, by the page's tab in the window that holds it.
@@ -808,6 +811,16 @@ they had and say who holds the rule now.
 - **`eject`** (was `ejectPagesForClose`): As Arc's `tryToEjectWindowContentsForClosing`, before the window asks: a closing global window hands each page to the global window whose placeholder for its tab is the newest, else to the first one. A page with no window to go to, or that the engine didn't move, stays to be asked. Ody's own, where Arc's weren't seen: the order of windows without a placeholder, and a page still being made goes to a window that presents its tab, else stays. A window with a sidebar of its own neither gives nor takes: as seen in Arc, its pages end with it, a Peek's with no Archive entry.
 - **`finishClose`**, at `if !runtime.isClosing { beginClose(window) }` (was `dropAll`): A window closed without being asked.
 - **`WindowScope.closeUnasked`**: Ody's own, for every close Ody starts without asking. A window that holds a page away from its row, or is owed one, is asked instead, so no such page ends in `finishClose` unasked.
+- **`LeaveAsk`**: One Browser at a time, so one "Leave site?" shows at a time. Ody's own, as Arc's order across Browsers wasn't traced. It owns itself until it answers, and asks each Browser with `skip_beforeunload` false.
+- **`LeaveAsk::Next`**, at the `answered` callback: Chromium's controller can answer before `RunBeforeUnloadForShutdown` returns, and again with false when it is reset. Each answer is therefore posted, and one that is not for the Browser being asked is dropped.
+- **`QuitUnloader`**: As `UnloadController`'s `kRunningUnload`: the next page is closed once the last one is gone. It owns itself until the list ends.
+- **`WindowBrowser::Claim`**, at `AdoptTabs()`: The Browser's tabs went in before it had an observer, so each is reported once it is claimed.
+- **`WindowBrowser::GetOrCreate`**, at `params.user_title`: As ArcCore keeps an ArcBrowser's window identifier: Chrome saves the title with the session, and a restored window finds its Browser by it. The Browser is made with `from_user_gesture` false.
+- **`WindowBrowser::AttachWindow`**, at the fullscreen notifications: AppKit finishes its Space transition after delivering the notification, so the change is passed on from the main queue a turn later.
+- **`WindowBrowser::CloseUnclaimed`**: Only a Browser that Chrome's restore made is waiting for a window, so no other is closed.
+- **`WindowBrowser::WindowBrowser`**, at `ReportIfCreated`: A Browser with no window identifier is reported from a task, once Chromium has finished making it and put its first tab in.
+- **`WindowBrowser::AdoptParked`**: The app's own pages were adopted as they went in, so they are passed over. Ody's own: a parked tab with no session of the last run goes to the observer as a page Chrome opened, where ADK hands every parked tab over as restored. Chrome restores a Browser's selected tab shown, so a restored one is hidden until its view joins a window, as the app's own pages are.
+- **`WindowBrowser::OnTabStripModelChanged`**, at `kInserted`: A tab is reported from a task, as the app's own page is adopted right after it goes in. As ADK's restoration delegate: while a session restore is awaited a new tab is parked, not reported, and never in incognito.
 - **`WindowBrowser::AdoptInserted`**, at `if (closing_)`: Ody's own. Only a tab with no page is held back while an extension's close runs. A page that has an owner is reported, so the coordinator is not left believing it is where it was.
 - **`WindowBrowser::AsksToClose`**: Ody's own. A browser counts as asked by an extension's close only while Chromium's controller is attempting the close and has a page left to ask, so a mark that outlived its close cannot refuse a window's close or a quit.
 - **`WindowBrowser::AnswersLeaveCheck`**: Ody's own. Set by `LeaveAsk` around its own question, never read from the controller's state, which Chromium's profile deletion shares (`chrome::CloseAllBrowsersWithProfile` asks the same way and then closes the window).

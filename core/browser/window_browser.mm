@@ -66,8 +66,6 @@ std::vector<base::WeakPtr<WindowBrowser>> OpenWindowBrowsers(
   return result;
 }
 
-// One Browser at a time, so one "Leave site?" shows at a time: Ody's own, as
-// Arc's order across Browsers wasn't traced. Owns itself until it answers.
 class LeaveAsk {
  public:
   static void Start(std::vector<base::WeakPtr<WindowBrowser>> browsers,
@@ -93,8 +91,6 @@ class LeaveAsk {
       if (window_browser->closing()) {
         continue;
       }
-      // The controller can answer before it returns, and again with false
-      // when it is reset.
       base::RepeatingCallback<void(bool)> answered = base::BindRepeating(
           [](base::WeakPtr<LeaveAsk> ask, size_t index, bool leave) {
             base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
@@ -103,8 +99,7 @@ class LeaveAsk {
           },
           weak_factory_.GetWeakPtr(), next_ - 1);
       if (UnloadController::From(window_browser->browser())
-              ->RunBeforeUnloadForShutdown(/*skip_beforeunload=*/false,
-                                           answered)) {
+              ->RunBeforeUnloadForShutdown(false, answered)) {
         window_browser->set_asked_to_leave(true);
         return;
       }
@@ -151,8 +146,6 @@ class LeaveAsk {
   base::WeakPtrFactory<LeaveAsk> weak_factory_{this};
 };
 
-// As UnloadController's kRunningUnload: the next page is closed once the last
-// one is gone. Owns itself until the list ends.
 class QuitUnloader : public content::WebContentsObserver {
  public:
   static void Start(std::vector<base::WeakPtr<content::WebContents>> pages) {
@@ -205,7 +198,6 @@ void RemoveAllTabs(base::WeakPtr<WindowBrowser> window_browser) {
 
 }  // namespace
 
-// static
 WindowBrowser* WindowBrowser::Find(const std::string& window_id,
                                    Profile* profile) {
   for (WindowBrowser* window_browser : AllWindowBrowsers()) {
@@ -217,7 +209,6 @@ WindowBrowser* WindowBrowser::Find(const std::string& window_id,
   return nullptr;
 }
 
-// static
 WindowBrowser* WindowBrowser::Claim(int32_t created_id,
                                     const std::string& window_id,
                                     Profile* profile) {
@@ -230,14 +221,12 @@ WindowBrowser* WindowBrowser::Claim(int32_t created_id,
     window_browser->window_id_ = window_id;
     WindowMetadataController::From(window_browser->browser_)
         ->SetWindowUserTitle(window_id);
-    // Its tabs went in before it had an observer.
     window_browser->AdoptTabs();
     return window_browser;
   }
   return nullptr;
 }
 
-// static
 WindowBrowser* WindowBrowser::GetOrCreate(const std::string& window_id,
                                           Profile* profile,
                                           BrowserType type) {
@@ -252,9 +241,7 @@ WindowBrowser* WindowBrowser::GetOrCreate(const std::string& window_id,
   BrowserWindowCreateParams params(type == BrowserType::kPopup
                                        ? BrowserWindowInterface::TYPE_POPUP
                                        : BrowserWindowInterface::TYPE_NORMAL,
-                                   *profile, /*from_user_gesture=*/false);
-  // As ArcCore keeps an ArcBrowser's window identifier: Chrome saves the title
-  // with the session, and a restored window finds its Browser by it.
+                                   *profile, false);
   params.user_title = window_id;
   BrowserWindowInterface* browser = CreateBrowserWindow(std::move(params));
   BrowserWindowImpl* window = BrowserWindowImpl::FromBrowser(browser);
@@ -263,7 +250,6 @@ WindowBrowser* WindowBrowser::GetOrCreate(const std::string& window_id,
   return window->window_browser();
 }
 
-// static
 void WindowBrowser::AttachWindow(const std::string& window_id,
                                  void* ns_window) {
   static dispatch_once_t once;
@@ -277,8 +263,6 @@ void WindowBrowser::AttachWindow(const std::string& window_id,
                       object:nil
                        queue:nil
                   usingBlock:^(NSNotification* note) {
-                    // AppKit finishes its Space transition after delivering the
-                    // notification.
                     dispatch_async(dispatch_get_main_queue(), ^{
                       for (auto& candidate : OpenWindowBrowsers(nullptr)) {
                         if (candidate &&
@@ -298,7 +282,6 @@ void WindowBrowser::AttachWindow(const std::string& window_id,
   }
 }
 
-// static
 void WindowBrowser::CloseWindow(const std::string& window_id) {
   [AttachedWindows() removeObjectForKey:base::SysUTF8ToNSString(window_id)];
   for (base::WeakPtr<WindowBrowser>& window_browser :
@@ -312,7 +295,6 @@ void WindowBrowser::CloseWindow(const std::string& window_id) {
   }
 }
 
-// static
 void WindowBrowser::AskToLeave(const std::vector<std::string>& window_ids,
                                std::function<void(bool leave)> completion) {
   std::vector<base::WeakPtr<WindowBrowser>> browsers;
@@ -337,7 +319,6 @@ void WindowBrowser::CancelLeave(const std::vector<std::string>& window_ids) {
   }
 }
 
-// static
 void WindowBrowser::CloseAll() {
   for (base::WeakPtr<WindowBrowser>& window_browser :
        OpenWindowBrowsers(nullptr)) {
@@ -345,7 +326,6 @@ void WindowBrowser::CloseAll() {
   }
 }
 
-// static
 void WindowBrowser::UnloadForQuit() {
   for (base::WeakPtr<WindowBrowser>& window_browser :
        OpenWindowBrowsers(nullptr)) {
@@ -361,11 +341,9 @@ void WindowBrowser::UnloadForQuit() {
   }
 }
 
-// static
 void WindowBrowser::CloseUnclaimed() {
   for (base::WeakPtr<WindowBrowser>& window_browser :
        OpenWindowBrowsers(nullptr)) {
-    // Only one Chrome's restore made is waiting for a window.
     if (window_browser && !window_browser->closing_ &&
         BrowserInitState::From(window_browser->browser_)
                 ->create_params()
@@ -377,7 +355,6 @@ void WindowBrowser::CloseUnclaimed() {
   }
 }
 
-// static
 PageImpl* WindowBrowser::ActivePage(gfx::NativeWindow window,
                                     Profile* profile) {
   NSWindow* ns_window = window ? window.GetNativeNSWindow() : NSApp.keyWindow;
@@ -401,7 +378,6 @@ WindowBrowser::WindowBrowser(BrowserWindowInterface* browser)
   browser_->GetTabStripModel()->AddObserver(this);
   AllWindowBrowsers().push_back(this);
   if (window_id_.empty()) {
-    // Once Chromium has finished making it and put its first tab in.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&WindowBrowser::ReportIfCreated,
                                   weak_factory_.GetWeakPtr()));
@@ -593,22 +569,18 @@ std::vector<RestoredPage> WindowBrowser::AdoptParked(
   TabStripModel* model = browser_->GetTabStripModel();
   for (base::WeakPtr<content::WebContents>& contents :
        std::exchange(parked_, {})) {
-    // The app's own pages were adopted as they went in.
     if (!contents || closing_ || PageImpl::FromWebContents(contents.get()) ||
         model->GetIndexOfWebContents(contents.get()) == TabStripModel::kNoTab) {
       continue;
     }
     std::optional<int32_t> last_session_id =
         SessionRestoration::LastSessionID(contents.get());
-    // Ody's own: ADK hands every parked tab over as restored.
     if (!last_session_id) {
       observer->OnBrowserOpenedPage(
           PageImpl::AdoptInserted(this, contents.get()),
           model->GetActiveWebContents() == contents.get());
       continue;
     }
-    // Chrome restores a Browser's selected tab shown. Hidden until its view
-    // joins a window, as the app's own pages.
     contents->WasHidden();
     restored.push_back(
         {*last_session_id, PageImpl::AdoptInserted(this, contents.get())});
@@ -641,11 +613,8 @@ void WindowBrowser::OnTabStripModelChanged(
       }
       break;
     case TabStripModelChange::kInserted:
-      // From a task: the app's own page is adopted right after it goes in.
       for (const TabStripModelChange::ContentsWithIndex& inserted :
            change.GetInsert()->contents) {
-        // As ADK's restoration delegate: while a session restore is awaited
-        // a new tab is parked, not reported, and never in incognito.
         if (SessionRestoration::IsWaiting() &&
             !browser_->GetProfile()->IsOffTheRecord()) {
           parked_.push_back(inserted.contents->GetWeakPtr());
