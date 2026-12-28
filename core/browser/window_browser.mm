@@ -84,6 +84,7 @@ class LeaveAsk {
       if (!window_browser) {
         continue;
       }
+      window_browser->ReconcileClosing();
       if (window_browser->AsksToClose()) {
         Finish(false);
         return;
@@ -507,6 +508,11 @@ void WindowBrowser::Remove(content::WebContents* contents) {
 
 void WindowBrowser::OnWindowClosing() {
   closing_ = true;
+  close_queued_ = true;
+}
+
+void WindowBrowser::OnCloseStarted() {
+  close_queued_ = false;
 }
 
 void WindowBrowser::OnLeaveDeclined() {
@@ -519,7 +525,7 @@ void WindowBrowser::OnLeaveDeclined() {
 }
 
 void WindowBrowser::ReconcileClosing() {
-  if (!closing_ ||
+  if (!closing_ || close_queued_ || browser_->GetTabStripModel()->empty() ||
       UnloadController::From(browser_)->is_attempting_to_close_browser()) {
     return;
   }
@@ -543,7 +549,8 @@ void WindowBrowser::AdoptTabs() {
 
 bool WindowBrowser::AsksToClose() const {
   const UnloadController* controller = UnloadController::From(browser_);
-  return closing_ && controller->is_attempting_to_close_browser() &&
+  return closing_ &&
+         (close_queued_ || controller->is_attempting_to_close_browser()) &&
          controller->TabsNeedBeforeUnloadFired();
 }
 
