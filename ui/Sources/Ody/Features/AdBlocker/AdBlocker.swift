@@ -33,11 +33,9 @@ package final class AdBlocker {
         self.engine = engine
     }
 
-    package func start() async {
-        let current = revision
+    package func start() {
         engine.setAdBlockExcludedHosts(Array(excludedHosts))
-        await applyRules()
-        if current == revision { scheduleUpdates() }
+        apply()
     }
 
     package func setEnabled(_ enabled: Bool) {
@@ -67,6 +65,10 @@ package final class AdBlocker {
     private func changed() {
         revision += 1
         save()
+        apply()
+    }
+
+    private func apply() {
         updates?.cancel()
         updates = Task { [weak self] in
             guard let self else { return }
