@@ -82,7 +82,7 @@ extension ApplicationDelegate {
         if let key = windows.controllers.first(where: { $0.window?.isKeyWindow == true }),
             key.scope.little?.isPresented == false
         {
-            key.window?.close()
+            key.scope.closeUnasked()
         }
         guard QuitWarning.isOn else { return terminateFromRunLoop() }
         guard !askingToQuit else { return }

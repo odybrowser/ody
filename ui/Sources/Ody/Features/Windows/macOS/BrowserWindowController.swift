@@ -131,7 +131,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
 
     func windowDidResignKey(_ notification: Notification) {
         features.capture.windowResignedKey()
-        if scope.little?.isPresented == false, !isClosing { window?.close() }
+        if scope.little?.isPresented == false, !isClosing { scope.closeUnasked() }
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

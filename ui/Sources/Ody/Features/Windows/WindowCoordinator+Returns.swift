@@ -5,6 +5,13 @@ extension WindowCoordinator {
         index.key(of: page).flatMap(home(of:)) != nil
     }
 
+    package func mayCloseUnasked(_ window: WindowID) -> Bool {
+        guard !isShuttingDown else { return true }
+        sendHome(from: window)
+        let holdsAway = index.contents.contains { $0.value.holder == window && home(of: $0.key) != nil }
+        return !holdsAway && !awaitsReturn(window)
+    }
+
     func home(of key: ContentKey) -> WindowID? {
         guard let entry = index.contents[key], entry.page != nil,
             runtimes[entry.holder]?.host?.lists(key.content) == false

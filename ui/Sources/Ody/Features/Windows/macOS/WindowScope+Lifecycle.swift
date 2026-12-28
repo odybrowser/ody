@@ -25,6 +25,10 @@ extension WindowScope {
         pages.ensurePresented()
     }
 
+    func closeUnasked() {
+        if app.runtime.mayCloseUnasked(id) { window?.close() } else { window?.performClose(nil) }
+    }
+
     func close() {
         features.previews.windowClosing()
         _ = app.runtime.beginClose(id)
