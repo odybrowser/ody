@@ -154,7 +154,8 @@ every member has an outcome:
 | `busy` | The page was already closing for another group. This group neither closed nor kept it, and the group that asked first settles it. |
 
 `close(_:in:finish:)` closes several contents as one group and counts a
-content without a page as closed. A content whose page is already closing is
+content without a page as closed, with the [reopen handle](#reopen-handles)
+staged for it when there is one. A content whose page is already closing is
 `busy`, never closed, so nothing is filed for it before its own "Leave site?"
 is answered. `ClosedTabs.record` files the settled result
 with the [tab model](../tab-model/README.md#closing-undo-and-reopen): one close
@@ -183,6 +184,32 @@ the window tells the two kinds of close apart with `settlesClose(of:)`:
 
 Rows of a group stay until its last page answers. A page made again for one
 of them in that time is dropped when the group is archived.
+
+## Reopen handles
+
+`stage(_:in:)` keeps the handles of reopened tabs by content and context until
+a page is made. `ensure` takes a content's handle when it reserves the
+creation and passes it to `LiveEngine.makePage`, so the first window that
+wants the content restores it. A content that already has a page or a
+creation is staged nothing, and a page bound for a content another way clears
+its handle.
+
+| A staged handle | Goes |
+| --- | --- |
+| Its content's page is made | To the engine, once |
+| Its content is closed without a page | Into that close's `ClosingResult`, as the handle of a closed page |
+| A redo takes its tab | Back to `ClosedTabs`, as an answer of `reclose` |
+| Its content has no owner left in its context's store | Nowhere: `keepReopenHandles` drops it, on every store change |
+
+`reclose(_:in:closed:)` is the close a redo asks for. It answers the unused
+handles at once. A live page that is not already closing is unbound, held
+until the engine answers and asked to close, so the reconcile that follows the
+redo's commit finds no page to drop, and its handle is reported when the
+`closed` event arrives. A close that is cancelled releases the page.
+
+A handle is keyed by `ContextID`, as the engine's closed sessions belong to a
+profile, and is never read for another content. A tab moved to another
+profile is a new content there and loads its address.
 
 ## Closing a window
 
@@ -252,12 +279,16 @@ tab appearing twice.
    added row only while it is unchanged and its Peek is open, and puts a
    replaced row back where it was, so an edit made since stays.
 5. `leaveCoversEveryPage` compares the pages that were asked with the pages
-   the index holds now. When a window holds a page it was not asked about, or
-   was never asked, the final state of step 4 is taken back and steps 3 and 4
-   run again. Only the windows that changed are asked: a window that gained a
-   page has its approval cancelled and is asked whole, a new window is asked,
-   and a window that holds what it was asked about keeps its approval and
-   shows no second prompt.
+   the index holds now and with the pages that took input since. When a
+   window holds a page it was not asked about, was never asked, or holds an
+   approved page that consumed a key after its check, the final state of
+   step 4 is taken back and steps 3 and 4 run again. Only the windows that
+   changed are asked: such a window has its approval cancelled and is asked
+   whole, a new window is asked, and a window that holds what it was asked
+   about, untouched, keeps its approval and shows no second prompt. In a
+   window that is asked again, a page that was asked before and took no input
+   since has answered: its "Leave site?" is accepted unseen and it is not
+   brought forward, so only the new and the edited pages can prompt.
 6. Only then the store and the storage are frozen, downloads stop,
    `saveSessionsForQuit()` runs once and the engine terminates. Nothing suspends between the last write, the
    comparison and this step, so no page arrives in between.
@@ -271,7 +302,32 @@ up, and neither engine asks a page made after its window's check began: Core's
 the pages a window holds when its turn comes. Without the comparison a tab
 opened during the first prompt, with unsaved input of its own, ended with the
 quit unasked. A retried write keeps its approval as long as the pages are the
-ones that were asked.
+ones that were asked and none of them took input.
+
+The input rule is Ody's own too. Arc's quit was not seen with an edit made
+during its leave checks, and Chrome has the gap: a window whose check passed
+stays usable while another window shows its prompt or the failure sheet is
+up, and `RunBeforeUnloadForShutdown` does not ask it again. Before, text typed
+into an approved page in that time ended with the quit unasked.
+
+- **The signal** is `PageEvent.consumedKey`, the engine's report that the page
+  took a key down or a character, which the shortcut handling already reads.
+  The engine maps it to `PageSignal.input`, and the coordinator notes it for a
+  page of a window that holds an approval, the window being asked included.
+- **The page decides.** The second ask runs the page's own `beforeunload`. A
+  page without a handler, or one with nothing unsaved, shows nothing, so
+  typing in an ordinary page costs no prompt. A page edited and then put in
+  the background is brought forward by the engine before its prompt, as any
+  asking page is.
+- **No prompt from the rest.** A click, a followed link, a shortcut the page
+  does not take and the answer to a prompt consume no key in a page.
+- **It ends.** Each further ask needs a key consumed after the previous one
+  began. A page that takes keys and always prompts asks once more for each
+  round of typing and stops when the typing does.
+- **Not seen.** An edit made without a consumed key in a page that was already
+  asked: a paste from the menu, a drop, a control worked with the pointer
+  alone, or a change the page's script makes. The engine reports no change
+  signal for those.
 
 An attempt that ends tells the updater its relaunch was cancelled. The next
 attempt starts from the first step and asks the pages again.
@@ -328,7 +384,8 @@ and the one consumer of its events.
 | --- | --- |
 | `hasPage`, `isHeld`, `isLive`, `address` | The window's projection and the coordinator's index |
 | `liveAddress(of:)` | The address of the tab's page in whichever window holds it, a pending one included |
-| `ensure(_:restoring:)`, `ensurePresented` | `WindowCoordinator.ensure`, with the reopen handle of a closed page |
+| `ensure(_:)`, `ensurePresented` | `WindowCoordinator.ensure`, which uses the content's staged reopen handle |
+| `stage(_:in:)`, `reclose(_:in:closed:)` | The coordinator's [reopen handles](#reopen-handles) |
 | `load(_:in:)` | The held page's `load`, answering its `PageID` so the caller can ask for focus |
 | `loadLive(_:in:)` | The same load in the tab's page wherever it is held. Nothing without a page |
 | `handOff`, `leave` | The peer that waits for the page, found among the open windows |
@@ -378,7 +435,8 @@ Decided with the move, all Ody's own, as the behaviour is unchanged:
   a `TabSessionID`. `LiveEngine.makePage` reopens by that handle, and a tab
   session ID names a live tab for [session matching](../storage/README.md#matching-restored-pages),
   which the tab owners do not do.
-- One interface for the owners, sixteen operations since Phase 13B, and no
+- One interface for the owners, sixteen operations since Phase 13B and two
+  more for reopen handles, and no
   generic engine parameter. Each owner uses `ensure` or `load` and its own
   few of the rest, and a `WindowPages` conformance keeps
   `WindowCoordinator<ODKEngine>` out of their types.

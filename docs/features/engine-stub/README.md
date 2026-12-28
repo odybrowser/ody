@@ -84,7 +84,7 @@ December 26, 2026 when the browser gained its restore batches.
 - **`contextMenu`**: A short stand-in for the engine's page menu: the items the app's own parts answer.
 - **`addExtension`**: As the Chrome Web Store's Add button: the engine asks through the page before it installs.
 - **`alertLater`**: As Chrome and Arc: an alert from a hidden page returns at once and its panel waits for the page to be shown.
-- **`leaveDialogs`**: Chromium shows `beforeunload` dialogs app-modally: one at a time across pages, each bringing its tab forward.
+- **`leaveDialogs`**: Chromium shows `beforeunload` dialogs app-modally: one at a time across pages, each bringing its tab forward. The dialog follows the request to come forward whether or not the page was shown, as Core's `AppModalDialogImpl` runs it, so the window decides for a page it did not show.
 - **`activePages`**: As Chromium's request manager: one request shown per page at a time, the rest queued; a site's answer is kept in its settings, by host and across profiles.
 - **`toggleCapture`**: As a page's `getUserMedia`: capture starts once the host may use both.
 - **`closePermissionRequest`**: The request stays queued and is asked again when the page is active.

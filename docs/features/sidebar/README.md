@@ -210,8 +210,11 @@ is kept as Arc keeps it, in the app's defaults, as an entry per profile and one
 value for the profiles without one; see [Profiles](../profiles/README.md).
 
 A due tab with a live page is closed as the user would, so a `beforeunload`
-handler can keep it; a kept tab counts as viewed now and is not asked again for
+handler can keep it: the tab comes forward with its "Leave site?", as for any
+close. A kept tab counts as viewed at that answer and is not asked again for
 another interval, Ody's own rule, after Arc's idle unload, which never prompts.
+A tab whose page was already closing for another request is left alone and
+read again at the next sweep.
 
 ### Restoring a closed tab
 
