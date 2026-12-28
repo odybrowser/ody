@@ -6,6 +6,7 @@ package protocol SpaceCommandHost: AnyObject {
     var windowSpaces: [SpaceID] { get }
     var showsSpaceManager: Bool { get }
     var changesProfiles: Bool { get }
+    func canDelete(_ space: SpaceID) -> Bool
     func showSpace(at index: Int)
     func showAdjacentSpace(_ offset: Int)
     func setSpaceManagerShown(_ shown: Bool)

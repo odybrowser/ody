@@ -27,8 +27,7 @@ package final class SpaceCommands: CommandHandling {
             return CommandState(isEnabled: true, isOn: entry.profile == profile)
         case .export(let space, let destination):
             return .enabled(editor.space(space)?.isShared == true && space != destination)
-        case .delete(let space):
-            return .enabled(editor.space(space)?.isShared == true && editor.spaces.count > 1)
+        case .delete(let space): return .enabled(host.canDelete(space))
         }
     }
 
