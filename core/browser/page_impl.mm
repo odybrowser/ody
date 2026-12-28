@@ -464,6 +464,19 @@ void PageImpl::OnRemovedFromStrip(std::optional<SessionID> session_id) {
   NotifyClosed(session_id);
 }
 
+void PageImpl::OnMovedToBrowser(WindowBrowser* window_browser) {
+  content::WebContents* contents = web_contents();
+  if (!contents || window_browser == window_browser_.get()) {
+    return;
+  }
+  set_inner(nullptr);
+  window_browser_ = window_browser->GetWeakPtr();
+  Bind(contents);
+  if (observer_) {
+    observer_->OnPageMovedToWindow(window_browser->window_id());
+  }
+}
+
 void PageImpl::SetObserver(Page::Observer* observer) {
   StopObservingNotices();
   observer_ = observer;

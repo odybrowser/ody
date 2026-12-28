@@ -63,6 +63,21 @@ final class WindowHosting: WindowHost {
         if let url = scope.features.navigation.waiting.took(content) { page.page.load(url) }
     }
 
+    func arrived(_ page: EnginePage, as role: PageRole, from source: WindowID) {
+        if let content = role.content, !lists(content) { adopt(content, from: source) }
+        took(page, as: role, from: source)
+    }
+
+    private func adopt(_ content: ContentID, from source: WindowID) {
+        guard let store = scope.records.store(holding: content), let tab = store.records.owner(of: content),
+            tab.contents.ids.count == 1, case .ordinary(let space, _) = store.records.root(of: .tab(tab.id)),
+            let list = store.ordinaryList(of: scope.id, showing: space),
+            (try? store.commit(.moveItems([.tab(tab.id)], to: .container(list), at: 0))) != nil
+        else { return }
+        let giver = scope.app.windows.scope(source)
+        if giver?.selection.current == content { giver?.selection.choose(nil, in: space) }
+    }
+
     func missed(_ page: EnginePage, for content: ContentID) {
         scope.features.navigation.waiting.forget(content)
         scope.pages.keepFrameLater(of: page.page, for: content)

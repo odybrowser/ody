@@ -264,6 +264,7 @@ public enum PageEvent {
     case navigateExternally(NavigationDirection)
     /// A `beforeunload` handler kept the page after `close()`.
     case closeCancelled
+    case movedToWindow(UUID)
     /// The page is gone, after `close()` or without the app asking, with the engine's record of it if it kept one.
     case closed(PageSessionID?)
 }

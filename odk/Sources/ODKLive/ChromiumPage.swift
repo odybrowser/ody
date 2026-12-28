@@ -428,6 +428,10 @@ final class ChromiumPage: Page, MediaSession {
         if page != nil { continuation.yield(.closeCancelled) }
     }
 
+    fileprivate func moved(toWindow windowID: UUID) {
+        if page != nil { continuation.yield(.movedToWindow(windowID)) }
+    }
+
     fileprivate func closed(_ sessionID: PageSessionID?) {
         guard page != nil else { return }
         continuation.yield(.closed(sessionID))
@@ -604,6 +608,10 @@ final class PageDelegate: NSObject, ODYPageDelegate {
     }
 
     func pageDidCancelClose(_ page: ODYPage) { content?.closeCancelled() }
+
+    func page(_ page: ODYPage, didMoveToWindowWithIdentifier windowID: String) {
+        if let windowID = UUID(uuidString: windowID) { content?.moved(toWindow: windowID) }
+    }
 
     func page(_ page: ODYPage, didCloseWithSessionID sessionID: Int32) {
         content?.closed(sessionID < 0 ? nil : PageSessionID(rawValue: sessionID))

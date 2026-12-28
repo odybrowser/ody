@@ -27,6 +27,7 @@ package struct MadePage<Page> {
 package enum PageSignal: Equatable, Sendable {
     case closed(ClosedPageSessionID?)
     case closeCancelled
+    case moved(WindowID)
     case input
     case other
 }

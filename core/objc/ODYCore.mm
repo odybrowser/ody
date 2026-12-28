@@ -60,6 +60,7 @@
                    disposition:(std::optional<ody::OpenDisposition>)disposition;
 - (void)pageWillNavigateExternally:(ody::NavigationDirection)direction;
 - (void)pageCloseCancelled;
+- (void)pageMovedToWindow:(const std::string&)windowID;
 - (void)setPage:(std::unique_ptr<ody::Page>)page;
 - (void)pageStateChanged;
 - (void)pageOpenedPage:(std::unique_ptr<ody::Page>)page
@@ -412,6 +413,9 @@ class PageObserverBridge : public ody::Page::Observer {
     [page_ pageWillNavigateExternally:direction];
   }
   void OnPageCloseCancelled() override { [page_ pageCloseCancelled]; }
+  void OnPageMovedToWindow(const std::string& window_id) override {
+    [page_ pageMovedToWindow:window_id];
+  }
   void OnPageClosed(std::optional<int32_t> session_id) override {
     [page_ pageClosedWithSessionID:session_id.value_or(-1)];
   }
@@ -1790,6 +1794,11 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 - (void)pageCloseCancelled {
   [self.delegate pageDidCancelClose:self];
+}
+
+- (void)pageMovedToWindow:(const std::string&)windowID {
+  [self.delegate page:self
+      didMoveToWindowWithIdentifier:base::SysUTF8ToNSString(windowID)];
 }
 
 - (void)pageClosedWithSessionID:(int32_t)sessionID {
