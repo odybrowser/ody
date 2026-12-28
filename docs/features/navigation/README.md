@@ -27,6 +27,12 @@ Phase 13B weighed a portable owner for its four rules and
 [deferred it](../../decisions/feature-folders/README.md#what-stays-under-macos):
 the rules are shorter than a copy of ODK's enums would be.
 
+Its **Block Ads & Trackers** row calls the ad blocker's `SiteBlockingSwitch`,
+which changes the exclusion and reloads the page. `NavigationController.reload`
+is the one path for the reload button and the two refresh commands. It tells
+`NavigationHost.reloaded`, which the ad blocker's reload nudge counts. The
+[ad blocker](../ad-blocker/README.md) note has both rules.
+
 ## Waiting navigations
 
 An address entered before a tab's page reaches a window waits in

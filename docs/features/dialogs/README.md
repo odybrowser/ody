@@ -9,8 +9,9 @@ page shows them, as in Arc.
 
 ## Where it lives
 
-- `Features/Dialogs/` holds `PageRequests`, a table keyed by page, and
-  `PermissionPrompt`, which decides the request a window prompts for.
+- `Features/Dialogs/` holds `PageRequests`, a table keyed by page,
+  `PermissionPrompt`, which decides the request a window prompts for, and
+  `ReloadPrompt`, the words and the undo a feature gives a reload it starts.
 - `Features/Dialogs/macOS/` holds `PageRequestCenter`, the application's
   three tables, `SavePrompts` for a window's save-password and save-card
   prompts, and the views: `DialogView`, `PermissionRequestView`,
@@ -20,6 +21,13 @@ page shows them, as in Arc.
   live engine dismisses a JavaScript dialog itself when its page leaves a
   window, so there a moved page arrives with its permission request and no
   dialog.
+- `PageRequestCenter.reload` reloads a page for a feature. If the page then
+  asks before unloading, that dialog shows the feature's `ReloadPrompt`:
+  its title, message and confirming button, and Cancel runs its undo before
+  the engine is answered. The prompt belongs to that one reload.
+  `PageLoadEnd` drops it when the page stops loading, and a closed page drops
+  it too. The [ad blocker](../ad-blocker/README.md) uses it for its site
+  toggle, as Dia does.
 
 ## Decisions that moved with their members
 
