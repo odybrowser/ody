@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from architecture.packages import Package, Product, Target
-from architecture.rules import Rule, allowed_targets, allows_product, built_feature
+from architecture.rules import Rule, allowed_targets, allows_module, built_feature
 
 
 class Graph:
@@ -25,8 +25,8 @@ class Graph:
 
     def allowed(self, target: Target, rule: Rule) -> set[str]:
         features = {other.name for other in self.packages[target.package].targets if built_feature(other)}
-        products = {product for product in self.products if allows_product(rule, product.name)}
-        return allowed_targets(rule, features) | {module for product in products for module in self.modules(product)}
+        provided = {module for product in self.products for module in self.modules(product)}
+        return allowed_targets(rule, features) | {module for module in provided if allows_module(rule, module)}
 
     def reaches(self, start: str, goal: str) -> bool:
         seen: set[str] = set()

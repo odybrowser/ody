@@ -54,10 +54,14 @@ def condition(source: str, directive: Token) -> str:
 
 
 def imported_module(stream: list[Token], index: int) -> str:
-    following = stream[index + 1 : index + 3]
-    if len(following) == 2 and following[0].text in KINDS and following[1].text.isidentifier():
+    following = [token.text for token in stream[index + 1 : index + 3]]
+    if len(following) == 2 and following[0] in KINDS and unescaped(following[1]).isidentifier():
         following = following[1:]
-    return following[0].text if following and following[0].text.isidentifier() else ""
+    return unescaped(following[0]) if following and unescaped(following[0]).isidentifier() else ""
+
+
+def unescaped(name: str) -> str:
+    return name[1:-1] if len(name) > 2 and name[0] == name[-1] == "`" else name
 
 
 def leading_attributes(stream: list[Token], index: int) -> tuple[str, ...] | None:

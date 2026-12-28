@@ -63,9 +63,11 @@ class Edges:
         findings = []
         products = [(product.name, self.graph.modules(product)) for product in self.target.products]
         for name, modules in [(name, (name,)) for name in self.target.targets] + products:
-            if not set(modules) <= self.allowed:
-                problem = f"{self.name} depends on {name}, which it may not reach"
-                findings.append(Finding(self.manifest, problem, self.forbidden(name)))
+            refused = sorted(set(modules) - self.allowed)
+            if refused:
+                provides = "" if refused == [name] else f", which provides {' and '.join(refused)}"
+                problem = f"{self.name} depends on {name}{provides}, which it may not reach"
+                findings.append(Finding(self.manifest, problem, self.forbidden(refused[0])))
             elif self.target.sources and not set(modules) & self.used:
                 problem = f"{self.name} declares {name} and none of its files imports it"
                 fix = f"Remove {name} from the dependencies of {self.name}, or import it where its types are named."
