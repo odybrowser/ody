@@ -39,18 +39,71 @@ would still couple the shared logic to macOS.
 
 ## Targets and packaging
 
-[ui/Package.swift][manifest] splits one source tree between two targets.
+[ui/Package.swift][manifest] splits one source tree between the native
+target, the shared application target and ten feature targets.
 
 - `OdyApplication` starts at `Sources/Ody/Features` and excludes
-  `nativeFeatureFolders`. It depends only on `OdyDomain`.
+  `nativeFeatureFolders` and the folders of `featureModules`. It depends on
+  `OdyDomain`, `OdyIdentity` and the four feature targets its files name.
+- Each entry of `featureModules` makes a target from one feature folder
+  without its `macOS/` child: `OdyMedia` from `Features/Media/`.
 - `Ody` starts at `Sources/Ody` and excludes the files listed in
   `sharedFeatureSources`. It also owns the resources. Direct ODK imports
   belong on this side of the boundary because ODK exposes AppKit types.
 
-When adding a shared file, include it in `sharedFeatureSources`. When
-adding a feature’s first native folder, include it in `nativeFeatureFolders`.
-Check that SwiftPM assigns each file to exactly one target. Keep resources
-and the framework runpath intact in both products.
+When adding a shared file, include it in `sharedFeatureSources`, whichever
+target builds it. When adding a feature’s first native folder, include it in
+`nativeFeatureFolders`. Check that SwiftPM assigns each file to exactly one
+target. Keep resources and the framework runpath intact in both products.
+
+`sharedFeatureSources` stays a list of files. `Ody` can only leave them out
+by name: SwiftPM's `exclude` takes no pattern, and giving `Ody` a `sources`
+list of its `macOS/` folders builds the same 502 files but warns on every
+build that the other 293 are unhandled.
+
+### Feature targets
+
+A feature folder's shared files become a target when three things hold.
+
+- They reference no other feature folder and nothing of `OdyDomain` beyond
+  the identifiers, so the target depends on `OdyIdentity` or on nothing.
+- They own a state machine or a set of rules worth building and reading
+  alone, and are more than a helper or two.
+- No change to the code is needed: no new protocol, no moved type and no
+  wider access than `package`, which they already had.
+
+| Target | Folder | Depends on | Holds |
+| --- | --- | --- | --- |
+| `OdyAdBlocker` | `AdBlocker/` | Nothing | Settings, exclusions and the block list cache |
+| `OdyCapture` | `Capture/` | `OdyIdentity` | The capture commands, file names, notices and session |
+| `OdyDialogs` | `Dialogs/` | `OdyIdentity` | A page's pending requests and the permission prompt |
+| `OdyLinkRouting` | `LinkRouting/` | `OdyIdentity` | Air Traffic Control rules, link outcomes, sign-in flows and the page locks |
+| `OdyLiveFolders` | `LiveFolders/` | Nothing | The GitHub folder, its rows and refresh policy |
+| `OdyMedia` | `Media/` | `OdyIdentity` | The Picture in Picture rule, its states and the mini players' tray |
+| `OdyProfiles` | `Profiles/` | `OdyIdentity` | Profile names and what blocks a deletion |
+| `OdySidebarPreviews` | `SidebarPreviews/` | `OdyIdentity` | Calendar events, the refresh gate and sign-in flows |
+| `OdySwitcher` | `Switcher/` | `OdyIdentity` | The recent-tab switcher |
+| `OdyUpdates` | `Updates/` | Nothing | Update state, the banner and the unattended restart rules |
+
+Each builds alone with `swift build --target OdyMedia` and imports
+Foundation, Observation and `OdyIdentity` at most. The files that use a
+feature import its module by name: `import OdyMedia`. No module re-exports
+another.
+
+To add one, check the three conditions against the compiler's index as the
+[domain modules decision](../domain-modules/README.md#how-it-was-measured)
+does, add a line to `featureModules` with its dependencies, and add the
+name to `applicationFeatureModules` if a file of `OdyApplication` names
+one of its types. Then add the import to each file that names one.
+
+The other shared features stay in `OdyApplication`. Peek, Little Ody,
+Developer and Navigation contribute a command enum to `WindowCommand` and
+take `CommandHandling` back from Commands, so they and Commands are one
+unit. Themes and Toasts use the theme values of `OdyDomain`. Application is
+what the layer's own controllers stand on: `ControllerLifetime`,
+`ChangeFlag` and the quit sequence, which Downloads and Archive use.
+Settings and Extensions hold two short files each. Every remaining feature
+uses the stores.
 
 **Exceptions worth knowing.** `Sessions/` and `Transfers/` contain shared
 code only. `Controls/macOS/`, `LegacyImport/macOS/` and `ToolTips/macOS/`
@@ -75,8 +128,8 @@ bytes: `Tabs/macOS/TidyTitleRules+Bundled.swift` reads
 `web_content_behavior.json` and `Tabs/TidyTitleRules.swift` decodes it and
 applies the rules.
 
-`OdyDomain` and `OdyPersistence` have their own source roots alongside
-`Ody/`. The [target map](../../architecture/README.md#target-dependencies)
+`OdyIdentity`, `OdyDomain` and `OdyPersistence` have their own source roots
+alongside `Ody/`. The [target map](../../architecture/README.md#target-dependencies)
 shows the full dependency graph. Shared source placement alone says
 nothing about whether a Windows build works.
 
@@ -87,8 +140,10 @@ nothing about whether a Windows build works.
 Phase 11 left 278 files in feature parents and 510 in the 35 `macOS/`
 folders. Phase 13 moved the tab owners and the page locks, which left 287
 and 504. Phase 13B moved split editing, the auto-archive sweep and two tab
-rules, which leaves 293 and 502. A file is native for one of four reasons.
-Only the first is about the Mac.
+rules, which leaves 293 and 502. Phase 14 moved no file between a parent
+and its `macOS/` folder: of the 293, 250 build into `OdyApplication` and 43
+into the feature targets. A file is native for one of four reasons. Only
+the first is about the Mac.
 
 | Reason | Files | What moving one takes |
 | --- | --- | --- |
@@ -152,7 +207,7 @@ without AppKit, which is a change to ODK's modules.
 **Persistence wiring.** `Storage/macOS/` and the legacy importer in
 `LegacyImport/macOS/` open the databases, and
 `Application/macOS/ImportedPreferences.swift` reads imported settings.
-`OdyApplication` depends on `OdyDomain` alone, so they stay.
+`OdyApplication` does not depend on `OdyPersistence`, so they stay.
 
 **Foundation only.** These import nothing native and still name a type that
 does.

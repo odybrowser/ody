@@ -10,7 +10,8 @@ format survives in the [legacy importer](#converting-the-legacy-state).
 
 | Folder | Target | Holds |
 | --- | --- | --- |
-| `ui/Sources/OdyDomain` | `OdyDomain` | Identities, tab values, the records of one context, invariants and typed edits. Imports Foundation, OrderedCollections and IdentifiedCollections only. |
+| `ui/Sources/OdyIdentity` | `OdyIdentity` | `Identifier`, the typed IDs, `ContextID` and the session IDs. Imports Foundation only. |
+| `ui/Sources/OdyDomain` | `OdyDomain` | Tab values, the records of one context, invariants and typed edits. Imports Foundation, `OdyIdentity`, OrderedCollections and IdentifiedCollections only. |
 | `ui/Sources/Ody/Features/Tabs` | `OdyApplication` | `TabStore`, its change values, queries and the window outline, `TabEditing`, a window's edits of a tab's icon, name, pin and Favorite, `TabDuplication`, what a tab's copy holds and where it goes, and `SavedAddresses`, the reset of a pinned tab or a Favorite to its address. |
 | `ui/Sources/Ody/Features/Spaces` | `OdyApplication` | `ContextStores` and the ordered `SpaceDirectory`. |
 | `ui/Sources/Ody/Features/Archive` | `OdyApplication` | Close groups, `ClosedTabs`, the undo interface, `WindowArchive`, the Library's reader, and `AutoArchive` with its `AutoArchiveHost`. |
@@ -18,9 +19,11 @@ format survives in the [legacy importer](#converting-the-legacy-state).
 | `ui/Sources/Ody/Features/LegacyImport/macOS` | `Ody` | The versioned import of the legacy files with its reader, plan and audit. |
 
 `swift-collections` and `swift-identified-collections` are pinned to exact
-versions in `ui/Package.swift`. `OdyDomain` stays one target: the
-[domain modules decision](../../decisions/domain-modules/README.md) has its
-consumers and the splits that were considered.
+versions in `ui/Package.swift`. `OdyDomain` stays one target for the values,
+records and edits, and the identifiers moved to `OdyIdentity` in Phase 14
+with their names, coding and access unchanged: the
+[domain modules decision](../../decisions/domain-modules/README.md) has the
+consumers, the splits that were considered and what moved.
 
 ## Records
 

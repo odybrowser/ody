@@ -32,7 +32,8 @@ the owner in Swift.
 
 The [SwiftPM dependency map](../../architecture/README.md#target-dependencies)
 shows both executables and their libraries. `OdyApplication` uses
-`OdyDomain` and declares the services its controllers need.
+`OdyDomain`, `OdyIdentity` and the four feature targets its own files name,
+and declares the services its controllers need.
 `OdyPersistence` implements the storage interfaces. `Ody` assembles
 the native UI and connects the runtime to [ODK](../../architecture/odk/README.mdx).
 See [feature folders](../feature-folders/README.md) for the source split.

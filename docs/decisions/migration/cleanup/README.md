@@ -590,6 +590,37 @@ click in the page, and the copies had no camera. Not reached in either
 product: the two sweep timers, which the probe called in their place, and a
 launch that restores its windows through AppKit.
 
+## Phase 14 · Feature targets
+
+Phase 14 moved the identifiers into `OdyIdentity` and built the shared
+files of ten leaf features as targets of their own. It changes no behaviour
+and introduced no temporary code. The
+[domain modules](../../domain-modules/README.md#phase-14--identities-and-feature-targets)
+decision has the measurements, the features that stay and what it costs.
+
+- [x] **Move the identifiers and keep the lists exact.** The four files of
+  `OdyDomain/Identity/` are `Sources/OdyIdentity/`, unchanged.
+  `sharedFeatureSources` still lists 293 files, of which 250 build into
+  `OdyApplication` and 43 into the targets of `featureModules`. `Ody`
+  builds 502 files in the 35 `macOS/` folders. `swift package describe`
+  assigns each of the 857 to one target, and each new target builds alone
+  with `swift build --target`.
+- [x] **Add no adapter, re-export or copy.** 372 files changed by import
+  lines alone. No type was duplicated, wrapped or made `public`, and no
+  module is re-exported. `rg -n '@_exported|P14' ui odk core scripts` finds
+  nothing.
+- [x] **Record what was left.** Peek, LittleOdy, Navigation and Developer
+  stay with Commands. Themes and Toasts stay, and no theme values target
+  was added. 13 imports that were unused before the phase are listed in
+  the decision and left as they were.
+
+`OdyStub` and `OdyLive` build in debug and release. A debug-only probe,
+compiled only into scratch copies of the trees before and after, gave the
+same 1,034 rule rows and the same 20 steps in renamed copies of both
+products, and each side reopened the other's saved data with the same
+identifiers. Not reached: real pointer and keyboard input, and a launch
+that restores its windows through AppKit.
+
 ## All phases · Rehearsal code
 
 The scripts ran until the last regression of brief 41 and were removed

@@ -112,6 +112,7 @@ ody/
 │     │  │  ├─ Storage/
 │     │  │  └─ …
 │     │  └─ Resources/
+│     ├─ OdyIdentity/
 │     ├─ OdyDomain/
 │     ├─ OdyPersistence/
 │     ├─ OdyLive/main.swift
@@ -168,7 +169,9 @@ checkout as `src/ody`.
 `OdyApplication` compiles the shared files in `Ody/Features/`. For example,
 `Spaces/SpaceCreation.swift` and `Themes/SpaceStyleEditor.swift` hold the
 draft and its editing rules. `Themes/macOS/AppKitThemeColors.swift` supplies
-native color conversion. The [feature folder guide](../decisions/feature-folders/README.md)
+native color conversion. Ten features that use no other feature build their
+shared files as a target of their own, such as `OdyMedia` from
+`Ody/Features/Media/`. The [feature folder guide](../decisions/feature-folders/README.md)
 covers target membership and exceptions. Both products require macOS.
 [Windows support](../decisions/platforms/README.mdx) is a proposal.
 
@@ -186,29 +189,51 @@ OdyLive             OdyStub
 Ody
 ├─ OdyApplication
 ├─ OdyDomain
+├─ OdyIdentity
 ├─ OdyPersistence
+├─ the ten feature targets
 ├─ ODK
 ├─ DomainParser
 └─ Sparkle
 
 OdyApplication
-└─ OdyDomain
+├─ OdyDomain
+├─ OdyIdentity
+├─ OdyCapture
+├─ OdyLinkRouting
+├─ OdyProfiles
+└─ OdyUpdates
 
 OdyPersistence
 ├─ OdyApplication
 ├─ OdyDomain
+├─ OdyIdentity
 └─ GRDB
 
 OdyDomain
+├─ OdyIdentity
 ├─ OrderedCollections
 └─ IdentifiedCollections
+
+OdyCapture, OdyDialogs, OdyLinkRouting, OdyMedia,
+OdyProfiles, OdySidebarPreviews, OdySwitcher
+└─ OdyIdentity
+
+OdyAdBlocker, OdyLiveFolders, OdyUpdates, OdyIdentity
+└─ no target or package
 
 ODKLive             ODKStub
 ├─ ODK              └─ ODK
 └─ ODYCore
 ```
 
-`OdyDomain` is [one target](../decisions/domain-modules/README.md).
+`OdyDomain` is [one target](../decisions/domain-modules/README.md) for the
+records and their edits. `OdyIdentity` holds the typed identifiers every
+other target names. A feature target holds the shared files of one feature
+folder and depends on `OdyIdentity` at most, so it builds without the
+domain, the stores or any other feature. The
+[same decision](../decisions/domain-modules/README.md#phase-14--identities-and-feature-targets)
+lists the ten and the features that stay in `OdyApplication`.
 `OdyApplication` owns stores, commands and presentation state. It defines
 the interfaces that `OdyPersistence` implements with SQLite and the native
 app implements with ODK. Neither shared behavior nor persistence imports ODK.
