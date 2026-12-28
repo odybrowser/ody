@@ -48,6 +48,8 @@ Decided after the move, Ody's own, as Arc's handling of these failures was not
 seen:
 
 - **`CaptureController.captureFullPage`**: A page whose capture comes back empty shows "Couldn’t capture this page". Core answers an empty capture when the GPU process is gone or reports no texture size ([patch 0055](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md) answers 0 without a GPU host, and Core runs the dropped reply with 0), so the progress toast always ends.
+- **`CaptureController.fullPage`**: The copy and the temporary file are two outcomes. The JPEG is kept in memory only when the temporary file could not be written, so Save still has something to write.
+- **`CaptureController.saveFullPage`**: A Save that fails keeps the file, leaves the clipboard alone and shows "Couldn’t Save Screenshot" with the system's reason and a Retry that runs the same Save.
 
 From `PortraitCapture.swift`, which is gone. Its members are in `Features/Capture/macOS/PortraitCapture.swift`, `Features/Capture/macOS/PortraitCaptureEditor.swift`, `Features/Capture/macOS/PortraitCaptureController.swift`, `Features/Capture/macOS/PortraitCaptureButton.swift`.
 

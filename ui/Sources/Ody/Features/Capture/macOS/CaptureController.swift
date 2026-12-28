@@ -23,6 +23,7 @@ final class CaptureController: CommandHandling {
     let portrait = PortraitCaptureController()
     weak var host: (any CaptureHost)?
     var pasteboard = NSPasteboard.general
+    var fullPage: (file: URL, page: UUID, unwritten: Data?)?
 
     init(library: CaptureLibrary) { self.library = library }
 

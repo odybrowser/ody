@@ -105,6 +105,22 @@ struct ToastView: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 8)
+        case .screenshotSaveFailed(let file, let reason):
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    label("Couldn’t Save Screenshot")
+                    Text(reason).font(.system(size: 11, weight: .medium)).opacity(0.5).lineLimit(2)
+                        .frame(maxWidth: 300, alignment: .leading)
+                }
+                Button {
+                    onSave(file)
+                } label: {
+                    keyCap("Retry", foreground, padding: 8)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.leading, 12)
+            .padding(.trailing, 8)
         case .importSucceeded:
             label(toast.message.text ?? "").padding(.horizontal, 13)
         default:

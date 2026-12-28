@@ -15,12 +15,14 @@ package enum ToastMessage: Equatable, Sendable {
     case splitViewFull
     case copiedQuote
     case screenshotCopied(URL)
+    case screenshotSaveFailed(URL, reason: String)
     case popupBlocked(count: Int)
 
     package var visibilityDuration: Double {
         switch self {
         case .importSucceeded: 2.5
         case .movePending: 86_400
+        case .screenshotSaveFailed: 10
         default: 5
         }
     }
@@ -46,7 +48,8 @@ package enum ToastMessage: Equatable, Sendable {
         case .backgroundTabCreated(_, let space): space.map { "New Tab Created in \($0)" } ?? "New Tab Created"
         case .importSucceeded: "Success! We imported all of your stuff"
         case .popupBlocked(let count): count == 1 ? "Pop-up blocked" : "\(count) pop-ups blocked"
-        case .webContentConsumedHotkey, .undo, .copiedInfo, .copiedQuote, .screenshotCopied: nil
+        case .webContentConsumedHotkey, .undo, .copiedInfo, .copiedQuote, .screenshotCopied, .screenshotSaveFailed:
+            nil
         }
     }
 }
