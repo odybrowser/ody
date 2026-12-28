@@ -8,7 +8,7 @@ let frameworksRunpath: [LinkerSetting] = [
 let sharedFeatureSources: [String: [String]] = [
     "AdBlocker": [
         "AdBlocker.swift", "BlockListCache.swift", "BlockListCatalogue+Regional.swift", "BlockListCatalogue.swift",
-        "BlockListEngine.swift", "BlockListToggle.swift",
+        "BlockListEngine.swift", "BlockListToggle.swift", "SiteBlockingReload.swift",
     ],
     "Application": [
         "AppEnvironment.swift", "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
@@ -35,7 +35,7 @@ let sharedFeatureSources: [String: [String]] = [
         "DeveloperCommand.swift", "DeveloperController.swift", "DeveloperModeClient.swift",
     ],
     "Dialogs": [
-        "PageRequests.swift", "PermissionPrompt.swift",
+        "PageRequests.swift", "PermissionPrompt.swift", "ReloadPrompt.swift",
     ],
     "Downloads": [
         "DownloadCommand.swift", "DownloadFilter.swift", "DownloadItem.swift", "DownloadKind.swift",

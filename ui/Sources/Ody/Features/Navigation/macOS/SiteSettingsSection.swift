@@ -9,7 +9,6 @@ struct SiteSettingsSection: View {
     let chrome: any PageChrome
     let dismiss: () -> Void
     @State private var changed: [SiteSetting] = []
-    @State private var offersReload = false
     @State private var hovering = false
 
     var body: some View {
@@ -33,14 +32,14 @@ struct SiteSettingsSection: View {
             ForEach(changed.filter { $0.type != .automaticPictureInPicture }, id: \.type) { setting in
                 SiteSettingRow(setting: setting) { toggle(setting) }
             }
-            if let url = chrome.frontPage?.url, ["http", "https"].contains(url.scheme ?? ""), url.host() != nil,
-                let blocker = settings.adBlocker
+            if let page = chrome.frontPage, let url = page.url, ["http", "https"].contains(url.scheme ?? ""),
+                url.host() != nil, let blocker = settings.adBlocker
             {
                 let on = blocker.isEnabled && !blocker.isExcluded(url)
                 SiteSettingRow(title: "Block Ads & Trackers", value: on ? "On" : "Off", symbol: "shield.fill", isOn: on)
                 {
-                    blocker.setExcluded(on, for: url)
-                    offersReload = true
+                    dismiss()
+                    settings.toggleBlocking(on: page)
                 }
                 .disabled(!blocker.isEnabled)
                 .odyToolTip(
@@ -49,13 +48,6 @@ struct SiteSettingsSection: View {
                         : on
                             ? "The built-in ad blocker is turned on for this site."
                             : "The built-in ad blocker is disabled for this site.")
-                if offersReload {
-                    Button("Reload Page") {
-                        chrome.frontPage?.reload()
-                        offersReload = false
-                        dismiss()
-                    }.buttonStyle(.plain).padding(.horizontal, 10)
-                }
             }
             if let site = RecentPagesSite(url: chrome.frontPage?.url), let previews = settings.previews() {
                 let on = previews.isEnabled(site)
