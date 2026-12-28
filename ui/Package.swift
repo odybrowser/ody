@@ -204,7 +204,10 @@ let package = Package(
         ),
         .target(
             name: "OdyApplication",
-            dependencies: ["OdyDomain", "OdyIdentity"] + applicationFeatureModules.map { .target(name: "Ody\($0)") },
+            dependencies: [
+                "OdyDomain", "OdyIdentity",
+                .product(name: "IdentifiedCollections", package: "swift-identified-collections"),
+            ] + applicationFeatureModules.map { .target(name: "Ody\($0)") },
             path: "Sources/Ody/Features",
             exclude: nativeFeatureFolders + featureModules.map(\.feature)
         ),
@@ -212,6 +215,7 @@ let package = Package(
             name: "OdyPersistence",
             dependencies: [
                 "OdyApplication", "OdyDomain", "OdyIdentity", .product(name: "GRDB", package: "GRDB.swift"),
+                .product(name: "IdentifiedCollections", package: "swift-identified-collections"),
             ]
         ),
         .target(
@@ -223,6 +227,7 @@ let package = Package(
                 "OdyPersistence",
                 .product(name: "ODK", package: "odk"),
                 .product(name: "DomainParser", package: "SwiftDomainParser"),
+                .product(name: "IdentifiedCollections", package: "swift-identified-collections"),
                 .product(name: "Sparkle", package: "Sparkle"),
             ] + featureModules.map { .target(name: "Ody\($0.feature)") },
             exclude: sharedFeatureSources.flatMap { feature, files in files.map { "Features/\(feature)/\($0)" } },
