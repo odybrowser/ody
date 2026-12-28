@@ -116,6 +116,11 @@ other window to appear in.
   a "Today" folder inside it. Another window's ordinary tabs of that Space
   move to its ordinary list of the destination Space. Undo brings the Space
   back.
+- A Space that is waiting for its pages to close is not counted as a
+  neighbour: a second Space cannot be deleted, or take an exported Space,
+  while it is the only one that would be left. Two deletions that overlapped
+  across windows left no Space, and the first one's completion indexed past
+  the end of the directory.
 - Undo of Delete Space puts each tab back where it was with the `reopen`
   edit, which takes its contents out of the Archive, and plants the folders
   around them. Ody's own: in Arc the brought-back tab keeps its Archive row,

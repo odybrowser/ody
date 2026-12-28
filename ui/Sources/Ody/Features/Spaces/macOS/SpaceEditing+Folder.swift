@@ -8,7 +8,7 @@ extension SpaceEditing {
         let app = scope.app
         guard space != destination, let store = scope.records.store(owning: space),
             let record = store.space(space), record.isShared, store.space(destination)?.isShared == true,
-            !app.spaceRemoval.pending.contains(space),
+            !app.spaceRemoval.pending.contains(space), !app.spaceRemoval.pending.contains(destination),
             let index = app.stores.directory.references.firstIndex(where: { $0.space == space })
         else { return }
         let focused = scope.selection.shownSpace == space ? scope.selection.current : nil

@@ -48,6 +48,7 @@ final class StoreSpaceHost: SpaceEditorHost, SpaceCommandHost {
 
     func export(_ space: SpaceID, into destination: SpaceID) { scope?.spaces.export(space, into: destination) }
 
+    func canDelete(_ space: SpaceID) -> Bool { scope?.spaces.canDelete(space) ?? false }
     func confirmDeletion(of space: SpaceID) { scope?.spaces.confirmDeletion(of: space) }
 }
 

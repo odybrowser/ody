@@ -63,8 +63,17 @@ final class SpaceEditing {
         }
     }
 
+    func canDelete(_ space: SpaceID) -> Bool {
+        let pending = scope.app.spaceRemoval.pending
+        guard scope.records.store(owning: space)?.space(space)?.isShared == true, !pending.contains(space) else {
+            return false
+        }
+        return scope.app.stores.directory.references.contains { $0.space != space && !pending.contains($0.space) }
+    }
+
     func confirmDeletion(of space: SpaceID) {
-        guard let store = scope.records.store(owning: space), let record = store.space(space) else { return }
+        guard canDelete(space), let store = scope.records.store(owning: space), let record = store.space(space)
+        else { return }
         SpaceDeletion.confirm(
             named: record.name, asking: !tabs(of: space, in: store).isEmpty, on: scope.window
         ) { [weak self] in self?.delete(space) }
@@ -72,8 +81,7 @@ final class SpaceEditing {
 
     func delete(_ space: SpaceID) {
         let app = scope.app
-        guard let store = scope.records.store(owning: space), store.space(space)?.isShared == true,
-            app.stores.directory.references.count > 1, !app.spaceRemoval.pending.contains(space)
+        guard canDelete(space), let store = scope.records.store(owning: space)
         else { return }
         let contents = contents(of: tabs(of: space, in: store), in: store)
         for window in app.windows.all { window.peeks.drop(over: contents) }
@@ -89,14 +97,15 @@ final class SpaceEditing {
 
     private func remove(_ space: SpaceID, from store: TabStore) {
         let stores = scope.app.stores
-        guard let record = store.space(space),
-            let index = stores.directory.references.firstIndex(where: { $0.space == space })
+        let references = stores.directory.references
+        guard let record = store.space(space), record.isShared,
+            let index = references.firstIndex(where: { $0.space == space }),
+            let neighbour = (references[..<index].last ?? references[(index + 1)...].first)?.space
         else { return }
         let planted = Dictionary(
             uniqueKeysWithValues: roots(of: space, in: store).map {
                 ($0, planting(under: .container($0), in: store))
             })
-        let neighbour = stores.directory.references[index == 0 ? 1 : index - 1].space
         let archived = tabs(of: space, in: store)
         guard (try? store.commit(.archive(archived, .manual, at: .now))) != nil else { return }
         for window in scope.app.windows.all where window.selection.shownSpace == space {
