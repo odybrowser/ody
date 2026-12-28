@@ -11,8 +11,14 @@ enum LegacyImportFailure: Error, Equatable {
 struct LegacySource {
     static let fileNames = ["sidebar.json", "windows.json", "StorableSessionRestorationData.json"]
 
+    @MainActor
     static func isPresent(in directory: URL) -> Bool {
-        FileManager.default.fileExists(atPath: directory.appendingPathComponent("sidebar.json").path)
+        let files = FileManager.default
+        if files.fileExists(atPath: directory.appendingPathComponent("sidebar.json").path) { return true }
+        let urls = (try? files.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        return urls.contains { url in
+            LegacySidebarCopy(url: url) != nil && (try? LegacyFiles.sidebar(from: Data(contentsOf: url))) != nil
+        }
     }
 
     let state: LegacySidebar
