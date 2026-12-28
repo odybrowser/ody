@@ -44,6 +44,11 @@ From `FullPageCapture.swift`, which is gone. Its members are in `Features/Captur
 - **`WindowModel.progress`**: Arc's toast for a capture that takes more than half a second.
 - **`WindowModel.unusedName`**: Arc's name for a capture whose own is taken: the time and the day after it, as `· 8.59pm · 12-17`, then a count.
 
+Decided after the move, Ody's own, as Arc's handling of these failures was not
+seen:
+
+- **`CaptureController.captureFullPage`**: A page whose capture comes back empty shows "Couldn’t capture this page". Core answers an empty capture when the GPU process is gone or reports no texture size ([patch 0055](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md) answers 0 without a GPU host, and Core runs the dropped reply with 0), so the progress toast always ends.
+
 From `PortraitCapture.swift`, which is gone. Its members are in `Features/Capture/macOS/PortraitCapture.swift`, `Features/Capture/macOS/PortraitCaptureEditor.swift`, `Features/Capture/macOS/PortraitCaptureController.swift`, `Features/Capture/macOS/PortraitCaptureButton.swift`.
 
 - **`PortraitCapture.aspect`**: Keep every viewport pixel when adding Ody's frame.

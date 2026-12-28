@@ -15,11 +15,11 @@ ArcCore asks the GPU process for GL_MAX_TEXTURE_SIZE through a GpuService method
  .../renderer_host/browser_compositor_view_mac.mm   |  6 +++++-
  .../renderer_host/render_widget_host_view_mac.h    |  1 +
  .../renderer_host/render_widget_host_view_mac.mm   |  5 +++++
- content/public/browser/gpu_utils.cc                | 10 ++++++++++
+ content/public/browser/gpu_utils.cc                | 14 ++++++++++++++
  content/public/browser/gpu_utils.h                 |  3 +++
  content/public/browser/render_widget_host_view.h   |  5 +++++
  services/viz/privileged/mojom/gl/gpu_service.mojom |  3 +++
- 13 files changed, 65 insertions(+), 6 deletions(-)
+ 13 files changed, 69 insertions(+), 6 deletions(-)
 
 diff --git a/components/viz/service/gl/gpu_service_impl.cc b/components/viz/service/gl/gpu_service_impl.cc
 index 8a3067658b0a05e31ff185611ed2dab0dd1e3427..74931e0aaab4442565e09cf171ce78d94b6d3683 100644
@@ -193,10 +193,10 @@ index 15722f605b3b763d025de395212378d0ea9c8f00..9bc97b5fc983dcb486a1f6e1d9fd872d
    is_loading_ = is_loading;
    // If we ever decide to show the waiting cursor while the page is loading
 diff --git a/content/public/browser/gpu_utils.cc b/content/public/browser/gpu_utils.cc
-index f1e41883cfd2e506b0837231876b47d11c38c134..38ec74dd64559a694fb9507870b908901a949841 100644
+index f1e41883cfd2e506b0837231876b47d11c38c134..3a42479a9976e785d3b8dda74a5051142203da4a 100644
 --- a/content/public/browser/gpu_utils.cc
 +++ b/content/public/browser/gpu_utils.cc
-@@ -131,6 +131,16 @@ gpu::GpuChannelEstablishFactory* GetGpuChannelEstablishFactory() {
+@@ -131,6 +131,20 @@ gpu::GpuChannelEstablishFactory* GetGpuChannelEstablishFactory() {
    return BrowserMainLoop::GetInstance()->gpu_channel_establish_factory();
  }
  
@@ -205,6 +205,10 @@ index f1e41883cfd2e506b0837231876b47d11c38c134..38ec74dd64559a694fb9507870b90890
 +      FROM_HERE, GPU_PROCESS_KIND_SANDBOXED, false /* force_create */,
 +      base::BindOnce(
 +          [](base::OnceCallback<void(int)> callback, GpuProcessHost* host) {
++            if (!host) {
++              std::move(callback).Run(0);
++              return;
++            }
 +            host->gpu_service()->GetMaxGPUTextureSize(std::move(callback));
 +          },
 +          std::move(callback)));
