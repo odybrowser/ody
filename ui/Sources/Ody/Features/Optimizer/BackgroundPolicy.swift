@@ -5,14 +5,19 @@ package struct BackgroundPage: Equatable, Sendable {
     package var lifecycle: LiveLifecycle
     package var isPresented: Bool
     package var holdsFreezeVote: Bool
-    package var idleSince: Date
+    package var usedAt: Date
+    package var usage: TimeInterval
 
-    package init(key: ContentKey, lifecycle: LiveLifecycle, isPresented: Bool, holdsFreezeVote: Bool, idleSince: Date) {
+    package init(
+        key: ContentKey, lifecycle: LiveLifecycle, isPresented: Bool, holdsFreezeVote: Bool, usedAt: Date,
+        usage: TimeInterval
+    ) {
         self.key = key
         self.lifecycle = lifecycle
         self.isPresented = isPresented
         self.holdsFreezeVote = holdsFreezeVote
-        self.idleSince = idleSince
+        self.usedAt = usedAt
+        self.usage = usage
     }
 }
 
@@ -42,14 +47,15 @@ package struct BackgroundPolicy: Sendable {
     }
 
     package func actions(for pages: [BackgroundPage], at now: Date) -> [BackgroundAction] {
-        let recent = Set(pages.sorted { $0.idleSince > $1.idleSince }.prefix(settings.keptRecent).map(\.key))
-        return pages.sorted { $0.idleSince < $1.idleSince }.compactMap { page in
+        let recent = Set(pages.sorted { $0.usedAt > $1.usedAt }.prefix(settings.keptRecent).map(\.key))
+        return pages.sorted { $0.usedAt < $1.usedAt }.compactMap { page in
             guard !page.isPresented, page.lifecycle != .discarded else { return nil }
-            let idle = now.timeIntervalSince(page.idleSince)
             let discard = BackgroundAction.discard(page.key)
             let freeze = BackgroundAction.freeze(page.key)
-            if idle >= settings.discardAfter, !recent.contains(page.key), !waits(discard, at: now) { return discard }
-            if idle >= settings.freezeAfter, !page.holdsFreezeVote, !waits(freeze, at: now) { return freeze }
+            let isDue =
+                page.usage >= settings.discardAfter || now.timeIntervalSince(page.usedAt) >= settings.fallbackAfter
+            if isDue, !recent.contains(page.key), !waits(discard, at: now) { return discard }
+            if page.usage >= settings.freezeAfter, !page.holdsFreezeVote, !waits(freeze, at: now) { return freeze }
             return nil
         }
     }
