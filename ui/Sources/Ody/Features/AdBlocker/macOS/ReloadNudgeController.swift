@@ -8,16 +8,10 @@ import OdyIdentity
 @MainActor
 @Observable
 final class ReloadNudgeController {
-    enum Popover: Equatable {
-        case nudge(String)
-        case followUp(String)
-    }
-
-    private(set) var popover: Popover?
+    private(set) var name: String?
     @ObservationIgnored var blocking: SiteBlockingSwitch?
     @ObservationIgnored var frontPage: () -> (any Page)? = { nil }
     @ObservationIgnored private var nudge = ReloadNudge()
-    @ObservationIgnored private var followUp: (page: UUID, url: URL, name: String)?
 
     func reloaded(_ id: PageID) {
         guard let blocker = blocking?.blocker, blocker.isEnabled, let page = frontPage(), page.id == id.rawValue,
@@ -25,43 +19,25 @@ final class ReloadNudgeController {
             ReloadNudge.watches(host), !blocker.isExcluded(url)
         else { return }
         nudge.reloaded(on: host, at: Date())
-        if nudge.isShown {
-            popover = .nudge(AddressLabel.text(url))
-        } else if case .nudge = popover {
-            popover = nil
-        }
+        name = nudge.isShown ? AddressLabel.text(url) : nil
     }
 
     func turnOff() {
-        guard case .nudge(let name) = popover else { return }
-        popover = nil
+        guard name != nil else { return }
+        name = nil
         nudge.answered()
-        guard let blocking, let page = frontPage(), let url = page.url, url.host()?.lowercased() == nudge.host
-        else { return }
-        followUp = (page.id, url, name)
-        blocking.set(false, on: page) { [weak self] in self?.followUp = nil }
-        PageLoadEnd.follow(page) { [weak self, followed = FollowedPage(page)] in
-            if let page = followed.page { self?.loadEnded(page) }
-        }
+        guard let blocking, let page = frontPage(), page.url?.host()?.lowercased() == nudge.host else { return }
+        blocking.set(false, on: page)
     }
 
     func close() {
-        if case .nudge = popover { nudge.answered() }
-        popover = nil
+        if name != nil { nudge.answered() }
+        name = nil
     }
 
     func dismissed() {
-        if case .nudge = popover { nudge.dismissed() }
-        popover = nil
-    }
-
-    private func loadEnded(_ page: any Page) {
-        guard let followUp, followUp.page == page.id else { return }
-        self.followUp = nil
-        guard page.navigationResult != .failed, SiteBlockingFollowUp.matches(page.url, followUp.url),
-            frontPage()?.id == page.id
-        else { return }
-        popover = .followUp(followUp.name)
+        if name != nil { nudge.dismissed() }
+        name = nil
     }
 }
 
