@@ -10,7 +10,7 @@ to every profile, following Arc's native blocker.
 - Site Controls has **Block Ads & Trackers** for the current host. Changing it
   reloads the page, as Dia does. The engine stops blocking on the whole site
   that host belongs to, as Arc's and Dia's does.
-- Two reloads of a page within ten seconds offer to turn the blocker off for
+- Three reloads of a page within ten seconds offer to turn the blocker off for
   that site, as Dia does.
 
 ## Lists and updates
@@ -149,8 +149,11 @@ on.
   Refresh the Page**, by menu or shortcut.
 - **Where:** a web page whose host is not excluded, while the blocker is on.
   `localhost`, its subdomains and IP addresses never count.
-- **When it shows:** on the second counted reload of the same host within
-  ten seconds. A reload on another host starts the count again.
+- **When it shows:** on the third counted reload of the same host within
+  ten seconds. A reload on another host starts the count again. Three is the
+  number Dia serves to its users: Dia 1.61.0 showed nothing after two reloads
+  and the nudge after the third. The default in Dia's code is two, which a
+  remote flag overrides. Ody has no remote flags and takes the served number.
 - **Once per host:** after **Turn Off Ad Blocker** or the close button, it
   does not return until a reload on another host has been counted. A click
   outside closes it without that effect.
@@ -167,7 +170,9 @@ back.
 When that reload ends on the same address, the same button shows "Did that
 fix the issue?" with a thumbs-down and a thumbs-up button. As in Dia, neither
 answer changes the setting: the host stays excluded and the popover closes.
-Dia records the answer for its makers, and Ody records nothing.
+In Dia 1.61.0 the thumbs-down, the thumbs-up and the close button each closed
+the popover with the host still excluded and no reload. Dia records the answer
+for its makers, and Ody records nothing.
 
 ## Page loading
 
@@ -237,14 +242,36 @@ provider. The other adds the top frame's origin to renderer requests.
 - The cookie sentence, the advanced dialog's texts, sections and sizes.
 - Launch without waiting for rules, and the update rules.
 
-**Dia's, from its code:**
+**Dia's, from its code and from Dia 1.61.0 on screen on 2026-12-27:**
 
 - The automatic reload after a site change, of that page only.
 - The prompt's title, two messages and buttons, and Cancel undoing the change.
-- The nudge's trigger, its hosts, its once-per-host rule and its texts.
+- The nudge's trigger, its hosts, its once-per-host rule and its texts. The
+  count of three is the one Dia serves.
 - The follow-up's texts, its button order and its answers changing nothing.
 - The popovers' sizes: 242 wide inside 16 above and 12 on the other sides,
-  13 pt text, 26-high buttons.
+  13 pt text on an 18 pt line, 26-high buttons. A nudge with a one-line title
+  is 149 high with its margins and the follow-up 173.
+- The follow-up's two answers are filled 32 high in their 26-high row, three
+  points above and below it.
+- The accessibility names Close, dislike and like.
+- The nudge in a split. Dia gives each pane its own navigation bar and hangs
+  the nudge from the reloaded pane's Site menu button. Ody hangs it from the
+  focused pane's button, which is the pane a reload acts on.
+
+**Where Dia's screen differs from Arc's code, Ody keeps Arc's.** The advanced
+dialog and the General section are Arc's design. Dia 1.61.0's dialog agrees on
+checkbox rows and on the order of the 42 lists, and differs in these points:
+
+| | Arc's, as Ody has it | Dia 1.61.0 |
+| --- | --- | --- |
+| Size | 422 wide, rows in a 342-high scroll area | 400 × 350, rows in a 186-high table |
+| Under the title | The text follows at once | A gap of about 14 points |
+| Text | No link | Ends with **Learn more**, to Dia's security page |
+| Section titles | Scroll with the rows | Stay pinned while the rows scroll |
+| Info button | Right after the list's name | In a column at the right edge |
+| Fourth section | Regional Ad Blockers | Regional |
+| Last section | None | BCNY, with BCNY Blocklists |
 
 **Ody's own, where Arc's or Dia's choice is unknown or does not fit:**
 
@@ -254,7 +281,8 @@ provider. The other adds the top frame's origin to renderer requests.
   blockers and trackers selected, which is what Arc selects when its blocker
   is first set up. A saved selection is kept as it is.
 - **Row controls in the dialog.** Arc's code sets no toggle style there, which
-  on macOS draws a checkbox. Ody uses checkboxes. This was not seen live.
+  on macOS draws a checkbox. Ody uses checkboxes. Arc's dialog was not seen
+  live. Dia's was, and it draws checkboxes.
 - **Title weight in the dialog.** The 18 pt size is Arc's. The weight was not
   recovered and Ody uses semibold.
 - **No Learn More link.** Arc's dialog text ends with a link to a help page
@@ -266,10 +294,7 @@ provider. The other adds the top frame's origin to renderer requests.
 - **The nudge is skipped while a Peek is open**, and its follow-up is dropped
   if the page is no longer in front when the reload ends. Dia likely retries
   when the tab is selected again.
-- **The nudge in a split** hangs from the focused pane. Where Dia shows it in
-  a split is unknown.
-- **The popovers' button text weight, and the accessibility names** Close,
-  No and Yes. Dia's symbols have none.
+- **The popovers' button text weight.**
 - **Follow-up address match.** Dia compares the two addresses in lower case,
   with `http` read as `https` and `www.` dropped. How it treats the query and
   fragment is unknown. Ody compares the whole address that way.
@@ -314,10 +339,12 @@ line and a local test site with one request and one element per list.
 - The site row reloads the page. With the stub's leave question on, the prompt
   reads Dia's words for both directions, Cancel restores the setting and
   Reload keeps it. An ordinary reload afterwards asks the engine's question.
-- The nudge shows on the second reload within ten seconds and not after
-  eleven, starts again on another host and stays away after its close button.
-  Turn Off Ad Blocker excludes the host, reloads and shows the follow-up.
-  Cancel in its prompt restores the setting and shows no follow-up.
+- The nudge shows on the third reload within ten seconds and not on the
+  second. Turn Off Ad Blocker excludes the host, reloads and shows the
+  follow-up, whose answers read dislike and like to accessibility.
+- Checked while the count was two: nothing after eleven seconds, a new count
+  on another host, no return after the close button, and Cancel in the prompt
+  restoring the setting with no follow-up.
 - In a split, the nudge hangs from the focused pane's button, one popover at
   a time, in either pane, with the page toolbar off and on, in a pane 230
   points wide and in a Developer Mode pane. The follow-up was checked in one
@@ -336,11 +363,16 @@ line and a local test site with one request and one element per list.
 - The site row reloads the page by itself in both directions.
 - A page changed by a click asks with Dia's words. Cancel leaves the page and
   the setting as they were. Reload reloads it unfiltered.
-- The nudge, Turn Off Ad Blocker and the follow-up work on a real page.
+- The nudge, Turn Off Ad Blocker and the follow-up work on a real page. Two
+  reloads show nothing and the third shows the nudge. Two reloads, eleven
+  seconds and a third show nothing.
 - After a clean quit and relaunch, the restored page has its elements hidden
   and its later requests blocked.
-- A click outside the nudge closes it and two more reloads show it again.
-  Its close button closes it and two more reloads do not.
+- A click outside the nudge closes it, and it returns when three reloads fall
+  inside ten seconds again. Reloads from before the click still count. Its
+  close button closes it and three more reloads do not bring it back.
+- On the same host as in Dia 1.61.0, both popovers have Dia's sizes and their
+  text rows sit within half a point of Dia's.
 
 **Live engine, site matching**
 
@@ -384,8 +416,11 @@ twelve seconds after launch with one window.
 
 **Not checked**
 
-- The dialog and both popovers were not compared with Arc or Dia on screen.
-  Their sizes come from code.
+- The dialog was not compared with Arc on screen. Its sizes come from Arc's
+  code.
+- The prompt before a reload was not compared with Dia's on screen. Its words
+  match. Dia shows a sheet with its icon, and Ody shows its own dialog.
+- Dia's nudge with a site name too long for one line.
 - A web frame inside an extension's page, which the engine now leaves
   unfiltered.
 - Whether a restored page loaded before its rules arrived. The cookie check
