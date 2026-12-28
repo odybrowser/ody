@@ -1,6 +1,8 @@
 import Foundation
 
 package struct OptimizerSettings: Equatable, Sendable {
+    package static let enabledKey = "optimizerEnabled"
+
     package var isEnabled = false
     package var interval: TimeInterval = 300
     package var freezeAfter: TimeInterval = 30 * 60
