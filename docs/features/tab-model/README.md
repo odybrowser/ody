@@ -195,6 +195,13 @@ Undo of a close that took several tabs selects the one that had the focus
 and otherwise leaves the selection where it is, as the legacy group undo did.
 A single tab brought back is selected.
 
+⇧⌘T walks one stack per window, `TabClosing.stack`, of what that window
+closed: a close group or a closed Peek, each named by its identity. `ClosedTabs`
+notes a group when it is pushed and `WindowPeeks` notes a Peek when it is
+remembered, so a split is one entry and a Peek has one. An entry whose group
+was undone or emptied, or whose Peek is gone, is skipped and dropped. A group
+with items left goes back on top after each press.
+
 ⌘Z and ⇧⌘T use that one record, as described under
 [Undo](../undo/README.md). Undo takes all the group still holds; reopen takes
 the newest item, and the press that takes a group's last item removes the undo

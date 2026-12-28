@@ -15,6 +15,7 @@ final class WindowPeeks {
 
     var window: () -> NSWindow? = { nil }
     var noted: () -> Void = {}
+    var remembered: (ArchiveEntryID) -> Void = { _ in }
     var returned: (PageID) -> Void = { _ in }
     var ended: (UUID) -> Void = { _ in }
     var reopenable: [Closed] = []
