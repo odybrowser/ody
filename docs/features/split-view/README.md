@@ -190,7 +190,10 @@ observations mean the destination shown in that pane.
   one, as either tab, takes the tab's own item and page into a new split at the
   top of the list, and a copy keeps its place, its page loaded at once in the
   background at the address the page was at. Open Link in Split View from a
-  pinned tab does the same, with no Peek.
+  pinned tab does the same, with no Peek. The copy keeps the row's name, icon
+  and mute setting, LIKELY as Arc's, whose Duplicate keeps a tab's title and
+  custom info; Arc's copy here was not inspected. The item that went into the
+  split keeps its own too, which is unchanged.
 - **A split's title.** Rename… in the cell's menu edits it in place, starting
   with "2 Tabs" selected. A titled split shows a 16 pt badge with its count
   where a row's favicon is and the title where a row's is, in place of its tabs.
