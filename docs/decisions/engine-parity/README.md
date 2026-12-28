@@ -14,9 +14,11 @@ Three things changed:
 - The [patch list](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md) has a row for every
   patch again.
 
-Nothing else changed. Certificate Transparency, blocked pop-ups and infobars
-each need a decision from the author, listed under
-[Open decisions](#open-decisions).
+Phase 15 changed nothing else and left Certificate Transparency, blocked
+pop-ups and infobars to the author. The engine completeness phase that
+followed built the last two and looked further into the first. Their
+sections say what was built, and [Open decisions](#open-decisions) has what
+still waits.
 
 ## Every item
 
@@ -30,11 +32,11 @@ reason. A **hypothesis** could not be confirmed and drives no change. A
 | [Blink install features](#blink-install-features) | Gap, fixed | Off at startup in Core |
 | [Text inserted with nothing marked](#text-inserted-with-nothing-marked) | Gap, fixed | Patch 0059, upstream's own fix |
 | [Patch list](#patch-list) | Gap, fixed | Rows for 0025–0029, 0031, 0056, 0057 and 0059 |
-| [Certificate Transparency](#certificate-transparency) | Gap, the author's decision | Not evaluated today, which is upstream's default for an embedder. Unchanged |
+| [Certificate Transparency](#certificate-transparency) | Gap, the author's decision | Not evaluated today, which is upstream's default for an embedder. Unchanged. [What enforcement needs](#what-enforcement-needs) is recorded |
 | [Notifications](#notifications) | Match | Permission, delivery, close, click and private windows work |
 | [HTTP authentication, external protocol, unresponsive page](#prompts-chrome-shows) | Match | Chrome's own dialogs show. Unchanged |
-| [Blocked pop-ups](#blocked-pop-ups) | Difference, with a gap deferred | Ody blocks and Arc does not. Ody tells the user nothing |
-| [Infobars](#infobars) | Gap, deferred | Created and never shown |
+| [Blocked pop-ups](#blocked-pop-ups) | Difference, gap fixed | Ody blocks and Arc does not. Ody now says so and offers the pop-up |
+| [Infobars](#infobars) | Gap, fixed for confirmations | Three confirmations reach an Ody banner. Notices are still dropped, each listed |
 | [Translate](#translate) | Gap, deferred | Needs a Google API key first |
 | [Autofill popup while obscured](#autofill-popup-while-obscured) | Hypothesis | Arc's guard is its own code and its trigger is unknown |
 | [GPU sandbox rule](#gpu-sandbox-rule) | Difference | Ody keeps upstream's narrower profile |
@@ -137,6 +139,62 @@ Phase 15 leaves the default as it is. Turning enforcement on changes which
 sites load and adds a dependency on Google's log-list delivery, and upstream
 asks an embedder to make contact first. That is the author's decision.
 
+### What enforcement needs
+
+An investigation on 2026-12-27, by reading only. Nobody was contacted, no
+policy changed and enforcement stays off.
+
+**Upstream's guidance.** The
+[embedder section](https://chromium.googlesource.com/chromium/src/+/main/net/docs/certificate-transparency.md#Supporting-Certificate-Transparency-for-Embedders)
+on Chromium's main branch reads the same as the copy in the pinned checkout:
+embedders "do NOT have CT enforcement enabled by default" and are "VERY
+STRONGLY encouraged to contact" the Certificate Transparency team before
+they enable it. Chrome's
+[log list page](https://googlechrome.github.io/CertificateTransparency/log_lists.html)
+is stricter about the data itself: "Chrome's CT log lists may not be used to
+facilitate CT enforcement in TLS clients other than Chrome without explicit
+written permission from Chrome's CT team." The same page says the lists
+change daily, carry no service level and announce changes on the ct-policy
+list.
+
+**The pinned code.**
+
+| Part | What it does |
+| --- | --- |
+| `kCertificateTransparencyAskBeforeEnabling` | Off without Google Chrome branding. Its comment repeats the request to ask first, and it is Chrome's kill switch too |
+| `SystemNetworkContextManager::IsCertificateTransparencyEnabled` | Reads the feature and sets `enforce_chrome_ct_policy` for the network service, at three call sites |
+| `PKIMetadataComponentInstallerService` | Hands the component's CT configuration to the network service only when the feature is on. The component is downloaded either way |
+| `ChromeCTPolicyEnforcer::IsLogDataTimely` | Stops enforcing when the log list is more than 70 days old |
+| `components/certificate_transparency/data/log_list.json` | The list compiled into this engine: version 97.3, dated 2026-11-16, 11 operators. An Ody that never received the component would enforce from it until late January 2027 and then stop |
+
+So enabling it is one feature name in Core's startup list, and everything
+around that line is what has to be decided first.
+
+**Before enforcement.**
+
+1. **Contact and permission.** The author writes to Chrome's CT team, as the
+   guidance asks, and gets the written permission the log list page requires
+   for using Chrome's lists in another client. Ody has not done either.
+2. **A log list Ody may rely on.** Today the list would come from Google's
+   component updater, which is the delivery the permission is about. The
+   alternatives are a list Ody publishes itself or enforcement only from the
+   compiled copy, which lapses 70 days after each engine build.
+3. **A release cadence that keeps pace.** With component delivery, a client
+   offline for 70 days stops enforcing, which fails open. With a compiled
+   list only, every release older than 70 days does.
+4. **A switch.** A way to turn enforcement off for every user without a
+   release, as Chrome uses the same feature for. Ody has no remote switch
+   today.
+5. **What the user sees.** A site that fails is an interstitial of Chrome's,
+   `ERR_CERTIFICATE_TRANSPARENCY_REQUIRED`. Its wording and whether Ody
+   offers a way past it are undecided.
+6. **Exemptions.** Certificates from a locally installed root stay exempt, as
+   the run above showed. Chrome also exempts hosts by enterprise policy.
+   Whether Ody honours those policies was not checked.
+7. **A test plan.** Sites that must load, sites that must fail, an expired
+   log list, a profile without the component, and a machine behind an
+   inspecting proxy.
+
 ## Notifications
 
 Chromium posts a page's notification through `NSUserNotificationCenter`
@@ -175,32 +233,143 @@ is left for a slice that starts from that look.
 ## Blocked pop-ups
 
 Ody keeps Chrome's pop-up blocker. A page that opens a window without a user
-gesture gets `null`, in regular and private windows. Nothing tells the user,
-and the only way to let a site through is Pop-Ups and Redirects in the
-site's settings.
+gesture gets `null`, in regular and private windows. Until the engine
+completeness phase nothing told the user, and the only way to let a site
+through was Pop-Ups and Redirects in the site's settings.
 
 Arc does not block these. A live run found a pop-up from a visible tab
 opens with no indicator, and Arc's Site Control Center carries the string
 "Popup blocking is not supported in Arc." Following Arc here would remove a
 protection Ody has, so the blocker stays.
 
-A blocked-pop-up indicator would be Ody's own design. It is deferred to a
-slice of its own: Core reads `PopupBlockerTabHelper`, and the UI needs a
-place for the indicator and a way to open what was blocked.
+The indicator is Ody's own design, as Arc has none. The
+[navigation note](../../features/navigation/README.md#blocked-pop-ups) has
+the surface. The contract across the layers:
+
+| Layer | Holds |
+| --- | --- |
+| Chromium | `PopupBlockerTabHelper` keeps each blocked pop-up of a tab with an ID, its address and the navigation it would have made, and drops them when the tab's main frame navigates |
+| Core | `Page::GetBlockedPopups` lists the ID and the address. `Page::OpenBlockedPopup(id)` calls the helper's `ShowBlockedPopup` with the disposition the page asked for. `PageImpl` observes the helper's list and reports an addition and an opened pop-up as a page state change. A navigation already is one |
+| ODK | `Page.blockedPopups` and `openBlockedPopup(_:)` |
+| Ody | A toast and an announcement when the count grows, a dot on the Site Controls button, and a section in Site Controls with one row per pop-up and the site's Pop-Ups and Redirects setting |
+
+What that preserves:
+
+- **Blocking.** Nothing about the blocker changed. A row is shown, never
+  opened on its own.
+- **The gesture.** Opening is the user's press on a row. Chromium then
+  navigates as if the page had had a gesture, with the opener's origin as
+  initiator and the referrer it would have sent, and gives the pop-up no
+  `window.opener`, as Chrome's own bubble does.
+- **Where it opens.** The pop-up goes through the same placement as one that
+  was not blocked: a new tab beside its opener, or a Little window when the
+  page asked for window features. A private window's pop-up opens in that
+  private window and its list is its own.
+- **Only the address is shown.** The row shows the host and path and the
+  full address as its tooltip. Nothing of the blocked page is loaded before
+  the press.
+- **No stale rows.** The list is read from the helper each time and the
+  helper clears it on navigation. An ID that is gone opens nothing. The list
+  follows a page that moves to another window, and the toast is raised only
+  for the page it is shown over.
+
+Seen on the live engine: a `window.open` without a gesture is listed with
+its address, and opening it gives a new foreground tab with the referrer
+kept and no opener. A pop-up asked for with window features opened as a
+Little window. A click's own pop-up was not blocked. Two late pop-ups were
+listed with their IDs, a reload replaced the list and a navigation emptied
+it. A repeated or unknown ID did nothing. Allowing the site let its next
+pop-up through and blocking it again blocked. A private window listed and
+opened its own. The list followed a page torn off into a new window.
+
+One thing seen on the way and left alone: a pop-up that a *hidden* tab opens
+while it still holds a recent click is not blocked, the page gets a window
+object, and no tab appears for it. From a shown tab the same call opens a
+tab. That is the placement of a background page's pop-up, which this phase
+did not change.
 
 ## Infobars
 
 Chrome creates an infobar and nothing shows it, because only Chrome's
 `BrowserView` builds the container. Startup infobars are never made, because
 Ody starts without Chrome's startup window (patch 0005), and tab sharing has
-its own surface (patches 0056 and 0057). What
-still reaches a dropped infobar: an extension attaching the debugger, remote
-debugging, an installed theme, and DevTools asking for access to a workspace
-folder, whose answer then never arrives.
+its own surface (patches 0056 and 0057).
 
 Arc forwards confirm infobars to its app. How the app shows them is not
-recorded. Deferred to a slice of its own, which needs that look or a design
-of Ody's own.
+recorded, so the surface is Ody's own: a banner at the top of the page, in
+the [dialogs note](../../features/dialogs/README.md#page-confirmations).
+
+Phase 15 wrote that DevTools asking for a workspace folder was lost with its
+infobar. **That was wrong.** In 159 `DevToolsNewPermissionDialog` is on by
+default and DevTools asks in a Views dialog of Chrome's, "Let DevTools edit
+files?", which Ody's dialog host shows as a window. It was seen on the live
+engine, through Sources ▸ Workspace ▸ Connect, and it closes with DevTools.
+The infobar is the path with that feature off.
+
+### What is bridged
+
+`PageConfirmations` observes the infobar manager of a page's `WebContents`
+and passes on a confirm infobar whose identifier is on its list. It reads
+the message and the button labels from Chromium's delegate and changes
+neither.
+
+| Kind | Chromium's infobar | Choices | Seen live |
+| --- | --- | --- | --- |
+| `extensionDebugger` | An extension attached the debugger. Shown on every tab | One button, labelled "Cancel", which detaches. Dismissing detaches too | Yes, in a regular, a Little and a private window |
+| `incognitoConnection` | A page in a private window asks to message an extension that cannot run there | Allow, Deny | No. It arises only for a platform app or an extension marked `"incognito": "not_allowed"`, and the run did not reach one |
+| `devToolsFolder` | DevTools asks for a folder, with `DevToolsNewPermissionDialog` off | Allow, Deny | Yes, with the feature turned off by a launch argument. Allow connected the folder |
+
+The rules it keeps:
+
+- **The text is Chromium's.** The message names the extension or the folder
+  as Chromium wrote it. Ody adds a symbol and an accessibility label for the
+  kind and no words to the request.
+- **Three answers.** A button calls the delegate's `Accept` or `Cancel`, and
+  the close box calls `InfoBarDismissed`. There is no default and nothing is
+  granted by waiting, by a navigation or by closing the tab.
+- **Once.** Core hands each confirmation a reply that works one time. An
+  answer removes the entry before the delegate is called, so a second press
+  or a late one finds nothing.
+- **It ends with its infobar.** When Chromium removes the infobar, because
+  another tab answered, the debugger detached, DevTools closed or the page
+  went away, the banner goes without an answer being sent.
+- **It moves with the page.** A page handed to another window keeps its
+  `WebContents` and its confirmations. A discard gives the page a new
+  `WebContents`: the old one's confirmations close and the new one's are
+  read.
+- **No second surface.** Permission requests, tab sharing and the DevTools
+  dialog keep their own. An infobar not on the list is not shown.
+
+Seen on the live engine with a test extension: the banner's entry appeared
+on every page with Chromium's message, survived a tear-off, ended on a
+closed tab without touching the others, and an answer on one page closed
+all of them with the extension told `canceled_by_user`. Dismissing did the
+same. On the stub a confirmation appears, follows a tear-off and is
+answered once.
+
+### What is not bridged
+
+By reading the pinned source. `CentralizedInfoBarFramework`, which moves
+infobars to a manager of the browser window, is off by default in 159. When
+upstream turns it on the bridge has to observe that manager instead.
+
+| Infobar | In Ody |
+| --- | --- |
+| Automation, Chrome for Testing, default browser, Google API keys, obsolete system, OS encryption, launch at startup, session restore, default PDF viewer, bad flags, updater promotion | Never created: they belong to Chrome's startup |
+| Link capturing, blocked web app migration | Never created: no installed web apps |
+| Alternate navigation, collected cookies, JavaScript optimization | Never created: raised by Chrome's omnibox, site data dialog and page action |
+| Translate | Never created: the manager declines first |
+| Tab sharing | Has its own surface |
+| Remote debugging is on ("…controlled by automated test software") | Created and dropped. A notice with a link to `chrome://inspect` |
+| DevTools shares a process with the page | Created and dropped. A notice |
+| A theme was installed | Created and dropped. Its Undo is lost |
+| An extension failed to install | Created and dropped. A notice |
+| "Reload to apply your updated settings" after a permission change | Created and dropped. Ody's Site Controls offer Reload Page after a change made there |
+| The identity API's sign-in tab notice | Created and dropped. A notice |
+| Known interception disclosure | Created and dropped. A notice |
+
+A dropped notice loses information and no answer. Whether any of them gets
+a place is listed under [Open decisions](#open-decisions).
 
 ## Translate
 
@@ -250,10 +419,35 @@ the profiles compiled into each engine and changed nothing.
   the text insertion check shows the engine's selection state and not typed
   text.
 
+The engine completeness phase added a fourth kind of evidence and kept it
+apart from the others:
+
+- **Through the Chrome DevTools MCP.** Its command-line client attached to
+  the scratch copy's debugging port and every page interaction was one of
+  its tool calls: clicks, typed text, keys, script in a page, the answer to
+  a "Leave site?", an extension install and Ody's own DevTools. It
+  dispatches input inside the engine, so it is not a native pointer or key.
+- **What it cannot reach.** Ody's native surfaces are no part of a page. The
+  toast, the dot, the Site Controls section and the confirmation banner were
+  not looked at or pressed in a run, and nothing else was used in its place.
+  What was checked is the state they draw from and the engine calls their
+  buttons make, through the probe. Their look and their native clicks are
+  unverified, on the live engine and on the stub.
+- **Traps.** A script the MCP evaluates carries a user gesture, so a pop-up
+  it opens is not blocked: the blocked ones came from the page's own timers.
+  Attaching puts a debugger on every page and loads discarded tabs, so
+  discards were asked with it stopped.
+
 ## Open decisions
 
 - **Certificate Transparency.** Whether Ody turns enforcement on, as Arc
-  does, after the contact upstream asks for.
-- **Blocked pop-ups.** Whether Ody shows that a pop-up was blocked, and
-  where.
-- **Infobars.** How Ody shows a confirm infobar.
+  does. [What enforcement needs](#what-enforcement-needs) lists the steps,
+  and the first is the author's contact with Chrome's CT team.
+- **Blocked pop-ups.** The surface is built as Ody's own design and has not
+  been looked at by the author.
+- **Infobars.** The banner is Ody's own design and has not been looked at
+  either. Whether a dropped notice, the remote debugging one first, should
+  be shown. Whether `devToolsFolder` stays while upstream's dialog is the
+  default.
+- **A hidden tab's pop-up.** Whether a pop-up from a background tab that
+  still holds a click should open a tab, as it does from a shown one.
