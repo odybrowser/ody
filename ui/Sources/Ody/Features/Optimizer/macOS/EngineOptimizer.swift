@@ -5,13 +5,16 @@ import OdyApplication
 final class EngineOptimizer {
     let background: BackgroundOptimizer<ODKEngine>
     private let defaults: UserDefaults
+    private let activity = UsageActivity()
     private var observation: NSKeyValueObservation?
     private var sweeps: Task<Void, Never>?
     private var isStarted = false
 
     init(runtime: PageRuntime, defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        background = BackgroundOptimizer(coordinator: runtime, settings: OptimizerSettings(defaults))
+        background = BackgroundOptimizer(
+            coordinator: runtime, settings: OptimizerSettings(defaults), isInUse: activity.isInUse)
+        activity.changed = { [background] in background.setInUse($0) }
         observation = defaults.observe(\.optimizerEnabled) { [weak self] _, _ in
             Task { @MainActor in self?.follow() }
         }
@@ -54,6 +57,7 @@ extension OptimizerSettings {
         interval = defaults.seconds("optimizerInterval") ?? interval
         freezeAfter = defaults.seconds("optimizerFreezeAfter") ?? freezeAfter
         discardAfter = defaults.seconds("optimizerDiscardAfter") ?? discardAfter
+        fallbackAfter = defaults.seconds("optimizerFallbackAfter") ?? fallbackAfter
         retryAfter = defaults.seconds("optimizerRetryAfter") ?? retryAfter
         if defaults.object(forKey: "optimizerKeptRecent") != nil {
             keptRecent = max(0, defaults.integer(forKey: "optimizerKeptRecent"))

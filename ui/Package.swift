@@ -77,7 +77,7 @@ let sharedFeatureSources: [String: [String]] = [
         "WaitingNavigations.swift", "WindowWaitingNavigations.swift", "ZoomState.swift",
     ],
     "Optimizer": [
-        "BackgroundOptimizer.swift", "BackgroundPolicy.swift", "OptimizerSettings.swift",
+        "BackgroundOptimizer.swift", "BackgroundPolicy.swift", "OptimizerSettings.swift", "UsageClock.swift",
     ],
     "Peek": [
         "PeekAnchorage.swift", "PeekCommand.swift", "PeekController.swift", "PeekDismissal.swift",
