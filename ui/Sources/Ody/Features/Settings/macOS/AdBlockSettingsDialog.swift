@@ -8,11 +8,13 @@ struct AdBlockSettingsDialog: View {
 
     var body: some View {
         VStack(alignment: .leading) {
-            Text("Advanced Ad Block Settings").font(.system(size: 18, weight: .semibold))
-            Text("Block common components found across the web by using additional rules and filters.")
-                .font(.system(size: 14))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 12)
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Advanced Ad Block Settings").font(.system(size: 18, weight: .semibold))
+                Text("Block common components found across the web by using additional rules and filters.")
+                    .font(.system(size: 14))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.bottom, 12)
             ScrollView(.vertical) {
                 VStack(spacing: 16) {
                     ForEach(BlockListCategory.allCases, id: \.self, content: section)
