@@ -18,6 +18,7 @@ for the measurements and their limits.
 | --- | --- | --- |
 | `core/public/page.h` | Core | `Lifecycle`, `LifecycleBlock`, `LifecycleAnswer` and the page's five lifecycle members. |
 | `core/browser/page_lifecycle.h`, `.cc` | Core | The reading of Chromium's state, the eligibility checks and the discard. |
+| `core/renderer/request_counter.h`, `.cc`, `core/browser/page_operations.cc` | Core | The count of a page's [requests in flight](#requests-in-flight): a counter in each renderer and the question that adds up a page's frames. |
 | `core/browser/page_impl.mm` | Core | The page's freeze vote and the reload of a discarded page. |
 | `core/objc/ODYCore.h`, `.mm` | Core | `ODYPageLifecycle`, `ODYPageLifecycleOutcome` and the same members on `ODYPage`. |
 | `odk/Sources/ODK/PageLifecycle.swift`, `Page.swift` | ODK | `PageLifecycle`, `LifecycleBlock`, `LifecycleOutcome` and the protocol members. |
@@ -85,6 +86,8 @@ painted.
 ## Requests
 
 `discard()` and `voteToFreeze()` answer with a `LifecycleOutcome`.
+`requestsInFlight()` answers with a count, or with nothing when the engine
+cannot tell.
 
 | Outcome | Meaning | The policy's next step |
 | --- | --- | --- |
@@ -111,7 +114,7 @@ the renderer.
 | `unsavedInput` | Form interaction, user edits, a `beforeunload` handler | | ✓ |
 | `pendingWork` | A Web Lock or IndexedDB lock, loading, title or icon updates while hidden | ✓ | ✓ |
 | `notifications` | The site may show notifications | ✓ | ✓ |
-| `devTools` | Developer tools are attached | | ✓ |
+| `devTools` | Developer tools are attached | ✓ | ✓ |
 | `optedOut` | The site is on the engine's exception list, an origin trial opt-out, an extension | ✓ | ✓ |
 | `unsupported` | Not a tab, no main frame, a PDF, an internal or invalid address | ✓ | ✓ |
 | `discarded` | Already discarded | ✓ | ✓ |
@@ -131,7 +134,70 @@ Choices made here, each Ody's own where Arc's engine policy was not traced:
   lose. This is wider than Chromium, which looks only at form interaction.
 - **Freezing skips Chromium's most-recently-used exemption.** The app decides
   which pages are recent.
-- **No in-flight request check.** See [limits](#limits).
+- **A debugger stops a freeze too.** Chromium's freezing policy does not look
+  at developer tools. A page someone is inspecting would stop under them, so
+  the freeze answer adds `devTools` when a debugger is attached, whether it is
+  Ody's own developer tools or a remote client.
+- **Requests in flight are asked of the renderer.** The browser side records
+  nothing for them, as the next section says.
+
+### Requests in flight
+
+Chromium 159 keeps a page that waits on a fetch eligible for its back-forward
+cache, so it records no feature for one, and its discard check reads none.
+Before this a page with a request in flight was discarded and the request
+lost.
+
+The count is taken where the requests are made. Each renderer process counts
+its requests per frame, and `Page::CountRequests` asks every live frame of the
+page and adds the answers. A discard waits for that answer:
+
+| Answer | The discard |
+| --- | --- |
+| `0` | Goes ahead, through the same eligibility check as before |
+| One or more | `refused`, naming `pendingWork` |
+| None | `unknown`. The policy asks again after `retryAfter` |
+
+There is no answer when the page has no live renderer or is closing, when a
+frame does not reply within two seconds, and when a navigation starts or a
+frame is created, deleted or swapped while the question is out. An answer
+from before such a change describes another document.
+
+`WindowCoordinator.discard(_:)` is the only caller and is asynchronous for
+this. It reads the app's holds first, asks, and after the answer checks that
+its task was not cancelled, that the index still holds the same page for the
+content and that no window asked for the content meanwhile. Any of those
+gives `unknown` and no discard. `BackgroundOptimizer.sweep` runs one sweep at
+a time, and before each action checks that the policy is still enabled and
+that the page was not wanted since the sweep began.
+
+| Counted | Until |
+| --- | --- |
+| `fetch`, `XMLHttpRequest`, images, scripts, styles and other subresources of a frame | The loader ends: the response body was read to its end, cancelled or failed, or the request was aborted |
+| A request made by a dedicated worker of a frame | The same, or the worker ends |
+| An event stream | It is closed |
+| A beacon | The response arrives |
+| Requests of subframes, same-site or in another process | The same, each asked of its own renderer |
+
+| Not counted | Why |
+| --- | --- |
+| WebSocket and WebTransport | They do not go through the loader a throttle joins. A page holding a WebRTC connection is refused by `connection`, a socket alone is not |
+| Requests of a service worker or a shared worker | They belong to no frame |
+| Loads the browser process makes for the page, a navigation included | A navigation is covered by Chromium's own loading reason, `pendingWork` |
+
+Two properties follow from where the count sits:
+
+- **A response nobody reads keeps its count.** The count ends when Blink's
+  loader ends, and a `fetch` whose body is neither read nor cancelled keeps
+  its loader. Such a page is refused for as long as the response object lives.
+  That is the safe direction, and a page that does this is never discarded by
+  the policy.
+- **The answer is a snapshot.** A request that starts after the renderer
+  answered and before the discard lands is lost with the renderer. The window
+  measured 9 to 15 ms on the live engine. Closing it would take stopping the
+  page's tasks before the question, and a freeze is a vote the engine acts on
+  in its own time. See
+  [why the policy is off](#the-decision-to-ship-it-disabled).
 
 ### What the app protects
 
@@ -215,6 +281,13 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`WindowCoordinator.wantedAt`**: When a window last asked for the content. A sweep sees only whether a page is presented at that moment, and this catches a page shown and left between two sweeps.
 - **`WindowCoordinator.index`**, at `didSet`: A stamp lives as long as its index entry. Entries end on several paths, a cancelled or failed creation and a change of role among them, so the stamps are pruned where the index changes and not at each of those paths. `ensure` stamps only once an entry exists and only on a path that goes ahead: the holder asking again, a join, a handoff or a new reservation.
 - **`BackgroundPolicy.actions`**, at `keptRecent`: Counted over every page, presented ones too, as Arc's most recent tabs are.
+- **`CountingThrottle`**: A URL loader throttle has no hook for a request that completes, only for the steps before it. Its lifetime is the loader's, so the count is taken in the constructor and given back in the destructor.
+- **`CountingThrottle::DetachFromCurrentSequence`**: Empty, as the throttle holds only its frame token and the counts are behind a lock. A worker's throttle is created on one thread and destroyed on another.
+- **`CountRequest`**: A request without a frame token, a service or shared worker's, gets no throttle.
+- **`RequestCount`** in `page_operations.cc`: Owns itself and ends on the first of every reply, the two-second timer, a disconnected frame and a change of the page's frames. Frames are collected before the first question so a reply that arrives at once cannot finish the count early.
+- **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
+- **`WindowCoordinator.discard`**, after the `await`: The main actor ran other work while the renderer answered. The page, its index entry and its stamp are compared with what they were, and a cancelled task stops there.
+- **`BackgroundOptimizer.isSweeping`**: A sweep now suspends at each discard, and the timer can fire again before it ends.
 
 ## Exercising it
 
@@ -333,6 +406,60 @@ The first attempt at the candidate did nothing for a different reason: the
 thresholds given as launch arguments arrive as strings and were read as
 numbers only. That run became the middle column. The reader now takes both.
 
+### Engine completeness
+
+Run on 2026-12-27 against this branch's Core on a private build of the
+pinned engine. Three kinds of evidence are kept apart: the debug-only probe
+asked the coordinator and wrote its answers, the page's own state came from
+the page and the local server's log, and every pointer, key and script step
+in a page was a tool call of the Chrome DevTools MCP attached to the copy's
+debugging port. Attaching it puts a debugger on every page, so each discard
+below was asked with the MCP stopped, apart from the rows about a debugger.
+
+| Page in the background | Requests in flight | Discard |
+| --- | --- | --- |
+| A fetch whose response is delayed | 1 until the response, then 0 | `refused: pendingWork`, then `done` |
+| A fetch reading a body that drips | 1 until the body ends | The same |
+| A fetch aborted | 0 at once | `done` |
+| A fetch whose body is never read | 1, also after a forced collection. 0 after `body.cancel()` | `refused: pendingWork` |
+| `XMLHttpRequest`, an image, a `POST`, a beacon | 1, then 0 | — |
+| A dedicated worker's fetch, and the worker terminated | 1, then 0 | — |
+| An event stream | 1 until closed | `refused: pendingWork` |
+| A same-origin and a cross-site subframe each fetching | 2, 1, 0 as they end | — |
+| A renderer that does not answer | None after 2000 ms | `unknown` |
+| Text typed into a form through the MCP | 0 | `refused: unsavedInput` |
+| The same form untouched | 0 | `done` |
+| A debugger attached | — | `refused: devTools`. A freeze: `refused: recentlyVisible, devTools` |
+| Ody's developer tools open on it | — | `refused: devTools`, `done` after they close |
+| The anchor of a Peek opened with ⇧-Enter on a link | — | App `refused: presented`. The Peek's page stays active |
+| Shown in a second window that is not key | — | App `refused: presented` |
+| The History page | 0 | `done`, loaded again when selected |
+
+A discarded page loaded again when its tab was selected, with a second
+request at the server.
+
+The races were run by holding the renderer's answer back and acting before
+it arrived, with the probe confirming the question was still out:
+
+| While the count was out | Discard |
+| --- | --- |
+| Nothing | `done` |
+| The tab was selected | `unknown`, page active |
+| The page navigated | `unknown` |
+| The asking task was cancelled | `unknown` |
+| The tab was closed | `unknown` |
+| The tab was torn off into a new window | `unknown`, page active in the new window |
+
+A sweep dated one day ahead, with the policy enabled for that sweep only,
+discarded nothing that was held: the typed form, the event stream and the
+Peek's anchor stayed active.
+
+On the stub: a `fetching.` host answers one request and is refused, a
+`silent.` host gives no answer and is `unknown`, and a plain page is
+discarded.
+
+Media, capture and connection holds were not run again. Brief 43 has them.
+
 ### After review
 
 The first review found that a stub page discarded and then loaded in the
@@ -368,15 +495,29 @@ included.
 ## The decision to ship it disabled
 
 Brief 44 allows enabling the policy only after live evidence verifies recovery
-and eligibility. Recovery is verified. Eligibility is not, in three places:
+and eligibility. Recovery is verified. The three places where eligibility was
+not are now seen on the live engine:
 
-1. **Typed input.** Browser automation cannot attach to an Ody copy, so no
-   real key reached a form. The scripted edit proves the path from Chromium's
-   signal to a refusal, not that typing raises the signal in Ody.
-2. **A request in flight.** A page waiting on a fetch is discarded.
-3. **Peeks.** A tab under an open Peek is protected through `isPresented`,
-   which was exercised for selected tabs in two windows and for both panes of
-   a split, and not with a Peek open.
+1. **Typed input.** Text typed through the Chrome DevTools MCP into a form
+   of a background page refused its discard with `unsavedInput`.
+2. **A request in flight.** The page is asked and refused.
+3. **Peeks.** The anchor of an open Peek was refused as `presented`.
+
+It stays disabled, for what is left:
+
+1. **A request can start in the gap** between the renderer's answer and the
+   discard. The gap is small and not closed.
+2. **Some work is not counted**: a WebSocket or WebTransport session without
+   WebRTC, and the requests of a service or shared worker.
+3. **Typed input was sent by a debugging client**, not by the keyboard. The
+   engine's signal is the same for both by source, and no native key was
+   used to confirm it.
+4. **The thresholds are Arc's and untuned**, and the memory numbers are one
+   run on one machine.
+
+Enabling it is the author's decision. The first two are a risk a user would
+meet as a lost request or a dropped live connection in a tab left for four
+hours.
 
 So `OptimizerSettings.isEnabled` is `false`, `EngineOptimizer.start()` returns
 at once, and no freeze vote or discard is ever requested in a default build.
@@ -385,19 +526,18 @@ discard a page with or without the policy.
 
 ## Limits
 
-- No real pointer or key event was sent. The session's browser automation
-  starts its own Chrome and cannot attach to an Ody copy, and nothing else was
-  used in its place. Typed form input, a granted notification permission and
-  attached developer tools were therefore not exercised. Their blocks are
-  mapped from Chromium's reasons and were not seen live.
-- A page with only a request in flight is not protected. Chromium 159 keeps
-  such pages eligible for its back-forward cache, so it records no feature for
-  them, and no other signal was found at the browser side.
+- No native pointer or key event was sent. Page input came from the Chrome
+  DevTools MCP attached to the copy's debugging port, which dispatches it
+  inside the engine. A granted notification permission was not exercised:
+  its block is mapped from Chromium's reason and was not seen live.
+- The request count is a snapshot and leaves out WebSocket, WebTransport and
+  the requests of service and shared workers, as
+  [above](#requests-in-flight). A response left unread keeps its page from
+  ever being discarded by the policy.
 - A discard loses what only the renderer held. A page that keeps a draft in
   script without a form field, an edit or a `beforeunload` handler has nothing
   the engine can see.
-- No Peek was opened in a run. A Peek's own page is outside the content
-  index and gets no request.
+- A Peek's own page is outside the content index and gets no request.
 - Chromium's pressure discards and its discard of a growing frozen page were
   not provoked.
 - A freeze was observed on plain pages only. What a frozen page with timers,
