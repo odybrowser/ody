@@ -2,7 +2,7 @@ import Foundation
 
 package struct ReloadNudge {
     package static let window: TimeInterval = 10
-    package static let threshold = 2
+    package static let threshold = 3
     package static let message = "Some sites need ads and trackers to load properly."
     package static let action = "Turn Off Ad Blocker"
 
