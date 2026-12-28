@@ -48,7 +48,7 @@ extension WindowCoordinator {
 
     private func finished(_ page: PageID) {
         subscriptions[page] = nil
-        reclosing[page] = nil
+        reclosing.removeValue(forKey: page)?.lost()
         engine.ended(page)
         if index.pages[page] != nil { unbind(page) }
     }

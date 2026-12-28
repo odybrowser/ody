@@ -4,6 +4,7 @@ struct PendingCreation {
     let generation: UInt64
     let maker: WindowID
     var requesters: [WindowID]
+    var restoring = false
 }
 
 package enum Ensured: String, Sendable, Codable {

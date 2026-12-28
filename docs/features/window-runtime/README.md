@@ -244,6 +244,15 @@ So a creation that does not end in a bound page would lose the tab's history.
   page no window holds.
 - The page arrives not restored. It is released as before.
 
+Until the second of these answers, the content has no handle anywhere: the
+first is spent and the next does not exist yet. A creation that is cancelled
+after it took a handle marks its content as recovering, and a creation
+reserved for that content meanwhile makes no page. It waits, and is made with
+the recovered handle when the close answers, so reopening a tab twice in quick
+succession still restores its history. It is made without one when the close
+gives no handle, is cancelled or the page ends first, so a waiting creation
+always gets its page.
+
 A handle is handed back through `WindowHost.kept` to the window that asked for
 the page. `ClosedTabs.adopt` puts it into the newest close group that holds
 the content, so the next ⇧⌘T restores the history, and stages it when the
