@@ -161,9 +161,12 @@ listing window closes.
 | The return | Then |
 | --- | --- |
 | Happens | The page is back with its row |
-| Is deferred, as the receiving window is asking its pages to leave or a quit is | It is kept as a deferred transfer and runs when that leave check is cancelled or the quit returns to browsing. When the receiving window closes instead, the page ends with it and the listing window makes the page anew |
-| Is refused by the engine | The listing window shows a placeholder and asks again when the row is selected or the window becomes key, as for any refused transfer. It is not tried again by itself |
+| Is deferred, as the receiving window is asking its pages to leave or a quit is | It is kept as a deferred transfer. A window's check runs it before the window is asked again, and a quit runs it when it returns to browsing |
+| Is refused by the engine | The listing window shows a placeholder and asks again when the row is selected or the window becomes key, as for any refused transfer |
 | Meets a listing window that is closing | That close is cancelled and the page is returned, as below |
+
+Until the return happens the page is
+[away from its row](#a-page-away-from-its-row), which has its own rules.
 
 ### A move out of a closing window
 
@@ -177,7 +180,9 @@ included.
   close at once with `cancelClose`, which runs the return. The window
   controller's `askToLeave` then answers false, as for a refusal.
 - **Its leave question is running.** Nothing moves into a browser that is
-  being asked. The return waits, and the "Leave site?" on screen stays. When
+  being asked. The return waits, and another page's "Leave site?" on screen
+  stays. The moved page's own is answered Stay, as under
+  [A page away from its row](#a-page-away-from-its-row). When
   the engine answers, `askToLeave` cancels the close instead of acting on the
   answer: an approval is withdrawn with `cancelLeave(windowIDs:)`, so the
   engine holds none for a close that did not happen, then the page is
@@ -191,24 +196,89 @@ It is one attempt for each cancelled close and nothing runs on a timer. A
 deferred transfer to a closing window is kept until that close is cancelled,
 not spent on an attempt that cannot succeed.
 
+While a quit holds its approval no page moves, so a close cancelled then
+leaves its return deferred until the quit ends.
+
+### A page away from its row
+
+A page is away when the window that holds it does not list its content and
+another open window does. `home(of:)` names that window. It is the state
+between an engine-made move and its return. It is also what a transfer the
+user started leaves when the row moved and the page did not. The holder
+cannot show such a page, as `TabSwitching.reveal` needs a row the window
+lists, so it cannot show the page's "Leave site?" either. `PageEvents`
+accepts that question from a page that is neither shown nor the front Peek.
+Before these rules an away page was answered the same way, so edits in it
+could be lost without a prompt when its holder closed or the app quit.
+
+The rules are Ody's own, as Arc's handling of an extension's move was not
+traced. They extend the decision above: the user is never asked to choose in
+a window that cannot show the page, and the page goes back to its row.
+
+- **Home first.** `sendHome` gives an away page back to the window that lists
+  it, by `giveBack`. It runs when the holder's close begins, before the
+  holder is asked and before it is asked again, before a quit's first check,
+  and whenever a close of the holder, a quit or a close of the page itself is
+  cancelled. A return that happens leaves nothing to ask in the wrong window.
+- **Never unseen.** An away page's "Leave site?" is answered Stay. The window
+  close, the quit or the tab close that asked ends as a refusal does, and
+  that cancellation runs the return, so the next attempt asks the page in a
+  window that shows the prompt.
+- **No prompt left behind.** When a return does not happen at once,
+  `WindowHost.stranded` answers Stay to a "Leave site?" already pending for
+  the page. Nothing could show it any more, and for a tab's own close the
+  return waited for an answer that could not be given.
+
+| An away page meets | Then |
+| --- | --- |
+| A close of the window that holds it | The page goes home in `beginClose` and the window is asked without it |
+| The leave check of that window, having arrived during it | When the engine has answered, its approval is cancelled as for any page that arrived, the page goes home and the window is asked again, whole |
+| A quit that begins | The page goes home before the first window is asked |
+| A quit that is asking or holds its approval | No page moves during a quit. A page that asks answers Stay: the attempt ends, the approvals given are cancelled as after any refusal and the page goes home. A page that does not ask ends with the app |
+| A close of its own tab, from the window that lists it | A page that asks answers Stay: the tab stays, the page goes home and the next close asks it there |
+| A return the engine refuses | It stays where it is. Each close or quit it refuses tries the return once more |
+| A window closed without being asked | The page goes home in `beginClose`, which `finishClose` runs for such a window |
+
+Nothing runs on a timer: each attempt follows a close, a quit or a
+cancellation.
+
+The windows that are closed without being asked are a standalone, incognito
+or Little window whose last tab closed (`TabClosing.closeWindow`), a
+standalone or Little window whose tabs were moved away
+(`ItemMoves.closeWindow`), and a Little window that shows no page. A Little
+window Ody made has a popup browser, which Chromium moves no tab into or out
+of. One made for a browser the engine created, as for an extension's
+`chrome.windows.create`, has a normal browser and can be either end of such a
+move.
+
+Which window is home was checked against the records, after a reviewer of
+PR #359 asked whether a third window could be picked. `WindowHost.lists` is
+`WindowRecords.space(of:)`, which asks `isShown` for the row's root, and an
+ordinary root names its window (`ContainerKey.ordinary(space, window)`). So
+an ordinary tab and a pane of an ordinary split are listed by one window, and
+that window is home. A pinned or Favorite row is listed by every regular
+window. A regular receiver lists it too and takes the page, so such a row
+needs a return only from a window with a Space of its own, and then the
+first regular window is home, which may not be the one the page left. That
+window can show the page and its prompt, and the one it left asks again on
+selection or on becoming key.
+
 What this does not cover, read from the source and not run:
 
-- While a return is owed, the receiving window holds a page it does not list,
-  and that page's "Leave site?" has no window to show it. `PageEvents.handled`
-  accepts a `beforeunload` question from a page that is neither shown nor the
-  front Peek, and the receiving window cannot reveal the page, as
-  `TabSwitching.reveal` needs a row it lists. If the receiving window closes,
-  or the app quits, before the page is back, the question is accepted unseen
-  and edits in the page can be lost without a prompt. That lasts for a
-  deferred return until its check ends, and for a refused one until the
-  listing window asks again.
-- A window AppKit closes without asking goes to `finishClose` directly and is
-  not interrupted. A return owed to it is dropped, and the page stays with
-  the receiving window, live and unseen, until that window closes or the app
-  quits, with the risk above, or until the closed window is reopened, when
-  its row takes the page back as it is.
-- While a quit holds its approval no page moves, so a close cancelled then
-  leaves its return deferred.
+- A refusal on an away page's behalf shows no prompt. The window stays open
+  or the quit ends without a word, and the next attempt asks.
+- While the engine refuses to move an away page that asks, its holder cannot
+  close and the app cannot quit. `PageImpl::MoveToWindow` refuses a page
+  without contents or browser, a profile that can take no window and a tab
+  its strip will not detach. No way to cause one is known.
+- A page whose row no open window lists is not away, and its question is
+  accepted unseen as before. That takes a return the engine refused and then
+  a close of the listing window, whose check waits only for a deferred
+  return.
+- A window closed without being asked while a quit is asking cannot send a
+  page home, and the page ends with it unasked.
+- A window asked again shows a second "Leave site?" for a page of its own
+  that had agreed, as under [Limits](#limits).
 
 Each pane of a split is its own content and moves by its own answer. A pane the
 engine refuses stays with its holder and the receiver shows a placeholder for
@@ -324,7 +394,8 @@ a page without Back on the stub before, and gives its history now.
 
 ## Closing a window
 
-1. `beginClose` marks the window as closing, remembers what it held, and hands
+1. `beginClose` marks the window as closing, sends home each page that is
+   [away from its row](#a-page-away-from-its-row), and hands
    each page of a regular window to another regular window that is not closing
    and lists the content (`WindowHost.lists`): the one whose placeholder for
    the tab is newest, else the first. Pins and Favorites are listed by every
@@ -337,7 +408,8 @@ a page without Back on the stub before, and gives its history now.
    when its check began. If the window holds another page when the engine
    approves, the approval is cancelled with `cancelLeave(windowIDs:)` and the
    window is asked again, whole, until an approval covers the pages it holds.
-   A window that holds what it was asked about is asked once.
+   A window that holds what it was asked about is asked once. A page away
+   from its row goes home before each ask.
 3. A refusal clears the closing mark with `cancelClose`. Pages that left stay
    where they went and waiting handoffs run. A close is cancelled the same
    way, whatever the engine answered, when a page the engine moved out of the
@@ -375,7 +447,8 @@ abandons the close, so Core clears the mark once the browser's
 `BeforeUnloadFired(false)`: a refusal that is one of several pending answers
 leaves the mark until Chromium has cancelled the whole close.
 
-A window that AppKit closes without asking goes through `finishClose` directly.
+A window that AppKit closes without asking goes through `finishClose` directly,
+which runs `beginClose` first, so a page away from its row still goes home.
 If it was being asked, for the first time or again, the `LeaveCheck` settles
 when the last asked window has closed, so the gate is free for the next close
 whatever the engine does with the abandoned question.
@@ -397,9 +470,11 @@ tab appearing twice.
 2. The [storage](../storage/README.md#quitting) is flushed. A failed write
    shows `QuitFailurePrompt`: Try Again repeats the write and Keep Browsing
    ends the attempt before any page was asked.
-3. `askToLeaveForQuit` has the engine run the leave checks window by window
-   and records, for each window, the pages it held when its check began. From
-   here no page is handed to another window. A refusal cancels the approvals
+3. `askToLeaveForQuit` sends home each page that is
+   [away from its row](#a-page-away-from-its-row), then has the engine run
+   the leave checks window by window and records, for each window, the pages
+   it held when its check began. From here no page is handed to another
+   window. A refusal cancels the approvals
    already given, ends the attempt and waiting handoffs run.
 4. Peeks are archived and the store is flushed again while every page still
    exists. Try Again repeats this write with the approval held. Keep Browsing
@@ -743,6 +818,48 @@ Input to a page while its own prompt is up could not be sent on the live
 engine, as the MCP refuses input to a page with an open dialog. That rule
 is seen on the stub only.
 
+### Pages away from their rows
+
+Built on 2026-12-28 and read against `handOff`, `giveBack`, `resumeHandoff`,
+`cancelClose`, `finishClose`, `askToLeave`, `askToLeaveForQuit` and
+`PageEvents.handled`. **None of the three rules was run.**
+
+- The stub has no engine-made move.
+- The live engine reports one since PR #359, and no build of that Core
+  existed. The one build that has every method `ODYCore.h` declares is older.
+  No Chromium was compiled for this work.
+- Past the move, each rule needs a window close or a quit that Ody starts.
+  The Chrome DevTools MCP can start neither, and no other tool was used.
+
+What ran, on that older engine in a renamed copy with throwaway data, by
+tool calls of the Chrome DevTools MCP only, is that a page in its own window
+is asked as before:
+
+| Case | Result |
+| --- | --- |
+| Regular window. An extension closes a tab that holds typed text and has a `beforeunload` handler | "Leave site?" stays up until answered. Stay keeps the tab and its text. A second close answered Leave ends the tab |
+| The same in a Little window | The same |
+| An extension's `chrome.windows.create` gives a Little window with a normal browser, and its only tab is closed | The window ends unasked, the other windows keep their tabs and the app runs on |
+
+To run by hand on an engine built from this Core, with an extension that
+has `tabs`, two regular windows, and in the first a split whose pane has
+unsaved text and a `beforeunload` handler:
+
+1. Move the pane to the second window (`chrome.tabs.move`). It is back in
+   its split at once.
+2. Start a close of the second window with a page of its own that prompts,
+   move the pane there while that prompt is up, and answer Leave. The pane
+   is back in its split with its text, and the second window asks its own
+   page once more before it closes.
+3. Start a quit with another page that prompts, move the pane to the second
+   window while that prompt is up, and answer Leave. The quit ends without
+   closing anything, the pane is back with its text, and the next quit
+   shows the pane's "Leave site?" in the first window.
+4. Press ⌘W on the pane and move it while its prompt is up. The prompt
+   goes, the split stays whole and the pane is back.
+5. Close the first window and move the pane while another page's prompt is
+   up, as in PR #359. The window stays open with the pane back.
+
 ## Limits
 
 - Approval is kept by window and by page, for a quit and for a window's close.
@@ -754,8 +871,9 @@ is seen on the stub only.
   or the close asking.
 - A page still being made when the quit commits is not waited for. Its tab is
   saved and loads at the next launch.
-- A page that arrives in a closing window is asked there. It is not handed to
-  another regular window, even when one could take it.
+- A page that arrives in a closing window with its row is asked there. It is
+  not handed to another regular window, even when one could take it. A page
+  that arrives without its row goes back to the window that lists it.
 - An address waiting for a page is dropped with its window. When the window
   that entered it closes before the page is made, the tab's saved address
   loads.
