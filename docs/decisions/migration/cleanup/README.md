@@ -511,7 +511,7 @@ rules, the two exceptions and what still needs a reader.
   CoreGraphics in `LittleSession.swift` and CryptoKit in
   `BackupManifest.swift`. The check fails when an exception goes stale.
   `scripts/check_architecture.py` prints no violation.
-- [x] **Keep the induced violations out of the source.** 41 changes were
+- [x] **Keep the induced violations out of the source.** 45 changes were
   made to a scratch copy of `ui/`, `odk/` and the scripts, and the example
   feature was added to the working tree and removed. Neither the harness
   nor a fixture was committed. `git status` was clean after each, and
