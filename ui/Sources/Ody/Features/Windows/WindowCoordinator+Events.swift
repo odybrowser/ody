@@ -23,6 +23,7 @@ extension WindowCoordinator {
             noteOutcome(.closed(handle), of: id)
             reclosed(id, with: handle)
         }
+        if signal == .input { noteInputForQuit(on: id) }
         delivering = id
         if !engine.intercepts(event, from: page) {
             if let binding = index.pages[id], let host = runtimes[binding.window]?.host {
@@ -40,7 +41,7 @@ extension WindowCoordinator {
             recloseCancelled(id)
             resolveClose(of: id, as: .kept)
             if let key = index.key(of: id) { resumeHandoff(of: key) }
-        case .other: break
+        case .input, .other: break
         }
     }
 

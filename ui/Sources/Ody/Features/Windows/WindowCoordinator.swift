@@ -24,6 +24,8 @@ package final class WindowCoordinator<Engine: LiveEngine> {
     var delivering: PageID?
     var leaveCheck: LeaveCheck?
     var askedForQuit: [WindowID: Set<PageID>] = [:]
+    var editedForQuit: Set<PageID> = []
+    var answeredForQuit: Set<PageID> = []
     var reopenHandles: [ContentKey: ClosedPageSessionID] = [:]
     var reclosing: [PageID: PendingReclose<Engine.Page>] = [:]
 
