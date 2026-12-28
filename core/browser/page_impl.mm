@@ -1617,6 +1617,9 @@ void PageImpl::DidToggleFullscreenModeForTab(bool entered_fullscreen,
 }
 
 void PageImpl::BeforeUnloadFired(bool proceed) {
+  if (!proceed && window_browser_) {
+    window_browser_->OnLeaveDeclined();
+  }
   if (proceed || !closing_) {
     return;
   }

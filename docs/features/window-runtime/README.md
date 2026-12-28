@@ -253,6 +253,14 @@ playing ordinary tab closed the window unasked with the page held by the
 second; now the first window asks, Stay keeps the page with it and Leave ends
 it.
 
+The engine can ask for a window's close itself, as an extension's
+`chrome.windows.remove` does, and Core marks that browser as closing so pages
+arriving meanwhile are not reported. When a page refuses to leave, Chromium
+abandons the close, so Core clears the mark once the browser's
+`UnloadController` is no longer attempting it. The check runs a turn after
+`BeforeUnloadFired(false)`: a refusal that is one of several pending answers
+leaves the mark until Chromium has cancelled the whole close.
+
 A window that AppKit closes without asking goes through `finishClose` directly.
 If it was being asked, for the first time or again, the `LeaveCheck` settles
 when the last asked window has closed, so the gate is free for the next close

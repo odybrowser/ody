@@ -86,6 +86,7 @@ class WindowBrowser : public TabStripModelObserver {
   bool Close(content::WebContents* contents);
   void Remove(content::WebContents* contents);
   void OnWindowClosing();
+  void OnLeaveDeclined();
   bool closing() const { return closing_; }
   bool leaving() const { return leaving_; }
   void set_leaving(bool leaving) { leaving_ = leaving; }
@@ -121,6 +122,7 @@ class WindowBrowser : public TabStripModelObserver {
   // are claimed through the restore instead. Nor an app's or DevTools', which
   // ArcCore never expects there.
   void ReportIfCreated();
+  void ReconcileClosing();
 
   const raw_ptr<BrowserWindowInterface> browser_;
   std::unique_ptr<ExtensionsContainerImpl> extensions_container_;
