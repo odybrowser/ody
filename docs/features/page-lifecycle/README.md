@@ -481,13 +481,22 @@ visit leaves no trace in the file, and cannot change what the profile does.
 
 ### Chromium's own Memory Saver
 
-Chromium 159 has a Memory Saver of its own, and Ody's engine carries it
-unchanged: no Ody patch or Core file touches it. It is a second, separate
-policy. Read from the pinned source at 159.0.8154.113 unless a row says it
-was run.
+Chromium 159 has a Memory Saver of its own: a second, separate policy with a
+timer for each hidden tab. Ody's engine keeps that policy off, as ArcCore
+does. [Patch 0060](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md)
+changes one function. `UserPerformanceTuningManager::UpdateMemorySaverModeState`
+hands `MemorySaverModePolicy` the disabled state at startup and at every
+change of the stored switch, and no longer reads the switch. ArcCore
+159.0.8154.113, in Dia 1.63.0 and in Arc 1.178.2, passes the same constant at
+both places. That is from a static read of its binaries, as the rest of its
+pipeline is: the timer, the eligibility check and the discard are upstream's.
+
+What the stored switch ran before the patch, from the pinned source at
+159.0.8154.113:
 
 | | Ody's Memory Saver | Chromium's Memory Saver |
 | --- | --- | --- |
+| Runs in Ody | When its switch is on | Never, since patch 0060 |
 | Switch | `optimizerEnabled` in Ody's preferences | `performance_tuning.high_efficiency_mode.state` in Local State, for every profile |
 | Default | Off | Off (`kDisabled`). No feature turns it on |
 | Turned on by | Settings ▸ General | `chrome://settings/performance`, an enterprise policy, or a Local State that already holds it |
@@ -497,31 +506,62 @@ was run.
 | Site list | `MemorySaverSites.json` | `performance_tuning.tab_discarding.exceptions_with_time` and `exceptions_managed`, in each profile's preferences |
 | Freezes | Yes, by vote | No |
 
-What follows from that:
+**Why it is off.** The two policies did not know of each other. With
+Chromium's switch on, a hidden tab was discarded after its hours whatever
+Ody's switch said, whether or not its site was kept active in Ody, whether
+or not it was among the ten most recent, and without Ody's request count,
+socket, shared worker and `beforeunload` rules. A user who turned Memory
+Saver off in Ody, or kept a site active there, still lost the tab. That was
+[seen on the live engine](#memory-saver-controls) before the patch, and
+[not seen after it](#chromiums-timer-off).
 
-- **With both off, nothing is proactive.** This is a default install.
-- **Chromium's can discard what Ody's would not.** With Chromium's switch
-  on, a hidden tab is discarded after its hours whatever Ody's switch says,
-  whether or not its site is kept active in Ody, whether or not it is among
-  the ten most recent, and without Ody's request count, socket, shared
-  worker and `beforeunload` rules. Both timers run if both switches are on.
-  The discard of listed sites with Ody's switch off was
-  [seen on the live engine](#memory-saver-controls). That the engine's own
-  discard skips Ody's request, socket and worker rules is from the source.
-- **Chromium's list also stops Ody's.** A site on Chromium's exception list
-  is refused by the engine as `optedOut`, for Ody's discard and, as Chromium
-  159 has freezing follow that list, for Ody's freeze vote. Chromium's list
-  also keeps a page from a pressure discard. That is why Keep Site Active is
+**Where it is off.** At the one call that turns the policy on. The policy
+starts a timer only while it is enabled, so none is ever started, and the
+rest of it is as upstream wrote it.
+
+What the patch leaves alone:
+
+- **The stored values.** Ody writes none of Chromium's preferences and
+  clears none. A Local State that holds the switch and its level keeps
+  them, and a change to either is still observed and answered with the
+  disabled state. So no profile is rewritten, and an engine without the
+  patch would act on what is stored. An enterprise policy that sets the
+  switch sets only the stored value too.
+- **Ody's own discards and freeze votes.** Core asks `PageDiscardingHelper`
+  and `DiscardEligibilityPolicy` itself and votes through the freezing
+  policy. Neither asks whether Chromium's Memory Saver is on.
+- **Chromium's exception list.** A site on it is still refused by the engine
+  as `optedOut`, for Ody's discard and, as Chromium 159 has freezing follow
+  that list, for Ody's freeze vote. It still keeps a page from a pressure
+  discard and from the Battery Saver freeze. That is why Keep Site Active is
   not stored there: the brief keeps pressure handling as it is.
-- **Neither switch reaches these.** The engine discards the least important
+- **What neither switch reaches.** The engine discards the least important
   eligible tab under critical memory pressure, discards a frozen page whose
   memory keeps growing, and under Battery Saver freezes a hidden page that
-  uses much CPU without any vote. None of them asks Ody's switch or list.
-  Chromium's list protects a page from the first and the third.
-- **Ody writes none of Chromium's preferences**, and does not hide
-  `chrome://settings/performance`. A user who turns Chromium's Memory Saver
-  on there has two policies. Whether to pin Chromium's off, hide its page or
-  move its exception list is an engine change and waits on the author.
+  uses much CPU without any vote. Each is its own policy object. None of
+  them asks Ody's switch or list.
+- **A discard something asks for.** An extension's `chrome.tabs.discard`
+  asks the window's tab list, and the links on `chrome://discards` ask the
+  discarding helper. Neither goes through the policy.
+- **Readers of the stored switch that discard nothing.** Chrome's Memory
+  Saver chip, its surveys, the feedback log and the metrics provider read
+  the preference. Ody builds none of Chrome's location bar, and the patch
+  does not touch them.
+
+**The settings page.** `chrome://settings/performance` showed a Memory
+section with the switch and its three levels. Pressing them would now change
+a stored value that does nothing, so
+[patch 0061](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md)
+leaves that section out of the page. The General section stays, and with it
+"Always keep these sites active", the editor of Chromium's exception list,
+which does what the bullet above says. The element and its strings are
+still built, as taking them out would touch the page's tests and string
+tables for no visible gain. This one is Ody's own: ArcCore's settings bundle
+still has the Memory section in the page, and whether Arc or Dia opens that
+page at all was not traced.
+
+With both of Ody's switches at their defaults nothing is proactive, as
+before.
 
 ### Memory pressure
 
@@ -968,11 +1008,12 @@ was removed, and the runs above are after that.
 | Ody's policy on, `other.localhost` in the background | Not frozen and not discarded while the plain tab beside it was both. Chromium's list stops Ody's requests |
 | Ody's switch written off 160 s after the tabs were made, then six background tabs left alone with the tool detached | Four tabs were discarded together 7200 s after they were made, and a fifth, made later, 7201 s after it was. Among them `rig-kept.com` and `sub.rig-kept.com`, which Ody's list keeps. `other.localhost`, on Chromium's list, was never discarded. Ody's switch was off throughout, and the Mac did not sleep |
 
-So Chromium's timer does run on Ody's pages once its switch is on, and it
-asks neither Ody's switch nor Ody's list. Two of those tabs had been
+So Chromium's timer did run on Ody's pages once its switch was on, and it
+asked neither Ody's switch nor Ody's list. Two of those tabs had been
 discarded by Ody and loaded again in between, and still went at two hours
 from when they were first hidden: Chromium's timer follows the tab, not the
-document.
+document. Patch 0060 came of this run, and
+[the same run after it](#chromiums-timer-off) discarded nothing.
 
 The MCP attaching loads every discarded tab again. Seen twice: tabs that
 had stayed discarded, for 45 s after the switch went off in one run, loaded
@@ -1005,6 +1046,112 @@ Site Controls row were built, and were not opened in a run:
    it and it runs on. Lock the screen for half an hour instead and it does
    not freeze.
 8. Quit and relaunch: the switch and the list are as they were left.
+
+### Chromium's timer off
+
+Run on 2026-12-28, for patches 0060 and 0061. It repeats the two-hour run
+of [Memory Saver controls](#memory-saver-controls) with the same seeded
+data, on an engine that has the patches.
+
+**The engine.** The main checkout's build of Chromium 159.0.8154.113 at
+`main` c64ea294, with the two patches applied as working changes and built
+there: one C++ file, the settings bundle and the framework link, 28 s. The
+built app was copied out, the changes were taken back and the output was
+built again. Its framework and every resource pack then hashed as they had
+before, so the shared build is `main`'s again. The patch branch was not
+moved. The app side is this branch, which changes no Swift.
+
+**The copy.** A renamed copy with its own bundle identifier, data
+directory, preferences domain and the mock keychain, launched in the
+background. It was not the default browser, and the Mac's handlers for
+`http`, `https` and HTML files were the same after the run as before. Every
+step on a page was a call of the Chrome DevTools MCP's command line to a
+test extension's worker, and the tool was stopped before each wait. What
+happened is read from the pages' beacons and from the extension's poll of
+every tab once a second. The poll also posted a count of all tabs every
+30 s, so a quiet stretch of the log is a watched one, and a shell loop
+wrote the time every 30 s to show the Mac did not sleep.
+
+**The data**, written while the copy was not running: Local State with
+`high_efficiency_mode.state` 2 and `aggressiveness` 2, which is Chromium's
+Memory Saver on at its shortest timer of two hours, the profile's
+preferences with `other.localhost` in `exceptions_with_time`, and
+`MemorySaverSites.json` with `rig-kept.com`. The copy ran with a sweep
+every 5 s, a vote after 20 s of use, a discard after 60 s of use, a
+fallback after 120 s and no recent pages kept. `rig-kept.com`,
+`sub.rig-kept.com` and `notrig-kept.com` were mapped to the local server by
+a resolver rule.
+
+**The run.** Times are from the moment the tabs were hidden, read from the
+server's log. "Before" is the earlier run on the unpatched engine.
+
+| Step | Before the patch | After it |
+| --- | --- | --- |
+| Five background tabs with Ody's policy on: a plain one, `other.localhost`, `rig-kept.com`, `sub.rig-kept.com` and `notrig-kept.com` | The plain tab and `notrig-kept.com` discarded at 126.6 s. The other three stayed | The plain tab and `notrig-kept.com` frozen at 25.9 s and discarded at 122.9 s. The other three neither frozen nor discarded |
+| Ody's switch written off | At 161.5 s | At 161.7 s. Nothing was frozen or discarded from then on |
+| The tool attached, which loads the two discarded tabs again, a sixth tab `plain.localhost/c2` made, the tool detached | At 209.2 s | At 208.2 s |
+| Left alone past two hours | `rig-kept.com`, `sub.rig-kept.com`, `notrig-kept.com` and the plain tab discarded together at 7200.7 s | None discarded. The last count before the tool came back, at 8015.0 s, read eight tabs, none discarded and none frozen |
+| The sixth tab | Discarded 7200.5 s after it was made | Not discarded 7806.8 s after it was made |
+| `other.localhost`, on Chromium's list | Never discarded | Never discarded |
+
+So five of six tabs went at Chromium's two hours before the patch, the two
+on Ody's list among them, and none of six after it. The log holds 269
+counts from the observer, never more than 30.2 s apart, and 268 times from
+the shell loop, never more than 31 s apart: the tabs were watched
+throughout and the Mac did not sleep. No page sent a second load in the
+wait, which a tab discarded and loaded again would have.
+
+After the wait, in the same copy:
+
+| Step | Seen |
+| --- | --- |
+| The tool attached and every tab read through the extension | All eight loaded: `discarded` false, `frozen` false, `autoDiscardable` true, none pinned. Attaching loaded nothing again, as nothing had been discarded |
+| An extension's `chrome.tabs.discard` on the sixth tab, called 12 s after the tool detached | The tab was discarded |
+| Ody's switch written on again, with the copy the active application | The plain tab and `notrig-kept.com` frozen about 22 s and discarded about 63 s after the switch. `rig-kept.com`, `sub.rig-kept.com` and `other.localhost` neither |
+| The copy quit and its data read | Local State still holds `state` 2 and `aggressiveness` 2, the profile's preferences still hold `other.localhost`, and `MemorySaverSites.json` is as written |
+
+The copy was launched in the background and still became the active
+application through no step of the run: another scratch copy of Ody, run
+from another worktree, took the front and gave it up. A log of the
+frontmost application, started 99 s in, shows the copy in front from then
+to the end, and the freeze in the first row, which needs use, shows it was
+in front for a time before that. The earlier run was never in front and
+froze nothing. Chromium's timer counts from when a tab is hidden, whichever
+application is in front.
+
+**The settings page**, in a second renamed copy on new data, launched with
+`--extensions-on-chrome-urls` so that a test extension could read the page
+the MCP hides. `chrome://settings/performance` was opened in a background
+tab and its elements read by a script the extension ran in it, called
+through the MCP:
+
+| Read | Seen |
+| --- | --- |
+| Sections | General, Power, Speed. No Memory section |
+| Switches | The performance alerts, the inactive tab ring, Battery Saver and preloading. None for `high_efficiency_mode.state` |
+| "Always keep these sites active" | Shown, with its Add button and "No sites added" |
+| The built resource pack against `main`'s | The page's template has no `settings-memory-page` in the patched build and one in `main`'s. Both have the exception list |
+
+**The stub.** It has no engine and the patches do not reach it. A renamed
+copy of the stub app from this branch was launched on new data, was still
+running after 15 s and was stopped from outside. Nothing in it was read, as
+the MCP cannot attach to it.
+
+**Not run:**
+
+- A pressure discard, the discard of a growing frozen page and the Battery
+  Saver freeze were not provoked. That they are untouched is from the
+  source: each is its own policy object, and the patch changes none.
+- The stored switch was not changed while the copy ran. Its change is
+  answered by the same function as startup.
+- The policy's state was not read from the engine. That it is off is from
+  the source and from the two hours.
+- Nothing on the settings page was pressed, and no site was added to
+  Chromium's list through it. The list was seeded in the file.
+- The links on `chrome://discards` were not pressed, and no enterprise
+  policy was set.
+- `out/Official` was not built. The run is one run, on one Mac, with a
+  development build and synthetic pages.
 
 ## The decision to ship it disabled
 
@@ -1096,15 +1243,14 @@ discard a page with or without the policy.
   covered by another of Ody's windows, counts as in use while Ody is the
   active application.
 - A site kept active is exempt from Ody's policy only. Chromium still
-  discards it under memory pressure, freezes it under Battery Saver and
-  discards it by its own Memory Saver if that was turned on.
+  discards it under memory pressure and freezes it under Battery Saver.
 - A page already discarded when its site is added stays discarded until it
   is shown.
 - The list matches hosts, not paths or ports, and an internationalized name
   must be typed in its `xn--` form.
-- Chromium's own Memory Saver and exception list are untouched and can be
-  changed on `chrome://settings/performance`, as
-  [above](#chromiums-own-memory-saver).
+- Chromium's own Memory Saver is off in the engine and its stored switch is
+  left as it is. Its exception list is untouched and can be changed on
+  `chrome://settings/performance`, as [above](#chromiums-own-memory-saver).
 - The Settings section and the Site Controls row were not opened in a run.
   The steps [by hand](#memory-saver-controls) cover them.
 - Measurements are from one machine, one run each, on synthetic pages that
