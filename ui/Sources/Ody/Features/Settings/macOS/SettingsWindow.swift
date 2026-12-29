@@ -7,7 +7,7 @@ import SwiftUI
 
 @MainActor
 final class SettingsWindowController: NSWindowController {
-    private let tabs = NSTabViewController()
+    private let tabs = SettingsTabs()
     private let engine: any BrowserApplication
     private let profiles: ProfilesController
     private let frontProfile: () -> UUID?
@@ -66,13 +66,15 @@ final class SettingsWindowController: NSWindowController {
     required init?(coder: NSCoder) { fatalError() }
 
     override func showWindow(_ sender: Any?) {
-        if window?.isVisible != true {
-            tabs.selectedTabViewItemIndex = 0
+        let opening = window?.isVisible != true
+        if opening {
+            tabs.selectedTabViewItemIndex = SettingsPane.general.rawValue
             state.selectedKeyBindableActionIdentifier = nil
             state.currentProfileID = BrowserProfile.initialID
             state.reload()
         }
         super.showWindow(sender)
+        if opening { window?.makeFirstResponder(nil) }
     }
 
     func showShortcuts(selecting identifier: String) {
@@ -148,5 +150,14 @@ final class SettingsWindowController: NSWindowController {
         let item = NSTabViewItem(viewController: controller)
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         tabs.addTabViewItem(item)
+    }
+}
+
+private final class SettingsTabs: NSTabViewController {
+    override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
+        super.tabView(tabView, didSelect: tabViewItem)
+        if selectedTabViewItemIndex == SettingsPane.general.rawValue {
+            tabView.window?.makeFirstResponder(nil)
+        }
     }
 }

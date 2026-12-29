@@ -70,6 +70,7 @@ From `PreferencesFeature/SettingsWindow.swift`, split into `Features/Settings/ma
 
 - **`SettingsWindowController`**: As Arc's Settings: toolbar tabs, one fixed size for every pane, and the title is the pane's name.
 - **`SettingsWindowController.showWindow`**: Arc's opens on its first pane and on the default profile each time; Ody's first pane is General.
+- **General's keyboard focus**: AppKit can focus the Memory Saver site field when the window opens or General becomes the selected pane. Ody clears that focus after each transition. Bringing an already open window forward preserves the current edit.
 - **`SettingsWindowController.showShortcuts`**: As Arc's `showPreferences(pane:initiallySelectedKeyBindableActionIdentifier:)`: the Shortcuts pane with the binding on its detail side, and the list left where it is.
 - **`SettingsWindowController.bringForwardIfOpen`**: As Arc: an open Settings comes back in front, key, once a create sheet ends with no question about Spaces after it, wherever the sheet was opened from. Arc makes no call for it; making one is Ody's own.
 - **`SettingsWindowController.profileCreated`**: As Arc: the list is read again and shows the new profile.
