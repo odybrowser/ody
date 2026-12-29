@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Mon, 28 Dec 2026 16:12:23 -0700
+Subject: [PATCH] ody: keep chromium's memory saver policy off, as ArcCore does
+
+---
+ .../user_tuning/user_performance_tuning_manager.cc    | 11 ++---------
+ 1 file changed, 2 insertions(+), 9 deletions(-)
+
+diff --git a/chrome/browser/performance_manager/user_tuning/user_performance_tuning_manager.cc b/chrome/browser/performance_manager/user_tuning/user_performance_tuning_manager.cc
+index bb913b0f4df74ec390afd3bafdf26e5425ca34aa..5d49fcdc4a315ca145eb1a27fae2f8242ba28672 100644
+--- a/chrome/browser/performance_manager/user_tuning/user_performance_tuning_manager.cc
++++ b/chrome/browser/performance_manager/user_tuning/user_performance_tuning_manager.cc
+@@ -261,15 +261,8 @@ void UserPerformanceTuningManager::Start() {
+ }
+ 
+ void UserPerformanceTuningManager::UpdateMemorySaverModeState() {
+-  MemorySaverModeState state =
+-      prefs::GetCurrentMemorySaverModeState(pref_change_registrar_.prefs());
+-  if (state != MemorySaverModeState::kDisabled) {
+-    // The user has enabled memory saver mode, but without the multistate
+-    // UI they didn't choose a policy. The feature controls which policy to
+-    // use.
+-    state = MemorySaverModeState::kEnabled;
+-  }
+-  memory_saver_mode_delegate_->ToggleMemorySaverMode(state);
++  memory_saver_mode_delegate_->ToggleMemorySaverMode(
++      MemorySaverModeState::kDisabled);
+ }
+ 
+ void UserPerformanceTuningManager::OnMemorySaverModePrefChanged() {
