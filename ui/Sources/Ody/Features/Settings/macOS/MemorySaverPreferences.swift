@@ -74,6 +74,7 @@ private struct KeptSitesList: View {
     @Binding var chosen: UUID?
     @Binding var typed: String
     @Binding var wasRefused: Bool
+    @FocusState private var isEditing: Bool
 
     var body: some View {
         PreferenceRow {
@@ -114,7 +115,9 @@ private struct KeptSitesList: View {
             TextField("example.com", text: $typed)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityLabel("Site to keep active in \(profile.name)")
+                .focused($isEditing)
                 .onSubmit(add)
+                .onExitCommand { isEditing = false }
                 .onChange(of: typed) { wasRefused = false }
                 .padding(.trailing, 8)
         } control: {

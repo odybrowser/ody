@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import ODK
 import OdyApplication
 import OdyIdentity
@@ -155,23 +154,10 @@ final class SettingsWindowController: NSWindowController {
 }
 
 private final class SettingsWindow: NSWindow {
-    private var generalFieldEditor: NSTextView? {
-        guard
-            (contentViewController as? SettingsTabs)?.selectedTabViewItemIndex == SettingsPane.general.rawValue,
-            let editor = firstResponder as? NSTextView, editor.isFieldEditor
-        else { return nil }
-        return editor
-    }
-
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .keyDown, event.keyCode == kVK_Escape,
-            event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
-            let editor = generalFieldEditor, !editor.hasMarkedText()
-        {
-            makeFirstResponder(nil)
-            return
-        }
-        if event.type == .leftMouseDown, let field = generalFieldEditor?.delegate as? NSTextField,
+        if event.type == .leftMouseDown,
+            (contentViewController as? NSTabViewController)?.selectedTabViewItemIndex == SettingsPane.general.rawValue,
+            let field = (firstResponder as? NSTextView)?.delegate as? NSTextField,
             !field.bounds.intersection(field.visibleRect).contains(field.convert(event.locationInWindow, from: nil))
         {
             makeFirstResponder(nil)

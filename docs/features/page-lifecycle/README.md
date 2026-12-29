@@ -670,6 +670,7 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`KeptSiteSwitch.isSetByProfile`**: True only in an Incognito window, where the profile's entry cannot be changed.
 - **`MemorySaverPreferences`**: Ody's own section, words and layout. Arc has no such setting and Dia's was not copied. The list is dimmed and disabled while the switch is off and is kept.
 - **`MemorySaverPreferences.profile`**: The first profile until one is chosen. The picker shows only with more than one profile, and the caption then says the switch is for all of them and the list for one.
+- **`KeptSitesList.body`**, at `.onExitCommand`: Ody's own. Escape ends editing in the site field and keeps what was typed. It arrives as the text system's cancel command, after an input method has had the key.
 - **`SiteSettingsSection.body`**, at `Keep Site Active`: Ody's own row, after the ad blocker's. Disabled while Memory Saver is off, with a tooltip that says why.
 - **`StyleSheetRequest`** in `page_operations.cc`: One request owns its endpoint until a reply, a process exit or the deadline.
 - **`StyleSheetRequest::OnDeadline`**: A crash can close the pipe before Chromium reports the process exit, so a closed pipe at the deadline is reported as disconnected and not as timed out.
@@ -1072,6 +1073,33 @@ choice it now starts on, so turn it off first:
    it and it runs on. Lock the screen for half an hour instead and it does
    not freeze.
 8. Quit and relaunch: the switch and the list are as they were left.
+
+### Site field focus
+
+Run on 2026-12-29 in renamed copies on the stub and on the live engine,
+each with its own data directory. A temporary probe, never committed, sent
+AppKit mouse and key events inside the copy and wrote the Settings window's
+first responder after each one.
+
+| Step | Result |
+| --- | --- |
+| First open, close and reopen, return from Advanced | Nothing has the keyboard |
+| Next key view | The site field |
+| Click in the field, then type | Editing starts and the text is there |
+| Escape while editing | Editing ends and the text stays. With nothing focused Escape does nothing, and Settings stays open |
+| Click in the pane's margin while editing | Editing ends and the text stays |
+| Click Add Site with text in the field | The site is saved once and the field is cleared |
+| Return | The site is saved and the field keeps the keyboard |
+| Settings brought forward while editing | The edit goes on |
+| Shortcuts, from an edit in General | Its search field has the keyboard, and Escape or a click in the margin leaves it there |
+
+Two steps need the copy in front and ran on the stub only: the Tab key
+reached the field, and clicks at five points in twelve characters put the
+caret at 0, 1, 3, 8 and 12.
+
+Not exercised: a physical keyboard and mouse, an input method, and a click
+that brings a background Settings window forward. Marked text that the
+probe set, with no input method behind it, did not hold Escape back.
 
 ### Chromium's timer off
 
