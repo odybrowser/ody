@@ -5,7 +5,7 @@ import SwiftUI
 struct MemorySaverPreferences: View {
     let sites: KeptSites
     let profiles: [ProfileState]
-    @AppStorage(OptimizerSettings.enabledKey) private var isOn = false
+    @AppStorage(OptimizerSettings.enabledKey) private var isOn = OptimizerSettings.isEnabledByDefault
     @State private var chosen: UUID?
     @State private var typed = ""
     @State private var wasRefused = false

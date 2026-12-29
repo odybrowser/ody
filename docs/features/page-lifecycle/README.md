@@ -1,8 +1,9 @@
 # Page lifecycle and background optimizer
 
-**Proactive optimization is the Memory Saver setting, off by default.**
+**Proactive optimization is the Memory Saver setting, on by default.**
 [EngineOptimizer][optimizer] runs its timer only while
-[the switch](#memory-saver) in Settings is on. Lifecycle reporting and
+[the switch](#memory-saver) in Settings is on, and it is on until the user
+turns it off. Lifecycle reporting and
 recovery from an engine discard work independently of the timer.
 
 [optimizer]: https://github.com/odybrowser/ody/blob/main/ui/Sources/Ody/Features/Optimizer/macOS/EngineOptimizer.swift
@@ -10,7 +11,7 @@ recovery from an engine discard work independently of the timer.
 A background page can be frozen or discarded by the engine while its Ody page
 stays. The app says which pages it no longer wants and for how long. The
 engine says whether touching one is safe, does it, and reports what actually
-happened. See [why the policy is off by default](#the-decision-to-ship-it-disabled)
+happened. See [why the policy is on by default](#on-by-default)
 for the measurements and their limits.
 
 ## Where it lives
@@ -313,7 +314,7 @@ commits.
 
 | Setting | Default | Preference | Source |
 | --- | --- | --- | --- |
-| `isEnabled` | `false` | `optimizerEnabled` | Ody's own. The [Memory Saver](#memory-saver) switch writes it |
+| `isEnabled` | `true` | `optimizerEnabled` | Ody's own. The [Memory Saver](#memory-saver) switch writes it. The default is `OptimizerSettings.isEnabledByDefault` |
 | `interval` | 300 s | `optimizerInterval` | Arc's optimizer tick |
 | `freezeAfter` | 30 min of use | `optimizerFreezeAfter` | Arc, and Dia 1.61.0 |
 | `discardAfter` | 4 h of use | `optimizerDiscardAfter` | Arc, and Dia 1.61.0 |
@@ -347,9 +348,32 @@ age, whatever the switch and the list say.
 ### Memory Saver
 
 Settings ▸ General has a Performance section with one switch, Memory Saver,
-off by default. It writes the `optimizerEnabled` preference that
+on by default. It writes the `optimizerEnabled` preference that
 `-optimizerEnabled YES` always set, so an install that turned the policy on
 by hand shows the switch on.
+
+**The default.** With nothing stored under `optimizerEnabled`, Memory Saver
+is on. A stored value always wins:
+
+| Stored | Memory Saver | Who has it |
+| --- | --- | --- |
+| Nothing | On | A new install, and an upgrade from a build where the switch was never pressed |
+| `false` | Off, at every launch | Someone who turned the switch off, before this default or after it |
+| `true` | On | Someone who turned it on |
+
+So an upgrade with no saved choice turns Memory Saver on at its first
+launch on the new build, with the thresholds it always had, and an upgrade
+that had turned it off stays off. It shipped off by default until
+2026-12-28, and [on by default](#on-by-default) has the decision.
+
+Nothing is written to make it so. No default is registered and no value is
+stored at launch or by a migration, so an install that never presses the
+switch keeps nothing stored and follows whatever the default is. One value,
+`OptimizerSettings.isEnabledByDefault`, is what everything reads when
+nothing is stored: the model's `isEnabled`, the getter `EngineOptimizer`
+reads and observes, the switch in Settings and the Keep Site Active row in
+Site Controls. They agree from launch, whether or not Settings was ever
+opened.
 
 `EngineOptimizer` observes the preference and follows it at once, wherever
 it was written:
@@ -498,7 +522,7 @@ What the stored switch ran before the patch, from the pinned source at
 | --- | --- | --- |
 | Runs in Ody | When its switch is on | Never, since patch 0060 |
 | Switch | `optimizerEnabled` in Ody's preferences | `performance_tuning.high_efficiency_mode.state` in Local State, for every profile |
-| Default | Off | Off (`kDisabled`). No feature turns it on |
+| Default | On, unless a choice is stored | Off (`kDisabled`). No feature turns it on |
 | Turned on by | Settings ▸ General | `chrome://settings/performance`, an enterprise policy, or a Local State that already holds it |
 | Timer | The sweep, on the usage clock | One timer per tab from when it is hidden: 2, 4 or 6 hours by `high_efficiency_mode.aggressiveness`, not counting time asleep. A tab shown again more than 15 times (5 at the longest setting) gets none |
 | Acts on | Pages in the content index | Every tab of the engine. An Ody page is one, as Core discards it through the same tab handle |
@@ -560,8 +584,8 @@ tables for no visible gain. This one is Ody's own: ArcCore's settings bundle
 still has the Memory section in the page, and whether Arc or Dia opens that
 page at all was not traced.
 
-With both of Ody's switches at their defaults nothing is proactive, as
-before.
+Ody's Memory Saver is then the only proactive policy, and with its switch
+off nothing is proactive.
 
 ### Memory pressure
 
@@ -629,7 +653,7 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`UsageActivity.Pause`**: A set, as pauses overlap: the screen locks and then the display sleeps, and waking the display does not unlock it.
 - **`UsageActivity.isInUse`**: False until the first reading, and Ody is active by the time the optimizer starts.
 - **`EngineOptimizer.init`**, at `defaults.observe`: The preference can be written by the switch, by `defaults` or by a launch argument. Observing it gives one path for all of them. The handler hops to the main actor, as a change made by another process arrives off it.
-- **`UserDefaults.optimizerEnabled`**: Key-value observing needs a property with the key's own name.
+- **`UserDefaults.optimizerEnabled`**: Key-value observing needs a property with the key's own name. It answers `OptimizerSettings.isEnabledByDefault` when nothing is stored and `bool(forKey:)` otherwise, which is what reads a launch argument's `YES` or `NO`.
 - **`EngineOptimizer.follow`**: Cancels the sweep task before it tells the optimizer, so a request waiting on a count sees a cancelled task. The timer runs only between `start()` and `stop()`, as before.
 - **`KeptHosts.host`**: Only `http` and `https` pages have a site. Lower case and without a trailing dot, so `Example.COM.` is `example.com`.
 - **`KeptHosts.entry(from:)`**: Parsed as a URL, so a scheme, port, path and user name fall away. What is left must be letters, digits, hyphens and underscores between dots, or an IPv6 address.
@@ -1021,7 +1045,9 @@ in the second the tool attached. A run that attaches it after a discard starts
 that page's idle time again.
 
 **By hand**, as no native control was pressed. The Settings section and the
-Site Controls row were built, and were not opened in a run:
+Site Controls row were built, and were not opened in a run. The steps were
+written when the switch was off by default. On an install with no saved
+choice it now starts on, so turn it off first:
 
 1. Open Settings ▸ General. Under Performance, Memory Saver is off, and the
    list below it is dimmed. The info button says what it does.
@@ -1153,7 +1179,67 @@ the MCP cannot attach to it.
 - `out/Official` was not built. The run is one run, on one Mac, with a
   development build and synthetic pages.
 
-## The decision to ship it disabled
+### The default
+
+Run on 2026-12-28, for the change that turns Memory Saver on when nothing
+is stored. No Chromium build was made: the engine was the patched build of
+[Chromium's timer off](#chromiums-timer-off), and the copy was that run's
+bundle with this change's executable put in place of the older one. Core's
+header had not changed in between. The copy had its own bundle identifier,
+so a preferences domain that did not exist before its first launch, new
+data with `rig-kept.com` in `MemorySaverSites.json`, the mock keychain, and
+the short thresholds of the runs above. It was launched in the background
+without `-optimizerEnabled`. Tabs were made through the Chrome DevTools MCP
+and the test extension, with the tool stopped before each wait, and the
+stored value was read with `defaults read` on the copy's own domain. Four
+background tabs each time: a plain one, `rig-kept.com`, `sub.rig-kept.com`
+and `notrig-kept.com`.
+
+| Launch | Stored before | Seen in 150 s | Stored after |
+| --- | --- | --- | --- |
+| 1 | Nothing: the domain did not exist | The plain tab and `notrig-kept.com` discarded at 124.7 s. `rig-kept.com` and `sub.rig-kept.com` neither frozen nor discarded | Nothing, read while it still ran: no `optimizerEnabled` in the domain |
+| 1, continued | Off written while it ran, as the switch writes it | Nothing more in 158 s. The two discarded tabs stayed discarded | Off |
+| 2, the same data | Off | None of four new tabs frozen or discarded in 151 s | Off |
+| 3, the same data | On, written while the copy was not running | The plain tab and `notrig-kept.com` discarded at 124.1 s. The two kept tabs neither | On |
+
+The continuation of launch 1 shows little by itself, as the tabs that could
+have been discarded already were. Launch 2 is the check that off holds.
+
+So with nothing stored the policy runs from launch, a stored off holds over
+a restart, a stored on runs, the site list protects its apex and subdomain
+in both, and no launch wrote the preference. A renamed stub copy of the
+same build was launched on new data and stopped after 15 s, and its domain
+held no `optimizerEnabled` either.
+
+**Not run:**
+
+- Settings and Site Controls were not opened, as no native control can be
+  pressed or read under the rule above. That the switch shows on, that the
+  list and the Keep Site Active row are enabled with nothing stored, and
+  that the switch stores off when pressed are from the source: both views
+  read the same key with the same default as the runtime.
+- An upgrade was not staged with an older build. Its two cases are the
+  stored states above: nothing stored, and off stored.
+- The default thresholds, 30 minutes and 4 hours of use, were not waited
+  for. They are unchanged.
+
+**By hand:**
+
+1. With a new data directory and no saved choice, open Settings ▸ General.
+   Memory Saver is on and the list below it is enabled. Site Controls on a
+   site shows Keep Site Active enabled.
+2. Turn Memory Saver off, quit and open Ody again: it is off, and the list
+   and the row are dimmed.
+3. Turn it on, quit and open again: it is on.
+
+## On by default
+
+Memory Saver is on unless the user turned it off. That is the author's
+decision of 2026-12-28, taken in the change that turned
+[Chromium's own timer off](#chromiums-timer-off). With that timer off,
+Ody's policy is the only one that frees a background tab before memory runs
+short. Until then it shipped off, and this section keeps the reasons as
+they stood.
 
 Brief 44 allows enabling the policy only after live evidence verifies recovery
 and eligibility. Recovery is verified. The three places where eligibility was
@@ -1176,7 +1262,8 @@ frozen, which is every page it reaches at the default thresholds. That is
 fixed and seen.
 
 Since 2026-12-28 it is a setting, Memory Saver in Settings ▸ General, with
-a list of sites to leave alone. It stays off by default, for what is left:
+a list of sites to leave alone. It stayed off by default at first, for what
+was left, and none of the four has been closed since:
 
 1. **Typed input was sent by a debugging client**, not by the keyboard. The
    engine's signal is the same for both by source, and no native key was
@@ -1191,16 +1278,18 @@ a list of sites to leave alone. It stays off by default, for what is left:
    pages that keep a socket the policy does little, and the memory numbers
    above came from pages that open none.
 
-Turning it on by default is the author's decision. The recommendation is to
-keep the default off and to turn the switch on in the author's own profile
-first, for a few days of ordinary use. What that would show
-and these runs cannot is a real site that loses something no rule here sees:
-a draft kept in script alone, or work a service worker does for a page that
-is gone.
+Turning it on by default was the author's decision. The recommendation
+before it was to keep the default off and to turn the switch on in the
+author's own profile first, for a few days of ordinary use. What that would
+show and these runs cannot is a real site that loses something no rule here
+sees: a draft kept in script alone, or work a service worker does for a
+page that is gone. That is still not known, and the four points above are
+the default's open risks.
 
-So `OptimizerSettings.isEnabled` is `false`, `EngineOptimizer` starts no
-timer until the switch is turned on, and no freeze vote or discard is ever
-requested in an install that left it off.
+So `OptimizerSettings.isEnabledByDefault` is `true`. `EngineOptimizer`
+starts its timer at launch unless `optimizerEnabled` is stored as off, and
+in an install that turned it off no freeze vote or discard is ever
+requested. [Memory Saver](#memory-saver) has what an upgrade gets.
 The recovery fixes are always on, because Chromium's pressure handling can
 discard a page with or without the policy.
 
