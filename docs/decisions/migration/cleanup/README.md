@@ -386,14 +386,16 @@ temporary and nothing was retired.
   a pending fetch on the live engine and was removed before the first
   commit. The gap is listed in the
   [limits](../../../features/page-lifecycle/README.md#limits).
-- [ ] **44 · Decide whether to enable the policy by default.**
-  `OptimizerSettings.isEnabled` is false. Since the Memory Saver controls of
-  2026-12-28 the `optimizerEnabled` preference is the switch in Settings ▸
-  General, off by default, so a user can turn the policy on. Its thresholds
-  stay permanent development overrides, not an adapter. The controls added
-  no temporary code. Turning it on by default waits for the checks named in
-  the
-  [decision](../../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled).
+- [x] **44 · Decide whether to enable the policy by default.** Decided by
+  the author on 2026-12-28: on. `OptimizerSettings.isEnabledByDefault` is
+  true and is what the model, the runtime and both views read when
+  `optimizerEnabled` is not stored. The preference is the switch in
+  Settings ▸ General, and a stored choice is kept. Its thresholds stay
+  permanent development overrides, not an adapter. Neither the controls nor
+  the default added temporary code. The checks that were named for this
+  step were not run first, and the
+  [decision](../../../features/page-lifecycle/README.md#on-by-default) lists
+  them as the default's open risks.
 
 ## Phase 9 · Domain modules
 

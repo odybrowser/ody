@@ -127,9 +127,11 @@ outcome: done, refused with what protects the page, unknown or failed. Unknown
 eligibility means skip. Activation and showing a page load a discarded one
 again. Memory pressure stays Chromium's own and uses the same recovery.
 
-The idle policy never closes or archives a tab. It ships disabled:
-[discard recovery](../migration/optimizer/README.md) and the protections were
-verified on the live engine, but typed form input, a request still in flight
-and focus after recovery were not. The
+The idle policy never closes or archives a tab. It shipped disabled at
+first: [discard recovery](../migration/optimizer/README.md) and the
+protections were verified on the live engine, but typed form input, a
+request still in flight and focus after recovery were not. Since 2026-12-28
+it is the Memory Saver setting,
+[on by default](../../features/page-lifecycle/README.md#on-by-default). The
 [lifecycle notes](../../features/page-lifecycle/README.md) record what was
 built, measured and left open.

@@ -6,7 +6,7 @@ with the [architecture](../../architecture/README.md).
 
 Briefs 01–44 are implemented. Briefs 42–44 added the engine optimizer with
 its proactive policy disabled, as the [lifecycle
-notes](../../features/page-lifecycle/README.md#the-decision-to-ship-it-disabled) explain. Brief 45 measured the domain's
+notes](../../features/page-lifecycle/README.md#on-by-default) explain. It is on by default since 2026-12-28. Brief 45 measured the domain's
 consumers and [kept one domain target](../domain-modules/README.md). After brief 41 no file under `ui/Sources` or
 `odk/Sources` mentions `WindowModel`, `SidebarStore` or `SidebarState`. The
 [cleanup checklist](cleanup/README.md) has the evidence for each removal and

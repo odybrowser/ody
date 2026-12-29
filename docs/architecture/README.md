@@ -76,7 +76,7 @@ context. Chromium restores navigation sessions separately. A saved tab
 can return even if its page history does not. Incognito records stay in memory.
 
 A renderer can also disappear during a session. [Discard recovery](../features/page-lifecycle/README.md)
-keeps the page identity. **Proactive optimization ships disabled.**
+keeps the page identity. **Proactive optimization is the Memory Saver setting, on by default.**
 
 ## Where to start reading
 

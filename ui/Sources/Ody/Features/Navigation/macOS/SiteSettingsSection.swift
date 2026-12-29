@@ -10,7 +10,7 @@ struct SiteSettingsSection: View {
     let dismiss: () -> Void
     @State private var changed: [SiteSetting] = []
     @State private var hovering = false
-    @AppStorage(OptimizerSettings.enabledKey) private var memorySaverIsOn = false
+    @AppStorage(OptimizerSettings.enabledKey) private var memorySaverIsOn = OptimizerSettings.isEnabledByDefault
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

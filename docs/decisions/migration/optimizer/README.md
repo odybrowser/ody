@@ -1,6 +1,6 @@
 # Optional engine optimizer
 
-> **Migration record.** These are the original briefs. Proactive optimization is now the Memory Saver setting, off by default. See [Page lifecycle](../../../features/page-lifecycle/README.md) for the implementation.
+> **Migration record.** These are the original briefs. Proactive optimization is now the Memory Saver setting, on by default. See [Page lifecycle](../../../features/page-lifecycle/README.md) for the implementation.
 
 Separate from the core estimate. The browser remains usable while this work is
 deferred.
@@ -12,7 +12,7 @@ refusal and retry. Actual discard and memory effects require the live engine.
 Briefs 42–44 are implemented. The [lifecycle
 notes](../../../features/page-lifecycle/README.md) record what was built, the
 measurements and what stayed unverified. The proactive policy of brief 44
-ships disabled.
+shipped disabled and is on by default since 2026-12-28.
 
 ## 42 · Discard recovery
 

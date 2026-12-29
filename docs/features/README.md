@@ -28,7 +28,7 @@ that every online integration still works.
 Start with [the application and its windows](store-shell/README.md),
 [tab records](tab-model/README.md) and [durable storage](storage/README.md).
 These notes cover the store migration after the comparison above.
-[Proactive optimization is the Memory Saver setting, off by default](page-lifecycle/README.md#the-decision-to-ship-it-disabled).
+[Proactive optimization is the Memory Saver setting, on by default](page-lifecycle/README.md#on-by-default).
 Historical decisions keep the member names used when the behavior was observed.
 
 - [Sidebar state](sidebar/README.md)

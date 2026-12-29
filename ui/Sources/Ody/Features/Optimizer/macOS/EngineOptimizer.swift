@@ -70,7 +70,10 @@ extension OptimizerSettings {
 }
 
 extension UserDefaults {
-    @objc fileprivate dynamic var optimizerEnabled: Bool { bool(forKey: OptimizerSettings.enabledKey) }
+    @objc fileprivate dynamic var optimizerEnabled: Bool {
+        object(forKey: OptimizerSettings.enabledKey) == nil
+            ? OptimizerSettings.isEnabledByDefault : bool(forKey: OptimizerSettings.enabledKey)
+    }
 
     fileprivate func seconds(_ key: String) -> TimeInterval? {
         let value = double(forKey: key)
