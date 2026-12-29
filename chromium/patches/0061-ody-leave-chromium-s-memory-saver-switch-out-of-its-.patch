@@ -1,0 +1,35 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Mon, 28 Dec 2026 16:12:24 -0700
+Subject: [PATCH] ody: leave chromium's memory saver switch out of its settings
+
+---
+ .../settings/performance_page/performance_page_index.html.ts    | 2 --
+ .../settings/performance_page/performance_page_index.ts         | 1 -
+ 2 files changed, 3 deletions(-)
+
+diff --git a/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts b/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
+index a9f3bdbf857394f0b2deaf96e23879c71f5042b9..a30cba0c6487d49c74a0f93bc3d95a5a583aa97e 100644
+--- a/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
++++ b/chrome/browser/resources/settings/performance_page/performance_page_index.html.ts
+@@ -18,8 +18,6 @@ export function getHtml(this: PerformancePageIndexElement) {
+     </settings-tab-hover-preview-page>
+   ` : ''}
+ 
+-  <settings-memory-page slot="view" id="memory"></settings-memory-page>
+-
+   <settings-battery-page slot="view" id="battery"
+       ?hidden="${!this.showBatterySettings_}">
+   </settings-battery-page>
+diff --git a/chrome/browser/resources/settings/performance_page/performance_page_index.ts b/chrome/browser/resources/settings/performance_page/performance_page_index.ts
+index 9eb4543ccfdeae09751b382700a4a0b535211716..b38dee5199461570b5834ad35adfb11e791f41ac 100644
+--- a/chrome/browser/resources/settings/performance_page/performance_page_index.ts
++++ b/chrome/browser/resources/settings/performance_page/performance_page_index.ts
+@@ -63,7 +63,6 @@ export class SettingsPerformancePageIndexElement extends
+   private showDefaultViews_() {
+     const defaultViews: string[] = [
+       'performance',
+-      'memory',
+       'battery',
+       'speed',
+     ];
