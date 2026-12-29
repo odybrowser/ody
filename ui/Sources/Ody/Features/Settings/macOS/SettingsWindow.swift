@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import ODK
 import OdyApplication
 import OdyIdentity
@@ -55,7 +56,7 @@ final class SettingsWindowController: NSWindowController {
                 openSettings(.settings, frontProfile() ?? BrowserProfile.initialID)
             }
         }
-        let window = NSWindow(contentViewController: tabs)
+        let window = SettingsWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
         window.center()
@@ -150,6 +151,32 @@ final class SettingsWindowController: NSWindowController {
         let item = NSTabViewItem(viewController: controller)
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
         tabs.addTabViewItem(item)
+    }
+}
+
+private final class SettingsWindow: NSWindow {
+    private var generalFieldEditor: NSTextView? {
+        guard
+            (contentViewController as? SettingsTabs)?.selectedTabViewItemIndex == SettingsPane.general.rawValue,
+            let editor = firstResponder as? NSTextView, editor.isFieldEditor
+        else { return nil }
+        return editor
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, event.keyCode == kVK_Escape,
+            event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+            let editor = generalFieldEditor, !editor.hasMarkedText()
+        {
+            makeFirstResponder(nil)
+            return
+        }
+        if event.type == .leftMouseDown, let field = generalFieldEditor?.delegate as? NSTextField,
+            !field.bounds.intersection(field.visibleRect).contains(field.convert(event.locationInWindow, from: nil))
+        {
+            makeFirstResponder(nil)
+        }
+        super.sendEvent(event)
     }
 }
 
