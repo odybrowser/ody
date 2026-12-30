@@ -77,15 +77,6 @@ scratch_repo() {
   git config merge.renames false
 }
 
-# series_paths <patch directory>...
-series_paths() {
-  local dir
-  for dir in "$@"; do
-    [[ -d "$dir" ]] || continue
-    find "$dir" -maxdepth 1 -name '*.patch' -exec awk '/^diff --git /{print substr($3, 3); print substr($4, 3)}' {} +
-  done | sort -u
-}
-
 # fetch_contents <commit>, for the paths of the sparse checkout
 fetch_contents() {
   local wanted

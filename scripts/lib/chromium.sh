@@ -131,14 +131,52 @@ apply_patches() {
   cd "$chromium_src"
 }
 
-# apply_series <repository> <patch directory> <base commit>
+series_paths() {
+  local dir
+  for dir in "$@"; do
+    [[ -d "$dir" ]] || continue
+    find "$dir" -maxdepth 1 -name '*.patch' -exec awk '/^diff --git /{print substr($3, 3); print substr($4, 3)}' {} +
+  done | sort -u
+}
+
+prepare_series() (
+  repo="$1" dir="$2" base="$3"
+  shift 3
+  applied=$#
+  sparse=(-c core.sparseCheckout=true -c core.sparseCheckoutCone=false -c core.fsmonitor=false)
+  scratch="$(git -C "$repo" rev-parse --path-format=absolute --git-path ody-series)" || exit 1
+  discard_scratch() {
+    git -C "$repo" worktree remove --force --force "$scratch" 2> /dev/null || {
+      rm -rf "$scratch"
+      git -C "$repo" worktree prune
+    }
+  }
+  discard_scratch
+  trap discard_scratch EXIT
+  trap 'exit 1' HUP INT TERM
+  git -C "$repo" worktree add --quiet --no-checkout --detach "$scratch" "$base" >&2 || exit 1
+  patterns="$(git -C "$scratch" rev-parse --path-format=absolute --git-path info/sparse-checkout)" || exit 1
+  mkdir -p "$(dirname "$patterns")" || exit 1
+  series_paths "$dir" | sed 's|^|/|' > "$patterns" || exit 1
+  git -C "$scratch" "${sparse[@]}" read-tree -mu HEAD || exit 1
+  if ! git -C "$scratch" "${sparse[@]}" am --quiet --3way "$@" > /dev/null 2>&1; then
+    next="$(cat "$(git -C "$scratch" rev-parse --path-format=absolute --git-path rebase-apply/next)" 2> /dev/null)" || next=1
+    applied=$((next - 1))
+  fi
+  tip="$(git -C "$scratch" rev-parse HEAD)" || exit 1
+  echo "$tip $applied"
+)
+
 apply_series() {
   local repo="$1" dir="$2" base="$3"
   cd "$repo"
   [[ ! -d "$(git rev-parse --git-path rebase-apply)" ]] ||
     die "a git am is in progress in $repo; finish it (git am --continue) or abort it (git am --abort)"
   require_clean_tree "$repo"
-  local series_ids
+  shopt -s nullglob
+  local patches=("$dir"/*.patch)
+  shopt -u nullglob
+  local series_ids tip="$base" applied=0 aside=false
   series_ids="$(series_patch_ids "$dir")"
   if git rev-parse --verify --quiet "refs/heads/$patch_branch" > /dev/null; then
     local old_base branches branch_ids
@@ -167,15 +205,35 @@ and rerun. Then cherry-pick them from $patch_branch-kept and run scripts/patches
 $commits
 $keep. FORCE=1 drops them"
     fi
+    if [[ "$old_base" == "$base" && (-z "$branch_ids" || "$series_ids" == "$branch_ids"$'\n'*) ]]; then
+      tip="$(git rev-parse "refs/heads/$patch_branch")"
+      applied="$(grep -c . <<< "$branch_ids" || true)"
+    else
+      aside=true
+    fi
   fi
-  log "rebuilding $patch_branch in ${repo#"$chromium_root"/} on $(git rev-parse --short "$base")"
+  if ((applied)); then
+    log "adding $((${#patches[@]} - applied)) patch(es) to $patch_branch in ${repo#"$chromium_root"/}"
+  else
+    log "rebuilding $patch_branch in ${repo#"$chromium_root"/} on $(git rev-parse --short "$base")"
+  fi
+  if "$aside" && ((${#patches[@]})); then
+    local prepared
+    if prepared="$(prepare_series "$repo" "$dir" "$base" "${patches[@]}")"; then
+      read -r tip applied <<< "$prepared"
+    else
+      log "could not prepare the series beside the checkout; replaying it in place"
+    fi
+  fi
+  git checkout --quiet -B "$patch_branch" "$tip" ||
+    die "$repo could not take the series and is as it was. Clear what git names above and rerun"
   git update-ref "$patch_base_ref" "$base"
-  git checkout --quiet -B "$patch_branch" "$base"
-  shopt -s nullglob
-  local patches=("$dir"/*.patch)
-  shopt -u nullglob
   ((${#patches[@]})) || return 0
-  git am --quiet --3way "${patches[@]}" ||
-    die "a patch did not apply. Resolve it in $repo, run git am --continue, then scripts/patches.sh export"
+  if ((${#patches[@]} > applied)) && ! git am --quiet --3way "${patches[@]:applied}"; then
+    local next failed
+    next="$(cat "$(git rev-parse --git-path rebase-apply/next)" 2> /dev/null || echo 1)"
+    failed="${patches[applied + next - 1]##*/}"
+    die "$failed did not apply. Resolve it in $repo, run git am --continue, then scripts/patches.sh export"
+  fi
   log "applied ${#patches[@]} patch(es)"
 }
