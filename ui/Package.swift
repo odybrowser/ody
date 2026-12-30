@@ -10,6 +10,10 @@ let sharedFeatureSources: [String: [String]] = [
         "AdBlocker.swift", "BlockListCache.swift", "BlockListCatalogue+Regional.swift", "BlockListCatalogue.swift",
         "BlockListEngine.swift", "BlockListToggle.swift", "ReloadNudge.swift", "SiteBlockingReload.swift",
     ],
+    "Analytics": [
+        "AnalyticsCalendar.swift", "AnalyticsClient.swift", "AnalyticsEvent.swift", "AnalyticsFact.swift",
+        "AnalyticsFiles.swift", "AnalyticsState.swift", "AppRelease.swift",
+    ],
     "Application": [
         "AppEnvironment.swift", "ChangeFlag.swift", "ControllerLifetime.swift", "QuitCoordinator.swift",
     ],
@@ -28,7 +32,8 @@ let sharedFeatureSources: [String: [String]] = [
         "RankingWeights.swift", "ReadableAddress.swift", "StoreCommandBarSource.swift", "TextMatch.swift",
     ],
     "Commands": [
-        "CommandGate.swift", "CommandHandling.swift", "CommandState.swift", "WindowCommand.swift",
+        "CommandGate.swift", "CommandHandling.swift", "CommandState.swift", "WindowCommand+Usage.swift",
+        "WindowCommand.swift",
         "WindowCommandHandlers.swift", "WindowCommands.swift", "WindowSituation.swift",
     ],
     "Developer": [
@@ -107,7 +112,8 @@ let sharedFeatureSources: [String: [String]] = [
     ],
     "Sidebar": [
         "DepartingRows.swift", "DropPlacement.swift", "FavoritesList.swift", "FolderRowState.swift",
-        "OutlineCommand.swift", "OutlineFolding.swift", "SidebarCommand.swift", "SidebarDropPlan.swift",
+        "OutlineCommand.swift", "OutlineFolding.swift", "SidebarCommand+Usage.swift", "SidebarCommand.swift",
+        "SidebarDropPlan.swift",
         "SidebarGrab.swift", "SidebarMode.swift", "SidebarOutline.swift", "SidebarPager.swift", "SidebarPicks.swift",
         "SidebarQueries.swift", "SidebarReversals.swift", "SidebarViewPreferences.swift", "SpaceDestination.swift",
         "SplitRowState.swift", "SplitTileLayout.swift", "StoreSidebarCommands.swift", "StoreSidebarQueries.swift",
@@ -166,13 +172,15 @@ let sharedFeatureSources: [String: [String]] = [
     ],
 ]
 let featureModules: [(feature: String, dependencies: [Target.Dependency])] = [
-    ("AdBlocker", []), ("Capture", ["OdyIdentity"]), ("Dialogs", ["OdyIdentity"]), ("LinkRouting", ["OdyIdentity"]),
+    ("AdBlocker", []), ("Analytics", []), ("Capture", ["OdyIdentity"]), ("Dialogs", ["OdyIdentity"]),
+    ("LinkRouting", ["OdyIdentity"]),
     ("LiveFolders", []), ("Media", ["OdyIdentity"]), ("Profiles", ["OdyIdentity"]),
     ("SidebarPreviews", ["OdyIdentity"]), ("Switcher", ["OdyIdentity"]), ("Updates", []),
 ]
-let applicationFeatureModules = ["Capture", "LinkRouting", "Profiles", "Updates"]
+let applicationFeatureModules = ["Analytics", "Capture", "LinkRouting", "Profiles", "Updates"]
 let nativeFeatureFolders = [
-    "AdBlocker/macOS", "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS", "Commands/macOS",
+    "AdBlocker/macOS", "Analytics/macOS", "Application/macOS", "Archive/macOS", "Capture/macOS", "CommandBar/macOS",
+    "Commands/macOS",
     "Controls/macOS", "Developer/macOS", "Dialogs/macOS", "Downloads/macOS", "Extensions/macOS", "Import/macOS",
     "LegacyImport/macOS", "Library/macOS", "LinkRouting/macOS", "LittleOdy/macOS", "LiveFolders/macOS", "Media/macOS",
     "Navigation/macOS", "Optimizer/macOS", "Peek/macOS", "Presentation/macOS", "Profiles/macOS", "Settings/macOS",
