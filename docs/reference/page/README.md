@@ -110,6 +110,9 @@ Follow the handoff in [Two windows, one live page](../../learn/page-ownership/RE
 
 The engine waits for `navigationPolicy` to return a decision. The live
 adapter [defaults to `.navigate`][policy] when no callback is installed.
+Its third argument says whether the open used up the page's user activation,
+which is how the app tells a click's own pop-up from any other open of a page
+it doesn't show.
 
 By contrast, `events` delivers an `AsyncStream<PageEvent>`. Ody keeps
 [one consumer per page][consumer] and looks up the current holder when

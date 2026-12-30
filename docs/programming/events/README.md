@@ -127,8 +127,13 @@ compiler won't remind you about step 3 either.
 Before a link navigates, the engine asks and waits:
 
 ```swift
-var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)? { get set }
+var navigationPolicy: ((URL, OpenDisposition?, _ consumedUserActivation: Bool) -> NavigationPolicy)? { get set }
 ```
+
+The flag is true when the open used up the page's user activation: a click's own
+`window.open` or new-tab link. It is false for a link navigating its own page,
+for an open the engine made itself and for a pop-up let through only because
+the site's pop-ups are allowed.
 
 You can't `await` here, show a sheet or fetch anything. Decide from state you
 already have. [`LinkPolicy`][link-policy] shows how to act on the decision anyway.
