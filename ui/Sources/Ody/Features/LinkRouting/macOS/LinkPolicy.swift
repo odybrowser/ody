@@ -37,8 +37,14 @@ final class LinkPolicy {
 
     var allowsShiftClickToPeek: Bool { peeksOnShiftClick() && records.kind != .little }
 
-    func decide(for page: UUID, to url: URL, disposition: OpenDisposition?) -> NavigationPolicy {
-        if disposition != nil, !front.isInSight(page) { return .ignore }
+    func decide(
+        for page: UUID, to url: URL, disposition: OpenDisposition?, consumedUserActivation: Bool
+    ) -> NavigationPolicy {
+        if disposition != nil, !front.isInSight(page) {
+            guard consumedUserActivation else { return .ignore }
+            guard disposition == .foregroundTab, let content = pages.content(showing: page) else { return .navigate }
+            return routed(url, from: content, background: true, inSight: false) ?? .navigate
+        }
         let little = records.kind == .little
         switch disposition {
         case .backgroundTab:
@@ -109,10 +115,12 @@ final class LinkPolicy {
         return otherSpace(for: url) == nil ? .navigate : .newPage
     }
 
-    private func routed(_ url: URL, from content: ContentID, background: Bool) -> NavigationPolicy? {
-        if routesToLittle(url, from: content) { return .littleWindow }
+    private func routed(
+        _ url: URL, from content: ContentID, background: Bool, inSight: Bool = true
+    ) -> NavigationPolicy? {
+        if inSight, routesToLittle(url, from: content) { return .littleWindow }
         guard let route = route(for: url, from: content), !route.inOwnContext else { return nil }
-        let opener = pages.contents[content].map { PageID($0.id) }
+        let opener = inSight ? pages.contents[content].map { PageID($0.id) } : nil
         Task { [weak self] in self?.openRouted(url, route.space, background, opener) }
         return .ignore
     }
