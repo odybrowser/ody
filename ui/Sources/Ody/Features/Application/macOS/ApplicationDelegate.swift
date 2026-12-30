@@ -116,6 +116,7 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
         app.storage.sessions.finishRegistration()
         updates.quit = { [weak self] in self?.terminateFromRunLoop() }
         updates.relaunch = { ApplicationRelaunch.startHelper() }
+        app.analytics.start(launch.enrollment(before: SoftwareUpdate.buildBeforeLaunch))
         updates.setUp()
         macLifecycle = MacLifecycle { [weak self] in self?.unattendedRestart.userWasAway() }
         let offerImport = pendingLinks.isEmpty && launch.fresh && ArcImport.isAvailable
