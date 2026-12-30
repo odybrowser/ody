@@ -177,7 +177,25 @@ final class ApplicationDelegate: NSObject, NSApplicationDelegate, NSMenuItemVali
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        let links = urls.filter { ["http", "https"].contains($0.scheme?.lowercased()) && $0.host != nil }
+        openExternal(urls.filter(Self.isExternalLink))
+    }
+
+    func application(
+        _ application: NSApplication, continue userActivity: NSUserActivity,
+        restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+    ) -> Bool {
+        guard userActivity.activityType == NSUserActivityTypeBrowsingWeb, let url = userActivity.webpageURL,
+            Self.isExternalLink(url)
+        else { return false }
+        openExternal([url])
+        return true
+    }
+
+    private static func isExternalLink(_ url: URL) -> Bool {
+        ["http", "https"].contains(url.scheme?.lowercased()) && url.host != nil
+    }
+
+    private func openExternal(_ links: [URL]) {
         if isLaunching { pendingLinks.append(contentsOf: links) } else { windows.openExternal(links) }
     }
 
