@@ -50,8 +50,10 @@ note has its rules and its members' decisions. The section, its words and
 its layout are Ody's own.
 
 `Features/Settings/macOS/AnalyticsPreferences.swift` draws General's Usage
-Data section: one control, its explanation and a link to the
-[usage data](../usage-data/README.md) page. It is Ody's own. The ad blocker
+Data section: one control, its explanation, a line in red with Try Again
+when a choice [could not be saved](../usage-data/README.md#when-a-choice-cannot-be-saved)
+and a link to the [usage data](../usage-data/README.md) page. It is Ody's
+own. The ad blocker
 and Memory Saver sections take a `used` closure and call it when one of
 their controls changes, which is what that page counts for them.
 

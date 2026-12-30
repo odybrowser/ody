@@ -17,7 +17,10 @@ documentation, read on 2026-12-30, and from a local run against a stand-in.
 1. Limits requests by address, 30 a minute.
 2. Checks the body against `src/schema.js`. An unknown event, property,
    value or key at any level refuses the whole request, as does a day more
-   than 14 days old or more than one day ahead.
+   than 14 days old or more than one day ahead. An event name has to be a
+   string that is one of the six names themselves, so an array, a number
+   and names every object inherits, such as `constructor`, are refused
+   before anything is looked up.
 3. Limits requests by installation, 6 a minute.
 4. Replaces the installation ID with `HMAC-SHA256(INSTALLATION_SECRET, id)`
    in hex.
@@ -25,10 +28,11 @@ documentation, read on 2026-12-30, and from a local run against a stand-in.
 
 | Answer | Means | The app then |
 | --- | --- | --- |
-| 202 | PostHog took every event | Drops them from its queue |
+| 202 | PostHog answered `ok`, `warning` or `drop` for every event sent | Drops them from its queue |
 | 400, 404, 405, 415 | The request is malformed | Drops them. A retry cannot succeed |
 | 429 | A limit was reached. `Retry-After: 60` | Retries later |
-| 503 | A setting is missing, or PostHog failed, throttled or asked for a retry | Retries later, honoring `Retry-After` |
+| 502 | PostHog refused the request with a status it does not retry, or answered with one the Worker does not expect | Retries later |
+| 503 | A setting is missing, PostHog failed, throttled or asked for a retry, or its answer does not account for every event | Retries later, honoring `Retry-After` |
 
 Answers have no body.
 
@@ -88,15 +92,33 @@ and a fixed time makes a retry identical to the first attempt.
 
 From PostHog's Capture v1 reference.
 
-- The answer is 200 with a `results` object that gives `ok`, `warning`,
-  `drop` or `retry` for each event. The Worker answers 202 only for a 200
-  whose results hold no `retry`. `drop` and `warning` count as taken: the
-  event passed this Worker's schema, so sending it again changes nothing.
-- 404, 408, 429 and 5xx are retryable, and so is a `retry` result. The
-  Worker turns all of them, and anything it does not recognize, into 503.
-- The Worker does not retry. The app does, with the same event IDs, and
-  each attempt is a new upstream request with a new `PostHog-Request-Id`
-  and `PostHog-Attempt: 1`.
+- The answer is 200 with a `results` object keyed by each event's `uuid`,
+  giving `ok`, `warning`, `drop` or `retry`. The Worker answers 202 only
+  when that object has an entry for every `uuid` it sent and each is `ok`,
+  `warning` or `drop`. `drop` is final in PostHog's reference, and
+  `warning` means stored: sending either again changes nothing.
+- Everything else from a 200 is 503, and the app sends the batch again
+  later: a `retry`, a missing entry, a result the Worker does not know, a
+  `results` that is empty, absent or not an object, and a body that is not
+  JSON. PostHog's own libraries treat a 200 without `results` as failed and
+  do not send it again. The Worker is stricter on purpose, since it cannot
+  tell from such an answer that anything was stored.
+- A batch with one `retry` is sent again whole. The events that were stored
+  the first time keep their `uuid`, so PostHog merges them.
+- 404, 408, 429, 500, 502, 503 and 504 are retryable in the reference. The
+  Worker answers 503 and passes a numeric `Retry-After` on.
+- 400, 401, 402, 413 and 415 are final in the reference: the same request
+  will be refused again. The Worker answers 502, as it does for a 204, a
+  redirect or any other status. It never follows a redirect. The app
+  retries a 502 too, so events wait up to their seven days for an operator
+  to fix the token, the plan or the host. That is this Worker's choice and
+  not PostHog's rule.
+- The Worker does not retry. The app does, with the same event IDs. Each
+  attempt is a new upstream request with a new `PostHog-Request-Id` and
+  `PostHog-Attempt: 1`. The reference asks for the same request ID and a
+  rising attempt number on a retry. The Worker keeps no state between
+  requests and the app sends neither, so PostHog sees every attempt as a
+  first one. Duplicate handling rests on `uuid` alone.
 - PostHog merges events that share `uuid`, `event`, `distinct_id` and the
   UTC date of `timestamp`. A retry from the app shares all four. The merge
   happens some time after ingestion, so a query can see both copies for a
@@ -130,9 +152,10 @@ printf 'POSTHOG_HOST=http://127.0.0.1:8799\nPOSTHOG_TOKEN=phc_local_fake\nINSTAL
 npx wrangler@4 dev --local --port 8798
 ```
 
-`.dev.vars` is ignored by git. Point `POSTHOG_HOST` at anything that
-answers `{"results":{}}` to see what the Worker sends. Rate limits need
-Wrangler 4.36 or newer and are simulated locally.
+`.dev.vars` is ignored by git. Point `POSTHOG_HOST` at a stand-in to see
+what the Worker sends. For a 202 it has to answer 200 with
+`{"results":{"<uuid>":{"result":"ok"}}}` for each `uuid` in the batch.
+Rate limits need Wrangler 4.36 or newer and are simulated locally.
 
 ```sh
 curl -i http://127.0.0.1:8798/v1/events -H 'Content-Type: application/json' -d '{
@@ -187,7 +210,8 @@ release with an endpoint before the last step.
 
 9. Send the `curl` request above to
    `https://metrics.odybrowser.com/v1/events` with a new random
-   `installation` and `id`. Expect 202.
+   `installation` and `id`. Expect 202. A 502 means PostHog refused the
+   Worker's request: check the token and the host.
 10. Find the event in PostHog's activity view. Check that `distinct_id` is
     64 hex characters and not the UUID you sent, that it has no `$ip` and no
     `$geoip_*` property, and that no person profile was created.
@@ -227,9 +251,9 @@ is nothing to look up: the app deletes it when usage data is turned off.
 ## Dashboard queries
 
 PostHog SQL. They were written from PostHog's SQL reference and have not
-run against a project, since none exists. Each counts
-`DISTINCT distinct_id`, one per installation, so a duplicate that PostHog
-has not merged yet changes nothing.
+run against a project, since none exists. Each counts an installation
+once, by `DISTINCT distinct_id` or by one row for each installation, so a
+duplicate that PostHog has not merged yet changes nothing.
 
 Daily, weekly and monthly active installations. Weeks start on Monday, as
 the app's do.
@@ -255,21 +279,35 @@ WHERE event = 'browser.active'
 GROUP BY month ORDER BY month
 ```
 
-Share of a week's active installations that used a second Space.
+Share of a week's active installations that used a second Space, beside
+the share that had one. The inner query makes one row for each
+installation and week, so an installation is in the numerator only when it
+is in the denominator: a `space.multiple_used` whose `browser.active` never
+arrived is left out. A week in which nobody used a second Space shows 0.
+
+`had_second_space` reads `spaces` from `browser.active`. That is the number
+of Spaces at the first activity of a day, a snapshot and not the day's
+highest: a Space made later that day shows on the next active day.
 
 ```sql
-SELECT active.week AS week,
-       active.installations AS active_installations,
-       multiple.installations AS used_second_space,
-       round(multiple.installations / active.installations, 3) AS share
+SELECT week,
+       count() AS active_installations,
+       sum(used_second_space) AS used_second_space,
+       round(sum(used_second_space) / count(), 3) AS used_share,
+       sum(had_second_space) AS had_second_space,
+       round(sum(had_second_space) / count(), 3) AS had_share
 FROM (
-  SELECT toMonday(timestamp) AS week, count(DISTINCT distinct_id) AS installations
-  FROM events WHERE event = 'browser.active' GROUP BY week
-) AS active
-LEFT JOIN (
-  SELECT toMonday(timestamp) AS week, count(DISTINCT distinct_id) AS installations
-  FROM events WHERE event = 'space.multiple_used' GROUP BY week
-) AS multiple ON multiple.week = active.week
+  SELECT toMonday(timestamp) AS week,
+         distinct_id,
+         max(if(event = 'browser.active', 1, 0)) AS was_active,
+         max(if(event = 'space.multiple_used', 1, 0)) AS used_second_space,
+         max(if(event = 'browser.active' AND properties.spaces IN ('2', '3-5', '6+'), 1, 0)) AS had_second_space
+  FROM events
+  WHERE event IN ('browser.active', 'space.multiple_used')
+  GROUP BY week, distinct_id
+) AS installation_weeks
+WHERE was_active = 1
+GROUP BY week
 ORDER BY week
 ```
 
@@ -312,8 +350,10 @@ WHERE event = 'browser.active'
 GROUP BY week ORDER BY week
 ```
 
-Feature adoption: installations that used each feature in a week. Divide by
-that week's active installations for a share.
+Feature adoption: installations that used each feature in a week. For a
+share, build it as the second-Space query does, one row for each
+installation and week. Dividing by a separate count of active
+installations can count an installation that is not in it.
 
 ```sql
 SELECT toMonday(timestamp) AS week,

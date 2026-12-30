@@ -11,8 +11,7 @@ service is not deployed and nothing on this page describes data that has
 been collected. The [rollout](#rollout) section lists what has to happen
 first.
 
-This is Ody's own design. Arc's telemetry was not studied for it and
-nothing here follows Arc.
+This is Ody's own design.
 
 ## The setting
 
@@ -30,6 +29,12 @@ two values.
 
 Off is kept across updates. Choosing Minimal again makes a new random ID, so
 the events before and after cannot be joined through the app.
+
+Off stops Ody measuring and sending the moment you choose it, whether or
+not it can be written to disk. If Ody cannot save a choice, the control
+says so in red and offers **Try Again**.
+[When a choice cannot be saved](#when-a-choice-cannot-be-saved) says what
+that means after a restart.
 
 Ody also sends nothing while the environment variable `DO_NOT_TRACK` is
 `1`. It deletes the ID and the waiting events for that run and leaves the
@@ -101,18 +106,24 @@ done in them starts a request.
 ### What counts as activity
 
 Activity is counted only in a regular window that has the keyboard while
-Ody is the active app, and only for these.
+Ody is the active app. A command has to start in such a window and end in
+one. Only these count.
 
-- A tab you select: a click on its row or Favorite tile, a tab command or
-  its shortcut, or a tab picked in the Command Bar.
-- A navigation you start: an address or search committed in the Command
-  Bar, Back, Forward or Reload.
-- A click or another activation inside the page you are looking at. This
-  comes from the engine, so the stub app never reports it.
+- A tab that comes into view because you selected it: a click on its row
+  or Favorite tile, a tab command or its shortcut, the tab switcher, or a
+  tab, address or search opened in front from the Command Bar. It is
+  counted after the selection, for the Space that is then shown, so a tab
+  picked in another Space counts for that Space. Selecting the tab already
+  shown, and a command that changes nothing, are not counted.
+- A navigation you start in the tab you are looking at: an address or
+  search committed in the Command Bar, Back, Forward or Reload.
+- A click or another activation inside a page you can see: the shown tab, a
+  pane of the shown Split View or the Peek in front. This comes from the
+  engine, so the stub app never reports it.
 
-Opening Ody, restored windows and tabs, an update check, a tab that loads
-in the background, a window that only comes forward and a switch to another
-Space are not activity.
+Opening Ody, restored windows and tabs, an update check, a tab opened or
+loaded in the background, a page you cannot see, a window that only comes
+forward and a switch to another Space are not activity.
 
 ### Features
 
@@ -124,12 +135,12 @@ dropped.
 | --- | --- |
 | `peek` | A Peek opens |
 | `split_view` | Tabs join into a Split View, from a command, a menu, a drag, the Command Bar or an ⌥-click |
-| `spaces` | You switch to another Space with the dock, a shortcut or the menu, or carry a tab to another Space's edge |
+| `spaces` | A switch with the dock, a shortcut or the menu shows another Space, or you carry a tab to another Space's edge |
 | `profiles` | You create a profile |
-| `favorites` | You open a Favorite, drop a tab on Favorites or use Add to or Remove from Favorites |
-| `pinned_tabs` | You open a pinned tab, drop a tab in the pinned section or use Pin or Unpin |
+| `favorites` | A selection that counts as activity lands on a Favorite, or you drop a tab on Favorites or use Add to or Remove from Favorites |
+| `pinned_tabs` | A selection that counts as activity lands on a pinned tab, or you drop a tab in the pinned section or use Pin or Unpin |
 | `folders` | You create a folder, open or close one, or drop a tab into one |
-| `command_bar` | You pick a result or run a command in the Command Bar |
+| `command_bar` | You pick a result or run a command in the Command Bar, whatever it then does |
 | `little_ody` | New Little Ody Window or a page's Open Link in Little Ody, from a regular window |
 | `import` | An import from another browser finishes writing |
 | `ad_blocker` | You change an ad blocker switch or list in Settings, or the site's own switch |
@@ -223,10 +234,11 @@ at most seven days, retries a few times a day and then drops them.
 | Enrollment | `Analytics/AppRelease.swift` | `new`, `existing` or `unknown` from what the launch knows |
 | Files | `Analytics/AnalyticsFiles.swift` | `Analytics/control.json` and `Analytics/state.json` in the data directory |
 | Client | `Analytics/AnalyticsClient.swift` | One per app, on the main actor. Records, saves, sends |
-| Endpoint and transport | `Analytics/macOS/AnalyticsClient+Live.swift` | Reads `Info.plist`, sends with a session that keeps no cookies or cache |
-| Window gate | `Windows/macOS/WindowUsage.swift` | Regular, key and active, checked before the client is called |
-| Command tables | `Commands/WindowCommand+Usage.swift`, `Sidebar/SidebarCommand+Usage.swift` | Which commands and drops count as what |
-| Setting | `Settings/macOS/AnalyticsPreferences.swift` | The control and its text |
+| Endpoint and transport | `Analytics/macOS/AnalyticsClient+Live.swift` | Reads `Info.plist`, sends with a session that keeps no cookies or cache and follows no redirect |
+| Window gate | `Windows/macOS/WindowUsage.swift` | Regular, key and active, checked before a command runs and before the client is called. Runs the command, then credits what it changed |
+| Command tables | `Commands/WindowCommand+Usage.swift`, `Sidebar/SidebarCommand+Usage.swift` | Which commands and drops count as what, as a `UsageTrigger` |
+| Visible pages | `Windows/macOS/PageEvents.swift` | Passes a page's activation on only from a shown pane or the Peek in front |
+| Setting | `Settings/macOS/AnalyticsPreferences.swift` | The control, its text and a failed save |
 | Worker | `metrics/src/` | Validation, limits, the keyed hash and the request to PostHog |
 
 The portable files build as `OdyAnalytics`, which depends on nothing.
@@ -251,21 +263,86 @@ it. The update banner reads the same value, so its behavior is unchanged.
 Choosing Minimal after Off and a state file that cannot be read both
 enroll as `unknown`.
 
-**Sending.** An event is saved to `state.json` when it is recorded. A
-request goes out 30 seconds later with up to 20 events. Accepted events
-leave the queue. A request the Worker refuses as malformed is dropped,
-since sending it again cannot succeed. A failed or throttled request waits
-one minute, then two, doubling to six hours at most, and the wait survives
-a restart. The queue holds 100 events and drops the oldest, and an event
-older than seven days is dropped unsent. A day counts at most 20 created
-Spaces.
+**Crediting.** `WindowUsage.performing` takes a command's `UsageTrigger`
+and the command. It notes the shown tab and Space, runs the command and
+compares. `shows` counts activity only when another tab is now shown,
+`switchesSpace` counts `spaces` only when another Space is, and `navigates`
+and `uses` count as they are. Window commands, sidebar commands, the tab
+switcher, the Spaces dock and a Command Bar action that opens in front all
+go through it, so each is credited to where it ended and a command that
+did nothing is credited nowhere.
+
+**Sending.** An event is written to `state.json` first and kept only when
+that write succeeded. A request goes out 30 seconds later with up to 20
+events. Accepted events leave the queue. A request the Worker refuses as
+malformed is dropped, since sending it again cannot succeed. A failed or
+throttled request, a redirect and a 5xx wait one minute, then two, doubling
+to six hours at most, and the wait survives a restart. The queue holds 100
+events and drops the oldest, and an event older than seven days is dropped
+unsent. A day counts at most 20 created Spaces.
 
 **Failing closed.** A `control.json` that cannot be read, or that holds a
 value or version this build does not know, means Off and is rewritten as
-Off. The app accepts an `https` endpoint only when its bundle identifier is
-`org.odybrowser.Ody`, so a renamed or re-signed copy of a release sends
-nothing. An `http` endpoint is accepted only for `127.0.0.1` and
-`localhost`, which is how a test copy reaches a local Worker.
+Off.
+
+### The endpoint
+
+The app sends to the address in `OdyAnalyticsEndpoint` of its `Info.plist`
+and nowhere else. It accepts that value in two forms only.
+
+| Bundle identifier | Accepted value |
+| --- | --- |
+| `org.odybrowser.Ody` | Exactly `https://metrics.odybrowser.com/v1/events`. Another host, path, query, port or scheme, a local address included, means no endpoint |
+| Any other | `http` to `127.0.0.1` or `localhost`, which is how a test copy reaches a local Worker. The first-party address is refused |
+
+The session follows no redirect. A redirect from the Worker's address is
+treated as a failed request, and the events wait for the next try.
+
+`scripts/package.sh` writes the key only in a `--developer-id` build and
+refuses any value but the first-party address.
+
+These are checks on text in the bundle and not a security boundary. The
+app does not verify its own signature or who built it.
+
+- A development build, the stub app and an ad-hoc package send nothing
+  because nothing wrote the key. An ad-hoc package has the release bundle
+  identifier, so the identifier alone does not keep it quiet.
+- Someone who edits a copy's `Info.plist` can make that copy send its own
+  usage data to the first-party address, or to a port on the same Mac
+  after changing the identifier. The edit cannot name another server.
+- Someone who changes the app's code can make it do anything. Nothing here
+  addresses that.
+
+### When a choice cannot be saved
+
+The choice and the ID live in files, and a file can fail to be written: a
+full disk, a read-only volume, changed permissions.
+
+- **Nothing is sent that is not on disk.** State is written first and kept
+  in memory only when the write succeeded. An event that could not be
+  saved is not recorded, and no request carries an event ID or an
+  installation ID that the file does not hold. A launch whose first write
+  fails sends nothing in that run, the stored queue included.
+- **Off stops the running app first.** Measuring stops and the request and
+  its timer are cancelled before any file is touched. Ody then writes Off
+  and deletes `state.json`. If the file cannot be deleted, Ody empties it
+  in place. If either step fails, usage data stays off until Ody quits,
+  and the control shows "Ody could not save Off or delete its usage data
+  file" with Try Again.
+- **Minimal that cannot be saved stays Off**, with its own message and Try
+  Again.
+- **Try Again** repeats the choice. Once the disk can be written it stores
+  the choice and, for Off, removes the file.
+
+What Ody cannot do: when nothing in the data directory could be written
+and Ody quits before a Try Again succeeds, the stored choice is still
+Minimal. The next launch reads it. While the directory still cannot be
+written that launch sends nothing, as above. If the directory can be
+written again by then, usage data resumes with the ID it had. If only
+`state.json` could be emptied, the next launch enrolls again as `unknown`
+with a new ID. Ody keeps the choice nowhere else, so it has no second place
+to remember an Off that the disk refused. The message in Settings says
+that usage data may resume after Ody quits.
 
 ## Decisions
 
@@ -282,6 +359,14 @@ All of these are Ody's own.
 - **A feature does not make a day active.** Only the three kinds of
   activity do, so `browser.active` means the same thing whichever features
   exist.
+- **A selection is credited after it happened**, to the Space then shown,
+  and not when the command was given. A command that showed nothing new
+  counts nothing.
+- **Selecting the tab already shown is not activity.** Nothing came into
+  view.
+- **A failed save is shown and not hidden.** Off still stops the running
+  app. Ody does not pretend the choice will survive a restart when it
+  could not write it.
 - **`DO_NOT_TRACK` clears for the run and stores nothing.** Removing the
   variable enrolls again as `unknown` with a new ID.
 - **The Worker turns a day into noon UTC** on that day, so a retry of an
@@ -299,6 +384,10 @@ All of these are Ody's own.
 - How many copies have chosen Off. Nothing is sent for them, by design.
 - Keyboard-only use of a page with no tab selection or navigation that day.
   The engine's signal follows a click, a paste or a page's activation.
+- A command that finds nothing to do is not always told apart from one
+  that worked. Back, Forward and Reload count when they are run, and
+  `command_bar` counts when a result is picked, whether or not a page then
+  moves.
 - A debugging client is not told apart from a person. One attached to Ody
   with a remote debugging port grants pages activation, and the engine
   reports that as it reports a click. It counts under the same rule: only
@@ -312,17 +401,29 @@ PostHog.
 
 - **Worker**, in `wrangler dev`: a valid batch is accepted and 19 kinds of
   malformed request are refused, with 405, 404 and 415 for the wrong
-  method, path and content type. The request it sends carries the token,
-  the keyed hash and the events, and no IP address, cookie, client header
-  or installation ID. Both rate limits answer 429. A failing, throttling or
-  partly storing upstream gives 503, and a retry is identical in `uuid`,
-  `event`, `distinct_id` and `timestamp`.
+  method, path and content type. A second run sent 19 more: event names
+  that are arrays, numbers, objects, `null` or inherited names such as
+  `constructor` and `__proto__`, and properties with the same. All were
+  refused with 400 and none reached the stand-in. The request the Worker
+  sends carries the token, the keyed hash and the events, and no IP
+  address, cookie, client header or installation ID. Both rate limits
+  answer 429. Thirty-two kinds of upstream answer, four redirects among them, gave what the
+  [Worker's page](https://github.com/odybrowser/ody/blob/main/metrics/README.md#posthogs-retry-and-duplicate-rules)
+  says: 202 only when every `uuid` sent came back `ok`, `warning` or
+  `drop`. A retry is identical in `uuid`, `event`, `distinct_id` and
+  `timestamp`.
 - **Rules**, with the portable files and the real transport under a fake
   clock: the enrollment table, once a day, once a week, features held until
   activity, the day and week change, queue limits, an update, a restart
   with the same event IDs, Off with events waiting and with a request in
   flight, a new ID after Off, unreadable files, `DO_NOT_TRACK` and the
-  endpoint rule.
+  endpoint table. With the data directory made read-only: Off stops at
+  once and reports the failed save, a relaunch sends nothing, a failed
+  write records nothing, only saved IDs were sent, Try Again works once
+  the directory is writable, and the case Ody cannot handle behaves as
+  [described](#when-a-choice-cannot-be-saved). A 302 and a 307 from the
+  local Worker's address to a second local listener were not followed, and
+  the events stayed queued.
 - **Stub app**, a renamed copy on scratch data: a build with no endpoint
   writes no `Analytics` folder and sends nothing. With an endpoint, a fresh
   directory enrolls as `new`, an existing one with an earlier build as
@@ -333,6 +434,18 @@ PostHog.
   An unreadable control file and one from a newer version become Off. A
   restored window that has the keyboard counts no activity. The app's
   request has `User-Agent: Ody`, `Accept-Language: en` and no cookie.
+- **Stub app, crediting**, with a temporary script inside the app that
+  called the same entry points the interface calls, two Spaces and
+  synthetic tabs. It was removed after the run and is not in the source.
+  Restored in one Space, a Command Bar pick of a tab in the other counted
+  for the other, and a page signal there added no second Space. Activity in
+  the first Space and then a pick, a sidebar reveal, a routed open or a
+  tab command in the other recorded `space.multiple_used`. Nothing counted
+  for a tab that does not exist, the tab already shown, a background open,
+  a missing Space, a page signal from a hidden tab or from another Space,
+  an Incognito window, a regular window without the keyboard, including a
+  command that brought it forward, and Ody in the background. A page signal
+  from the second pane of the shown Split View counted.
 - **Live engine**, a renamed copy around an existing engine build, pages
   driven through the Chrome DevTools MCP: launch with a restored tab counts
   nothing. Page activation in the regular window that has the keyboard
@@ -343,9 +456,11 @@ PostHog.
   window. A link from another app that opens a Little Ody window counts
   nothing.
 
-Not run in the app, because they need the native interface and only page
-automation was allowed: the Settings control and its switches, every menu,
-shortcut and sidebar trigger, Space creation and the second Space, Peek,
-Split View, the Command Bar, import, the Little Ody command, an Incognito
-window and a second regular window. Their code was read and builds. Their
-rules ran in the harness above.
+Not run through the interface, because that needs clicks and keys in the
+native window and only page automation was allowed: the Settings control,
+its failure message and Try Again, every menu, shortcut and sidebar
+trigger, Space creation, Peek and a page signal from one, a Command Bar
+link that opens in Little Ody, import and the Little Ody command. Their
+code was read and builds, and their rules ran in the harness and the
+script above. The script calls the entry points directly, so it does not
+show that a click or a key reaches them.
