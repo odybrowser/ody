@@ -1425,9 +1425,8 @@ content::WebContents* PageImpl::OpenURLFromTab(
     NavigationPolicy policy =
         observer_ && source &&
                 !source->GetController().IsInitialBlankNavigation()
-            ? observer_->OnPageDecideNavigationPolicy(
-                  params.url.spec(), std::nullopt,
-                  /*consumed_user_activation=*/false)
+            ? observer_->OnPageDecideNavigationPolicy(params.url.spec(),
+                                                      std::nullopt, false)
             : NavigationPolicy::kNavigate;
     if (policy == NavigationPolicy::kNewPage) {
       disposition = OpenDisposition::kForegroundTab;
@@ -1466,8 +1465,7 @@ content::WebContents* PageImpl::OpenURLFromTab(
     return nullptr;
   }
   if (params.disposition != WindowOpenDisposition::kCurrentTab) {
-    NavigationPolicy policy = DecideOpen(params.url, disposition,
-                                         /*consumed_user_activation=*/false);
+    NavigationPolicy policy = DecideOpen(params.url, disposition, false);
     if (policy == NavigationPolicy::kIgnore) {
       return nullptr;
     }
