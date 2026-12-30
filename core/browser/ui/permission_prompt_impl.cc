@@ -10,12 +10,45 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/search/search.h"
 #include "chrome/browser/ui/permission_bubble/permission_prompt.h"
 #include "chrome/browser/ui/url_identity.h"
+#include "chrome/browser/ui/views/permissions/permission_prompt_factory.h"
+#include "chrome/common/webui_url_constants.h"
 #include "components/permissions/permission_request.h"
 #include "components/permissions/request_type.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "ody/browser/page_impl.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+
+std::unique_ptr<permissions::PermissionPrompt> CreatePermissionPrompt(
+    content::WebContents* web_contents,
+    permissions::PermissionPrompt::Delegate* delegate) {
+  return std::make_unique<ody::PermissionPromptImpl>(web_contents, delegate);
+}
+
+std::unique_ptr<
+    permissions::EmbeddedPermissionPromptFlowModel::PromptContentScrim>
+CreatePermissionPromptContentScrim(
+    content::WebContents& web_contents,
+    permissions::EmbeddedPermissionPromptFlowModel* flow_model) {
+  return nullptr;
+}
+
+bool ShouldShowPermissionPromptEvenIfOmniboxEditedOrEmpty(
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return false;
+  }
+  const url::Origin origin =
+      web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  return search::IsNewTabOrigin(origin) || search::IsNewTabPageOrigin(origin) ||
+         origin.IsSameOriginWith(GURL(chrome::kChromeUIOmniboxPopupURL)) ||
+         origin.IsSameOriginWith(GURL(chrome::kChromeUIContextualTasksURL)) ||
+         origin.IsSameOriginWith(GURL(chrome::kChromeUIOmniboxEverywhereURL));
+}
 
 namespace ody {
 
@@ -87,18 +120,6 @@ PermissionKind ToKind(permissions::RequestType type) {
 }
 
 }  // namespace
-
-// static
-void PermissionPromptImpl::InstallFactory() {
-  SetPermissionPromptFactoryForEmbedder(&PermissionPromptImpl::Create);
-}
-
-// static
-std::unique_ptr<permissions::PermissionPrompt> PermissionPromptImpl::Create(
-    content::WebContents* web_contents,
-    Delegate* delegate) {
-  return std::make_unique<PermissionPromptImpl>(web_contents, delegate);
-}
 
 PermissionPromptImpl::PermissionPromptImpl(content::WebContents* web_contents,
                                            Delegate* delegate)

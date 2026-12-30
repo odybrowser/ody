@@ -157,19 +157,9 @@ class UninstallDialog : public extensions::ExtensionUninstallDialog {
   base::WeakPtrFactory<UninstallDialog> weak_factory_{this};
 };
 
-std::unique_ptr<extensions::ExtensionUninstallDialog> CreateUninstallDialog(
-    Profile* profile,
-    gfx::NativeWindow parent,
-    extensions::ExtensionUninstallDialog::Delegate* delegate) {
-  return std::make_unique<UninstallDialog>(profile, parent, delegate);
-}
-
 }  // namespace
 
-void InstallExtensionDialogs() {
-  ExtensionInstallPrompt::SetShowDialogForEmbedder(&ShowInstallDialog);
-  extensions::ExtensionUninstallDialog::SetFactoryForEmbedder(
-      &CreateUninstallDialog);
+void DisableExtensionInstallUI() {
   // As Arc, nothing shows once an install ends. Chrome's bubble and its error
   // dialog are views anchored to its toolbar; this is the switch its tests
   // use, which needs no patch.
@@ -178,3 +168,17 @@ void InstallExtensionDialogs() {
 }
 
 }  // namespace ody
+
+// static
+ExtensionInstallPrompt::ShowDialogCallback
+ExtensionInstallPrompt::GetDefaultShowDialogCallback() {
+  return base::BindRepeating(&ody::ShowInstallDialog);
+}
+
+// static
+std::unique_ptr<extensions::ExtensionUninstallDialog>
+extensions::ExtensionUninstallDialog::Create(Profile* profile,
+                                             gfx::NativeWindow parent,
+                                             Delegate* delegate) {
+  return std::make_unique<ody::UninstallDialog>(profile, parent, delegate);
+}

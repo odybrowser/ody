@@ -80,11 +80,9 @@
 #include "ody/browser/page_impl.h"
 #include "ody/browser/profile_services.h"
 #include "ody/browser/session_restoration.h"
-#include "ody/browser/ui/browser_window_impl.h"
 #include "ody/browser/ui/context_menu_impl.h"
 #include "ody/browser/ui/extension_dialogs_impl.h"
 #include "ody/browser/ui/javascript_dialog_impl.h"
-#include "ody/browser/ui/permission_prompt_impl.h"
 #include "ody/browser/ui/sad_tab_impl.h"
 #include "ody/browser/ui/video_overlay_window_impl.h"
 #include "ody/browser/window_browser.h"
@@ -294,7 +292,7 @@ class MainDelegate : public ChromeMainDelegate {
       return exit_code;
     }
     // After Chrome's PreProfileInit installed its Cocoa factory.
-    InstallJavaScriptDialogFactories();
+    InstallAppModalDialogFactory();
     State().running = true;
     if (State().ready) {
       State().ready(State().ready_context.get());
@@ -403,12 +401,10 @@ int RunEngine(int argc, const char** argv, ReadyCallback ready, void* context) {
   SessionStartupPref::SetDefaultStartupTypeToLastForEmbedder();
   SessionRestoration::Install();
   StartupBrowserCreator::SetLoadProfileWithoutWindowForEmbedder();
-  BrowserWindowImpl::InstallFactory();
-  PermissionPromptImpl::InstallFactory();
   SadTabImpl::InstallFactory();
   PageImpl::InstallFrameObservers();
   InstallContextMenuEditor();
-  InstallExtensionDialogs();
+  DisableExtensionInstallUI();
 
   [CoreApplication sharedApplication];
   SetUpBundleOverrides();

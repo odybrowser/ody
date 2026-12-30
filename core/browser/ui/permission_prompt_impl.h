@@ -26,10 +26,6 @@ class PageImpl;
 // when Chromium takes it down.
 class PermissionPromptImpl : public permissions::PermissionPrompt {
  public:
-  // Makes CreatePermissionPrompt() return a PermissionPromptImpl for every
-  // request. Call before the browser starts.
-  static void InstallFactory();
-
   PermissionPromptImpl(content::WebContents* web_contents, Delegate* delegate);
   PermissionPromptImpl(const PermissionPromptImpl&) = delete;
   PermissionPromptImpl& operator=(const PermissionPromptImpl&) = delete;
@@ -48,10 +44,6 @@ class PermissionPromptImpl : public permissions::PermissionPrompt {
   GetPromptPosition() const override;
 
  private:
-  static std::unique_ptr<permissions::PermissionPrompt> Create(
-      content::WebContents* web_contents,
-      Delegate* delegate);
-
   void Show();
   void Reply(PermissionResponse response);
 

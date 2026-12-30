@@ -12,7 +12,7 @@ ArcCore defines ShowCertificateViewer and ShowCertificateViewerForClientAuth in 
  3 files changed, 4 insertions(+), 1 deletion(-)
 
 diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
-index 147d152e516a6d6e68681bc468d4a1d0452d74d7..8243a9008f76da9be3e80436ddd2dad5c02110c4 100644
+index 9854cdcf5b1db1a5395e8104e3102e017fe86008..5d9fa690c48b45c0c708d20c8d6e2e4c02cb6ee8 100644
 --- a/chrome/browser/BUILD.gn
 +++ b/chrome/browser/BUILD.gn
 @@ -4029,7 +4029,6 @@ source_set("browser") {

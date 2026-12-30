@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Wed, 4 Nov 2026 18:27:42 -0700
+Subject: [PATCH] ody: let an embedder define CreatePermissionPrompt, as
+ ArcCore does
+
+ArcCore returns its own prompt from CreatePermissionPrompt and links none of Chrome's Views prompts. Chrome's factory file, which constructs them, leaves the build, and the embedder defines what it held: CreatePermissionPrompt, CreatePermissionPromptContentScrim and ShouldShowPermissionPromptEvenIfOmniboxEditedOrEmpty.
+---
+ chrome/browser/ui/permission_bubble/permission_prompt.h       | 4 +++-
+ chrome/browser/ui/views/permissions/BUILD.gn                  | 1 -
+ .../browser/ui/views/permissions/permission_prompt_factory.h  | 3 ++-
+ 3 files changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/chrome/browser/ui/permission_bubble/permission_prompt.h b/chrome/browser/ui/permission_bubble/permission_prompt.h
+index 6e9bba3c993b0c3c3ce71851b45e4316c5673d77..f7e8835ef267680993004c2e5fefdace08879a42 100644
+--- a/chrome/browser/ui/permission_bubble/permission_prompt.h
++++ b/chrome/browser/ui/permission_bubble/permission_prompt.h
+@@ -12,7 +12,9 @@ namespace content {
+ class WebContents;
+ }
+ 
+-// Factory function to create permission prompts for chrome.
++// Factory function to create permission prompts for chrome. The embedder
++// defines it and the scrim factory below, as ArcCore defines its own prompt;
++// Chrome's file builds Views prompts that need a BrowserView.
+ std::unique_ptr<permissions::PermissionPrompt> CreatePermissionPrompt(
+     content::WebContents* web_contents,
+     permissions::PermissionPrompt::Delegate* delegate);
+diff --git a/chrome/browser/ui/views/permissions/BUILD.gn b/chrome/browser/ui/views/permissions/BUILD.gn
+index 14bb7297855410fd1e459c0feb430c6bc7712623..fb9f338248afb144ebee47842811e0ac8978e540 100644
+--- a/chrome/browser/ui/views/permissions/BUILD.gn
++++ b/chrome/browser/ui/views/permissions/BUILD.gn
+@@ -111,7 +111,6 @@ if (toolkit_views) {
+       "permission_prompt_bubble_view_factory.cc",
+       "permission_prompt_chip.cc",
+       "permission_prompt_desktop.cc",
+-      "permission_prompt_factory.cc",
+       "permission_prompt_quiet_icon.cc",
+     ]
+ 
+diff --git a/chrome/browser/ui/views/permissions/permission_prompt_factory.h b/chrome/browser/ui/views/permissions/permission_prompt_factory.h
+index f358f6563ec5dff4dac749c76a9e01d3f1b6621c..31eb710cbbaab9c518d2c16335ecf01224462e28 100644
+--- a/chrome/browser/ui/views/permissions/permission_prompt_factory.h
++++ b/chrome/browser/ui/views/permissions/permission_prompt_factory.h
+@@ -14,7 +14,8 @@ class WebContents;
+ 
+ // This returns true if `web_contents` should be able to request permissions
+ // even when the user has edited the omibox, due to it being some sort of
+-// special basically-part-of-Chrome-UI kind of page.
++// special basically-part-of-Chrome-UI kind of page. The embedder defines it,
++// with the factories of permission_prompt.h.
+ bool ShouldShowPermissionPromptEvenIfOmniboxEditedOrEmpty(
+     content::WebContents* web_contents);
+ 

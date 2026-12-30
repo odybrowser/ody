@@ -48,6 +48,27 @@ BrowserWindow* BrowserWindow::FindBrowserWindowWithWebContents(
   return browser ? BrowserWindow::FromBrowser(browser) : nullptr;
 }
 
+// static
+std::unique_ptr<BrowserWindow, BrowserWindowDeleter>
+BrowserWindow::CreateBrowserWindow(BrowserWindowInterface* browser,
+                                   bool user_gesture,
+                                   bool in_tab_dragging) {
+  return ody::BrowserWindowImpl::Create(browser);
+}
+
+// static
+const BrowserWindow* BrowserWindow::FromBrowser(
+    const BrowserWindowInterface* browser) {
+  return browser ? static_cast<const BrowserWindow*>(browser->GetWindow())
+                 : nullptr;
+}
+
+// static
+BrowserWindow* BrowserWindow::FromBrowser(BrowserWindowInterface* browser) {
+  return const_cast<BrowserWindow*>(
+      FromBrowser(static_cast<const BrowserWindowInterface*>(browser)));
+}
+
 namespace ody {
 
 // The location bar Chrome expects every window to have. The app draws its own
@@ -226,22 +247,14 @@ class BrowserWindowImpl::ModalDialogHost
 };
 
 // static
-void BrowserWindowImpl::InstallFactory() {
-  BrowserWindow::SetFactoryForEmbedder(&BrowserWindowImpl::Create);
-}
-
-// static
 BrowserWindowImpl* BrowserWindowImpl::FromBrowser(
     BrowserWindowInterface* browser) {
-  // The factory makes every Browser's window one of these.
   return static_cast<BrowserWindowImpl*>(BrowserWindow::FromBrowser(browser));
 }
 
 // static
 std::unique_ptr<BrowserWindow, BrowserWindowDeleter> BrowserWindowImpl::Create(
-    BrowserWindowInterface* browser,
-    bool user_gesture,
-    bool in_tab_dragging) {
+    BrowserWindowInterface* browser) {
   return std::unique_ptr<BrowserWindow, BrowserWindowDeleter>(
       new BrowserWindowImpl(browser));
 }

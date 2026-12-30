@@ -271,7 +271,7 @@ WindowBrowser* WindowBrowser::GetOrCreate(const std::string& window_id,
   params.user_title = window_id;
   BrowserWindowInterface* browser = CreateBrowserWindow(std::move(params));
   BrowserWindowImpl* window = BrowserWindowImpl::FromBrowser(browser);
-  CHECK(window) << "BrowserWindowImpl::InstallFactory() wasn't called";
+  CHECK(window);
   window->window_browser()->extensions_container_->ReportActions();
   return window->window_browser();
 }
