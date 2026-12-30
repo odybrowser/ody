@@ -43,9 +43,15 @@ package struct AnalyticsFiles: Sendable {
         }
     }
 
-    package func write(_ value: AnalyticsState) { write(value, to: state) }
+    @discardableResult
+    package func write(_ value: AnalyticsState) -> Bool { write(value, to: state) }
 
-    package func removeState() { try? FileManager.default.removeItem(at: state) }
+    @discardableResult
+    package func removeState() -> Bool {
+        try? FileManager.default.removeItem(at: state)
+        guard FileManager.default.fileExists(atPath: state.path) else { return true }
+        return (try? Data().write(to: state)) != nil
+    }
 
     private func read<Value: Decodable>(_ type: Value.Type, from file: URL) -> Stored<Value> {
         do {
