@@ -134,10 +134,14 @@ From `ExtensionRequestView.swift`, now `Features/Extensions/macOS/ExtensionReque
 - **`ExtensionRequestView.body`**, at `panel`: As Arc's Dialogs sheet, which its install prompt is.
 - **`PanelButton`**: Arc's panel button: its title, then the key that presses it.
 
-From `core/browser/ui/extension_dialogs_impl.h`, where it stood as a comment on `InstallExtensionDialogs`.
+From `core/browser/ui/extension_dialogs_impl.h` and `extension_dialogs_impl.mm`, where these stood as comments. The files keep their licence notice, the namespace closers that clang-format writes and the include guard.
 
 - **`ExtensionInstallPrompt::GetDefaultShowDialogCallback`** and **`ExtensionUninstallDialog::Create`**: Core's definitions, in `extension_dialogs_impl.mm`. They make Chrome ask the app, through the page, before it installs or removes an extension, as ArcCore's replacements for Chrome's two dialogs do.
-- **`DisableExtensionInstallUI`** (was `InstallExtensionDialogs`): Keeps Chrome from showing anything once an install ends. Called before the browser starts.
+- **`DisableExtensionInstallUI`** (was `InstallExtensionDialogs`): Keeps Chrome from showing anything once an install ends, as Arc. Chrome's bubble and its error dialog are views anchored to its toolbar; this is the switch its tests use, which needs no patch. Called before the browser starts.
+- **`MakeReply`**: Chrome's flows wait for an answer, so one always comes: the app's, or a decline when the app drops the request unanswered, as a closed page does.
+- **`FindPage`**: As ArcCore's prompt: the page that asked, or the active page of the Browser the parent window has for the profile.
+- **`ShowInstallDialog`**, at `prompt->type() != extensions::InstallPromptData::INSTALL_PROMPT`: Re-enable and permission prompts are declined until they have dialogs.
+- **`UninstallDialog::Finish`**: Deletes this: the dialog's owner drops it once it has closed.
 
 `Features/Extensions/macOS/ExtensionsMenu.swift` keeps these members.
 

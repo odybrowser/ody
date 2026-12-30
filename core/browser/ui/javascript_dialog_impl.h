@@ -22,8 +22,6 @@ class PageImpl;
 
 void InstallAppModalDialogFactory();
 
-// Chrome's TabModalDialogManager owns the policy; this view only carries the
-// dialog to the page's observer and the reply back. Deletes itself.
 class TabModalDialogImpl : public javascript_dialogs::TabModalDialogView {
  public:
   static base::WeakPtr<javascript_dialogs::TabModalDialogView> Create(
@@ -40,7 +38,6 @@ class TabModalDialogImpl : public javascript_dialogs::TabModalDialogView {
   TabModalDialogImpl& operator=(const TabModalDialogImpl&) = delete;
   ~TabModalDialogImpl() override;
 
-  // javascript_dialogs::TabModalDialogView:
   void CloseDialogWithoutCallback() override;
   std::u16string GetUserInput() override;
 
@@ -59,8 +56,6 @@ class TabModalDialogImpl : public javascript_dialogs::TabModalDialogView {
   base::WeakPtrFactory<TabModalDialogImpl> weak_factory_{this};
 };
 
-// Chrome routes beforeunload through the app-modal queue. Deletes itself, as
-// Chrome's views do.
 class AppModalDialogImpl : public javascript_dialogs::AppModalDialogView {
  public:
   static javascript_dialogs::AppModalDialogView* Create(
@@ -70,7 +65,6 @@ class AppModalDialogImpl : public javascript_dialogs::AppModalDialogView {
   AppModalDialogImpl& operator=(const AppModalDialogImpl&) = delete;
   ~AppModalDialogImpl() override;
 
-  // javascript_dialogs::AppModalDialogView:
   void ShowAppModalDialog() override;
   void ActivateAppModalDialog() override;
   void CloseAppModalDialog() override;

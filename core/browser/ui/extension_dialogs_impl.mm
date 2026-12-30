@@ -35,8 +35,6 @@ uint64_t NextRequestID() {
   return ++last;
 }
 
-// Chrome's flows wait for an answer, so one always comes: the app's, or a
-// decline when the app drops the request unanswered, as a closed page does.
 Page::ExtensionReply MakeReply(base::OnceCallback<void(bool)> done) {
   struct Answer {
     explicit Answer(base::OnceCallback<void(bool)> done)
@@ -53,8 +51,6 @@ Page::ExtensionReply MakeReply(base::OnceCallback<void(bool)> done) {
   return [answer](bool accepted) { answer->Run(accepted); };
 }
 
-// As ArcCore's prompt: the page that asked, or the active page of the
-// Browser the parent window has for the profile.
 PageImpl* FindPage(content::WebContents* contents,
                    gfx::NativeWindow window,
                    Profile* profile) {
@@ -71,7 +67,6 @@ void ShowInstallDialog(
   PageImpl* page =
       FindPage(show_params->GetParentWebContents(),
                show_params->GetParentWindow(), show_params->profile());
-  // Re-enable and permission prompts are declined until they have dialogs.
   if (!page || !prompt->extension() ||
       prompt->type() != extensions::InstallPromptData::INSTALL_PROMPT) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -117,7 +112,6 @@ class UninstallDialog : public extensions::ExtensionUninstallDialog {
         profile_(profile->GetWeakPtr()) {}
 
  private:
-  // extensions::ExtensionUninstallDialog:
   void Show() override {
     PageImpl* page =
         profile_ ? FindPage(nullptr, parent(), profile_.get()) : nullptr;
@@ -141,7 +135,6 @@ class UninstallDialog : public extensions::ExtensionUninstallDialog {
     Finish(false);
   }
 
-  // Deletes this: the dialog's owner drops it once it has closed.
   void Finish(bool accepted) {
     if (finished_) {
       return;
@@ -160,22 +153,17 @@ class UninstallDialog : public extensions::ExtensionUninstallDialog {
 }  // namespace
 
 void DisableExtensionInstallUI() {
-  // As Arc, nothing shows once an install ends. Chrome's bubble and its error
-  // dialog are views anchored to its toolbar; this is the switch its tests
-  // use, which needs no patch.
   static base::NoDestructor<base::AutoReset<bool>> no_install_ui(
       ExtensionInstallUI::disable_ui_for_tests(true));
 }
 
 }  // namespace ody
 
-// static
 ExtensionInstallPrompt::ShowDialogCallback
 ExtensionInstallPrompt::GetDefaultShowDialogCallback() {
   return base::BindRepeating(&ody::ShowInstallDialog);
 }
 
-// static
 std::unique_ptr<extensions::ExtensionUninstallDialog>
 extensions::ExtensionUninstallDialog::Create(Profile* profile,
                                              gfx::NativeWindow parent,

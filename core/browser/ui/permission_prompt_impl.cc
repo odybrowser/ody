@@ -143,8 +143,6 @@ PermissionPromptImpl::PermissionPromptImpl(content::WebContents* web_contents,
   for (const auto& request : delegate->Requests()) {
     request_.kinds.push_back(ToKind(request->request_type()));
   }
-  // As Arc's: shown from a task, once the request manager has taken the
-  // prompt; a reply before that would be dropped.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&PermissionPromptImpl::Show, weak_factory_.GetWeakPtr()));
@@ -158,7 +156,6 @@ PermissionPromptImpl::~PermissionPromptImpl() {
 
 void PermissionPromptImpl::Show() {
   if (!page_) {
-    // As Arc's when the page has no UI delegate.
     Reply(PermissionResponse::kDismiss);
     return;
   }
@@ -171,7 +168,6 @@ void PermissionPromptImpl::Show() {
   });
 }
 
-// Each call can delete this prompt.
 void PermissionPromptImpl::Reply(PermissionResponse response) {
   if (!delegate_) {
     return;
@@ -192,13 +188,10 @@ void PermissionPromptImpl::Reply(PermissionResponse response) {
   }
 }
 
-// As Arc's prompt: Chromium need not ask it to move.
 bool PermissionPromptImpl::UpdateAnchor() {
   return false;
 }
 
-// As Arc's: a tab switch takes the prompt down and asks again on return, so
-// nothing counts as ignored.
 permissions::PermissionPrompt::TabSwitchingBehavior
 PermissionPromptImpl::GetTabSwitchingBehavior() {
   return kDestroyPromptButKeepRequestPending;

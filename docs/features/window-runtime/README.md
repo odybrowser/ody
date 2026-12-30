@@ -822,7 +822,10 @@ first, the third and the last of those files. Their entries keep the names
 they had and say who holds the rule now. The entries for `LeaveAsk`,
 `QuitUnloader` and `WindowBrowser` stood as comments in
 `core/browser/window_browser.mm`, which keeps only the namespace closers
-that clang-format writes.
+that clang-format writes. The entries from `BrowserWindowImpl` to
+`BrowserWindowImpl::SetWindowFullscreen` stood as comments in
+`core/browser/ui/browser_window_impl.h` and `browser_window_impl.mm`, which
+keep their licence notice, the namespace closers and the include guard.
 
 - **One consumer** (`WindowCoordinator.subscribe`, was `listen`): The stream has one consumer, so a page gets one loop for its life, delivering to whichever window holds it.
 - **`PageRouting`** (was `LegacyPageRouting`), at `page.canNavigateExternally`: As Arc's `webContentCanExternallyNavigate`: only back, by the page's tab in the window that holds it.
@@ -867,6 +870,25 @@ that clang-format writes.
 - **`ApplicationScope.flushForQuit`** (was `SidebarStore.flush`): Captures the session links, the windows and the last Space and writes every queue now, and says whether every write succeeded, so a quit can wait for them. The links are written before quitting unloads pages, as Arc's mapping is.
 - **`BrowserWindow::CreateBrowserWindow`** (was `BrowserWindowImpl::InstallFactory`, in `core/browser/ui/browser_window_impl.mm`): Core's definition, since [patch 0003](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md) leaves Chrome's out of the build. Chrome calls it for each Browser, the ones it creates itself included, and gets a `BrowserWindowImpl`, which the Browser owns.
 - **`BrowserWindow::FromBrowser`**: Core's definition of both overloads, which the same Chrome file held. It answers with the Browser's own window, where Chrome's looked for a `BrowserView` and a `WebUIBrowserWindow` first and fell back to this. Every Browser's window is a `BrowserWindowImpl`, so `BrowserWindowImpl::FromBrowser` casts the answer.
+- **`BrowserWindowImpl`**: The window of every `//chrome` Browser in the app, with none of Chrome's views (ADR 0008 §5). The app's `NSWindow`, once attached, answers the `ui::BaseWindow` questions. The app owns its window, so nothing here opens, moves or closes it. Everything that would show Chrome UI is a no-op until the app draws its own.
+- **`BrowserWindowImpl::FromBrowser`**: The window of a Browser, or null if it isn't one of ours.
+- **`BrowserWindowImpl::window_browser`**: The Ody window's Browser and strip logic. Never null.
+- **`BrowserWindowImpl::LocationBarImpl`**: The location bar Chrome expects every window to have. The app draws its own address field, so this one has no omnibox and shows nothing.
+- **`AppWindow`**: The app's window for a Browser, or nil before one is attached and for Browsers Chrome creates itself.
+- **`PostWindowClosing`**: Out of the strip's notification, as a Views window closes. The unload controller closes any tabs left, then schedules the Browser's deletion.
+- **`HiddenFindBar`**: As ArcCore's `Window::CreateFindBar`: Chrome makes its find bar when a page joins a Browser whose active page is mid-find, and can't run without one, so it gets one that only keeps its controller and is never shown.
+- **`BrowserWindowImpl::ModalDialogHost`** (the window's `modal_dialog_host_`): Where Chrome puts a dialog over one of the window's pages, such as print preview: the app's window. Chrome sizes print preview to fit the maximum size, which is the shown page's view, as the sizes of Arc's preview show.
+- **`BrowserWindowImpl::~BrowserWindowImpl`**, at `TearDownPreBrowserWindowDestruction`: `BrowserWindow` implementations tear the Browser's features down before they go.
+- **`BrowserWindowImpl::Show`**: A window already on screen stays where it is: DevTools that Chrome shows for one of its pages stay in front of it in a window of their own, as Arc's do.
+- **`BrowserWindowImpl::Close`**: Called when the strip empties, when the app lets go of the window's handle, or when Chrome closes the Browser itself.
+- **`BrowserWindowImpl::Close`**, at `if (window_browser_->closing())`: As ArcCore's `Window::Close`, which asks the unload controller each time: once the controller has closed the tabs, the Browser's close completes.
+- **`BrowserWindowImpl::Close`**, at `StaysOpenEmpty()`: The unload controller marks an emptied Browser as closing right after this. As when the user cancels Chrome's close, it is usable again.
+- **`BrowserWindowImpl::Close`**, at `OnWindowClosing()`: New pages for this window go to a new Browser from now on. The app's `NSWindow` stays open.
+- **`BrowserWindowImpl::PreHandleKeyboardEvent`**: Chrome's accelerators don't run: the app's menu owns every shortcut.
+- **`BrowserWindowImpl::HandleKeyboardEvent`**: The page didn't handle the key, so it may be one of the app's menu shortcuts. Without Chrome's views nothing else redispatches it.
+- **`BrowserWindowImpl::IsToolbarVisible`**: The app's toolbar; `chrome.action.openPopup()` asks before it opens a popup.
+- **`BrowserWindowImpl::ConfirmBrowserCloseWithPendingDownloads`**: No warning to show yet: the Browser closes, as the app already decided.
+- **`BrowserWindowImpl::SetWindowFullscreen`**, at `requested_fullscreen_`: AppKit ignores a second toggle during a Space transition.
 - **`ApplicationScope.freeze`** (was `SidebarStore.freeze`): After the final write nothing is written: the links are frozen before the windows let go of their pages.
 
 ## Exercising it
