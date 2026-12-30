@@ -1,7 +1,8 @@
-import { capture, isStored, pseudonym } from "./posthog.js";
+import { capture, isSettled, pseudonym } from "./posthog.js";
 import { MAX_BODY_BYTES, parse } from "./schema.js";
 
 const PATH = "/v1/events";
+const RETRYABLE = [404, 408, 429, 500, 502, 503, 504];
 
 const answer = (status, headers = {}) =>
   new Response(null, { status, headers: { "Cache-Control": "no-store", ...headers } });
@@ -40,7 +41,8 @@ export default {
     const distinctId = await pseudonym(upload.installation, env.INSTALLATION_SECRET);
     try {
       const response = await fetch(capture(upload.events, distinctId, env, now));
-      if (await isStored(response)) return answer(202);
+      if (await isSettled(response, upload.events)) return answer(202);
+      if (response.status !== 200 && !RETRYABLE.includes(response.status)) return answer(502);
       const wait = response.headers.get("Retry-After");
       return answer(503, /^\d{1,5}$/.test(wait ?? "") ? { "Retry-After": wait } : {});
     } catch {
