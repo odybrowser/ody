@@ -225,7 +225,7 @@ $keep. FORCE=1 drops them"
       log "could not prepare the series beside the checkout; replaying it in place"
     fi
   fi
-  git checkout --quiet -B "$patch_branch" "$tip" ||
+  git checkout --quiet --no-overwrite-ignore -B "$patch_branch" "$tip" ||
     die "$repo could not take the series and is as it was. Clear what git names above and rerun"
   git update-ref "$patch_base_ref" "$base"
   ((${#patches[@]})) || return 0
