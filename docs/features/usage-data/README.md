@@ -445,7 +445,11 @@ PostHog.
   a missing Space, a page signal from a hidden tab or from another Space,
   an Incognito window, a regular window without the keyboard, including a
   command that brought it forward, and Ody in the background. A page signal
-  from the second pane of the shown Split View counted.
+  from the second pane of the shown Split View counted. A Favorite and a
+  pinned tab reached from the Command Bar, by Next Tab or from the tab
+  switcher counted `favorites` and `pinned_tabs`, and a Favorite shown
+  without a command counted nothing. Opening the tab switcher and
+  cancelling it counted nothing, and accepting a tab counted.
 - **Live engine**, a renamed copy around an existing engine build, pages
   driven through the Chrome DevTools MCP: launch with a restored tab counts
   nothing. Page activation in the regular window that has the keyboard
