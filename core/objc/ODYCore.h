@@ -333,7 +333,8 @@ NS_SWIFT_UI_ACTOR
 // opened page; a little window's, in a Browser the engine's delegate hears of.
 - (ODYPageNavigationPolicy)page:(ODYPage*)page
     decidePolicyForNavigationToURL:(NSURL*)url
-                       disposition:(nullable NSNumber*)disposition;
+                       disposition:(nullable NSNumber*)disposition
+            consumedUserActivation:(BOOL)consumedUserActivation;
 - (void)pageDidCancelClose:(ODYPage*)page;
 - (void)page:(ODYPage*)page didMoveToWindowWithIdentifier:(NSString*)windowID;
 // `sessionID` is -1 when Chrome kept no record of the tab.

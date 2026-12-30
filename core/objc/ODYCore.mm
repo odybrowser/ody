@@ -57,7 +57,8 @@
 - (BOOL)pageCanNavigateExternally:(ody::NavigationDirection)direction;
 - (ody::NavigationPolicy)
     pageDecideNavigationPolicy:(const std::string&)url
-                   disposition:(std::optional<ody::OpenDisposition>)disposition;
+                   disposition:(std::optional<ody::OpenDisposition>)disposition
+        consumedUserActivation:(bool)consumedUserActivation;
 - (void)pageWillNavigateExternally:(ody::NavigationDirection)direction;
 - (void)pageCloseCancelled;
 - (void)pageMovedToWindow:(const std::string&)windowID;
@@ -405,8 +406,11 @@ class PageObserverBridge : public ody::Page::Observer {
   }
   ody::NavigationPolicy OnPageDecideNavigationPolicy(
       const std::string& url,
-      std::optional<ody::OpenDisposition> disposition) override {
-    return [page_ pageDecideNavigationPolicy:url disposition:disposition];
+      std::optional<ody::OpenDisposition> disposition,
+      bool consumed_user_activation) override {
+    return [page_ pageDecideNavigationPolicy:url
+                                 disposition:disposition
+                      consumedUserActivation:consumed_user_activation];
   }
   void OnPageWillNavigateExternally(
       ody::NavigationDirection direction) override {
@@ -1762,8 +1766,8 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
 
 - (ody::NavigationPolicy)
     pageDecideNavigationPolicy:(const std::string&)url
-                   disposition:
-                       (std::optional<ody::OpenDisposition>)disposition {
+                   disposition:(std::optional<ody::OpenDisposition>)disposition
+        consumedUserActivation:(bool)consumedUserActivation {
   NSURL* target = [NSURL URLWithString:ToNSString(url)];
   if (!target) {
     return ody::NavigationPolicy::kNavigate;
@@ -1772,7 +1776,8 @@ ODYPageDialogKind ToDialogKind(ody::Dialog::Kind kind) {
       decidePolicyForNavigationToURL:target
                          disposition:disposition
                                          ? @(ToDisposition(*disposition))
-                                         : nil]) {
+                                         : nil
+              consumedUserActivation:consumedUserActivation]) {
     case ODYPageNavigationPolicyNavigate:
       return ody::NavigationPolicy::kNavigate;
     case ODYPageNavigationPolicyNewPage:

@@ -464,7 +464,8 @@ class Page {
     // makes any page it opens. A new page comes through OnPageOpenedPage.
     virtual NavigationPolicy OnPageDecideNavigationPolicy(
         const std::string& url,
-        std::optional<OpenDisposition> disposition) = 0;
+        std::optional<OpenDisposition> disposition,
+        bool consumed_user_activation) = 0;
     // A swipe the app allowed has ended, as ArcCore's WillExternallyNavigate.
     virtual void OnPageWillNavigateExternally(
         NavigationDirection direction) = 0;

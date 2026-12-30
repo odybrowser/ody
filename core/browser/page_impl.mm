@@ -1425,8 +1425,9 @@ content::WebContents* PageImpl::OpenURLFromTab(
     NavigationPolicy policy =
         observer_ && source &&
                 !source->GetController().IsInitialBlankNavigation()
-            ? observer_->OnPageDecideNavigationPolicy(params.url.spec(),
-                                                      std::nullopt)
+            ? observer_->OnPageDecideNavigationPolicy(
+                  params.url.spec(), std::nullopt,
+                  /*consumed_user_activation=*/false)
             : NavigationPolicy::kNavigate;
     if (policy == NavigationPolicy::kNewPage) {
       disposition = OpenDisposition::kForegroundTab;
@@ -1465,7 +1466,8 @@ content::WebContents* PageImpl::OpenURLFromTab(
     return nullptr;
   }
   if (params.disposition != WindowOpenDisposition::kCurrentTab) {
-    NavigationPolicy policy = DecideOpen(params.url, disposition);
+    NavigationPolicy policy = DecideOpen(params.url, disposition,
+                                         /*consumed_user_activation=*/false);
     if (policy == NavigationPolicy::kIgnore) {
       return nullptr;
     }
@@ -1514,7 +1516,8 @@ content::WebContents* PageImpl::AddNewContents(
   if (!observer_ || !ToOpenDisposition(disposition, &open_disposition)) {
     return nullptr;
   }
-  NavigationPolicy policy = DecideOpen(target_url, open_disposition);
+  NavigationPolicy policy =
+      DecideOpen(target_url, open_disposition, user_gesture);
   if (policy == NavigationPolicy::kLittleWindow) {
     return ForwardingWebContentsDelegate::AddNewContents(
         source, std::move(new_contents), target_url,
@@ -1542,11 +1545,12 @@ content::WebContents* PageImpl::AddNewContents(
 }
 
 NavigationPolicy PageImpl::DecideOpen(const GURL& url,
-                                      OpenDisposition disposition) {
-  return observer_
-             ? observer_->OnPageDecideNavigationPolicy(
-                   url.is_valid() ? url.spec() : std::string(), disposition)
-             : NavigationPolicy::kNavigate;
+                                      OpenDisposition disposition,
+                                      bool consumed_user_activation) {
+  return observer_ ? observer_->OnPageDecideNavigationPolicy(
+                         url.is_valid() ? url.spec() : std::string(),
+                         disposition, consumed_user_activation)
+                   : NavigationPolicy::kNavigate;
 }
 
 void PageImpl::ActivateContents(content::WebContents* contents) {

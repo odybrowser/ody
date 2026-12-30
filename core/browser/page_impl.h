@@ -372,7 +372,9 @@ class PageImpl : public Page,
   // nothing, and a little window answer goes on to Chromium as a popup, which
   // makes the page's Browser and waits for the app. Blink sends a ⌘⌥ click as
   // kNewSplitView, a background page here as in ArcCore.
-  NavigationPolicy DecideOpen(const GURL& url, OpenDisposition disposition);
+  NavigationPolicy DecideOpen(const GURL& url,
+                              OpenDisposition disposition,
+                              bool consumed_user_activation);
 
   base::WeakPtr<WindowBrowser> window_browser_;
   raw_ptr<Page::Observer> observer_;
