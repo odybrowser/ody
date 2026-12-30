@@ -38,7 +38,7 @@ renderer. Follow the numbers from caller to result. Each step opens the code.
       ["ODKLive → app", "PageEvent.dialog", "odk/Sources/ODKLive/ChromiumPage.swift#L264-L274"],
       ["App → ODKLive", "PageDialog.accept", "odk/Sources/ODK/PageRequests.swift#L51-L60"],
       ["Objective-C++", "acceptWithText", "core/objc/ODYCore.mm#L437-L448"],
-      ["Browser process", "TabModalDialogImpl::Reply", "core/browser/ui/javascript_dialog_impl.cc#L90-L104"]
+      ["Browser process", "TabModalDialogImpl::Reply", "core/browser/ui/javascript_dialog_impl.cc#L103-L117"]
     ],
     result: "The prompt carries a reply that survives the original call. Accepting it sends the text back once. Chromium can also withdraw the question before the user answers."
   },
