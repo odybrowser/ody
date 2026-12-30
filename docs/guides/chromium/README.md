@@ -187,7 +187,10 @@ apply again from there. The files of the patch that stopped, and of
 those after it, get new times.
 
 **An untracked file where a patch adds one** stops apply before it
-changes anything. Git names the file. Move it away and run apply again.
+changes anything, an ignored file included. Git names the file. Move it
+away and run apply again. Patches added at the end go on with `git am`,
+which stops on such a file with the patch half applied and replaces an
+ignored one, as the earlier replay did.
 
 If the temporary worktree can't be made, apply says so and replays the
 series in place, as it did before.
