@@ -65,7 +65,7 @@ final class StubPage: Page, MediaSession {
     private(set) var selectedText = ""
     private(set) var zoomFactor: Float = 1
     private(set) var isPageScaled = false
-    var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)?
+    var navigationPolicy: ((URL, OpenDisposition?, Bool) -> NavigationPolicy)?
     var canNavigateExternally: ((NavigationDirection) -> Bool)?
     var isPlayingVideo = false {
         didSet {
@@ -464,13 +464,16 @@ final class StubPage: Page, MediaSession {
         hostingView = NSView()
     }
 
-    func open(_ disposition: OpenDisposition, byPage: Bool = true, to address: URL? = nil) {
+    func open(
+        _ disposition: OpenDisposition, byPage: Bool = true, to address: URL? = nil,
+        consumingUserActivation: Bool = false
+    ) {
         guard let url, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
         StubPage.openedCount += 1
         components.path = "/opened-\(StubPage.openedCount)"
         components.query = nil
         guard let target = address ?? components.url else { return }
-        switch navigationPolicy?(target, disposition) {
+        switch navigationPolicy?(target, disposition, consumingUserActivation) {
         case .ignore: return
         case .littleWindow: return context.makeCreatedBrowser(opening: target)
         default: break
@@ -504,7 +507,7 @@ final class StubPage: Page, MediaSession {
         let held = NSEvent.modifierFlags.intersection([.shift, .command, .control, .option])
         let opens = held == .shift || held == [.command, .shift]
         let asked: OpenDisposition? = opens ? (held == .shift ? .newWindow : .foregroundTab) : .forRequest(nil)
-        let policy = navigationPolicy?(target, asked)
+        let policy = navigationPolicy?(target, asked, false)
         if policy == .ignore { return }
         if policy == .littleWindow { return context.makeCreatedBrowser(opening: target) }
         guard opens || policy == .newPage || policy == .splitView else { return load(target) }
@@ -514,6 +517,13 @@ final class StubPage: Page, MediaSession {
             policy == .splitView
             ? .splitView : OpenDisposition.withModifiers(held == .shift ? .newWindow : .foregroundTab)
         continuation?.yield(.opened(opened, url: target, disposition: disposition, byPage: true))
+    }
+
+    func openLater(consumingUserActivation: Bool) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            self?.open(.popup, consumingUserActivation: consumingUserActivation)
+        }
     }
 
     func followLater() {
@@ -933,6 +943,8 @@ private struct StubPageView: View {
                             Button("Open a page") { page.open(.foregroundTab) }
                             Button("Open in background") { page.open(.backgroundTab) }
                             Button("Shift-click a link") { page.open(.newWindow) }
+                            Button("A click's pop-up in 3 s") { page.openLater(consumingUserActivation: true) }
+                            Button("An allowed pop-up in 3 s") { page.openLater(consumingUserActivation: false) }
                             Button("Select the title") { page.selectTitle() }
                         }
                         HStack(spacing: 16) {
