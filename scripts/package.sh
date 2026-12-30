@@ -40,6 +40,9 @@ Environment:
                          The JSON of the Google Desktop app OAuth client that the Google and Notion Calendar
                          previews connect with, put in the bundle. Default: .local/GoogleCalendarClient.json;
                          without that file, or set to nothing, the build has none.
+  ODY_ANALYTICS_ENDPOINT The https address a --developer-id build sends usage data to, such as
+                         https://metrics.odybrowser.com/v1/events. Default: none, and the build sends no usage data.
+                         Any other build ignores it.
 HELP
     exit 0
     ;;
@@ -86,6 +89,14 @@ if [[ -n "$public_key" ]]; then
   plutil -replace SUScheduledCheckInterval -integer 28800 "$plist"
 else
   log "ODY_UPDATE_PUBLIC_KEY is empty: this build will not update itself"
+fi
+if "$developer_id" && [[ -n "${ODY_ANALYTICS_ENDPOINT:-}" ]]; then
+  [[ "$ODY_ANALYTICS_ENDPOINT" =~ ^https://[A-Za-z0-9.-]+/[A-Za-z0-9/._-]*$ ]] ||
+    die "ODY_ANALYTICS_ENDPOINT must be an https address"
+  plutil -replace OdyAnalyticsEndpoint -string "$ODY_ANALYTICS_ENDPOINT" "$plist"
+  log "usage data: this build sends Minimal usage data to $ODY_ANALYTICS_ENDPOINT unless it is turned off"
+else
+  log "usage data: this build sends none"
 fi
 
 # Inside out, in the order of Chromium's sign_chrome.py: the build's linker signatures alone fail strict verification.
