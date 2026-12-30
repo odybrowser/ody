@@ -4,6 +4,7 @@ import OdyAnalytics
 extension AnalyticsClient {
     static let endpointKey = "OdyAnalyticsEndpoint"
     static let releaseIdentifier = "org.odybrowser.Ody"
+    static let releaseEndpoint = "https://metrics.odybrowser.com/v1/events"
 
     static func live(directory: URL, bundle: Bundle = .main) -> AnalyticsClient {
         let value: (String) -> String = { bundle.object(forInfoDictionaryKey: $0) as? String ?? "" }
@@ -15,10 +16,10 @@ extension AnalyticsClient {
     }
 
     static func endpoint(_ text: String, identifier: String?) -> URL? {
-        guard let url = URL(string: text), let host = url.host(), url.user == nil else { return nil }
-        let isLocal = url.scheme == "http" && ["127.0.0.1", "localhost"].contains(host)
-        let isRelease = url.scheme == "https" && identifier == releaseIdentifier
-        return isLocal || isRelease ? url : nil
+        guard let url = URL(string: text) else { return nil }
+        if identifier == releaseIdentifier { return text == releaseEndpoint ? url : nil }
+        let isLocal = url.scheme == "http" && ["127.0.0.1", "localhost"].contains(url.host() ?? "")
+        return isLocal && url.user == nil ? url : nil
     }
 
     static func transport(to endpoint: URL) -> AnalyticsTransport {
@@ -29,7 +30,7 @@ extension AnalyticsClient {
         configuration.urlCredentialStorage = nil
         configuration.timeoutIntervalForRequest = 15
         configuration.httpAdditionalHeaders = ["User-Agent": "Ody", "Accept-Language": "en", "Accept": "*/*"]
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: SameEndpoint(), delegateQueue: nil)
         return { body in
             var request = URLRequest(url: endpoint)
             request.httpMethod = "POST"
@@ -40,10 +41,17 @@ extension AnalyticsClient {
             }
             switch response.statusCode {
             case 200..<300: return .accepted
-            case 408, 429, 500...:
+            case 300..<400, 408, 429, 500...:
                 return .retry(after: response.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init))
             default: return .rejected
             }
         }
     }
+}
+
+private final class SameEndpoint: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? { nil }
 }
