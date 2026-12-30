@@ -6,9 +6,9 @@ shows where the stores, window owners and native views fit together.
 Chrome extensions install from the Chrome Web Store and run in Ody as they do
 in Arc: Chromium's extension system is untouched, and the app draws the parts
 Chrome would draw with its own views. Core gives each window's `Browser` an
-extensions container of its own, as ArcCore does, and patch 0010 lets Core
-answer for Chrome's install and uninstall dialogs, both of which ArcCore
-replaces.
+extensions container of its own, as ArcCore does, and patch 0010 leaves
+Chrome's install and uninstall dialogs out of the build, so Core defines the
+two functions that make them. ArcCore replaces both too.
 
 ## Installing and removing
 
@@ -133,6 +133,11 @@ From `ExtensionRequestView.swift`, now `Features/Extensions/macOS/ExtensionReque
 - **`ExtensionRequestView`**: Arc's consent panels as measured (arc-extensions.md §8b): 450 pt wide, centred over the dimmed window; Ody's icon with the extension's and what it can do for an install, a puzzle piece for a removal; Return accepts, Esc cancels. Drawn in the window as Ody's dialogs are, where Arc uses a child window.
 - **`ExtensionRequestView.body`**, at `panel`: As Arc's Dialogs sheet, which its install prompt is.
 - **`PanelButton`**: Arc's panel button: its title, then the key that presses it.
+
+From `core/browser/ui/extension_dialogs_impl.h`, where it stood as a comment on `InstallExtensionDialogs`.
+
+- **`ExtensionInstallPrompt::GetDefaultShowDialogCallback`** and **`ExtensionUninstallDialog::Create`**: Core's definitions, in `extension_dialogs_impl.mm`. They make Chrome ask the app, through the page, before it installs or removes an extension, as ArcCore's replacements for Chrome's two dialogs do.
+- **`DisableExtensionInstallUI`** (was `InstallExtensionDialogs`): Keeps Chrome from showing anything once an install ends. Called before the browser starts.
 
 `Features/Extensions/macOS/ExtensionsMenu.swift` keeps these members.
 

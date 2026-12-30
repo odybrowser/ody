@@ -20,6 +20,10 @@ followed built the last two and looked further into the first. Their
 sections say what was built, and [Open decisions](#open-decisions) has what
 still waits.
 
+A later trial moved four of Chrome's UI factories into Core.
+[Factories defined in Core](#factories-defined-in-core) has what moved, what
+it saved and how it was checked.
+
 ## Every item
 
 Each item ends in one of four states. A **match** already behaves as
@@ -435,6 +439,131 @@ The reason for Arc's rule is unknown.
 
 Ody's GPU profile is upstream's, and it stays that way. The comparison read
 the profiles compiled into each engine and changed nothing.
+
+## Factories defined in Core
+
+Four patches let `//ody` replace a piece of Chrome's browser UI through a
+setter. Chrome kept its own definition as the fallback, so the linker kept
+the Views window, prompts and dialogs behind it, though Ody never built one.
+The trial gives the four the form patches 0022, 0037, 0040, 0041 and 0054
+already have: Chrome's file or target leaves the build and Core defines the
+function, as ArcCore does.
+
+| Patch | Leaves Chrome's build | Core defines |
+| --- | --- | --- |
+| 0003 | `//chrome/browser/ui/views/frame:browser_window_factory` | `BrowserWindow::CreateBrowserWindow` and both `BrowserWindow::FromBrowser` overloads |
+| 0004 | `permission_prompt_factory.cc` | `CreatePermissionPrompt`, `CreatePermissionPromptContentScrim` and `ShouldShowPermissionPromptEvenIfOmniboxEditedOrEmpty` |
+| 0008 | `//chrome/browser/ui/views:javascript_tab_modal_dialog_view_views` | `JavaScriptTabModalDialogManagerDelegateDesktop::CreateNewDialog` |
+| 0010 | `//chrome/browser/ui/views/extensions:extension_install_dialog_view_impl` and `extension_uninstall_dialog_impl.cc` | `ExtensionInstallPrompt::GetDefaultShowDialogCallback` and `extensions::ExtensionUninstallDialog::Create` |
+
+Core's classes behind these definitions did not change. Patches 0007 and
+0009 keep the setter form and were left out of the trial.
+
+Three of the definitions rest on a reading and not on a call that ran:
+
+- **`FromBrowser`.** Chrome's two overloads looked for a `BrowserView`, then
+  a `WebUIBrowserWindow`, then returned the browser's own window. Ody's
+  window is neither, so Core returns the browser's window directly.
+- **The content scrim.** Only Chrome's embedded permission prompt asks for
+  it, and that prompt is no longer built. Core's definition returns nothing.
+- **The omnibox helper.** Its callers are Chrome's own prompt factory and
+  its WebUI location bar. Core repeats Chrome's rule so the link holds.
+
+### What it saved
+
+One incremental build of the arm64 `out/Official` framework, from the same
+checkout and the same `args.gn` as the baseline it is compared with. The
+baseline was kept aside, with its symbols, before the build.
+
+| Framework executable | Before | After | Change |
+| --- | --- | --- | --- |
+| File | 258,132,000 | 255,275,360 | −2,856,640 bytes, −2.724 MiB, −1.107% |
+| `__TEXT` segment | 242,335,744 | 240,058,368 | −2,277,376 bytes, −2.172 MiB, −0.940% |
+| `__TEXT,__text` | 220,343,992 | 218,164,484 | −2,179,508 bytes, −2.079 MiB, −0.989% |
+| `__DATA_CONST` segment | 12,419,072 | 11,862,016 | −557,056 bytes, −0.531 MiB, −4.485% |
+| `__DATA` segment | 2,949,120 | 2,949,120 | 0 |
+| `__LINKEDIT` segment | 2,228,224 | 2,195,456 | −32,768 bytes |
+
+The framework bundle went from 369,929,736 to 367,073,096 bytes, the same
+2,856,640 bytes, which is 0.772% of it. No other file in it changed size.
+
+The symbols say where the code went. 13,694 function names left
+`__TEXT,__text` with 2,207,240 bytes, and 313 new ones came with 48,120.
+
+| Class | Functions | Bytes | Constructor |
+| --- | --- | --- | --- |
+| `BrowserView` | 400 → 49 | 78,960 → 7,240 | gone, with the virtual table |
+| `ToolbarView` | 181 → 1 | 35,108 → 12 | gone, with the virtual table |
+| `TabStrip` | 322 → 0 | 35,980 → 0 | gone |
+| `BrowserWidget` | 43 → 4 | 9,412 → 3,232 | gone, with the virtual table |
+| `WebUIBrowserWindow` | 154 → 9 | 10,088 → 1,144 | gone, with the virtual table |
+| `LocationBarView` | 234 → 232 | 44,136 → 43,288 | one of two stays |
+| The Views tab-modal dialog, both extension dialogs, the bubble, chip, quiet, embedded and exclusive-access prompts and the scrim | all → 0 | 25,632 → 0 | gone |
+
+Tab dragging, the tab container, the WebUI toolbar and the extensions
+toolbar went with them. Strings that hold a `chrome/browser/ui/views/` path
+fell from 900 to 654. A path string counts a file that left a `CHECK` or a
+trace name behind, so it is a sign and not a measure.
+
+### What still links
+
+The saving is about 1% because most of Chrome's Views UI is reached from
+places other than the four factories.
+
+- **`BrowserView` lookups.** 97 functions still call
+  `BrowserView::GetBrowserViewForBrowser` and 13 call
+  `GetBrowserViewForNativeWindow`, among them the location bar, the omnibox
+  popup, the feature promos and the Cast dialogs. They hold the 49 small
+  `BrowserView` functions that remain. None of them constructs a
+  `BrowserView`: the class has no constructor and no virtual table left.
+- **`LocationBarView` and `OmniboxViewViews`.** Whole, with their
+  constructors. `PresentationReceiverWindowView::Init` builds the location
+  bar, which builds the omnibox view.
+- **`SadTabView` and `SadTabController`.** Unchanged, behind patch 0007's
+  fallback, with the lookup of a page's contents view they use.
+- **`AppMenu`, `DownloadToolbarUIController`, `BookmarkBarView` and
+  `BrowserFrameViewMac`.** `WebUIBrowserPageHandler::OpenAppMenu` builds the
+  app menu and `BrowserWindowFeatures::InitPostWindowConstruction` builds
+  the download controller. The last two kept their virtual tables and have
+  no constructor symbol of their own left.
+- **Permission bubble views.** The prompt classes are gone. The bubble's
+  base, one-origin and two-origin views and the chip view stay at their
+  size, and the chip controller stays, smaller.
+
+### How the trial was checked
+
+- **Series.** `scripts/patches.sh export` and `status` report the three
+  series in step. By `git patch-id`, positions 3, 4, 8 and 10 are the only
+  ones that differ from the series before. 0040, 0041 and 0054 touch the
+  same files and each has one changed `index` line.
+- **Live, against a control.** Two renamed scratch copies of the app, one on
+  the new framework and one on the baseline framework, each with its own
+  data directory, the mock keychain and pages from a local server. Every
+  page interaction was a Chrome DevTools MCP tool call, and the same script
+  ran on both. A test extension, given at launch, made the `chrome.*` calls.
+  The two copies gave the same results.
+- **Stub.** Not run. Nothing the stub builds from changed.
+
+| Flow | Result | What ran |
+| --- | --- | --- |
+| Window creation | Passed | The window made at launch, with its size and tabs. `chrome.windows.create` for a normal and a pop-up window. A pop-up a page opens with `window.open`. `chrome.windows.remove`. |
+| Permission prompt | Passed up to the answer | A geolocation request stays pending, Chromium records one `Permissions.Prompt.Shown` with the disposition Core's prompt reports, and a reload ends it as ignored. |
+| JavaScript dialogs | Passed, answered by the MCP | `alert`, `confirm` accepted and dismissed, `prompt` with typed text and dismissed, a `confirm` from a cross-origin frame, and a `confirm` and a `prompt` held open for 2.5 s before the answer. A "Leave site?" dismissed and accepted. |
+| Extension install | Passed up to the answer | The Chrome Web Store's button raises the request and the store shows its install as processing. Closing the tab that asked declines it and nothing is installed. `chrome.permissions.request` is declined at once, as Core declines every prompt that is not an install. |
+| Extension uninstall | Passed up to the answer | `chrome.management.uninstall` with its confirmation stays pending. When the extension removes itself, the request closes and the call is rejected as cancelled. |
+
+Not verified:
+
+- **Ody's own buttons.** The prompts and dialogs are native surfaces, no
+  part of a page, so the MCP cannot press Allow, Block, Add or Uninstall or
+  the buttons of a JavaScript dialog. Accepting a permission, an install and
+  an uninstall did not run.
+- **A window the app makes on a command.** New Window is a native command.
+- **The scrim and the omnibox helper.** Nothing in Ody reaches them.
+- **One early session.** In the first session on the new framework the MCP
+  stopped answering each time a page opened a pop-up. After a relaunch on a
+  fresh data directory the same steps passed three times, as they did on the
+  baseline, and the hang did not come back. Its cause was not found.
 
 ## How it was checked
 

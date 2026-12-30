@@ -138,4 +138,14 @@ From `WebDialogFeature/WebDialogWindowController.swift`, now `Features/Dialogs/m
 - **`WebDialogWindowController`**: As Arc's `WebDialogFeature.WebDialogWindowController`: the engine's dialog in a window of its own, begun as a sheet on the page's window at the dialog's size.
 - **`WebDialogWindowController.init`**, at `windowFrameAutosaveName = "webDialogWindowAutosaveFrame"`: As Arc's: the frame is saved under this name, and each showing takes the dialog's size again.
 
+### Core's prompt and dialog definitions
+
+From `core/browser/ui/permission_prompt_impl.h` and `core/browser/ui/javascript_dialog_impl.h`, where these stood as comments on the functions that installed a factory.
+
+- **`CreatePermissionPrompt`** (was `PermissionPromptImpl::InstallFactory`): Core's definition, in `permission_prompt_impl.cc`. Chrome calls it for every permission request and gets a `PermissionPromptImpl`.
+- **`CreatePermissionPromptContentScrim`**: Core's definition returns no scrim. Only Chrome's embedded prompt asks its flow model for one, and that prompt is never made. ArcCore links no scrim view; what its own definition returns was not traced.
+- **`ShouldShowPermissionPromptEvenIfOmniboxEditedOrEmpty`**: Core's definition keeps Chrome's answer, for the caller Chrome's WebUI location bar still has. It stood in the same Chrome file as the two factories.
+- **`JavaScriptTabModalDialogManagerDelegateDesktop::CreateNewDialog`** (was half of `InstallJavaScriptDialogFactories`): Core's definition, in `javascript_dialog_impl.cc`. Chrome's manager calls it for every alert, confirm and prompt and gets a `TabModalDialogImpl`.
+- **`InstallAppModalDialogFactory`** (was the other half): Makes Chrome's app-modal manager build an `AppModalDialogImpl` for every beforeunload, through the manager's public setter. Called after Chrome has installed its own factory.
+
 Return to the [feature inventory](../README.md).

@@ -865,6 +865,8 @@ that clang-format writes.
 - **`QuitDownloadsPrompt`**: Arc's words and keys: Return closes, Esc keeps browsing. Arc draws its own panel over the key window; a sheet there is Ody's, as for its quit warning. Closing lets the engine cancel them and delete their partial files, Ody's own: Arc's stay behind.
 - **`QuitFailurePrompt`**: Ody's own. Arc's quit was not seen to report a failed write.
 - **`ApplicationScope.flushForQuit`** (was `SidebarStore.flush`): Captures the session links, the windows and the last Space and writes every queue now, and says whether every write succeeded, so a quit can wait for them. The links are written before quitting unloads pages, as Arc's mapping is.
+- **`BrowserWindow::CreateBrowserWindow`** (was `BrowserWindowImpl::InstallFactory`, in `core/browser/ui/browser_window_impl.mm`): Core's definition, since [patch 0003](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md) leaves Chrome's out of the build. Chrome calls it for each Browser, the ones it creates itself included, and gets a `BrowserWindowImpl`, which the Browser owns.
+- **`BrowserWindow::FromBrowser`**: Core's definition of both overloads, which the same Chrome file held. It answers with the Browser's own window, where Chrome's looked for a `BrowserView` and a `WebUIBrowserWindow` first and fell back to this. Every Browser's window is a `BrowserWindowImpl`, so `BrowserWindowImpl::FromBrowser` casts the answer.
 - **`ApplicationScope.freeze`** (was `SidebarStore.freeze`): After the final write nothing is written: the links are frozen before the windows let go of their pages.
 
 ## Exercising it

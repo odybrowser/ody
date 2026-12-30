@@ -3,13 +3,14 @@
 A native change starts with one question. **Does Chromium already expose
 the operation or callback you need?** If it does, implement the integration
 in [Core](../../architecture/core/README.mdx). If Chromium makes the decision
-internally, keep the patch small enough to expose a hook and implement
-Ody’s side of that hook in Core.
+internally, keep the patch small: expose a hook, or leave Chromium’s
+definition of a function out of the build so that Core defines it, and
+implement Ody’s side in Core.
 
 | Example | Where the change belongs |
 | --- | --- |
 | Copy a page with its history | Chromium already exposes `WebContents::Clone()`. [PageImpl::Clone][clone] calls it and wraps the result in Core. |
-| Supply a native permission prompt | [Patch 0004][prompt] exposes a factory registration point. [Core startup][startup] registers [Ody’s implementation][factory]. |
+| Supply a native permission prompt | [Patch 0004][prompt] leaves the file that defines Chromium’s prompt factory out of the build. [Core defines the function][factory] and returns Ody’s prompt. |
 
 If the engine already supplies the right data and only the user’s action
 changes, start at the [ODK interface](../../reference/README.md) and its
@@ -155,9 +156,8 @@ away before delivery. The stub can exercise UI handling but cannot
 establish that Chromium invoked the hook.
 
 [clone]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/page_impl.mm#L958-L967
-[prompt]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/chromium/patches/0004-ody-let-an-embedder-supply-permission-prompts.patch
-[startup]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/app/engine.mm#L388
-[factory]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/browser/ui/permission_prompt_impl.cc#L92-L103
+[prompt]: https://github.com/odybrowser/ody/blob/main/chromium/patches/0004-ody-let-an-embedder-define-CreatePermissionPrompt-as.patch
+[factory]: https://github.com/odybrowser/ody/blob/main/core/browser/ui/permission_prompt_impl.cc
 [build]: https://github.com/odybrowser/ody/blob/main/CONTRIBUTING.md#build-and-run
 [script]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/scripts/build.sh#L113-L140
 [gn]: https://github.com/odybrowser/ody/blob/36c49aafb945f9b9cf6add4b524675eda47a73d6/core/BUILD.gn
