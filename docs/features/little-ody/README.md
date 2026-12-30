@@ -18,7 +18,8 @@ with a sidebar container of its own that holds its pages and never shows.
   switch off the click opens a split, as in Arc.
 - **Links from other apps**, while "Links from other apps open in Little Ody" is
   on, which is Arc's default. A route in Air Traffic Control wins over the
-  switch, and a route or the default can name Little Ody itself.
+  switch, and a route or the default can name Little Ody itself. A page
+  continued from an iPhone or iPad with Handoff counts as such a link.
 - **A link in a page, or an address typed into a tab,** that a route sends to
   Little Ody, as in Arc.
 
