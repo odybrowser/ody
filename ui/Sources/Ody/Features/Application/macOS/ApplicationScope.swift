@@ -171,6 +171,8 @@ final class ApplicationScope {
         stores.changed = { [weak self] _ in self?.storesChanged() }
         liveFolders.quitting = { [weak self] in self?.isQuitting ?? true }
         liveFolders.kept = { [windows] in Set(windows.all.compactMap(\.selection.current)) }
+        liveFolders.shownSpaces = { [windows] in Set(windows.all.map(\.selection.shownSpace)) }
+        liveFolders.prune()
         runtime.windowClosed = { [weak self] record in
             guard let self, !runtime.isShuttingDown, !storage.coordinator.isFrozen else { return }
             storage.closedWindows.record(record)
