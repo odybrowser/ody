@@ -318,6 +318,83 @@ object, and no tab appears for it. From a shown tab the same call opens a
 tab. That is the placement of a background page's pop-up, which this phase
 did not change.
 
+### A pop-up from a tab out of sight
+
+The author decided on 2026-12-30 that the click is honoured. A page the window
+doesn't show opens a page when the open used up the page's user activation,
+and the real child becomes a tab of the same window, behind the tab the user
+went to. This is Ody's own. Arc's policy callback turns away every open from a
+page that isn't among the ones its window shows, whatever the gesture, which
+the static read of its binary confirmed. The Arc lab was gone by then, so no
+live run backs either side for this case. What Arc does for a shown tab, a
+plain or sized pop-up as a tab of the same window, was confirmed live earlier
+and is unchanged.
+
+The signal is the `user_gesture` argument of Chromium's
+`WebContentsDelegate::AddNewContents`, which Core passes on as
+`consumed_user_activation` of `Page::Observer::OnPageDecideNavigationPolicy`
+and ODK as the third argument of `Page.navigationPolicy`. For an open that
+keeps its opener it is the renderer's answer to consuming the frame's
+transient activation in `RenderFrameImpl::CreateNewWindow`. For one that
+drops it, `noopener` or a `target=_blank` link, it is the browser's own
+consumption in `RenderFrameHostImpl::CreateNewWindow`. It is false for the
+other reasons the pop-up blocker lets an open through: a site whose pop-ups
+are allowed, the fullscreen and window management allowance and an embedder
+bypass. The blocker runs first, in `CanCreateWindow`, so a blocked pop-up
+never reaches the question. `OpenURLFromTab` passes false, as
+`OpenURLParams::user_gesture` defaults to true for requests the browser
+makes itself and consumes nothing.
+
+So an open from a page out of sight is turned away unless the flag is set.
+With it set the page is made and placed by the usual rules, and nothing
+selects it, reveals its Space or brings a window forward. Two things are
+left out for such an opener, both Ody's own: a link ruled to a Little window
+opens as a tab, and a link routed to another profile's Space opens there in
+the background.
+
+Checked on a copy of Ody with Core relinked from this branch, through the
+Chrome DevTools MCP only, with a page of its own whose button opens the
+child 3.2 s after the click and an extension that selects another tab of
+the same window 0.8 s after it:
+
+- **Passed.** The sized pop-up, with the MCP stopped before the open and
+  with it attached: `window.open` returned a window in 5 to 17 ms, the child
+  was fetched with the opener's Referer, had `window.opener`, posted its
+  message back, stayed open, and its tab sat after its opener in the same
+  window with the selection where the user had put it. Asked to come forward
+  by the opener's `window.focus()`, it showed at the window's full size. The
+  same for a plain `window.open`. `noopener` and a `target=_blank` link made
+  their tab with no opener. A redirected child that closed itself reported
+  `closed` to its opener and its tab left.
+- **Passed, the controls.** With no click the open was blocked, shown or
+  not. A click whose activation had run out by the open, at 6.5 s, was
+  blocked. On a site whose pop-ups were allowed, an open with no click from
+  the page out of sight got a window that was closed within a second and no
+  request for the child, and the same open from the shown page made a
+  selected tab. A shown page's sized and plain pop-ups and its new-tab link
+  were selected as before and a ⌘-Enter on a link made a background tab.
+- **Not run.** The stub, which the MCP cannot drive, so its two buttons were
+  only compiled. A pinned opener, whose Peek should wait behind, a split, a
+  Little window, a route to another Space or profile, a second Space and an
+  incognito window, none of which the MCP can set up.
+
+Two things seen and left alone. The engine's own tab strip names its active
+tab as the child's `openerTabId` to an extension when the opener is not the
+active one, since Core inserts the page with no source; Ody's sidebar
+records the real opener. And an extension's `chrome.tabs.update` with
+`active` changes the engine's active tab without Ody selecting it.
+
+A child that is still turned away keeps a separate fault under a debugger.
+Blink holds the opener in a nested loop after `window.open`, in
+`WebDevToolsAgentImpl::DidShowNewWindow`, when an attached client asked new
+targets to wait for it, and the child the browser has dropped never
+resumes it. One run with the MCP attached, a site with pop-ups allowed and
+an open with no click from the page out of sight, stalled the opener: no
+event after the open, its renderer and the GPU process near a full core,
+and stopping the MCP did not free it, so the renderer was ended by hand. The
+honoured case made no such stall with the MCP attached. Nothing in this
+change touches that wait, and no claim is made about other busy renderers.
+
 ## Infobars
 
 Chrome creates an infobar and nothing shows it, because only Chrome's
@@ -615,5 +692,7 @@ apart from the others:
   either. Whether a dropped notice, the remote debugging one first, should
   be shown. Whether `devToolsFolder` stays while upstream's dialog is the
   default.
-- **A hidden tab's pop-up.** Whether a pop-up from a background tab that
-  still holds a click should open a tab, as it does from a shown one.
+- **The wait under a debugger.** A child the app turns away leaves its
+  opener waiting when a debugger is attached, as
+  [the pop-up from a tab out of sight](#a-pop-up-from-a-tab-out-of-sight)
+  records. Whether Core should resume it is not decided.

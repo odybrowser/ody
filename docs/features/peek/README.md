@@ -349,6 +349,8 @@ Archive Restore stay where they are with no route, and with a route to Most
 Recent Space, to a deleted Space or to the Space they are already in.
 
 Arc asks from the Space in front, and a page out of sight opens no tab there.
+In Ody it opens one only with a click of its own, as the
+[sidebar note](../sidebar/README.md#pages-opened-by-other-pages) says.
 Ody's own choice is to ask from the Space of the page that opened the link, so a
 pinned tab or Favorite still loading behind another profile's Space keeps its
 link: the Peek waits on its tab, and a tab it opens joins its own Space.

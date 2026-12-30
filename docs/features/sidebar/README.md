@@ -263,6 +263,20 @@ A pinned tab's foreground opens and a Shift-click from any tab go to a
 [Peek](../peek/README.md) instead. Arc hosts sized popups as plain tabs too, so
 there is no popup window.
 
+A page out of sight, a tab the window doesn't show, opens a page only with a
+click of its own: the open has to have used up the page's user activation, as
+a `window.open` a few seconds after a click the user made before switching
+away. This is Ody's own, by the author's decision of 2026-12-30: Arc's policy
+turns away every open from a page that isn't shown, whatever the gesture. The
+page the engine made is kept, with its opener, and its tab goes where a shown
+opener's would, after the opener's last descendant in the same window. It is
+never selected and the Space shown doesn't change, so the tab loads behind the
+one the user went to, and a pinned opener's Peek waits on its tab. Any other
+open from a page out of sight is still turned away, also on a site whose
+pop-ups are allowed. The
+[engine parity decision](../../decisions/engine-parity/README.md#a-pop-up-from-a-tab-out-of-sight)
+has the signal and how it was checked.
+
 A page that closes itself, as after an OAuth sign-in, is archived like a ⌘W, and
 the next selection follows the opener as in Arc: the next tab below with the
 same opener, else the one above, else the opener, before the previous tab.

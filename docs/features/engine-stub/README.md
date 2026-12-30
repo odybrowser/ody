@@ -99,6 +99,7 @@ December 26, 2026 when the browser gained its restore batches.
 - **`requestPictureInPicture`**: As the engine: one controller for the page's life, shown and hidden as picture-in-picture starts and ends, and a paused video may enter too.
 - **`contextMenu`**: A short stand-in for the engine's page menu: the items the app's own parts answer.
 - **`addExtension`**: As the Chrome Web Store's Add button: the engine asks through the page before it installs.
+- **`openLater`**, from the page's "A click's pop-up in 3 s" and "An allowed pop-up in 3 s" buttons: A `window.open` three seconds after a click, time to select another tab. The first stands for one that used up the click's activation, the second for one let through without it, as on a site whose pop-ups are allowed.
 - **`alertLater`**: As Chrome and Arc: an alert from a hidden page returns at once and its panel waits for the page to be shown.
 - **`askToLeave(windowIDs:)`**, at the pending prompt: As Core's `HoldsLeavePrompt`: a window with a page whose "Leave site?" is already up refuses the check before any of its pages is asked.
 - **`leaveDialogs`**: Chromium shows `beforeunload` dialogs app-modally: one at a time across pages, each bringing its tab forward. The dialog follows the request to come forward whether or not the page was shown, as Core's `AppModalDialogImpl` runs it, so the window decides for a page it did not show.
