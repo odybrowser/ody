@@ -68,7 +68,7 @@ final class StoreDeveloperHost: DeveloperHost {
             "odyVersion":
                 "\(bundle["CFBundleShortVersionString"] as? String ?? "") (\(bundle["CFBundleVersion"] as? String ?? ""))",
             "deviceInfo": [
-                "deviceId": String(cString: model),
+                "deviceId": String(decoding: model.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self),
                 "osVersion": "MacOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
             ],
             "extensions": scope.features.extensions.installed.map { ["name": $0.name, "version": $0.version] },
