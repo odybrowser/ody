@@ -75,7 +75,10 @@ extension WindowScope {
         let announce: (ContentID, PageID?) -> Void = { [weak self] in self?.announceBackground($0, from: $1) }
         let openBar: () -> Void = { [features] in features.commandBar.open(.newTab) }
         let note: (UsageSignal) -> Void = { [weak self] in self?.usage.note($0) }
-        features.commands.performed = { [weak self] in self?.usage.note($0.usage) }
+        features.commands.performing = { [weak self] command, run in
+            guard let self else { return run() }
+            usage.performing(command.usage, run)
+        }
         features.siteSettings.noted = note
         splits.joined = { note(.feature(.splitView)) }
         peeks.presented = { note(.feature(.peek)) }

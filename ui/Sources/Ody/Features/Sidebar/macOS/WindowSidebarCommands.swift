@@ -15,12 +15,13 @@ final class WindowSidebarCommands: SidebarCommands {
 
     func perform(_ command: SidebarCommand) {
         guard let scope else { return }
+        scope.usage.performing(command.usage) { run(command, in: scope) }
+    }
+
+    private func run(_ command: SidebarCommand, in scope: WindowScope) {
         let shown = scope.selection.shownSpace
-        scope.usage.note(command.usage)
         switch command {
-        case .select(let content):
-            scope.usage.selected(content)
-            scope.switching.select(content)
+        case .select(let content): scope.switching.select(content)
         case .selectSplit(let tab): scope.splits.selectSplit(tab)
         case .show(let content): scope.switching.reveal(content)
         case .separatePage(let content): scope.pageActions.separatePage(of: content)
