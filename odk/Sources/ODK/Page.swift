@@ -99,7 +99,7 @@ public protocol Page: AnyObject, Observable {
     /// (`OpenDisposition.forRequest`), and before it makes any page the page opens, as ADK's
     /// `decidePolicyForNavigationAction`. A new page comes as an `opened` event, a Little window's in a created
     /// browser. The engine waits for the answer.
-    var navigationPolicy: ((URL, OpenDisposition?) -> NavigationPolicy)? { get set }
+    var navigationPolicy: ((URL, OpenDisposition?, _ consumedUserActivation: Bool) -> NavigationPolicy)? { get set }
     /// Asked when a history swipe finds nowhere to go that way in the page's own history: whether the app can go
     /// there itself, as ADK's `webContents:canExternallyNavigate:`. The engine waits for the answer.
     var canNavigateExternally: ((NavigationDirection) -> Bool)? { get set }
