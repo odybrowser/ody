@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Wed, 30 Dec 2026 09:02:04 -0800
+Subject: [PATCH] ody: skip the debugger wait for a new window dropped as it is
+ shown
+
+---
+ content/browser/renderer_host/render_frame_host_impl.cc | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
+index 2cd250b62010c088bb82e7cd91891b79cb8b4e0b..98391b34bda8db90959e3b0e60bbdf4ae0fe2e9a 100644
+--- a/content/browser/renderer_host/render_frame_host_impl.cc
++++ b/content/browser/renderer_host/render_frame_host_impl.cc
+@@ -11279,6 +11279,8 @@ void RenderFrameHostImpl::CreateNewWindow(
+   new_main_rfh->render_view_host()->RenderViewCreated(new_main_rfh);
+ 
+   int routing_id = new_rwh->GetRoutingID();
++  base::WeakPtr<RenderFrameHostImpl> weak_new_main_rfh =
++      new_main_rfh->GetWeakPtr();
+ 
+   // These can point to freed memory after the call to ShowCreatedWindow(), even
+   // if that method returns non-null. Null them out here to prevent inadvertent
+@@ -11291,6 +11293,10 @@ void RenderFrameHostImpl::CreateNewWindow(
+       this, routing_id, params->disposition, *params->features,
+       params->consumes_user_activation);
+ 
++  if (!weak_new_main_rfh) {
++    reply->wait_for_debugger = false;
++  }
++
+   // Cannot populate window geometry until after ShowCreatedWindow().
+   if (shown_contents) {
+     if (auto* shown_rfh = shown_contents->GetPrimaryMainFrame()) {
