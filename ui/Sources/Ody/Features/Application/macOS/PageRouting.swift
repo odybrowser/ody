@@ -24,8 +24,10 @@ enum PageRouting {
                 direction == .back
                     && scope(id)?.features.navigation.host?.canReturnToOpener(from: PageID(id)) == true
             }
-            page.navigationPolicy = { url, disposition in
-                scope(id)?.policy.decide(for: id, to: url, disposition: disposition) ?? .navigate
+            page.navigationPolicy = { url, disposition, consumedUserActivation in
+                scope(id)?.policy.decide(
+                    for: id, to: url, disposition: disposition, consumedUserActivation: consumedUserActivation)
+                    ?? .navigate
             }
         }
         runtime.engine.pageEnded = { id in

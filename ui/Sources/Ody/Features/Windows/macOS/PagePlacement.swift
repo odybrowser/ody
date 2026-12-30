@@ -48,6 +48,8 @@ final class PagePlacement {
             return
         }
         let disposition = asked == .backgroundTab && held.contains(.option) ? .splitView : asked
+        let source = insidePeek ? peeks.page(over: opener) : pages.contents[opener]
+        let inSight = source.map { front.isInSight($0.id) } ?? true
         let inWindow = disposition == .newWindow && (!byPage || insidePeek || !policy.allowsShiftClickToPeek)
         if inWindow, insidePeek || records.kind != .regular {
             page.drop()
@@ -59,10 +61,13 @@ final class PagePlacement {
                 let content = opening.insert(opening.make(url: url), atTopOf: selection.shownSpace)
             else { return page.drop() }
             pages.install(page, for: content)
-            return inWindow ? others.tearOff(content) : switching.select(content)
+            if inWindow { others.tearOff(content) } else if inSight { switching.select(content) }
+            return
         }
         guard let space = records.space(of: opener) else { return page.drop() }
         let background = disposition == .backgroundTab
+        let behind = background || !inSight
+        let announcer = inSight ? source.map { PageID($0.id) } : nil
         let asksSplit = disposition == .splitView
         let fromKept = !background && !asksSplit && records.keepsAddress(opener)
         let routed =
@@ -78,7 +83,7 @@ final class PagePlacement {
         if let routed {
             guard opening.insert(tab, atTopOf: routed) != nil else { return page.drop() }
             pages.install(page, for: content)
-            return background ? announce(content, pageID(of: opener)) : switching.reveal(content)
+            return behind ? announce(content, announcer) : switching.reveal(content)
         }
         let split = asksSplit && space == selection.shownSpace
         let full = split && records.presented(with: opener).count >= Tab.contentLimit
@@ -90,12 +95,10 @@ final class PagePlacement {
         }
         pages.install(page, for: content)
         if full { return toast(.splitViewFull, .window) }
-        if moved { return switching.reveal(content) }
+        if moved, inSight { return switching.reveal(content) }
         guard records.isSelectable(content, in: selection.shownSpace) else { return }
-        if background {
-            announce(content, insidePeek ? peeks.page(over: opener).map { PageID($0.id) } : pageID(of: opener))
-        }
-        if inWindow { others.tearOff(content) } else if !background { switching.select(content) }
+        if behind { announce(content, announcer) }
+        if inWindow { others.tearOff(content) } else if !behind { switching.select(content) }
     }
 
     func place(_ page: any Page, isActive: Bool, in context: ContextID) {
@@ -109,8 +112,6 @@ final class PagePlacement {
         pages.install(page, for: content)
         if isActive { switching.reveal(content) }
     }
-
-    private func pageID(of content: ContentID) -> PageID? { pages.contents[content].map { PageID($0.id) } }
 
     private func move(_ content: ContentID, toSpaceRoutedFor url: URL?, from opener: ContentID) -> Bool {
         guard let url, policy.navigation(for: opener, to: url) == .newPage,
