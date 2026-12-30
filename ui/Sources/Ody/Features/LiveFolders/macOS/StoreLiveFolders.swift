@@ -50,7 +50,13 @@ final class StoreLiveFolders: LiveFolderHost {
 
     func liveFolder(_ id: UUID) -> GitHubLiveFolder? { folder(FolderID(id)) }
 
-    func hasRows(_ id: UUID) -> Bool { !rows(in: FolderID(id)).isEmpty }
+    func shownRequests(_ id: UUID) -> [GitHubPullRequest] {
+        let folder = FolderID(id)
+        let known = Dictionary(cached(in: folder).map { ($0.url, $0) }) { first, _ in first }
+        return rows(in: folder).map {
+            known[$0.url] ?? GitHubPullRequest(url: $0.url, title: $0.tab.contents.first?.title ?? "")
+        }
+    }
 
     func apply(_ result: Result<[GitHubPullRequest], GitHubFolderError>, to id: UUID, at now: Date) {
         let folder = FolderID(id)

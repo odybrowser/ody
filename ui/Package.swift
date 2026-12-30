@@ -65,7 +65,8 @@ let sharedFeatureSources: [String: [String]] = [
         "LittleReuse.swift", "LittleSession.swift",
     ],
     "LiveFolders": [
-        "GitHubLiveFolder.swift", "GitHubPullRequest.swift", "LiveFolderRefreshPolicy.swift", "LiveFolderRows.swift",
+        "GitHubLiveFolder.swift", "GitHubPullRequest.swift", "GitHubPullRequestResults.swift",
+        "GitHubPullRequestSearch.swift", "LiveFolderRefreshPolicy.swift", "LiveFolderRows.swift",
     ],
     "Media": [
         "MediaControlsFlags.swift", "MediaTargeting.swift", "MediaTray.swift", "PictureInPictureConfiguration.swift",
