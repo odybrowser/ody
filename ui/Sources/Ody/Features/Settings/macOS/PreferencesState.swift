@@ -2,6 +2,7 @@ import Foundation
 import ODK
 import Observation
 import OdyAdBlocker
+import OdyAnalytics
 import OdyApplication
 import OdyLinkRouting
 import OdyProfiles
@@ -13,6 +14,7 @@ struct SettingsClients {
     let adBlocker: AdBlocker
     let keptSites: KeptSites
     let linkRouting: LinkRoutingClient
+    let analytics: AnalyticsClient
 }
 
 struct ProfileState: Identifiable, Equatable {

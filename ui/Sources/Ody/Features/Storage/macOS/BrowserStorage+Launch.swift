@@ -50,6 +50,7 @@ extension BrowserStorage {
         try? FileManager.default.removeItem(at: layout.staging)
         if LegacySource.isPresent(in: directory) {
             _ = try LegacyImporter(directory: directory, layout: layout).run()
+            launch.migrated = true
         } else {
             try FirstGeneration.write(to: layout)
             launch.fresh = true

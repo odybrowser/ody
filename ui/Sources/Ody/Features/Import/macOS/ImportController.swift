@@ -26,6 +26,7 @@ final class ImportController {
     let engine: any BrowserApplication
     let defaultProfile: UUID
     weak var host: (any ImportHost)?
+    var committed: () -> Void = {}
 
     init(profiles: ImportProfiles, history: ImportHistory, engine: any BrowserApplication, defaultProfile: UUID) {
         self.profiles = profiles
@@ -72,6 +73,7 @@ final class ImportController {
             throw ImportError.save
         }
         host.adoptStaged()
+        committed()
         do {
             try profiles.clear()
         } catch {

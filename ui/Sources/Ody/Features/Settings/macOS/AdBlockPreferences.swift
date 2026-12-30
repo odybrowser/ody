@@ -4,6 +4,7 @@ import SwiftUI
 struct AdBlockPreferences: View {
     let adBlocker: AdBlocker
     let openInfo: (URL) -> Void
+    let used: () -> Void
     @State private var showsAdvanced = false
 
     var body: some View {
@@ -13,6 +14,7 @@ struct AdBlockPreferences: View {
             } control: {
                 Button(adBlocker.isEnabled ? "Turn Off All" : "Turn On") {
                     adBlocker.setEnabled(!adBlocker.isEnabled)
+                    used()
                 }
             }
             PreferenceRowDivider()
@@ -41,7 +43,7 @@ struct AdBlockPreferences: View {
             .opacity(adBlocker.isEnabled ? 1 : 0.4)
         }
         .sheet(isPresented: $showsAdvanced) {
-            AdBlockSettingsDialog(adBlocker: adBlocker, openInfo: openInfo)
+            AdBlockSettingsDialog(adBlocker: adBlocker, openInfo: openInfo, used: used)
         }
         VStack(alignment: .leading, spacing: 4) {
             Text("Applies to all profiles.")
@@ -62,6 +64,7 @@ struct AdBlockPreferences: View {
             adBlocker.isOn(toggle)
         } set: {
             adBlocker.set(toggle, on: $0)
+            used()
         }
     }
 }

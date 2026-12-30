@@ -74,11 +74,12 @@ package final class SoftwareUpdate {
 
     package static let releasesURL = URL(string: "https://github.com/odybrowser/ody/releases")!
 
-    private static let lastLaunchedBuildKey = "lastLaunchedBundleVersion"
+    nonisolated private static let lastLaunchedBuildKey = "lastLaunchedBundleVersion"
     private static let simulatedUpdateKey = "simulatedUpdateCompleted"
     nonisolated private static let automaticUpdateWillRelaunchAppKey = "automaticUpdateWillRelaunchApp"
 
     package nonisolated static let launchFollowsAutomaticUpdate = takeAutomaticUpdateRelaunch()
+    package nonisolated static let buildBeforeLaunch = UserDefaults.standard.string(forKey: lastLaunchedBuildKey)
 
     nonisolated private static func takeAutomaticUpdateRelaunch() -> Bool {
         let follows = UserDefaults.standard.bool(forKey: automaticUpdateWillRelaunchAppKey)
@@ -91,7 +92,7 @@ package final class SoftwareUpdate {
         let simulated = defaults.bool(forKey: simulatedUpdateKey)
         defaults.removeObject(forKey: simulatedUpdateKey)
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
-        let last = defaults.string(forKey: lastLaunchedBuildKey)
+        let last = buildBeforeLaunch
         if hasUpdater, let build { defaults.set(build, forKey: lastLaunchedBuildKey) }
         return UpdateRelaunchPolicy.launchFollowsUpdate(
             hasUpdater: hasUpdater, simulated: simulated, build: build, lastBuild: last,

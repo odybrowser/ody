@@ -12,6 +12,7 @@ extension ApplicationScope {
         }
         SiteSearchMigrations.seed(engine.browserContext(id: id))
         recognizeWindows()
+        analytics.feature(.profiles)
         didCreateProfile(profile)
         return profile
     }
@@ -47,6 +48,7 @@ extension ApplicationScope {
     var settingsClients: SettingsClients {
         SettingsClients(
             profiles: StoreProfileQueries(app: self), spaces: StoreSpaceRecords(stores: stores),
-            keyBindings: keyBindings, adBlocker: adBlocker, keptSites: optimizer.sites, linkRouting: linkRouting)
+            keyBindings: keyBindings, adBlocker: adBlocker, keptSites: optimizer.sites, linkRouting: linkRouting,
+            analytics: analytics)
     }
 }

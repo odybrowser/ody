@@ -5,6 +5,7 @@ import SwiftUI
 struct MemorySaverPreferences: View {
     let sites: KeptSites
     let profiles: [ProfileState]
+    let used: () -> Void
     @AppStorage(OptimizerSettings.enabledKey) private var isOn = OptimizerSettings.isEnabledByDefault
     @State private var chosen: UUID?
     @State private var typed = ""
@@ -41,12 +42,22 @@ struct MemorySaverPreferences: View {
                     }
                 }
             } control: {
-                Toggle("Memory Saver", isOn: $isOn).labelsHidden().controlSize(.mini)
+                Toggle(
+                    "Memory Saver",
+                    isOn: Binding {
+                        isOn
+                    } set: {
+                        isOn = $0
+                        used()
+                    }
+                )
+                .labelsHidden()
+                .controlSize(.mini)
             }
             if let profile {
                 PreferenceRowDivider()
                 KeptSitesList(
-                    sites: sites, profile: profile, profiles: profiles, chosen: $chosen, typed: $typed,
+                    sites: sites, profile: profile, profiles: profiles, used: used, chosen: $chosen, typed: $typed,
                     wasRefused: $wasRefused
                 )
                 .disabled(!isOn)
@@ -71,6 +82,7 @@ private struct KeptSitesList: View {
     let sites: KeptSites
     let profile: ProfileState
     let profiles: [ProfileState]
+    let used: () -> Void
     @Binding var chosen: UUID?
     @Binding var typed: String
     @Binding var wasRefused: Bool
@@ -101,6 +113,7 @@ private struct KeptSitesList: View {
             } control: {
                 Button {
                     sites.remove(site, from: ProfileID(profile.id))
+                    used()
                 } label: {
                     Image(systemName: "minus.circle")
                 }
@@ -129,6 +142,9 @@ private struct KeptSitesList: View {
     private func add() {
         guard !typed.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         wasRefused = !sites.add(typed, to: ProfileID(profile.id))
-        if !wasRefused { typed = "" }
+        if !wasRefused {
+            typed = ""
+            used()
+        }
     }
 }

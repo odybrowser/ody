@@ -1,6 +1,7 @@
 import AppKit
 import ODK
 import OdyAdBlocker
+import OdyAnalytics
 import OdyApplication
 import OdyDomain
 import OdyIdentity
@@ -26,6 +27,7 @@ final class ApplicationScope {
     let home: StorableHome
     let keyBindings: KeyBindingsClient
     let adBlocker: AdBlocker
+    let analytics: AnalyticsClient
     let developerMode: DeveloperModeClient
     let linkRouting: LinkRoutingClient
     let downloads: DownloadsController
@@ -68,6 +70,7 @@ final class ApplicationScope {
         keyBindings = KeyBindingsClient(directory: directory)
         developerMode = DeveloperModeClient(directory: directory)
         adBlocker = AdBlocker(directory: directory, engine: EngineBlockLists(engine: engine))
+        analytics = .live(directory: directory)
         linkRouting = LinkRoutingClient(directory: directory)
         downloadEvents = EngineDownloadEvents(engine: engine)
         let stores = storage.stores
@@ -159,6 +162,7 @@ final class ApplicationScope {
         importHost.app = self
         features.profiles.host = profilesHost
         features.imports.host = importHost
+        features.imports.committed = { [analytics] in analytics.feature(.browserImport) }
         features.liveFolders.host = liveFolders
         features.media.host = mediaHost
         storage.captureWindows = { [windows] closed in

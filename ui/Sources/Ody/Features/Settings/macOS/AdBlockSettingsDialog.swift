@@ -4,6 +4,7 @@ import SwiftUI
 struct AdBlockSettingsDialog: View {
     let adBlocker: AdBlocker
     let openInfo: (URL) -> Void
+    let used: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -48,6 +49,7 @@ struct AdBlockSettingsDialog: View {
                     adBlocker.selectedLists.contains(feed.id)
                 } set: {
                     adBlocker.setList(feed.id, enabled: $0)
+                    used()
                 }
             ) {
                 Text(feed.displayName).font(.system(size: 13))
