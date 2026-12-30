@@ -72,7 +72,9 @@ final class PagePlacement {
         let fromKept = !background && !asksSplit && records.keepsAddress(opener)
         let routed =
             insidePeek || inWindow || asksSplit
-            ? nil : url.flatMap { policy.route(for: $0, from: opener) }.flatMap { $0.inOwnContext ? $0.space : nil }
+            ? nil
+            : url.flatMap { policy.route(for: $0, from: opener, inSight: inSight) }
+                .flatMap { $0.inOwnContext ? $0.space : nil }
         let peeksFromKept = fromKept && peeksFromKeptTabs() && !(disposition == .popup && routed != nil)
         if !insidePeek, !inWindow, disposition == .newWindow || peeksFromKept {
             peeks.present(page, from: opener)

@@ -85,9 +85,9 @@ final class LinkPolicy {
         asksRoute(for: url, from: content) && router().opensPageLinkInLittle(url)
     }
 
-    func route(for url: URL, from content: ContentID) -> Route? {
+    func route(for url: URL, from content: ContentID, inSight: Bool = true) -> Route? {
         guard asksRoute(for: url, from: content), !router().opensPageLinkInLittle(url),
-            let space = otherSpace(for: url)
+            let space = otherSpace(for: url, from: inSight ? nil : records.space(of: content))
         else { return nil }
         return Route(space: space, inOwnContext: records.context(of: space) == records.key(of: content)?.context)
     }
@@ -103,9 +103,9 @@ final class LinkPolicy {
             && LittleBrowserPreferences.opensOnOptionCommandClick ? .littleWindow : .navigate
     }
 
-    private func otherSpace(for url: URL) -> SpaceID? {
+    private func otherSpace(for url: URL, from space: SpaceID? = nil) -> SpaceID? {
         let shared = Set(records.stores.directory.references.map(\.space.rawValue))
-        return router().otherSpace(for: url, from: selection.shownSpace.rawValue) { shared.contains($0) }
+        return router().otherSpace(for: url, from: (space ?? selection.shownSpace).rawValue) { shared.contains($0) }
             .map { SpaceID($0) }
     }
 
@@ -119,7 +119,7 @@ final class LinkPolicy {
         _ url: URL, from content: ContentID, background: Bool, inSight: Bool = true
     ) -> NavigationPolicy? {
         if inSight, routesToLittle(url, from: content) { return .littleWindow }
-        guard let route = route(for: url, from: content), !route.inOwnContext else { return nil }
+        guard let route = route(for: url, from: content, inSight: inSight), !route.inOwnContext else { return nil }
         let opener = inSight ? pages.contents[content].map { PageID($0.id) } : nil
         Task { [weak self] in self?.openRouted(url, route.space, background, opener) }
         return .ignore
