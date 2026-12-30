@@ -19,7 +19,7 @@ that wording. The rule it records is kept by the owner in the table below.
 
 A feature folder holds the rules that need no Mac: commands, state, policies
 and message values. They build into `OdyApplication`, or into the feature's
-own target for the ten features the
+own target for the eleven features the
 [feature folders](../../decisions/feature-folders/README.md#feature-targets)
 decision lists. Its `macOS/` folder holds the views, windows, AppKit
 interaction, system clients and the feature's store-backed host.

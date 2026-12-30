@@ -40,11 +40,11 @@ would still couple the shared logic to macOS.
 ## Targets and packaging
 
 [ui/Package.swift][manifest] splits one source tree between the native
-target, the shared application target and ten feature targets.
+target, the shared application target and eleven feature targets.
 
 - `OdyApplication` starts at `Sources/Ody/Features` and excludes
   `nativeFeatureFolders` and the folders of `featureModules`. It depends on
-  `OdyDomain`, `OdyIdentity` and the four feature targets its files name.
+  `OdyDomain`, `OdyIdentity` and the five feature targets its files name.
 - Each entry of `featureModules` makes a target from one feature folder
   without its `macOS/` child: `OdyMedia` from `Features/Media/`.
 - `Ody` starts at `Sources/Ody` and excludes the files listed in
@@ -79,6 +79,7 @@ A feature folder's shared files become a target when three things hold.
 | Target | Folder | Depends on | Holds |
 | --- | --- | --- | --- |
 | `OdyAdBlocker` | `AdBlocker/` | Nothing | Settings, exclusions and the block list cache |
+| `OdyAnalytics` | `Analytics/` | Nothing | The usage data events, their once-a-day rules, the queue and the stored choice |
 | `OdyCapture` | `Capture/` | `OdyIdentity` | The capture commands, file names, notices and session |
 | `OdyDialogs` | `Dialogs/` | `OdyIdentity` | A page's pending requests and the permission prompt |
 | `OdyLinkRouting` | `LinkRouting/` | `OdyIdentity` | Air Traffic Control rules, link outcomes, sign-in flows and the page locks |

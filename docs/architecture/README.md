@@ -170,7 +170,7 @@ checkout as `src/ody`.
 `OdyApplication` compiles the shared files in `Ody/Features/`. For example,
 `Spaces/SpaceCreation.swift` and `Themes/SpaceStyleEditor.swift` hold the
 draft and its editing rules. `Themes/macOS/AppKitThemeColors.swift` supplies
-native color conversion. Ten features that use no other feature build their
+native color conversion. Eleven features that use no other feature build their
 shared files as a target of their own, such as `OdyMedia` from
 `Ody/Features/Media/`. The [feature folder guide](../decisions/feature-folders/README.md)
 covers target membership and exceptions. Both products require macOS.
@@ -192,7 +192,7 @@ Ody
 ├─ OdyDomain
 ├─ OdyIdentity
 ├─ OdyPersistence
-├─ the ten feature targets
+├─ the eleven feature targets
 ├─ ODK
 ├─ DomainParser
 ├─ IdentifiedCollections
@@ -201,6 +201,7 @@ Ody
 OdyApplication
 ├─ OdyDomain
 ├─ OdyIdentity
+├─ OdyAnalytics
 ├─ OdyCapture
 ├─ OdyLinkRouting
 ├─ OdyProfiles
@@ -223,7 +224,8 @@ OdyCapture, OdyDialogs, OdyLinkRouting, OdyMedia,
 OdyProfiles, OdySidebarPreviews, OdySwitcher
 └─ OdyIdentity
 
-OdyAdBlocker, OdyLiveFolders, OdyUpdates, OdyIdentity
+OdyAdBlocker, OdyAnalytics, OdyLiveFolders, OdyUpdates,
+OdyIdentity
 └─ no target or package
 
 ODKLive             ODKStub
@@ -237,7 +239,7 @@ other target names. A feature target holds the shared files of one feature
 folder and depends on `OdyIdentity` at most, so it builds without the
 domain, the stores or any other feature. The
 [same decision](../decisions/domain-modules/README.md#phase-14--identities-and-feature-targets)
-lists the ten and the features that stay in `OdyApplication`.
+lists the first ten and the features that stay in `OdyApplication`.
 `OdyApplication` owns stores, commands and presentation state. It defines
 the interfaces that `OdyPersistence` implements with SQLite and the native
 app implements with ODK. Neither shared behavior nor persistence imports ODK.
