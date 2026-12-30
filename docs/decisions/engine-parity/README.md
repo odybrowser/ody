@@ -350,7 +350,11 @@ With it set the page is made and placed by the usual rules, and nothing
 selects it, reveals its Space or brings a window forward. Two things are
 left out for such an opener, both Ody's own: a link ruled to a Little window
 opens as a tab, and a link routed to another profile's Space opens there in
-the background.
+the background. Its route is asked from the opener's own Space, not the one
+in front, so a link ruled to the Space the user went to still opens there
+and in that Space's profile. A review of the change found the Space in front
+would have lost that route. This rule was compiled and read, not run, as
+the checks below could not set up a second Space.
 
 Checked on a copy of Ody with Core relinked from this branch, through the
 Chrome DevTools MCP only, with a page of its own whose button opens the
