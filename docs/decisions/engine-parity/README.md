@@ -24,6 +24,10 @@ A later trial moved four of Chrome's UI factories into Core.
 [Factories defined in Core](#factories-defined-in-core) has what moved, what
 it saved and how it was checked.
 
+Patch 0062 ends the wait a debugger left on an opener whose pop-up the app
+turned away. [The wait under a debugger](#the-wait-under-a-debugger) has the
+cause and how it was checked.
+
 ## Every item
 
 Each item ends in one of four states. A **match** already behaves as
@@ -388,16 +392,117 @@ active one, since Core inserts the page with no source; Ody's sidebar
 records the real opener. And an extension's `chrome.tabs.update` with
 `active` changes the engine's active tab without Ody selecting it.
 
-A child that is still turned away keeps a separate fault under a debugger.
-Blink holds the opener in a nested loop after `window.open`, in
-`WebDevToolsAgentImpl::DidShowNewWindow`, when an attached client asked new
-targets to wait for it, and the child the browser has dropped never
-resumes it. One run with the MCP attached, a site with pop-ups allowed and
-an open with no click from the page out of sight, stalled the opener: no
-event after the open, its renderer and the GPU process near a full core,
-and stopping the MCP did not free it, so the renderer was ended by hand. The
-honoured case made no such stall with the MCP attached. Nothing in this
-change touches that wait, and no claim is made about other busy renderers.
+A child that is still turned away kept a separate fault under a debugger:
+its opener never came back from `window.open`. One run with the MCP attached,
+a site with pop-ups allowed and an open with no click from the page out of
+sight, stalled the opener, and stopping the MCP did not free it. The
+honoured case made no such stall. That change did not touch the wait.
+[The wait under a debugger](#the-wait-under-a-debugger) has the cause and
+the patch that ended it.
+
+### The wait under a debugger
+
+A child the app turns away is destroyed inside Chromium's
+`ShowCreatedWindow`. `PageImpl::AddNewContents` returns without taking the
+page when the app's answer is to ignore the open, when the page has no
+observer and when the disposition is not one Ody handles.
+`WebContentsImpl::ShowCreatedWindow` drops the page the same way for an open
+file chooser, a fullscreen it may not leave and a missing delegate.
+
+`RenderFrameHostImpl::CreateNewWindow` fills its reply before that call,
+`wait_for_debugger` included. The flag is set whenever a client of the
+browser target has asked to attach to new targets by itself, as the Chrome
+DevTools MCP does through Puppeteer. So the opener's renderer made the
+window and entered the nested loop of
+`WebDevToolsAgentImpl::DidShowNewWindow` for a frame the browser no longer
+had. Only a debugging session of that renderer ends the loop, and the
+frame's own went with the frame. Blink closes a view in a task that may not
+run inside the loop, so the orphan stayed, and its compositor kept asking
+for a frame sink it could not get. That was the busy renderer and GPU
+process.
+
+[Patch 0062](https://github.com/odybrowser/ody/blob/main/chromium/patches/README.md)
+keeps a weak pointer to the new window's main frame host across
+`ShowCreatedWindow` and clears `wait_for_debugger` in the reply when the
+host is gone. What it keeps:
+
+- **The signal is the frame the reply names**, not what the call returns. A
+  delegate that keeps the page and returns nothing, or returns another page,
+  leaves the host alive and the wait as it was.
+- **What script sees.** The reply is still a success, so `window.open`
+  returns what it returns with no debugger attached: a window that reads
+  `closed` within a second.
+- **Everything else.** Pop-up blocking, the policy above and a live target's
+  attach and resume are untouched. There is no timeout and no session is
+  resumed on its behalf.
+
+This is Ody's own. Upstream's `main` had the same lines on 2026-12-30, and
+what ArcCore does there was not traced. Core cannot make the change: it
+never sees the reply, and turning the open away before Chromium makes the
+page would hand the opener `null`.
+
+One case is left as it was. A page destroyed after the reply has gone out,
+by a delegate that took it and dropped it later, still leaves its opener
+waiting until a client resumes it. Ody turns no pop-up away that way.
+
+Checked on two copies of Ody on Chromium 159.0.8154.113, an official build
+relinked with this branch's Core, one without the patch and one with it,
+through the Chrome DevTools MCP only. A page of its own on a local server
+reported its state itself, and an extension selected another tab of the
+same window. Two MCP sessions were on the copy. The one that set a case up
+was stopped before the open unless a line says otherwise. The other stayed
+attached and sent nothing, so the page's `visibilityState` and user
+activation are its own and no command was in flight.
+
+- **Failed without the patch, as before.** Pop-ups allowed for the site, the
+  opener out of sight, no click, the second session attached. The page
+  reported hidden, without focus or activation, called `window.open` and
+  reported nothing more in 30 s. Its renderer held about 73% of a core and
+  the GPU process about 89% throughout. Stopping the session did not free
+  it. No request for the child reached the server.
+- **Passed with the patch.** The same case five times, three as above, one
+  with both sessions attached and one as a plain `window.open`. The call
+  returned a window in 5 to 8 ms, the script's next lines and its timers
+  ran, the window read `closed` at 1 s, no request for the child reached the
+  server, no tab was made and the copy's renderers and GPU process stayed
+  at or near 0%.
+- **Passed, with no debugger.** Both sessions stopped before the open: the
+  same results in 8 ms, so a debugger changes nothing the page can see.
+- **Passed, live targets.** A shown page's pop-up with no click on the
+  allowed site opened as a selected tab with `window.opener`, its message
+  back and the opener's Referer, twice. The call took 40 and 43 ms with a
+  session attached, against 5 to 8 ms for a dropped child, which fits a
+  target that still waits for its session, and the session that stayed
+  listed the child. A click's pop-up from a tab the user had left, opened
+  3.2 s after the click, became a tab behind with its opener, in 54 ms with
+  a session attached and in 8 ms with none. With both sessions attached, a
+  shown page's click opened a selected tab in 30 ms, and a plain
+  `window.open` after a click and a switch made a tab behind in 38 ms.
+- **Passed, blocked opens.** With the site's pop-ups blocked, an open with
+  no click returned `null` from a shown page and from one out of sight, and
+  so did a click's open after its activation had run out at 6.5 s. A
+  `noopener` open with no click from the page out of sight on the allowed
+  site returned `null`, as it always does, and made no tab and no request.
+- **Passed, the first symptom.** The MCP's `evaluate_script` calling
+  `window.open` on a tab out of sight, which once timed out at 8 s,
+  returned in 0.3 s. Its script carries a user gesture, so the child was
+  kept as a tab behind.
+- **Not run.** Chromium's own drops in `ShowCreatedWindow`, a page with no
+  observer and a page dropped after the reply, none of which the MCP can
+  bring about. Ody's docked DevTools, whose session is on the tab and, by
+  the source, sets no such wait. A pinned opener, a split, a Little window,
+  a second Space and an incognito window. The stub, which has no engine.
+  No stack was sampled from the stalled renderer this time, since a
+  relinked build has no symbols. The loop is named from the sample of the
+  earlier investigation. The patch was compiled as its one file and linked
+  into the framework privately, and the series was applied and exported
+  with git alone, so no `scripts/build.sh` ran on it.
+
+In the cases with a click the page still reported focus after its tab was
+left. Its `visibilityState` was `hidden` once the session that clicked had
+stopped and `visible` while that session stayed attached, which is the
+MCP's focus emulation. The extension's tab list showed the tab deselected
+each time.
 
 ## Infobars
 
@@ -696,7 +801,3 @@ apart from the others:
   either. Whether a dropped notice, the remote debugging one first, should
   be shown. Whether `devToolsFolder` stays while upstream's dialog is the
   default.
-- **The wait under a debugger.** A child the app turns away leaves its
-  opener waiting when a debugger is attached, as
-  [the pop-up from a tab out of sight](#a-pop-up-from-a-tab-out-of-sight)
-  records. Whether Core should resume it is not decided.
