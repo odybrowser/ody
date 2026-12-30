@@ -122,7 +122,13 @@ extension GitHubPullRequests {
             return Page(requests: requests, hasNext: page < total)
         }
         guard !hasDashboardLayout, path == "/pulls" else { throw GitHubFolderError.unavailable }
-        let links = try document.nodes(
+        let body = String(decoding: response.body, as: UTF8.self)
+            .replacing("<svg", with: "<img").replacing("</svg>", with: "")
+            .replacing("<relative-time", with: "<span data-relative-time")
+            .replacing("</relative-time>", with: "</span>")
+        let listing = try XMLDocument(
+            data: Data(body.utf8), options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever])
+        let links = try listing.nodes(
             forXPath: "//a[@data-hovercard-type='pull_request' or starts-with(@id,'issue_')][@href]")
         let items = try links.compactMap { node -> GitHubPullRequest? in
             guard let element = node as? XMLElement, let href = element.attribute(forName: "href")?.stringValue else {
@@ -133,7 +139,7 @@ extension GitHubPullRequests {
             func first(_ path: String) throws -> String? { try element.nodes(forXPath: line + path).first?.stringValue }
             item.author = try first("//a[@data-hovercard-type='user']")?.trimmingCharacters(in: .whitespacesAndNewlines)
             item.createdByMe = item.author == login
-            item.updatedAt = try first("//relative-time/@datetime").flatMap {
+            item.updatedAt = try first("//*[@data-relative-time]/@datetime").flatMap {
                 try? Date($0, strategy: .iso8601)
             }
             let icon = try first("//*[contains(@class,'octicon-git-')]/@class") ?? ""
