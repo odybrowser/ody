@@ -33,6 +33,11 @@ struct StoreLiveFolderMenu {
             item.state = live.enabledFilters.contains(filter) ? .on : .off
             options.addItem(item)
         }
+        let drafts = MenuActionItem("Include Draft Pull Requests") { [folders, folder] in
+            folders.toggleDrafts(in: folder)
+        }
+        drafts.state = live.includesDrafts ? .on : .off
+        options.addItem(drafts)
         let repositories = folders.repositories(in: folder)
         guard !repositories.isEmpty else { return options }
         let submenu = NSMenu()

@@ -10,6 +10,7 @@ package struct GitHubLiveFolder: Codable, Hashable {
     package var fetchedRequests: [GitHubPullRequest]?
     package var hiddenRepositories: Set<String>?
     package var interval: LiveFolderFetchInterval?
+    package var drafts: Bool?
 
     package init(profileID: UUID) { self.profileID = profileID }
 
@@ -29,6 +30,8 @@ package struct GitHubLiveFolder: Codable, Hashable {
     }
 
     package var fetchInterval: LiveFolderFetchInterval { interval ?? .standard }
+
+    package var includesDrafts: Bool { drafts ?? true }
 
     package var hasPersistentFailure: Bool {
         guard let failedSince, let lastFetch else { return false }
