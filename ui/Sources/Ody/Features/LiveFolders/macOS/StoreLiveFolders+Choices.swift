@@ -24,6 +24,13 @@ extension StoreLiveFolders {
         choose(in: folder) { $0.fetchMinutes = interval.rawValue }
     }
 
+    func toggleDrafts(in folder: FolderID) {
+        guard let live = self.folder(folder) else { return }
+        choose(in: folder) { $0.includesDrafts = !live.includesDrafts }
+        if let known = live.fetchedRequests { reconcile(known, in: folder, at: .now) }
+        refresh(folder, manual: true)
+    }
+
     func toggleRepository(_ name: String, in folder: FolderID) {
         guard var live = self.folder(folder), let store = store(holding: folder) else { return }
         let requests = cached(in: folder)

@@ -42,6 +42,7 @@ final class StoreLiveFolders: LiveFolderHost {
         live.filters = record.choices?.filters.map { Set($0.compactMap(GitHubPullRequestFilter.init(rawValue:))) }
         live.hiddenRepositories = record.choices?.hiddenRepositories
         live.interval = record.choices?.fetchMinutes.flatMap(LiveFolderFetchInterval.init(rawValue:))
+        live.drafts = record.choices?.includesDrafts
         guard let status = fetched[id], status.context == store.context else { return live }
         live.lastFetch = status.lastFetch
         live.failedSince = status.failedSince

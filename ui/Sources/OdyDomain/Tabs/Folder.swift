@@ -10,19 +10,22 @@ package struct ManagedFolderChoices: Hashable, Sendable, Codable {
     package var filters: Set<String>?
     package var hiddenRepositories: Set<String>?
     package var fetchMinutes: Int?
+    package var includesDrafts: Bool?
 
     package init(
         hiddenLinks: Set<URL> = [], filters: Set<String>? = nil, hiddenRepositories: Set<String>? = nil,
-        fetchMinutes: Int? = nil
+        fetchMinutes: Int? = nil, includesDrafts: Bool? = nil
     ) {
         self.hiddenLinks = hiddenLinks
         self.filters = filters
         self.hiddenRepositories = hiddenRepositories
         self.fetchMinutes = fetchMinutes
+        self.includesDrafts = includesDrafts
     }
 
     package var isEmpty: Bool {
         hiddenLinks.isEmpty && filters == nil && hiddenRepositories == nil && fetchMinutes == nil
+            && includesDrafts == nil
     }
 }
 

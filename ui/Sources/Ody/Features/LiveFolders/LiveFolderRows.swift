@@ -52,7 +52,8 @@ package enum LiveFolderRows {
         }
         let visible = requests.filter {
             inScope($0.url) && folder.includesRepository(GitHubPullRequest.repository(of: $0.url))
-                && !folder.hidden.contains($0.url) && $0.matches(folder.enabledFilters) && $0.mayAppear(at: now)
+                && !folder.hidden.contains($0.url) && $0.matches(folder.enabledFilters)
+                && (folder.includesDrafts || $0.status != .draft) && $0.mayAppear(at: now)
                 && (!$0.isResolved || existing[$0.url] != nil)
         }
         let urls = Set(visible.map(\.url))
