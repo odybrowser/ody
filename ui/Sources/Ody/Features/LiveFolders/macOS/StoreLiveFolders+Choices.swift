@@ -20,6 +20,10 @@ extension StoreLiveFolders {
         refresh(folder, manual: true)
     }
 
+    func setFetchInterval(_ interval: LiveFolderFetchInterval, in folder: FolderID) {
+        choose(in: folder) { $0.fetchMinutes = interval.rawValue }
+    }
+
     func toggleRepository(_ name: String, in folder: FolderID) {
         guard var live = self.folder(folder), let store = store(holding: folder) else { return }
         let requests = cached(in: folder)

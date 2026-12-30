@@ -16,6 +16,16 @@ struct StoreLiveFolderMenu {
         } else if let date = live.lastFetch {
             options.addItem(MenuActionItem("Last fetch: " + date.formatted()))
         }
+        let intervals = NSMenu()
+        intervals.autoenablesItems = false
+        for interval in LiveFolderFetchInterval.allCases {
+            let item = MenuActionItem(interval.title) { [folders, folder] in
+                folders.setFetchInterval(interval, in: folder)
+            }
+            item.state = live.fetchInterval == interval ? .on : .off
+            intervals.addItem(item)
+        }
+        options.addItem(MenuActionItem("Fetch Interval", submenu: intervals))
         options.addItem(MenuActionItem("Refresh") { [folders, folder] in folders.refresh(folder, manual: true) })
         options.addItem(.separator())
         for filter in GitHubPullRequestFilter.allCases {

@@ -19,6 +19,7 @@ final class StoreLiveFolders: LiveFolderHost {
     private(set) var fetched: [FolderID: Fetched] = [:]
     @ObservationIgnored var quitting: () -> Bool = { false }
     @ObservationIgnored var kept: () -> Set<ContentID> = { [] }
+    @ObservationIgnored var shownSpaces: () -> Set<SpaceID> = { [] }
     @ObservationIgnored let stores: ContextStores
     @ObservationIgnored let refreshes: LiveFolderRefreshes
 
@@ -40,6 +41,7 @@ final class StoreLiveFolders: LiveFolderHost {
         live.hidden = record.choices?.hiddenLinks ?? []
         live.filters = record.choices?.filters.map { Set($0.compactMap(GitHubPullRequestFilter.init(rawValue:))) }
         live.hiddenRepositories = record.choices?.hiddenRepositories
+        live.interval = record.choices?.fetchMinutes.flatMap(LiveFolderFetchInterval.init(rawValue:))
         guard let status = fetched[id], status.context == store.context else { return live }
         live.lastFetch = status.lastFetch
         live.failedSince = status.failedSince
@@ -49,6 +51,14 @@ final class StoreLiveFolders: LiveFolderHost {
     }
 
     func liveFolder(_ id: UUID) -> GitHubLiveFolder? { folder(FolderID(id)) }
+
+    func isShown(_ id: UUID) -> Bool {
+        let folder = FolderID(id)
+        guard let space = store(holding: folder)?.records.root(of: ItemID.folder(folder))?.space else {
+            return false
+        }
+        return shownSpaces().contains(space)
+    }
 
     func shownRequests(_ id: UUID) -> [GitHubPullRequest] {
         let folder = FolderID(id)
@@ -98,7 +108,8 @@ final class StoreLiveFolders: LiveFolderHost {
 
     func prune() {
         fetched = fetched.filter { store(holding: $0.key)?.context == $0.value.context }
-        refreshes.cancelRemovedFolders()
+        refreshes.follow(
+            Set(stores.regularStores.flatMap { $0.records.folders.values.filter(\.isManaged).map(\.id.rawValue) }))
     }
 
     func request(for content: ContentID) -> GitHubPullRequest? {

@@ -6,6 +6,7 @@ import OdyLiveFolders
 protocol LiveFolderHost: AnyObject {
     var isQuitting: Bool { get }
     func liveFolder(_ id: UUID) -> GitHubLiveFolder?
+    func isShown(_ id: UUID) -> Bool
     func shownRequests(_ id: UUID) -> [GitHubPullRequest]
     func apply(_ result: Result<[GitHubPullRequest], GitHubFolderError>, to id: UUID, at now: Date)
 }
@@ -18,7 +19,14 @@ final class LiveFolderRefreshes {
         var waitingToRetry = false
     }
 
+    private struct Schedule {
+        let profileID: UUID
+        let interval: LiveFolderFetchInterval
+        let task: Task<Void, Never>
+    }
+
     private var jobs: [UUID: Job] = [:]
+    private var schedules: [UUID: Schedule] = [:]
     private let engine: any BrowserApplication
     weak var host: (any LiveFolderHost)?
 
@@ -26,10 +34,38 @@ final class LiveFolderRefreshes {
 
     var running: [UUID: UUID] { jobs.mapValues(\.profileID) }
 
-    func cancelRemovedFolders() {
+    func follow(_ folders: Set<UUID>) {
         for (id, job) in jobs where host?.liveFolder(id)?.profileID != job.profileID {
             job.task.cancel()
             jobs[id] = nil
+        }
+        for (id, schedule) in schedules {
+            let live = folders.contains(id) ? host?.liveFolder(id) : nil
+            guard live?.profileID != schedule.profileID || live?.fetchInterval != schedule.interval else { continue }
+            schedule.task.cancel()
+            schedules[id] = nil
+        }
+        for id in folders where schedules[id] == nil {
+            guard let live = host?.liveFolder(id) else { continue }
+            schedules[id] = Schedule(profileID: live.profileID, interval: live.fetchInterval, task: periodic(id))
+        }
+    }
+
+    private func periodic(_ id: UUID) -> Task<Void, Never> {
+        Task { [weak self, weak host] in
+            let scheduled = Date.now
+            var attempted: Date?
+            while !Task.isCancelled, let host, let live = host.liveFolder(id) {
+                let wait = live.fetchInterval.wait(
+                    since: live.lastFetch, scheduled: scheduled, attempted: attempted, now: .now)
+                if wait > 0 {
+                    try? await Task.sleep(for: .seconds(wait))
+                } else {
+                    attempted = .now
+                    if host.isShown(id) { self?.refresh(id, manual: false) }
+                }
+            }
+            if !Task.isCancelled { self?.schedules[id] = nil }
         }
     }
 
