@@ -46,7 +46,11 @@ was removed.
   dashboard's `totalPages`, or until a legacy page has no Next link. It
   stops at ten pages, 250 pull requests, the limit of Arc's paged reader,
   and at a page that brings nothing new. A search that stopped early is
-  incomplete: a row its results lack stays as it was last read.
+  incomplete: a row its results lack stays as it was last read. That holds
+  for a row saved before a relaunch too. Nothing was read about it, so
+  `GitHubPullRequest.wasRead` is false, and neither the filters nor the
+  fifteen minutes of a resolved row apply to it until a refresh reads it or
+  a complete search lacks it.
 - **A row whose pull request left.** It is looked up in the first page of
   the same searches with `is:closed` in place of `is:open`: one of yours in
   Created by Me, another's in the review searches. Found there, it takes
@@ -131,8 +135,8 @@ From `LiveFolders/GitHubPullRequests.swift`, now `Features/LiveFolders/macOS/Git
 - **`GitHubPullRequest.lastModified`**: Arc's `LiveItem.lastModified`: when a refresh first saw the PR, or saw it change.
 - **`GitHubPullRequest.isAwaitingMyReview`**: Arc's parsers leave `isAwaitingMyReview` false; a PR its review-request search returns is the only source left for it, so this reads that search.
 - **`GitHubPullRequest.isResolved`**: As Arc's `isResolved`: such a PR is never added, only kept while it already has a row.
-- **`GitHubPullRequest.mayAppear`**: As Arc's `mayAppearInSidebar`: two minutes from GitHub's date for a closed or merged PR, fifteen from the last change Ody saw for one that is neither yours nor waiting for your review.
-- **`GitHubPullRequest.matches`**: Ody's own: Arc's filter predicate wasn't traced, so a PR of yours follows Created by Me and any other the review filters.
+- **`GitHubPullRequest.mayAppear`**: As Arc's `mayAppearInSidebar`: two minutes from GitHub's date for a closed or merged PR, fifteen from the last change Ody saw for one that is neither yours nor waiting for your review. Ody's own: a row no refresh has read does not age.
+- **`GitHubPullRequest.matches`**: Ody's own: Arc's filter predicate wasn't traced, so a PR of yours follows Created by Me and any other the review filters. A row no refresh has read matches until one does.
 - **`GitHubPullRequest.subtitle`**: As Arc's PR row: the author, then Merged, Closed, or Approved for a PR no longer waiting for your review.
 - **`GitHubPullRequests.fetch`**: Ody's own since 2026-12-30, see [what a refresh reads](#what-a-refresh-reads). Arc's refresh reads one page of each search over the last 14 days, closed and merged PRs included.
 - **`GitHubPullRequestSearch.all`**: Arc's four searches and their filters. A folder with no rows yet asks only for yours and your review requests, as Arc's.
