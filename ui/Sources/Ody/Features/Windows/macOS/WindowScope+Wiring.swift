@@ -1,5 +1,6 @@
 import AppKit
 import ODK
+import OdyAnalytics
 import OdyApplication
 import OdyDomain
 import OdyIdentity
@@ -73,6 +74,12 @@ extension WindowScope {
         let window: () -> NSWindow? = { [weak self] in self?.window }
         let announce: (ContentID, PageID?) -> Void = { [weak self] in self?.announceBackground($0, from: $1) }
         let openBar: () -> Void = { [features] in features.commandBar.open(.newTab) }
+        let note: (UsageSignal) -> Void = { [weak self] in self?.usage.note($0) }
+        features.commands.performed = { [weak self] in self?.usage.note($0.usage) }
+        features.siteSettings.noted = note
+        splits.joined = { note(.feature(.splitView)) }
+        peeks.presented = { note(.feature(.peek)) }
+        events.noted = note
         switching.leaveLibrary = exitLibrary
         switching.cancelSpaceCreation = { [features] in features.spaces.cancelCreation() }
         switching.bringToFront = { [weak self] in self?.bringToFront() }

@@ -18,6 +18,7 @@ final class WindowPeeks {
     var remembered: (ArchiveEntryID) -> Void = { _ in }
     var returned: (PageID) -> Void = { _ in }
     var ended: (UUID) -> Void = { _ in }
+    var presented: () -> Void = {}
     var reopenable: [Closed] = []
     var asked: Set<UUID> = []
     let records: WindowRecords
@@ -70,6 +71,7 @@ final class WindowPeeks {
         }
         animate(page, openedBy: pages.contents[opener])
         page.startObservingThumbnails()
+        presented()
         return true
     }
 

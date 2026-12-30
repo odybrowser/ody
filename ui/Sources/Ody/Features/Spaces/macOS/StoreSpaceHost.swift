@@ -27,6 +27,8 @@ final class StoreSpaceHost: SpaceEditorHost, SpaceCommandHost {
 
     func move(_ items: [ItemID], to space: SpaceID) { scope?.moves.move(items, to: space) }
 
+    func created(movingItems: Bool) { scope?.usage.note(.spaceCreated(movingItems ? .movedItems : .editor)) }
+
     func showSpace(at index: Int) { scope?.switching.selectSpace(at: index) }
 
     func showAdjacentSpace(_ offset: Int) { scope?.switching.selectAdjacentSpace(offset) }
@@ -88,7 +90,10 @@ final class StoreSpacePagesHost: SpacePagesHost {
         return item.tab?.rawValue
     }
 
-    func select(_ space: SpaceID) { scope?.switching.selectSpace(space) }
+    func select(_ space: SpaceID) {
+        if space != scope?.selection.shownSpace { scope?.usage.note(.feature(.spaces)) }
+        scope?.switching.selectSpace(space)
+    }
 
     func togglePinnedSection(of space: SpaceID) { scope?.state.togglePinned(of: space) }
 

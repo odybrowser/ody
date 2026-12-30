@@ -50,6 +50,7 @@ final class WindowScope {
     var afterClose: (() -> Void)?
     var showsSidebarPreview: () -> Bool = { false }
     private(set) lazy var hosting = WindowHosting(scope: self)
+    private(set) lazy var usage = WindowUsage(scope: self)
     private(set) lazy var spaces = SpaceEditing(scope: self)
     private(set) lazy var peekActions = PeekActions(scope: self)
     private(set) lazy var barActions = CommandBarPerforming(scope: self)

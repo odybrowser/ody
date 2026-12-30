@@ -1,5 +1,6 @@
 import AppKit
 import ODK
+import OdyAnalytics
 import OdyApplication
 import OdyDialogs
 import OdyIdentity
@@ -8,6 +9,7 @@ import OdyIdentity
 final class PageEvents {
     var window: () -> NSWindow? = { nil }
     var show: (UUID) -> Void = { _ in }
+    var noted: (UsageSignal) -> Void = { _ in }
     private let records: WindowRecords
     private let selection: WindowSelection
     private let pages: WindowPages
@@ -44,6 +46,7 @@ final class PageEvents {
     func received(_ event: PageEvent, from page: any Page) {
         let id = page.id
         if case .closed = event { features.find.closed(PageID(id)) }
+        if case .interacted = event { noted(.activity) }
         if handled(event, from: page) { return }
         if let anchor = pages.anchor(of: id) {
             switch event {
@@ -118,7 +121,9 @@ final class PageEvents {
             if let profile = owner.flatMap({ records.key(of: $0) })?.context.profile {
                 others.openIncognito(url, profile)
             }
-        case .openLinkInLittleWindow(let url): others.openLittle(.internalLink(url), nil)
+        case .openLinkInLittleWindow(let url):
+            noted(.feature(.littleOdy))
+            others.openLittle(.internalLink(url), nil)
         default: return false
         }
         return true

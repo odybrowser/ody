@@ -33,7 +33,10 @@ extension ApplicationDelegate {
         }
     }
 
-    @objc func newLittleBrowserWindow(_ sender: Any?) { windows.openLittle(.mainMenu, profile: nil) }
+    @objc func newLittleBrowserWindow(_ sender: Any?) {
+        app.windows.all.first { $0.usage.isCounted }?.usage.note(.feature(.littleOdy))
+        windows.openLittle(.mainMenu, profile: nil)
+    }
 
     @objc func newIncognitoWindow(_ sender: Any?) {
         guard !windows.incognitoDisabled else {

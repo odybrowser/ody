@@ -19,6 +19,8 @@ final class CommandBarPerforming {
         let orientation = scope.presentation.pending?.orientation ?? .horizontal
         let selected = scope.selection.current
         let isLittle = scope.kind == .little
+        scope.usage.note(.feature(.commandBar))
+        if isForeground(action) { scope.usage.note(.activity) }
         end()
         switch action {
         case .switchTo(let content):
@@ -63,6 +65,14 @@ final class CommandBarPerforming {
             }
             if scope.policy.navigation(for: selected, to: url) == .newPage { return scope.opening.newTab(url) }
             scope.opening.load(url, in: selected)
+        }
+    }
+
+    private func isForeground(_ action: CommandBar.Action) -> Bool {
+        switch action {
+        case .open(_, let background): !background
+        case .openInSplitView, .switchTo: true
+        case .runCommand: false
         }
     }
 

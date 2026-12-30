@@ -81,6 +81,7 @@ package final class SpaceEditorController {
                 name: creation.name, profile: profile, icon: creation.icon,
                 theme: creation.styleEditor.theme(using: conversion), after: creation.insertAfter)
         else { return }
+        host?.created(movingItems: !creation.moving.isEmpty)
         if !creation.moving.isEmpty { host?.move(creation.moving, to: created) }
         if selecting { host?.show(created) }
     }

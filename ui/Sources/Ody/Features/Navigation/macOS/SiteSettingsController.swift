@@ -1,6 +1,7 @@
 import Foundation
 import ODK
 import OdyAdBlocker
+import OdyAnalytics
 import OdyApplication
 import OdyIdentity
 
@@ -17,6 +18,7 @@ final class SiteSettingsController {
     var blocking: SiteBlockingSwitch?
     var previews: () -> PreviewPreferences? = { nil }
     var keptSites: KeptSites?
+    var noted: (UsageSignal) -> Void = { _ in }
 
     var isAvailable: Bool { ["http", "https", "chrome"].contains(subject()?.page.url?.scheme) }
 
@@ -57,6 +59,7 @@ final class SiteSettingsController {
 
     func toggleBlocking(on page: any Page) {
         guard let blocking, let url = page.url else { return }
+        noted(.feature(.adBlocker))
         blocking.set(blocking.blocker.isExcluded(url), on: page)
     }
 }
