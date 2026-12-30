@@ -341,6 +341,10 @@ last active window, which switches to that Space; Most Recent Space is the
 Space it shows. Arc makes a new tab each time, even when one is already at that
 URL, and so does Ody.
 
+A page continued from an iPhone or iPad with Handoff, the **Ody from iPhone**
+icon in the Dock, opens as a link from another app does, by the same routes
+and the same Little Ody switch.
+
 ### Links from pinned tabs, Peeks and the Archive
 
 Inside the app only a matching route moves a page, as in Arc, whose lookup there
