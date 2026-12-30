@@ -40,8 +40,8 @@ Environment:
                          The JSON of the Google Desktop app OAuth client that the Google and Notion Calendar
                          previews connect with, put in the bundle. Default: .local/GoogleCalendarClient.json;
                          without that file, or set to nothing, the build has none.
-  ODY_ANALYTICS_ENDPOINT The https address a --developer-id build sends usage data to, such as
-                         https://metrics.odybrowser.com/v1/events. Default: none, and the build sends no usage data.
+  ODY_ANALYTICS_ENDPOINT Set to https://metrics.odybrowser.com/v1/events, a --developer-id build sends usage data
+                         there. No other address is accepted. Default: none, and the build sends no usage data.
                          Any other build ignores it.
 HELP
     exit 0
@@ -91,8 +91,8 @@ else
   log "ODY_UPDATE_PUBLIC_KEY is empty: this build will not update itself"
 fi
 if "$developer_id" && [[ -n "${ODY_ANALYTICS_ENDPOINT:-}" ]]; then
-  [[ "$ODY_ANALYTICS_ENDPOINT" =~ ^https://[A-Za-z0-9.-]+/[A-Za-z0-9/._-]*$ ]] ||
-    die "ODY_ANALYTICS_ENDPOINT must be an https address"
+  [[ "$ODY_ANALYTICS_ENDPOINT" == https://metrics.odybrowser.com/v1/events ]] ||
+    die "ODY_ANALYTICS_ENDPOINT must be https://metrics.odybrowser.com/v1/events: the app sends usage data nowhere else"
   plutil -replace OdyAnalyticsEndpoint -string "$ODY_ANALYTICS_ENDPOINT" "$plist"
   log "usage data: this build sends Minimal usage data to $ODY_ANALYTICS_ENDPOINT unless it is turned off"
 else
