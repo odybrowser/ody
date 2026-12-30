@@ -349,16 +349,22 @@ final class StubBrowserContext: BrowserContext {
         }
         guard url.host == "github.com", ["/pulls/authored", "/pulls/reviews", "/pulls/involves"].contains(url.path)
         else { return nil }
-        func row(_ repository: String, _ number: Int, _ title: String, by author: String) -> String {
+        func row(
+            _ repository: String, _ number: Int, _ title: String, by author: String, state: String = "OPEN"
+        ) -> String {
             let updated = Date.now.addingTimeInterval(-60).ISO8601Format()
             return #"{"repoNameWithOwner":"\#(repository)","number":\#(number),"title":"\#(title)","#
-                + #""author":{"displayLogin":"\#(author)"},"displayState":"OPEN","updatedAt":"\#(updated)"}"#
+                + #""author":{"displayLogin":"\#(author)"},"displayState":"\#(state)","updatedAt":"\#(updated)"}"#
         }
         let direct = row("example/project", 2, "Review the new layout", by: "octocat")
         let team = row("example/team", 3, "Review team changes", by: "hubot")
         let rows: String
-        if url.path == "/pulls/authored" {
-            rows = row("example/project", 1, "Update the sidebar", by: "example")
+        if url.query?.contains("is:closed") == true {
+            rows = ""
+        } else if url.path == "/pulls/authored" {
+            rows =
+                row("example/project", 1, "Update the sidebar", by: "example") + ","
+                + row("example/project", 5, "Sketch the tab strip", by: "example", state: "DRAFT")
         } else if url.path == "/pulls/involves" {
             rows =
                 url.query?.contains("review:approved") == true
