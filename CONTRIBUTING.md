@@ -311,6 +311,11 @@ commit on the `ody-patches` branch in `.local/chromium/src`, exported with
 `scripts/patches.sh status` shows whether the checkout matches the series. After
 a Chromium update, rerun `scripts/generate_forwarding_delegate.py`.
 
+Applying a changed series writes only the files whose content differs, so the
+next build recompiles what the change reaches and not every patched file. The
+[Chromium guide](docs/guides/chromium/README.md#what-a-changed-series-costs-the-next-build)
+has the cases.
+
 A class added to `core/objc/ODYCore.h` is marked `ODY_EXPORT` and named in
 three lists: Chromium's `chrome/app/framework.exports` and
 `chrome/app/framework.order`, through the patch that exports Core's classes,

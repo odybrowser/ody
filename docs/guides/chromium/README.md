@@ -146,6 +146,52 @@ and names it. Nothing is dropped for you.
 `FORCE=1` drops the named commits. For a version change or a conflict
 during `git am`, follow [Update Chromium][upgrade].
 
+### What a changed series costs the next build
+
+Chromium's build decides what to recompile from each file's modification
+time. Apply therefore writes only the files whose content changes.
+
+- **Series unchanged.** Nothing is written.
+- **Patches added at the end.** `git am` puts the new ones on the branch.
+  Only their files are written.
+- **A patch edited, removed or reordered, or another base.** The series
+  is applied to the base in a temporary sparse worktree, `ody-series`
+  inside the repository's Git directory. It holds only the files the
+  patches name. The checkout then moves straight from its current commit
+  to the result, so Git writes the paths that differ between the two and
+  leaves the rest alone.
+
+Apply compares patch IDs, which leave out the message and whitespace. A
+patch that changed in those alone counts as unchanged, and the branch
+keeps the old text until the series is rebuilt.
+
+The temporary worktree is removed when apply ends or is interrupted. A
+run that was killed outright leaves it behind and the next run removes
+it. It is no second checkout: for Chromium 159 it took about a second
+to set up and held the 177 files of the series and an 80 MB index.
+
+Earlier, any change to the series reset the checkout to the base and
+replayed every patch in place. On 30 December 2026 that gave new times
+to 167 files that ended up identical, 68 of them headers, when 15 files
+had changed, and the build recompiled about 4,600 objects. The same
+change, replayed in a scratch repository on that checkout's objects,
+wrote the 15 files in 24 seconds, a second more than the old replay
+took there. Neither was followed by a build.
+
+**A patch that needs review still stops in the checkout.** The patches
+before it are placed as above. `git am` then runs on the rest in the
+checkout and stops on that patch, and apply names its file. Resolve it
+and run `git am --continue`, or `git am --skip`, as before. `git am
+--abort` returns to the last patch that applied, not to the base. Run
+apply again from there. The files of the patch that stopped, and of
+those after it, get new times.
+
+**An untracked file where a patch adds one** stops apply before it
+changes anything. Git names the file. Move it away and run apply again.
+
+If the temporary worktree can't be made, apply says so and replays the
+series in place, as it did before.
+
 ## Verify the native change
 
 Run `scripts/build.sh` again after export. Check that all three series
