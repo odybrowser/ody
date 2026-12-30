@@ -40,15 +40,17 @@ function isDay(value, now) {
 }
 
 function propertiesOf(event) {
-  const rules = EVENTS[event.name];
   const properties = event.properties;
-  if (!rules || !isRecord(properties)) return null;
+  if (typeof event.name !== "string" || !Object.hasOwn(EVENTS, event.name) || !isRecord(properties)) return null;
+  const rules = EVENTS[event.name];
   const required = rules.required ?? {};
   const optional = rules.optional ?? {};
   if (!hasOnly(properties, [...Object.keys(required), ...Object.keys(optional)])) return null;
-  for (const [key, rule] of Object.entries(required)) if (!matches(properties[key], rule)) return null;
+  for (const [key, rule] of Object.entries(required)) {
+    if (!Object.hasOwn(properties, key) || !matches(properties[key], rule)) return null;
+  }
   for (const [key, rule] of Object.entries(optional)) {
-    if (key in properties && !matches(properties[key], rule)) return null;
+    if (Object.hasOwn(properties, key) && !matches(properties[key], rule)) return null;
   }
   return { ...properties };
 }

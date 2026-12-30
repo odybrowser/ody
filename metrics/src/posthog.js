@@ -41,9 +41,11 @@ export function capture(events, distinctId, env, now) {
   });
 }
 
-export async function isStored(response) {
+const SETTLED = ["ok", "warning", "drop"];
+
+export async function isSettled(response, events) {
   if (response.status !== 200) return false;
   const results = (await response.json().catch(() => null))?.results;
-  if (typeof results !== "object" || results === null) return false;
-  return Object.values(results).every((entry) => entry?.result !== "retry");
+  if (typeof results !== "object" || results === null || Array.isArray(results)) return false;
+  return events.every((event) => Object.hasOwn(results, event.id) && SETTLED.includes(results[event.id]?.result));
 }
