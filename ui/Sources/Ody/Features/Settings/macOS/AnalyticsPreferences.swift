@@ -15,10 +15,22 @@ struct AnalyticsPreferences: View {
             """
             Minimal sends Ody’s developers a few counts through Cloudflare and PostHog: that Ody was installed or \
             updated, the days it was used, roughly how many Spaces it has and which features were used that day. \
-            They carry a random ID made for this copy of Ody. Ody never sends the sites you visit, what you type \
-            or anything on a page. Off stops this at once and deletes the ID and anything not yet sent from this \
-            Mac. What was already sent is not deleted.
+            They carry a random ID made for this copy of Ody. These reports never include the sites you visit, \
+            what you type or anything on a page. Off stops them at once and deletes the ID and any report not \
+            yet sent from this Mac. Reports already sent are not deleted.
             """
+        }
+    }
+
+    private var failure: String? {
+        switch analytics.unsaved {
+        case .off:
+            """
+            Ody could not save Off or delete its usage data file. Usage data stays off until Ody quits and may \
+            resume after that.
+            """
+        case .minimal: "Ody could not save Minimal, so usage data stays off."
+        case nil: nil
         }
     }
 
@@ -46,6 +58,10 @@ struct AnalyticsPreferences: View {
         }
         VStack(alignment: .leading, spacing: 4) {
             Text(explanation).fixedSize(horizontal: false, vertical: true)
+            if let failure, let unsaved = analytics.unsaved {
+                Text(failure).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                Button("Try Again") { analytics.choose(unsaved) }.buttonStyle(.link)
+            }
             Button("What Ody collects…") { openInfo(Self.info) }.buttonStyle(.link)
         }
         .font(.caption)

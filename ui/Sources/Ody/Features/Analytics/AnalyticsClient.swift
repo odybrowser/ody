@@ -10,6 +10,7 @@ package final class AnalyticsClient {
 
     package let availability: Availability
     package private(set) var setting: AnalyticsSetting
+    package private(set) var unsaved: AnalyticsSetting?
     @ObservationIgnored private var state: AnalyticsState?
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private var timer: Task<Void, Never>?
@@ -28,7 +29,7 @@ package final class AnalyticsClient {
         self.now = now
         availability = doNotTrack ? .doNotTrack : transport == nil ? .unconfigured : .available
         setting = files.setting() ?? .minimal
-        if setting == .off || doNotTrack { files.removeState() }
+        if setting == .off || doNotTrack, !files.removeState(), setting == .off { unsaved = .off }
     }
 
     package var isMeasuring: Bool { availability == .available && setting == .minimal }
@@ -38,22 +39,38 @@ package final class AnalyticsClient {
         switch files.storedState() {
         case .value(var stored):
             stored.launched(release, at: now())
-            keep(stored)
-        case .missing: keep(AnalyticsState(enrolling: evidence, release: release, at: now()))
-        case .unreadable: keep(AnalyticsState(enrolling: .unknown, release: release, at: now()))
+            commit(stored)
+        case .missing: commit(AnalyticsState(enrolling: evidence, release: release, at: now()))
+        case .unreadable: commit(AnalyticsState(enrolling: .unknown, release: release, at: now()))
         }
     }
 
     package func choose(_ chosen: AnalyticsSetting) {
-        guard chosen != setting, files.write(chosen) || chosen == .off else { return }
-        setting = chosen
+        guard availability == .available, chosen != setting || unsaved != nil else { return }
         sending?.cancel()
         timer?.cancel()
         sending = nil
         timer = nil
         state = nil
-        files.removeState()
-        if isMeasuring { keep(AnalyticsState(enrolling: .unknown, release: release, at: now())) }
+        setting = .off
+        switch chosen {
+        case .off:
+            let stored = files.write(.off)
+            let removed = files.removeState()
+            unsaved = stored && removed ? nil : .off
+        case .minimal:
+            let fresh = AnalyticsState(enrolling: .unknown, release: release, at: now())
+            guard files.write(fresh), files.write(.minimal) else {
+                files.write(.off)
+                files.removeState()
+                unsaved = .minimal
+                return
+            }
+            unsaved = nil
+            setting = .minimal
+            state = fresh
+            schedule(after: Self.sendDelay)
+        }
     }
 
     package func activity(inSpace space: String, spaces: Int) {
@@ -71,13 +88,15 @@ package final class AnalyticsClient {
     private func record(_ change: (inout AnalyticsState) -> Void) {
         guard isMeasuring, var changed = state else { return }
         change(&changed)
-        if changed != state { keep(changed) }
+        if changed != state { commit(changed) }
     }
 
-    private func keep(_ changed: AnalyticsState) {
+    @discardableResult
+    private func commit(_ changed: AnalyticsState) -> Bool {
+        guard files.write(changed) else { return false }
         state = changed
-        files.write(changed)
         schedule(after: Self.sendDelay)
+        return true
     }
 
     private func schedule(after delay: TimeInterval) {
