@@ -9,4 +9,5 @@ package protocol SpaceEditorHost: AnyObject {
     func spaceCreationChanged()
     func show(_ space: SpaceID)
     func move(_ items: [ItemID], to space: SpaceID)
+    func created(movingItems: Bool)
 }

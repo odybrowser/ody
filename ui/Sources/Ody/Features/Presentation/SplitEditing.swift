@@ -5,6 +5,7 @@ import OdyIdentity
 @MainActor
 package final class SplitEditing {
     package var openNewTabBar: () -> Void = {}
+    package var joined: () -> Void = {}
     let records: WindowRecords
     let selection: WindowSelection
     let state: WindowState
@@ -113,6 +114,7 @@ package final class SplitEditing {
             copies.append((content, ContentID(id)))
         }
         guard (try? store.commit(takes + edits)) != nil else { return false }
+        if edits.contains(where: { if case .join = $0 { true } else { false } }) { joined() }
         for (original, copy) in copies {
             state.created(copy)
             if let url = pages.liveAddress(of: original) { waiting.hold(url, for: copy, until: .creation) }

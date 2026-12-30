@@ -16,8 +16,11 @@ final class WindowSidebarCommands: SidebarCommands {
     func perform(_ command: SidebarCommand) {
         guard let scope else { return }
         let shown = scope.selection.shownSpace
+        scope.usage.note(command.usage)
         switch command {
-        case .select(let content): scope.switching.select(content)
+        case .select(let content):
+            scope.usage.selected(content)
+            scope.switching.select(content)
         case .selectSplit(let tab): scope.splits.selectSplit(tab)
         case .show(let content): scope.switching.reveal(content)
         case .separatePage(let content): scope.pageActions.separatePage(of: content)
@@ -72,7 +75,11 @@ final class WindowSidebarCommands: SidebarCommands {
 
     func drop(_ grab: SidebarGrab, at placement: DropPlacement) -> Bool {
         guard let scope else { return false }
-        guard case .panes = placement else { return moves.drop(grab, at: placement) }
+        guard case .panes = placement else {
+            let dropped = moves.drop(grab, at: placement)
+            if dropped { scope.usage.note(placement.usage) }
+            return dropped
+        }
         guard let plan = moves.plan(in: scope.selection.shownSpace), let steps = plan.steps(for: grab, at: placement)
         else { return false }
         let arriving = grab.lead.tab.flatMap { scope.records.tab($0)?.contents.ids.elements } ?? []

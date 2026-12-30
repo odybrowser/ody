@@ -86,6 +86,7 @@ extension SpaceEditing {
             .moveItems(moved, to: .container(.pinned(space.id)), at: nil), .removeItems([.folder(folder)]),
         ]
         guard (try? stores.addSpace(space, in: store.context, then: edits)) != nil else { return }
+        scope.usage.note(.spaceCreated(.folder))
         scope.picks.clear()
         if focused != nil { scope.selection.choose(nil, in: source) }
         scope.switching.selectSpace(space.id)

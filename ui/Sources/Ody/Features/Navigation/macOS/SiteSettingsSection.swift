@@ -54,6 +54,7 @@ struct SiteSettingsSection: View {
                 let on = kept.isOn
                 SiteSettingRow(title: "Keep Site Active", value: on ? "On" : "Off", symbol: "bolt.fill", isOn: on) {
                     kept.toggle()
+                    settings.noted(.feature(.memorySaver))
                 }
                 .disabled(!memorySaverIsOn || kept.isSetByProfile)
                 .odyToolTip(kept.explanation(memorySaverIsOn: memorySaverIsOn))
