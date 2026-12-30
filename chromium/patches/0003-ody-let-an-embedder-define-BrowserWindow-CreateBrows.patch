@@ -1,0 +1,39 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Wed, 4 Nov 2026 18:04:31 -0700
+Subject: [PATCH] ody: let an embedder define
+ BrowserWindow::CreateBrowserWindow, as ArcCore does
+
+ArcCore defines BrowserWindow::CreateBrowserWindow in its own window.cc and links no BrowserView. Chrome's factory file, the one place a BrowserView is constructed outside tests, leaves the build, and the embedder defines what it held: CreateBrowserWindow and both BrowserWindow::FromBrowser overloads.
+---
+ chrome/browser/BUILD.gn            | 1 -
+ chrome/browser/ui/browser_window.h | 4 +++-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 147d152e516a6d6e68681bc468d4a1d0452d74d7..74c04da8e1a0ddfe235ab7f0185c480bcdb81b7e 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4423,7 +4423,6 @@ source_set("browser") {
+       "//chrome/browser/ui/views/frame:browser_view_tabbed_layout_impl",
+       "//chrome/browser/ui/views/frame:browser_widget",
+       "//chrome/browser/ui/views/frame:browser_widget_impl",
+-      "//chrome/browser/ui/views/frame:browser_window_factory",
+       "//chrome/browser/ui/views/frame:caption_button_placeholder_container",
+       "//chrome/browser/ui/views/frame:contents_border_controller",
+       "//chrome/browser/ui/views/frame:contents_border_controller_impl",
+diff --git a/chrome/browser/ui/browser_window.h b/chrome/browser/ui/browser_window.h
+index aa181bda23884d37c29ac02c41fda43f7056d74b..793dd5303530de313f92337862f1ae59ae5d49b3 100644
+--- a/chrome/browser/ui/browser_window.h
++++ b/chrome/browser/ui/browser_window.h
+@@ -423,7 +423,9 @@ class BrowserWindow : public ui::BaseWindow {
+   virtual web_modal::WebContentsModalDialogHost*
+   GetWebContentsModalDialogHostFor(content::WebContents* web_contents) = 0;
+ 
+-  // Construct a BrowserWindow implementation for the specified |browser|.
++  // Construct a BrowserWindow implementation for the specified |browser|. The
++  // embedder defines it and both FromBrowser() overloads for its own window,
++  // as ArcCore does; Chrome's build and find a BrowserView.
+   static std::unique_ptr<BrowserWindow, BrowserWindowDeleter>
+   CreateBrowserWindow(BrowserWindowInterface* browser,
+                       bool user_gesture,

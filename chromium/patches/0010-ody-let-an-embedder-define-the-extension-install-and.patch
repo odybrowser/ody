@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Thu, 12 Nov 2026 19:36:02 -0700
+Subject: [PATCH] ody: let an embedder define the extension install and
+ uninstall dialogs, as ArcCore does
+
+ArcCore has its own extension_install_prompt.cc and links neither of Chrome's dialogs. Chrome's install dialog is a views dialog modal to a views window and its uninstall dialog is anchored to the extensions toolbar or modal to a views window. Both files leave the build, and the embedder defines ExtensionInstallPrompt::GetDefaultShowDialogCallback and ExtensionUninstallDialog::Create.
+---
+ chrome/browser/BUILD.gn                                | 1 -
+ chrome/browser/extensions/extension_install_prompt.h   | 3 ++-
+ chrome/browser/extensions/extension_uninstall_dialog.h | 4 +++-
+ chrome/browser/ui/extensions/BUILD.gn                  | 1 -
+ 4 files changed, 5 insertions(+), 4 deletions(-)
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 0d2742377302f730497d5179172350e6c568f9a9..9854cdcf5b1db1a5395e8104e3102e017fe86008 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4377,7 +4377,6 @@ source_set("browser") {
+       "//chrome/browser/ui/views/exclusive_access",
+       "//chrome/browser/ui/views/exclusive_access:impl",
+       "//chrome/browser/ui/views/extensions:extension_install_dialog_view",
+-      "//chrome/browser/ui/views/extensions:extension_install_dialog_view_impl",
+       "//chrome/browser/ui/views/extensions:extension_view_utils",
+       "//chrome/browser/ui/views/extensions:extension_view_utils_impl",
+       "//chrome/browser/ui/views/extensions:extensions_container_views",
+diff --git a/chrome/browser/extensions/extension_install_prompt.h b/chrome/browser/extensions/extension_install_prompt.h
+index 7edcac89efe1e347d695d529b24b94844d475b2a..1bfd9261c61e60e145c0294ccf118e057eaff098 100644
+--- a/chrome/browser/extensions/extension_install_prompt.h
++++ b/chrome/browser/extensions/extension_install_prompt.h
+@@ -57,7 +57,8 @@ class ExtensionInstallPrompt : public extensions::ExtensionInstallPromptClient {
+       std::unique_ptr<extensions::InstallPromptData>)>;
+ 
+   // Callback to show the default extension install dialog.
+-  // The implementations of this function are platform-specific.
++  // The implementations of this function are platform-specific. The embedder
++  // defines it, as ArcCore does; Chrome's dialog is modal to a views window.
+   static ShowDialogCallback GetDefaultShowDialogCallback();
+ 
+   // Returns the appropriate prompt type for the given `extension`.
+diff --git a/chrome/browser/extensions/extension_uninstall_dialog.h b/chrome/browser/extensions/extension_uninstall_dialog.h
+index 7d4532e1d9fe888a3c54ef008a8d182c279a75b5..b2534936a4cf0d508293bab5dc19c35ddee47f00 100644
+--- a/chrome/browser/extensions/extension_uninstall_dialog.h
++++ b/chrome/browser/extensions/extension_uninstall_dialog.h
+@@ -65,7 +65,9 @@ class ExtensionUninstallDialog : public ChromeAppIconDelegate,
+   };
+ 
+   // Creates the implementation of `ExtensionUninstallDialog`. The dialog
+-  // will be modal to `parent`, or a non-modal dialog if `parent` is NULL.
++  // will be modal to `parent`, or a non-modal dialog if `parent` is NULL. The
++  // embedder defines it, as ArcCore does; Chrome's dialog is anchored to its
++  // toolbar or modal to a views window.
+   static std::unique_ptr<ExtensionUninstallDialog>
+   Create(Profile* profile, gfx::NativeWindow parent, Delegate* delegate);
+ 
+diff --git a/chrome/browser/ui/extensions/BUILD.gn b/chrome/browser/ui/extensions/BUILD.gn
+index 3d8c9c3f2f97eea96c61113f8721e1c3c73f19e2..c25160e4c8ea15a1d223c2bfe775f1eea01ad8e8 100644
+--- a/chrome/browser/ui/extensions/BUILD.gn
++++ b/chrome/browser/ui/extensions/BUILD.gn
+@@ -170,7 +170,6 @@ source_set("impl") {
+     "extension_side_panel_coordinator.cc",
+     "extension_side_panel_manager.cc",
+     "extension_side_panel_utils.cc",
+-    "extension_uninstall_dialog_impl.cc",
+     "extensions_container.cc",
+     "extensions_menu_view_model.cc",
+     "extensions_overrides/simple_overrides.cc",

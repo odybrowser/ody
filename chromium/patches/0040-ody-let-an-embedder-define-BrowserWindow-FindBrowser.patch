@@ -10,7 +10,7 @@ Subject: [PATCH] ody: let an embedder define
  2 files changed, 2 insertions(+), 21 deletions(-)
 
 diff --git a/chrome/browser/ui/browser_window.h b/chrome/browser/ui/browser_window.h
-index d624e8332b1f42416baf1cecfe9c7c909f83221b..9427f2f0d36660e3f2fc2b77d7b22070c4a2730a 100644
+index 793dd5303530de313f92337862f1ae59ae5d49b3..a8009d8305ddb02f920b1f79ca946eb5d04ba83c 100644
 --- a/chrome/browser/ui/browser_window.h
 +++ b/chrome/browser/ui/browser_window.h
 @@ -130,7 +130,8 @@ class BrowserWindow : public ui::BaseWindow {

@@ -25,15 +25,10 @@ class WindowBrowser;
 // (ADR 0008 §5). The app's NSWindow, once attached, answers the ui::BaseWindow
 // questions. Everything that would show Chrome UI is a no-op until the app
 // draws its own.
-//
-// Chrome creates one for each Browser through the factory that
-// SetFactoryForEmbedder() installs, including for Browsers it creates itself.
-// The Browser owns it.
 class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
  public:
-  // Makes BrowserWindow::CreateBrowserWindow() return a BrowserWindowImpl for
-  // every Browser. Call before the browser starts.
-  static void InstallFactory();
+  static std::unique_ptr<BrowserWindow, BrowserWindowDeleter> Create(
+      BrowserWindowInterface* browser);
 
   // The window of `browser`, or null if it isn't one of ours.
   static BrowserWindowImpl* FromBrowser(BrowserWindowInterface* browser);
@@ -199,11 +194,6 @@ class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
 
   explicit BrowserWindowImpl(BrowserWindowInterface* browser);
   ~BrowserWindowImpl() override;
-
-  static std::unique_ptr<BrowserWindow, BrowserWindowDeleter> Create(
-      BrowserWindowInterface* browser,
-      bool user_gesture,
-      bool in_tab_dragging);
 
   void SetWindowFullscreen(bool fullscreen);
 

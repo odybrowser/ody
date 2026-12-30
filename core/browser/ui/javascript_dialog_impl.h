@@ -20,9 +20,7 @@ namespace ody {
 
 class PageImpl;
 
-// Makes Chrome's dialog managers build these views for every alert, confirm,
-// prompt and beforeunload. Call after Chrome has installed its own factories.
-void InstallJavaScriptDialogFactories();
+void InstallAppModalDialogFactory();
 
 // Chrome's TabModalDialogManager owns the policy; this view only carries the
 // dialog to the page's observer and the reply back. Deletes itself.

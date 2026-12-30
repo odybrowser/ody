@@ -225,7 +225,7 @@ index ebe47a75b7806e14b9573689ebed0f1171f9f242..d4d57837bb876b13afc32c82a06c54bc
 -  return view->GetWeakPtr();
 -}
 diff --git a/chrome/browser/ui/views/permissions/BUILD.gn b/chrome/browser/ui/views/permissions/BUILD.gn
-index 14bb7297855410fd1e459c0feb430c6bc7712623..c3f5853d8a2b761dc8a36b8f4151ef0219b57857 100644
+index fb9f338248afb144ebee47842811e0ac8978e540..f6258e52e0a511806374ed97458e9571b3a42470 100644
 --- a/chrome/browser/ui/views/permissions/BUILD.gn
 +++ b/chrome/browser/ui/views/permissions/BUILD.gn
 @@ -91,7 +91,6 @@ if (toolkit_views) {

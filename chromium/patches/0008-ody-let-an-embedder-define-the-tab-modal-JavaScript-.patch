@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: denchiklut <ollylut@gmail.com>
+Date: Tue, 10 Nov 2026 07:36:09 -0700
+Subject: [PATCH] ody: let an embedder define the tab-modal JavaScript dialog
+
+JavaScriptTabModalDialogManagerDelegateDesktop::CreateNewDialog has one definition, in the file of Chrome's Views dialog, which is shown as a web-modal dialog anchored to the BrowserView. That file leaves the build and the embedder defines the function. ArcCore links no such view. The app-modal factory needs no patch: AppModalDialogManager::SetNativeDialogFactory is public.
+---
+ chrome/browser/BUILD.gn                                         | 1 -
+ .../javascript_tab_modal_dialog_manager_delegate_desktop.h      | 2 ++
+ 2 files changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+index 74c04da8e1a0ddfe235ab7f0185c480bcdb81b7e..0d2742377302f730497d5179172350e6c568f9a9 100644
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -4275,7 +4275,6 @@ source_set("browser") {
+       "//chrome/browser/ui/views:idle_bubble",
+       "//chrome/browser/ui/views:incognito_clear_browsing_data_dialog",
+       "//chrome/browser/ui/views:intent_picker_bubble_view",
+-      "//chrome/browser/ui/views:javascript_tab_modal_dialog_view_views",
+       "//chrome/browser/ui/views:layout_provider_impl",
+       "//chrome/browser/ui/views:login_handler_views",
+       "//chrome/browser/ui/views:login_view",
+diff --git a/chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.h b/chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.h
+index f79f821725cce25bfce9da412407fb4dbf6d3057..dad192855823f64c30ec71843771cf06c6e1af8c 100644
+--- a/chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.h
++++ b/chrome/browser/ui/javascript_dialogs/javascript_tab_modal_dialog_manager_delegate_desktop.h
+@@ -33,6 +33,8 @@ class JavaScriptTabModalDialogManagerDelegateDesktop
+   ~JavaScriptTabModalDialogManagerDelegateDesktop() override;
+ 
+   // javascript_dialogs::TabModalDialogManagerDelegate
++  // The embedder defines CreateNewDialog() for its own dialog; Chrome's view
++  // is a web-modal dialog anchored to a BrowserView.
+   base::WeakPtr<javascript_dialogs::TabModalDialogView> CreateNewDialog(
+       content::WebContents* alerting_web_contents,
+       const std::u16string& title,

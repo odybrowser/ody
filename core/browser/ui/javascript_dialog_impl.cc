@@ -12,6 +12,21 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "ody/browser/page_impl.h"
 
+base::WeakPtr<javascript_dialogs::TabModalDialogView>
+JavaScriptTabModalDialogManagerDelegateDesktop::CreateNewDialog(
+    content::WebContents* alerting_web_contents,
+    const std::u16string& title,
+    content::JavaScriptDialogType dialog_type,
+    const std::u16string& message_text,
+    const std::u16string& default_prompt_text,
+    content::JavaScriptDialogManager::DialogClosedCallback dialog_callback,
+    base::OnceClosure dialog_closed_callback) {
+  return ody::TabModalDialogImpl::Create(
+      web_contents_, alerting_web_contents, title, dialog_type, message_text,
+      default_prompt_text, std::move(dialog_callback),
+      std::move(dialog_closed_callback));
+}
+
 namespace ody {
 
 namespace {
@@ -34,9 +49,7 @@ Dialog::Kind ToKind(content::JavaScriptDialogType type) {
 
 }  // namespace
 
-void InstallJavaScriptDialogFactories() {
-  JavaScriptTabModalDialogManagerDelegateDesktop::SetViewFactoryForEmbedder(
-      &TabModalDialogImpl::Create);
+void InstallAppModalDialogFactory() {
   javascript_dialogs::AppModalDialogManager::GetInstance()
       ->SetNativeDialogFactory(
           base::BindRepeating(&AppModalDialogImpl::Create));
