@@ -46,7 +46,7 @@ final class PageEvents {
     func received(_ event: PageEvent, from page: any Page) {
         let id = page.id
         if case .closed = event { features.find.closed(PageID(id)) }
-        if case .interacted = event { noted(.activity) }
+        if case .interacted = event, isVisible(id) { noted(.activity) }
         if handled(event, from: page) { return }
         if let anchor = pages.anchor(of: id) {
             switch event {
@@ -67,6 +67,10 @@ final class PageEvents {
         case .closed: closing.pageEnded(content)
         default: break
         }
+    }
+
+    private func isVisible(_ page: UUID) -> Bool {
+        peeks.front?.id == page || pages.content(showing: page).map(selection.presented.contains) == true
     }
 
     private func handled(_ event: PageEvent, from page: any Page) -> Bool {

@@ -1,16 +1,16 @@
 import OdyAnalytics
 
 extension WindowCommand {
-    package var usage: UsageSignal? {
+    package var usage: UsageTrigger? {
         switch self {
-        case .tabs(.select), .tabs(.selectNext), .tabs(.selectPrevious), .tabs(.selectLast), .tabs(.cycleRecent),
-            .panes(.focus), .panes(.focusNext), .panes(.focusPrevious), .navigation(.back), .navigation(.forward),
-            .navigation(.reload), .navigation(.forceReload):
-            .activity
-        case .tabs(.togglePin): .feature(.pinnedTabs)
-        case .tabs(.toggleFavorite): .feature(.favorites)
-        case .outline(.newFolder), .outline(.newFolderIn): .feature(.folders)
-        case .spaces(.next), .spaces(.previous), .spaces(.show): .feature(.spaces)
+        case .tabs(.select), .tabs(.selectNext), .tabs(.selectPrevious), .tabs(.selectLast), .panes(.focus),
+            .panes(.focusNext), .panes(.focusPrevious):
+            .shows
+        case .navigation(.back), .navigation(.forward), .navigation(.reload), .navigation(.forceReload): .navigates
+        case .tabs(.togglePin): .uses(.pinnedTabs)
+        case .tabs(.toggleFavorite): .uses(.favorites)
+        case .outline(.newFolder), .outline(.newFolderIn): .uses(.folders)
+        case .spaces(.next), .spaces(.previous), .spaces(.show): .switchesSpace
         default: nil
         }
     }

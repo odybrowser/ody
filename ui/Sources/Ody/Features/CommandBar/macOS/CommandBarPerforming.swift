@@ -18,10 +18,18 @@ final class CommandBarPerforming {
         let pending = anchored ? nil : scope.presentation.pending
         let orientation = scope.presentation.pending?.orientation ?? .horizontal
         let selected = scope.selection.current
-        let isLittle = scope.kind == .little
         scope.usage.note(.feature(.commandBar))
-        if isForeground(action) { scope.usage.note(.activity) }
         end()
+        scope.usage.performing(isForeground(action) ? .shows : nil) {
+            run(action, in: destination, pending: pending, orientation: orientation, selected: selected)
+        }
+    }
+
+    private func run(
+        _ action: CommandBar.Action, in destination: CommandBar.Destination, pending: PendingPane?,
+        orientation: TabLayout.Orientation, selected: ContentID?
+    ) {
+        let isLittle = scope.kind == .little
         switch action {
         case .switchTo(let content):
             guard let anchor = selected, let pending, scope.splits.canOpen(content, beside: anchor) else {
@@ -55,7 +63,7 @@ final class CommandBarPerforming {
             if let peek = scope.peeks.front {
                 peek.load(url)
                 scope.features.focus.request(.navigation, page: PageID(peek.id))
-                return
+                return scope.usage.note(.activity)
             }
             if scope.policy.routesToLittle(url, from: selected) {
                 return scope.others.openLittle(.internalLink(url), nil)
@@ -65,6 +73,7 @@ final class CommandBarPerforming {
             }
             if scope.policy.navigation(for: selected, to: url) == .newPage { return scope.opening.newTab(url) }
             scope.opening.load(url, in: selected)
+            scope.usage.note(.activity)
         }
     }
 

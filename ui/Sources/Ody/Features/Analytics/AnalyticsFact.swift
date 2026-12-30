@@ -76,3 +76,10 @@ package enum UsageSignal: Equatable, Sendable {
     case feature(AnalyticsFeature)
     case spaceCreated(SpaceCreationSource)
 }
+
+package enum UsageTrigger: Equatable, Sendable {
+    case shows
+    case navigates
+    case switchesSpace
+    case uses(AnalyticsFeature)
+}

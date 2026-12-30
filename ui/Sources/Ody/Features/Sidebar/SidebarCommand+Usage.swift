@@ -1,11 +1,11 @@
 import OdyAnalytics
 
 extension SidebarCommand {
-    package var usage: UsageSignal? {
+    package var usage: UsageTrigger? {
         switch self {
-        case .selectSplit, .show: .activity
-        case .toggleFolder, .newNestedFolder, .wrapInFolder: .feature(.folders)
-        case .showSpace, .pageSpace: .feature(.spaces)
+        case .select, .selectSplit, .show: .shows
+        case .toggleFolder, .newNestedFolder, .wrapInFolder: .uses(.folders)
+        case .showSpace, .pageSpace: .switchesSpace
         default: nil
         }
     }

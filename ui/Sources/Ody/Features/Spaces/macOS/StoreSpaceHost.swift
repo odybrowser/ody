@@ -91,8 +91,8 @@ final class StoreSpacePagesHost: SpacePagesHost {
     }
 
     func select(_ space: SpaceID) {
-        if space != scope?.selection.shownSpace { scope?.usage.note(.feature(.spaces)) }
-        scope?.switching.selectSpace(space)
+        guard let scope else { return }
+        scope.usage.performing(.switchesSpace) { scope.switching.selectSpace(space) }
     }
 
     func togglePinnedSection(of space: SpaceID) { scope?.state.togglePinned(of: space) }

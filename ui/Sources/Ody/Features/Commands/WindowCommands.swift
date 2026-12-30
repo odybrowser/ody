@@ -1,7 +1,7 @@
 @MainActor
 package final class WindowCommands {
     package var handlers: WindowCommandHandlers
-    package var performed: (WindowCommand) -> Void = { _ in }
+    package var performing: (WindowCommand, () -> Void) -> Void = { $1() }
     private let situation: () -> WindowSituation
 
     package init(handlers: WindowCommandHandlers, situation: @escaping () -> WindowSituation) {
@@ -22,7 +22,10 @@ package final class WindowCommands {
     package func perform(_ command: WindowCommand) {
         guard state(of: command).isEnabled else { return }
         let command = CommandGate.target(of: command, in: situation())
-        performed(command)
+        performing(command) { run(command) }
+    }
+
+    private func run(_ command: WindowCommand) {
         switch command {
         case .navigation(let command): handlers.navigation.perform(command)
         case .find(let command): handlers.find.perform(command)

@@ -28,13 +28,23 @@ final class WindowUsage {
         }
     }
 
-    func selected(_ content: ContentID) {
-        guard isCounted else { return }
-        if scope.records.isFavorite(content) {
-            note(.feature(.favorites))
-        } else if scope.records.keepsAddress(content) {
-            note(.feature(.pinnedTabs))
+    func performing(_ trigger: UsageTrigger?, _ action: () -> Void) {
+        guard let trigger, isCounted else { return action() }
+        let shown = scope.selection.current
+        let space = scope.selection.shownSpace
+        action()
+        switch trigger {
+        case .shows:
+            guard let current = scope.selection.current, current != shown else { return }
+            if scope.records.isFavorite(current) {
+                note(.feature(.favorites))
+            } else if scope.records.keepsAddress(current) {
+                note(.feature(.pinnedTabs))
+            }
+            note(.activity)
+        case .navigates: note(.activity)
+        case .switchesSpace: if scope.selection.shownSpace != space { note(.feature(.spaces)) }
+        case .uses(let feature): note(.feature(feature))
         }
-        note(.activity)
     }
 }

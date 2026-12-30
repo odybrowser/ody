@@ -48,7 +48,10 @@ final class StoreSwitcherHost: SwitcherHost, SwitcherCards {
 
     func switcherEnded() { kept = [:] }
 
-    func show(_ content: ContentID) { scope?.switching.reveal(content) }
+    func show(_ content: ContentID) {
+        guard let scope else { return }
+        scope.usage.performing(.shows) { scope.switching.reveal(content) }
+    }
 
     func closeFromSwitcher(_ content: ContentID) {
         guard let scope else { return }
