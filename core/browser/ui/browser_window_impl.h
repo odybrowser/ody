@@ -21,28 +21,21 @@ class AutofillBubbleHandlerImpl;
 class SidePanelUIImpl;
 class WindowBrowser;
 
-// The window of every //chrome Browser in the app, with none of Chrome's views
-// (ADR 0008 §5). The app's NSWindow, once attached, answers the ui::BaseWindow
-// questions. Everything that would show Chrome UI is a no-op until the app
-// draws its own.
 class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
  public:
   static std::unique_ptr<BrowserWindow, BrowserWindowDeleter> Create(
       BrowserWindowInterface* browser);
 
-  // The window of `browser`, or null if it isn't one of ours.
   static BrowserWindowImpl* FromBrowser(BrowserWindowInterface* browser);
 
   BrowserWindowImpl(const BrowserWindowImpl&) = delete;
   BrowserWindowImpl& operator=(const BrowserWindowImpl&) = delete;
 
   BrowserWindowInterface* browser() const { return browser_; }
-  // The Ody window's Browser and strip logic. Never null.
   WindowBrowser* window_browser() const { return window_browser_.get(); }
 
   void WindowFullscreenDidChange();
 
-  // ui::BaseWindow:
   void Show() override;
   void ShowInactive() override;
   void Hide() override;
@@ -66,7 +59,6 @@ class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
   void Restore() override;
   bool IsFullscreen() const override;
 
-  // BrowserWindow:
   bool IsOnCurrentWorkspace() const override;
   bool IsVisibleOnScreen() const override;
   void SetTopControlsShownRatio(content::WebContents* web_contents,
@@ -169,7 +161,6 @@ class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
   void CreateTabSearchBubble() override;
   void CloseTabSearchBubble() override;
 
-  // ExclusiveAccessContext:
   Profile* GetProfile() override;
   void EnterFullscreen(const url::Origin& origin,
                        ExclusiveAccessBubbleType bubble_type,
@@ -185,7 +176,6 @@ class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
   bool CanUserExitFullscreen() const override;
 
  protected:
-  // BrowserWindow:
   void DeleteBrowserWindow() override;
 
  private:
@@ -203,7 +193,6 @@ class BrowserWindowImpl : public BrowserWindow, public ExclusiveAccessContext {
   std::unique_ptr<LocationBarImpl> location_bar_;
   std::unique_ptr<SidePanelUIImpl> side_panel_ui_;
   std::unique_ptr<AutofillBubbleHandlerImpl> autofill_bubble_handler_;
-  // Where Chrome's dialogs over a page, such as print preview, go.
   std::unique_ptr<ModalDialogHost> modal_dialog_host_;
 };
 

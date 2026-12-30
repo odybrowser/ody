@@ -38,7 +38,6 @@
 #include "ui/gfx/range/range.h"
 #include "ui/native_theme/native_theme.h"
 
-// static
 BrowserWindow* BrowserWindow::FindBrowserWindowWithWebContents(
     content::WebContents* web_contents) {
   tabs::TabInterface* tab =
@@ -48,7 +47,6 @@ BrowserWindow* BrowserWindow::FindBrowserWindowWithWebContents(
   return browser ? BrowserWindow::FromBrowser(browser) : nullptr;
 }
 
-// static
 std::unique_ptr<BrowserWindow, BrowserWindowDeleter>
 BrowserWindow::CreateBrowserWindow(BrowserWindowInterface* browser,
                                    bool user_gesture,
@@ -56,14 +54,12 @@ BrowserWindow::CreateBrowserWindow(BrowserWindowInterface* browser,
   return ody::BrowserWindowImpl::Create(browser);
 }
 
-// static
 const BrowserWindow* BrowserWindow::FromBrowser(
     const BrowserWindowInterface* browser) {
   return browser ? static_cast<const BrowserWindow*>(browser->GetWindow())
                  : nullptr;
 }
 
-// static
 BrowserWindow* BrowserWindow::FromBrowser(BrowserWindowInterface* browser) {
   return const_cast<BrowserWindow*>(
       FromBrowser(static_cast<const BrowserWindowInterface*>(browser)));
@@ -71,15 +67,12 @@ BrowserWindow* BrowserWindow::FromBrowser(BrowserWindowInterface* browser) {
 
 namespace ody {
 
-// The location bar Chrome expects every window to have. The app draws its own
-// address field, so this one has no omnibox and shows nothing.
 class BrowserWindowImpl::LocationBarImpl : public LocationBar {
  public:
   explicit LocationBarImpl(BrowserWindowInterface* browser)
       : LocationBar(/*command_updater=*/nullptr), browser_(browser) {}
   ~LocationBarImpl() override = default;
 
-  // LocationBar:
   void FocusLocation(bool is_user_initiated,
                      bool clear_focus_if_failed) override {}
   void FocusSearch() override {}
@@ -129,14 +122,10 @@ class BrowserWindowImpl::LocationBarImpl : public LocationBar {
 
 namespace {
 
-// The app's window for a Browser, or nil before one is attached and for
-// Browsers Chrome creates itself.
 NSWindow* AppWindow(const WindowBrowser* window_browser) {
   return window_browser->GetNativeWindow().GetNativeNSWindow();
 }
 
-// Out of the strip's notification, as a Views window closes. The unload
-// controller closes any tabs left, then schedules the Browser's deletion.
 void PostWindowClosing(BrowserWindowInterface* browser) {
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
@@ -153,9 +142,6 @@ void PostWindowClosing(BrowserWindowInterface* browser) {
           browser->GetWeakPtr()));
 }
 
-// As ArcCore's Window::CreateFindBar: Chrome makes its find bar when a page
-// joins a Browser whose active page is mid-find, and can't run without one, so
-// it gets one that only keeps its controller and is never shown.
 class HiddenFindBar : public FindBar {
  public:
   FindBarController* GetFindBarController() const override {
@@ -197,9 +183,6 @@ class HiddenFindBar : public FindBar {
 
 }  // namespace
 
-// Where Chrome puts a dialog over one of the window's pages: the app's window.
-// Chrome sizes print preview to fit the maximum size, which is the shown
-// page's view, as the sizes of Arc's preview show.
 class BrowserWindowImpl::ModalDialogHost
     : public web_modal::WebContentsModalDialogHost {
  public:
@@ -213,14 +196,12 @@ class BrowserWindowImpl::ModalDialogHost
     }
   }
 
-  // web_modal::WebContentsModalDialogHost:
   gfx::Size GetMaximumDialogSize() override {
     tabs::TabInterface* tab =
         window_browser_->browser()->GetActiveTabInterface();
     return tab ? tab->GetContents()->GetContainerBounds().size() : gfx::Size();
   }
 
-  // web_modal::ModalDialogHost:
   gfx::NativeView GetHostView() const override {
     NSWindow* window = AppWindow(window_browser_);
     return window ? gfx::NativeView(window.contentView) : gfx::NativeView();
@@ -246,13 +227,11 @@ class BrowserWindowImpl::ModalDialogHost
   base::ObserverList<web_modal::ModalDialogHostObserver> observers_;
 };
 
-// static
 BrowserWindowImpl* BrowserWindowImpl::FromBrowser(
     BrowserWindowInterface* browser) {
   return static_cast<BrowserWindowImpl*>(BrowserWindow::FromBrowser(browser));
 }
 
-// static
 std::unique_ptr<BrowserWindow, BrowserWindowDeleter> BrowserWindowImpl::Create(
     BrowserWindowInterface* browser) {
   return std::unique_ptr<BrowserWindow, BrowserWindowDeleter>(
@@ -270,8 +249,6 @@ BrowserWindowImpl::BrowserWindowImpl(BrowserWindowInterface* browser)
           std::make_unique<ModalDialogHost>(window_browser_.get())) {}
 
 BrowserWindowImpl::~BrowserWindowImpl() {
-  // BrowserWindow implementations tear the Browser's features down before
-  // they go.
   browser_->GetFeatures().TearDownPreBrowserWindowDestruction();
   modal_dialog_host_.reset();
   window_browser_.reset();
@@ -281,12 +258,6 @@ void BrowserWindowImpl::DeleteBrowserWindow() {
   delete this;
 }
 
-// ui::BaseWindow: the app's NSWindow, when one is attached. The app owns its
-// window, so nothing here opens, moves or closes it.
-
-// A window already on screen stays where it is: DevTools that Chrome shows
-// for one of its pages stay in front of it in a window of their own, as Arc's
-// do.
 void BrowserWindowImpl::Show() {
   NSWindow* window = AppWindow(window_browser_.get());
   if (!window.visible) {
@@ -307,19 +278,13 @@ bool BrowserWindowImpl::IsVisible() const {
 void BrowserWindowImpl::SetBounds(const gfx::Rect& bounds) {}
 
 void BrowserWindowImpl::Close() {
-  // Called when the strip empties, when the app lets go of the window's
-  // handle, or when Chrome closes the Browser itself.
   if (window_browser_->closing()) {
-    // As ArcCore's Window::Close, which asks the unload controller each time:
-    // once the controller has closed the tabs, the Browser's close completes.
     if (browser_->GetTabStripModel()->empty()) {
       PostWindowClosing(browser_);
     }
     return;
   }
   if (window_browser_->StaysOpenEmpty()) {
-    // The unload controller marks an emptied Browser as closing right after
-    // this. As when the user cancels Chrome's close, it is usable again.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(
@@ -336,8 +301,6 @@ void BrowserWindowImpl::Close() {
   if (window_browser_->AnswersLeaveCheck()) {
     return;
   }
-  // New pages for this window go to a new Browser from now on. The app's
-  // NSWindow stays open.
   window_browser_->OnWindowClosing();
   PostWindowClosing(browser_);
 }
@@ -401,8 +364,6 @@ bool BrowserWindowImpl::IsFullscreen() const {
   return requested_fullscreen_.value_or(
       (window.styleMask & NSWindowStyleMaskFullScreen) != 0);
 }
-
-// BrowserWindow.
 
 bool BrowserWindowImpl::IsOnCurrentWorkspace() const {
   NSWindow* window = AppWindow(window_browser_.get());
@@ -533,14 +494,11 @@ void BrowserWindowImpl::HandleDragEnded() {}
 content::KeyboardEventProcessingResult
 BrowserWindowImpl::PreHandleKeyboardEvent(
     const input::NativeWebKeyboardEvent& event) {
-  // Chrome's accelerators don't run: the app's menu owns every shortcut.
   return content::KeyboardEventProcessingResult::NOT_HANDLED;
 }
 
 bool BrowserWindowImpl::HandleKeyboardEvent(
     const input::NativeWebKeyboardEvent& event) {
-  // The page didn't handle the key, so it may be one of the app's menu
-  // shortcuts. Without Chrome's views nothing else redispatches it.
   if (event.skip_if_unhandled) {
     return false;
   }
@@ -557,7 +515,6 @@ bool BrowserWindowImpl::IsTabStripEditable() const {
 
 void BrowserWindowImpl::DisableTabStripEditingForTesting() {}
 
-// The app's toolbar; chrome.action.openPopup() asks before it opens a popup.
 bool BrowserWindowImpl::IsToolbarVisible() const {
   return true;
 }
@@ -611,7 +568,6 @@ void BrowserWindowImpl::ConfirmBrowserCloseWithPendingDownloads(
     int download_count,
     DownloadCloseType dialog_type,
     base::OnceCallback<void(bool)> callback) {
-  // No warning to show yet: the Browser closes, as the app already decided.
   std::move(callback).Run(true);
 }
 
@@ -676,8 +632,6 @@ void BrowserWindowImpl::CreateTabSearchBubble() {}
 
 void BrowserWindowImpl::CloseTabSearchBubble() {}
 
-// ExclusiveAccessContext.
-
 Profile* BrowserWindowImpl::GetProfile() {
   return browser_->GetProfile();
 }
@@ -698,7 +652,6 @@ void BrowserWindowImpl::SetWindowFullscreen(bool fullscreen) {
   if (!window || fullscreen == IsFullscreen()) {
     return;
   }
-  // AppKit ignores a second toggle during a Space transition.
   bool transitioning = requested_fullscreen_.has_value();
   requested_fullscreen_ = fullscreen;
   if (!transitioning) {

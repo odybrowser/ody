@@ -140,12 +140,22 @@ From `WebDialogFeature/WebDialogWindowController.swift`, now `Features/Dialogs/m
 
 ### Core's prompt and dialog definitions
 
-From `core/browser/ui/permission_prompt_impl.h` and `core/browser/ui/javascript_dialog_impl.h`, where these stood as comments on the functions that installed a factory.
+From `core/browser/ui/permission_prompt_impl.h`, `permission_prompt_impl.cc`, `javascript_dialog_impl.h` and `javascript_dialog_impl.cc`, where these stood as comments. The files keep their licence notice, the namespace closers that clang-format writes and the include guard.
 
 - **`CreatePermissionPrompt`** (was `PermissionPromptImpl::InstallFactory`): Core's definition, in `permission_prompt_impl.cc`. Chrome calls it for every permission request and gets a `PermissionPromptImpl`.
 - **`CreatePermissionPromptContentScrim`**: Core's definition returns no scrim. Only Chrome's embedded prompt asks its flow model for one, and that prompt is never made. ArcCore links no scrim view; what its own definition returns was not traced.
 - **`ShouldShowPermissionPromptEvenIfOmniboxEditedOrEmpty`**: Core's definition keeps Chrome's answer, for the caller Chrome's WebUI location bar still has. It stood in the same Chrome file as the two factories.
 - **`JavaScriptTabModalDialogManagerDelegateDesktop::CreateNewDialog`** (was half of `InstallJavaScriptDialogFactories`): Core's definition, in `javascript_dialog_impl.cc`. Chrome's manager calls it for every alert, confirm and prompt and gets a `TabModalDialogImpl`.
+- **`PermissionPromptImpl`**: The prompt for every permission request a page makes, in place of Chrome's Views prompts, which need a `BrowserView` (ADR 0008 §4). As Arc's: it carries the request to the page's observer and the reply back, and reports its close when Chromium takes it down.
+- **`PermissionPromptImpl::PermissionPromptImpl`**, at the posted `Show`: As Arc's: shown from a task, once the request manager has taken the prompt; a reply before that would be dropped.
+- **`PermissionPromptImpl::Show`**, at `if (!page_)`: As Arc's when the page has no UI delegate: the request is dismissed.
+- **`PermissionPromptImpl::Reply`**: Each call can delete this prompt.
+- **`PermissionPromptImpl::UpdateAnchor`**: As Arc's prompt: Chromium need not ask it to move.
+- **`PermissionPromptImpl::GetTabSwitchingBehavior`**: As Arc's: a tab switch takes the prompt down and asks again on return, so nothing counts as ignored.
+- **`TabModalDialogImpl`**: Chrome's `TabModalDialogManager` owns the policy; this view only carries the dialog to the page's observer and the reply back. Deletes itself.
+- **`TabModalDialogImpl::TabModalDialogImpl`**, at the posted `Show`: The manager stores the view after `Create()` returns; a reply before that would be dropped.
+- **`AppModalDialogImpl`**: Chrome routes beforeunload through the app-modal queue. Deletes itself, as Chrome's views do.
+- **`AppModalDialogImpl::Create`**, at `ActivateContents`: As Chrome's views: the asking tab comes forward when the dialog is made.
 - **`InstallAppModalDialogFactory`** (was the other half): Makes Chrome's app-modal manager build an `AppModalDialogImpl` for every beforeunload, through the manager's public setter. Called after Chrome has installed its own factory.
 
 Return to the [feature inventory](../README.md).

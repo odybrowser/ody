@@ -55,7 +55,6 @@ void InstallAppModalDialogFactory() {
           base::BindRepeating(&AppModalDialogImpl::Create));
 }
 
-// static
 base::WeakPtr<javascript_dialogs::TabModalDialogView>
 TabModalDialogImpl::Create(
     content::WebContents* parent_web_contents,
@@ -86,8 +85,6 @@ TabModalDialogImpl::TabModalDialogImpl(
     : page_(std::move(page)),
       dialog_(std::move(dialog)),
       dialog_callback_(std::move(dialog_callback)) {
-  // The manager stores the view after Create() returns; a reply before that
-  // would be dropped.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(&TabModalDialogImpl::Show, weak_factory_.GetWeakPtr()));
@@ -127,12 +124,10 @@ std::u16string TabModalDialogImpl::GetUserInput() {
   return base::UTF8ToUTF16(dialog_.default_text);
 }
 
-// static
 javascript_dialogs::AppModalDialogView* AppModalDialogImpl::Create(
     std::unique_ptr<javascript_dialogs::AppModalDialogController> controller) {
   content::WebContents* web_contents = controller->web_contents();
   auto* view = new AppModalDialogImpl(std::move(controller));
-  // As Chrome's views: the asking tab comes forward when the dialog is made.
   if (web_contents && web_contents->GetDelegate()) {
     web_contents->GetDelegate()->ActivateContents(web_contents);
   }

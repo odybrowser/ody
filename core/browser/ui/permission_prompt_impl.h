@@ -20,10 +20,6 @@ namespace ody {
 
 class PageImpl;
 
-// The prompt for every permission request a page makes, in place of Chrome's
-// Views prompts, which need a BrowserView (ADR 0008 §4). As Arc's: it carries
-// the request to the page's observer and the reply back, and reports its close
-// when Chromium takes it down.
 class PermissionPromptImpl : public permissions::PermissionPrompt {
  public:
   PermissionPromptImpl(content::WebContents* web_contents, Delegate* delegate);
@@ -31,7 +27,6 @@ class PermissionPromptImpl : public permissions::PermissionPrompt {
   PermissionPromptImpl& operator=(const PermissionPromptImpl&) = delete;
   ~PermissionPromptImpl() override;
 
-  // permissions::PermissionPrompt:
   bool UpdateAnchor() override;
   TabSwitchingBehavior GetTabSwitchingBehavior() override;
   permissions::PermissionPromptDisposition GetPromptDisposition()
