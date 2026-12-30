@@ -6,7 +6,7 @@ import OdyLiveFolders
 protocol LiveFolderHost: AnyObject {
     var isQuitting: Bool { get }
     func liveFolder(_ id: UUID) -> GitHubLiveFolder?
-    func hasRows(_ id: UUID) -> Bool
+    func shownRequests(_ id: UUID) -> [GitHubPullRequest]
     func apply(_ result: Result<[GitHubPullRequest], GitHubFolderError>, to id: UUID, at now: Date)
 }
 
@@ -55,7 +55,7 @@ final class LiveFolderRefreshes {
                 do {
                     result = .success(
                         try await GitHubPullRequests.fetch(
-                            live.enabledFilters, initial: !host.hasRows(id),
+                            live.enabledFilters, shown: host.shownRequests(id),
                             in: engine.browserContext(id: live.profileID)))
                 } catch {
                     result = .failure(error as? GitHubFolderError ?? .unavailable)

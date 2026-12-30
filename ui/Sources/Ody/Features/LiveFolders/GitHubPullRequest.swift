@@ -38,12 +38,9 @@ package struct GitHubPullRequest: Codable, Hashable {
 
     package var isAwaitingMyReview: Bool { sources?.contains(.requestingMyReview) == true }
 
-    package var isResolved: Bool {
-        switch status {
-        case .closed, .merged: true
-        default: createdByMe != true && !isAwaitingMyReview
-        }
-    }
+    package var isClosed: Bool { status == .closed || status == .merged }
+
+    package var isResolved: Bool { isClosed || (createdByMe != true && !isAwaitingMyReview) }
 
     package func mayAppear(at now: Date) -> Bool {
         switch status {
