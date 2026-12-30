@@ -36,6 +36,8 @@ package struct GitHubPullRequest: Codable, Hashable {
         url.path.split(separator: "/").prefix(2).joined(separator: "/")
     }
 
+    package var wasRead: Bool { sources != nil }
+
     package var isAwaitingMyReview: Bool { sources?.contains(.requestingMyReview) == true }
 
     package var isClosed: Bool { status == .closed || status == .merged }
@@ -47,14 +49,14 @@ package struct GitHubPullRequest: Codable, Hashable {
         case .closed, .merged:
             return updatedAt.map { now.timeIntervalSince($0) < 120 } ?? true
         default:
-            if createdByMe == true || isAwaitingMyReview { return true }
+            if !wasRead || createdByMe == true || isAwaitingMyReview { return true }
             return lastModified.map { now.timeIntervalSince($0) < 900 } ?? true
         }
     }
 
     package func matches(_ filters: Set<GitHubPullRequestFilter>) -> Bool {
         if createdByMe == true { return filters.contains(.createdByMe) }
-        return !filters.isDisjoint(with: [.reviewRequests, .teamReviewRequests])
+        return !wasRead || !filters.isDisjoint(with: [.reviewRequests, .teamReviewRequests])
     }
 
     package var subtitle: String? {
