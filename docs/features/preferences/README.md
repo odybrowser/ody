@@ -49,6 +49,12 @@ kept active. The [page lifecycle](../page-lifecycle/README.md#memory-saver)
 note has its rules and its members' decisions. The section, its words and
 its layout are Ody's own.
 
+`Features/Settings/macOS/AnalyticsPreferences.swift` draws General's Usage
+Data section: one control, its explanation and a link to the
+[usage data](../usage-data/README.md) page. It is Ody's own. The ad blocker
+and Memory Saver sections take a `used` closure and call it when one of
+their controls changes, which is what that page counts for them.
+
 `Features/Settings/macOS/LinksPreferencePane.swift` keeps these members.
 
 - **`LinksPreferencePane.littleShortcut`**: As Arc's row, which names the shortcut New Little Arc Window has now.

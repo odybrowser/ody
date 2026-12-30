@@ -70,6 +70,7 @@ Historical decisions keep the member names used when the behavior was observed.
 - [Live Folders and sidebar previews](sidebar-previews/README.md)
 - [Captures](capture/README.md)
 - [Software updates](updates/README.md)
+- [Usage data](usage-data/README.md)
 - [Settings window](preferences/README.md)
 - [Native controls, tooltips and toasts](native-controls/README.md)
 

@@ -57,7 +57,7 @@ are installed as `Contents/MacOS/Ody`.
 The code that needs no Mac builds as smaller libraries under it:
 `OdyIdentity` for the typed identifiers, `OdyDomain` for the records and
 their edits, `OdyApplication` for the shared feature code, `OdyPersistence`
-for the databases, and a target each for the rules of ten features, such as
+for the databases, and a target each for the rules of eleven features, such as
 `OdyMedia`. `ui/Package.swift` names them, and
 [feature folders](docs/decisions/feature-folders/README.md#targets-and-packaging)
 says which target a new file belongs to.
@@ -211,6 +211,11 @@ profile named `ody-notary` (or set `ODY_NOTARY_PROFILE`), the Google Calendar
 client, `jq` and a current `gh` signed in with release and Actions access to
 `odybrowser/ody` and deployment access to `odybrowser/www`. Keep credentials
 on the Mac. The GitHub workflow uses only its temporary repository token.
+
+A release sends no usage data unless `ODY_ANALYTICS_ENDPOINT` is set for the
+run. Leave it unset until every step of the
+[usage data rollout](docs/features/usage-data/README.md#rollout) is done.
+The [metrics Worker](metrics/README.md) it names is not deployed.
 
 1. Edit `.build/dist/notes-1.0.1.md` when prompted. An existing file is reused.
    The script builds the official engine incrementally, checks its source and

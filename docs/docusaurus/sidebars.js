@@ -138,6 +138,7 @@ const sidebars = {
             page("features/sidebar-previews", "Live Folders and sidebar previews"),
             page("features/capture", "Captures"),
             page("features/updates", "Software updates"),
+            page("features/usage-data", "Usage data"),
           ],
         },
         {
