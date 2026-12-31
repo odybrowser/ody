@@ -387,6 +387,10 @@ All of these are Ody's own.
 - **A failed save is shown and not hidden.** Off still stops the running
   app. Ody does not pretend the choice will survive a restart when it
   could not write it.
+- **The control ends at the row's right edge at its own width**, in line
+  with the switches and buttons above it. The column other Settings popups
+  share centres a popup in 180 points, which left these two short titles
+  about 43 points short of that edge.
 - **`DO_NOT_TRACK` clears for the run and stores nothing.** Removing the
   variable enrolls again as `unknown` with a new ID.
 - **The Worker turns a day into noon UTC** on that day, so a retry of an
@@ -505,4 +509,5 @@ trigger, Space creation, Peek and a page signal from one, a Command Bar
 link that opens in Little Ody, import and the Little Ody command. Their
 code was read and builds, and their rules ran in the harness and the
 script above. The script calls the entry points directly, so it does not
-show that a click or a key reaches them.
+show that a click or a key reaches them. For the same reason the control's
+place at the row's right edge was built and never looked at in a run.
