@@ -200,7 +200,7 @@ us to delete those, save your installation ID **before** choosing Off.
    Space identifier and queued events. Never send the file or post the
    ID in a GitHub issue.
 3. Choose Off to stop further reports. Email the saved ID to
-   [admin@odybrowser.com](mailto:admin@odybrowser.com) and ask us to
+   [privacy@odybrowser.com](mailto:privacy@odybrowser.com) and ask us to
    delete the reports for that installation. **We will respond within
    30 days.** Deletion can take longer.
 
