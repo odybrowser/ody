@@ -1,17 +1,15 @@
 # Usage data
 
-Ody can send its developers a small set of counts: that a copy was installed
-or updated, the days it was used, roughly how many Spaces it has and which
-features were used that day. This page says exactly what is sent, what is
-never sent, how to turn it off and what is still undecided.
+**Current Ody releases send no usage data.** The
+[metrics Worker](https://github.com/odybrowser/metrics) is live and has
+been checked with synthetic reports. Deploying the Worker cannot turn on
+reporting in an installed copy of Ody. That requires an
+[update built with the endpoint](#rollout).
 
-**Status.** The code is in the app and does nothing until a release is
-built with an endpoint. No release has been built that way, the receiving
-service is not deployed and nothing on this page describes data that has
-been collected. The [rollout](#rollout) section lists what has to happen
-first.
-
-This is Ody's own design.
+When reporting is enabled, Ody sends installation and update events,
+the days Ody was active, a rough count of Spaces and which features were
+used. This page explains what counts as activity and how to turn reporting
+off.
 
 ## The setting
 
@@ -157,44 +155,36 @@ Three of these measure less than their name suggests.
 
 ## Privacy
 
-Read this before deciding. It describes the design, not a promise about a
-running service.
-
-- **Pseudonymous, not anonymous.** Every event from one copy of Ody carries
-  the same random ID, so a copy's events can be put together. The ID is not
-  your name or your Mac's, but usage data with a stable ID is not
-  anonymous.
-- **Who processes it.** The request goes to `metrics.odybrowser.com`, a
-  [Cloudflare Worker](https://github.com/odybrowser/ody/tree/main/metrics)
-  run by Ody's developers. Cloudflare handles the connection and sees your
-  IP address, as any server does. The Worker checks the request, replaces
-  the installation ID with a keyed hash and sends the events to
-  [PostHog](https://posthog.com), which stores them. It does not pass on
-  your IP address, your headers or the installation ID itself.
-- **Nothing from before.** Ody starts counting at the first launch of a
-  release with an endpoint. It does not read history, old files or earlier
-  sessions to fill in the past.
+- **Installation ID.** When reporting starts, Ody creates a random ID.
+  Reports with the same ID can be linked, so the data is pseudonymous.
+- **Cloudflare.** Reports go to `metrics.odybrowser.com`.
+  Cloudflare sees the IP address for the connection. Ody's
+  [Worker](https://github.com/odybrowser/metrics) uses that address for
+  rate limiting and replaces the installation ID with a keyed hash.
+  The Worker omits the original ID, the client's IP address and the
+  client's request headers from the request it sends to PostHog.
+- **[PostHog](https://posthog.com).** The project is hosted in the US. At the December 2026
+  setup check, only the organization's owner had access. The free plan
+  defaults to 12 months of event retention. The project discards IP
+  addresses and has location enrichment and automatic capture disabled.
+  The Worker asks PostHog to skip person profiles for each event.
+- **Upgrades.** On first enrollment, Ody can report the previous build
+  number to distinguish an upgrade from a new installation. It never
+  reconstructs past activity from browsing history or earlier sessions.
 - **Turning it off.** Settings ▸ General ▸ Share usage data ▸ Off. It
   takes effect at once.
 - **What was already sent.** Off does not delete it. It stays in PostHog
   under the hashed ID. Because Off deletes the ID from your Mac, Ody can no
   longer say which stored events were yours. To have them deleted, copy
   `installation` from `Analytics/state.json` in Ody's data directory before
-  choosing Off and send it to the developers with the request. How long
-  such a request takes and how long events are kept anyway are among the
-  open points below.
+  choosing Off. The deletion contact and response time still need to be
+  published before rollout.
 
 ### Not settled yet
 
-These depend on accounts and settings that do not exist yet. Each has to be
-decided and checked before a release sends anything, and this page updated
-with the answer.
+Before a release sends reports, Ody's developers need to check the
+following and publish the answers here.
 
-- PostHog's region, the plan's event retention and who can open the
-  project.
-- That the project discards client IP data, has GeoIP enrichment off and
-  creates no person profiles. The Worker asks for the last two on every
-  event. The project setting is the backstop.
 - What Cloudflare keeps about requests to the Worker. The Worker's own
   logging is off in its configuration. Cloudflare's network and security
   logs for the zone are a separate setting.
@@ -205,12 +195,12 @@ with the answer.
 
 ## Rollout
 
-1. Deploy and check the Worker with the
-   [operator checklist](https://github.com/odybrowser/ody/blob/main/metrics/README.md#operator-checklist).
+1. Recheck the live Worker and PostHog settings using the
+   [operator checklist](https://github.com/odybrowser/metrics#operator-checklist).
 2. Settle every point under [Not settled yet](#not-settled-yet) and edit
    this page.
-3. Say it in the release notes of the first release that sends data, and
-   on the website.
+3. Explain what Ody sends and how to opt out on the website and in the
+   release notes for the first version that enables reporting.
 4. Build that release with the endpoint:
 
    ```sh
@@ -239,7 +229,7 @@ at most seven days, retries a few times a day and then drops them.
 | Command tables | `Commands/WindowCommand+Usage.swift`, `Sidebar/SidebarCommand+Usage.swift` | Which commands and drops count as what, as a `UsageTrigger` |
 | Visible pages | `Windows/macOS/PageEvents.swift` | Passes a page's activation on only from a shown pane or the Peek in front |
 | Setting | `Settings/macOS/AnalyticsPreferences.swift` | The control, its text and a failed save |
-| Worker | `metrics/src/` | Validation, limits, the keyed hash and the request to PostHog |
+| Worker | [odybrowser/metrics](https://github.com/odybrowser/metrics/tree/main/src) | Validation, limits, the keyed hash and the request to PostHog |
 
 The portable files build as `OdyAnalytics`, which depends on nothing.
 `ApplicationScope` owns the one client, and every window and profile
@@ -395,9 +385,21 @@ All of these are Ody's own.
 
 ## Verification
 
-Checked with synthetic data against a local Worker and a local stand-in for
-PostHog. No request left the Mac, and nothing here ran on Cloudflare or
-PostHog.
+### Deployed Worker
+
+On 2026-12-31 UTC, the [production check](https://github.com/odybrowser/metrics#verification)
+sent synthetic reports for two days from one simulated installation.
+PostHog showed two events after one was sent twice. Both carried the
+expected hash and no client IP or location fields. No matching person
+profile was created. The Worker rejected a request with an extra field.
+
+The production GET response and rate-limit enforcement remain unverified.
+The [rollout](#rollout) is still pending.
+
+### Local checks
+
+The following checks used synthetic data, a local Worker and a stand-in
+for PostHog. These requests stayed on the Mac.
 
 - **Worker**, in `wrangler dev`: a valid batch is accepted and 19 kinds of
   malformed request are refused, with 405, 404 and 415 for the wrong
@@ -408,7 +410,7 @@ PostHog.
   sends carries the token, the keyed hash and the events, and no IP
   address, cookie, client header or installation ID. Both rate limits
   answer 429. Thirty-two kinds of upstream answer, four redirects among them, gave what the
-  [Worker's page](https://github.com/odybrowser/ody/blob/main/metrics/README.md#posthogs-retry-and-duplicate-rules)
+  [Worker's page](https://github.com/odybrowser/metrics#posthogs-retry-and-duplicate-rules)
   says: 202 only when every `uuid` sent came back `ok`, `warning` or
   `drop`. A retry is identical in `uuid`, `event`, `distinct_id` and
   `timestamp`.
