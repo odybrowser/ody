@@ -1,10 +1,14 @@
 # Usage data
 
-**Current Ody releases send no usage data.** The
+**Ody 1.2.0 and earlier send no usage data.** The
 [metrics Worker](https://github.com/odybrowser/metrics) is live and has
 been checked with synthetic reports. Deploying the Worker cannot turn on
 reporting in an installed copy of Ody. That requires an
 [update built with the endpoint](#rollout).
+
+We use reports to estimate how many installations stay active, which
+features people use and how quickly updates reach them. One person can
+have several installations.
 
 When reporting is enabled, Ody sends installation and update events,
 the days Ody was active, a rough count of Spaces and which features were
@@ -19,11 +23,14 @@ two values.
 - **Minimal** sends the events below. It is the default in a release built
   with an endpoint, for a new install and for an update from an earlier
   version alike. No window asks first, and Ody does not look at where you
-  are.
+  are. The first report can leave your Mac before you open Settings.
 - **Off** sends nothing. Choosing it deletes the installation ID, the
   counters and every event that was waiting to be sent, and cancels a
   request that is on its way. Ody does not send a message saying that you
-  turned it off.
+  turned it off. A report already in transit may still arrive.
+
+**Want earlier reports deleted?** [Copy your installation ID](#request-deletion)
+before choosing Off or starting Ody with `DO_NOT_TRACK=1`.
 
 Off is kept across updates. Choosing Minimal again makes a new random ID, so
 the events before and after cannot be joined through the app.
@@ -163,9 +170,14 @@ Three of these measure less than their name suggests.
   rate limiting and replaces the installation ID with a keyed hash.
   The Worker omits the original ID, the client's IP address and the
   client's request headers from the request it sends to PostHog.
+  Worker logging and Logpush are disabled in the Worker configuration.
+  Cloudflare's [Security Analytics](https://developers.cloudflare.com/waf/analytics/security-analytics/)
+  can show IP addresses in sampled requests and up to 31 days of history
+  on the Free plan. This window does not cover every Cloudflare log.
 - **[PostHog](https://posthog.com).** The project is hosted in the US. At the December 2026
   setup check, only the organization's owner had access. The free plan
-  defaults to 12 months of event retention. The project discards IP
+  defaults to 12 months of event retention. [Cleanup](https://posthog.com/docs/privacy/data-storage)
+  runs separately, so removal can take longer. The project discards IP
   addresses and has location enrichment and automatic capture disabled.
   The Worker asks PostHog to skip person profiles for each event.
 - **Upgrades.** On first enrollment, Ody can report the previous build
@@ -173,25 +185,42 @@ Three of these measure less than their name suggests.
   reconstructs past activity from browsing history or earlier sessions.
 - **Turning it off.** Settings ▸ General ▸ Share usage data ▸ Off. It
   takes effect at once.
-- **What was already sent.** Off does not delete it. It stays in PostHog
-  under the hashed ID. Because Off deletes the ID from your Mac, Ody can no
-  longer say which stored events were yours. To have them deleted, copy
-  `installation` from `Analytics/state.json` in Ody's data directory before
-  choosing Off. The deletion contact and response time still need to be
-  published before rollout.
+
+### Request deletion
+
+Off stops new reports. It does not erase reports already received. To ask
+us to delete those, save your installation ID **before** choosing Off.
+
+1. In Finder, press **Shift–Command–G** and enter
+   `~/Library/Application Support/Ody/Analytics/`. If Ody still uses
+   `Oa` or you chose a custom data directory, open its `Analytics`
+   folder instead.
+2. Open `state.json` in a text editor and copy only the value of
+   `installation`. Keep it private. The file can also contain a local
+   Space identifier and queued events. Never send the file or post the
+   ID in a GitHub issue.
+3. Choose Off to stop further reports. Email the saved ID to
+   [admin@odybrowser.com](mailto:admin@odybrowser.com) and ask us to
+   delete the reports for that installation. **We will respond within
+   30 days.** Deletion can take longer.
+
+We use the ID to reproduce the hash and find the matching reports in
+PostHog. We cannot find them by email address. Each data directory has
+its own ID. If you turned reporting off and back on, the new ID cannot
+locate reports under the previous one.
 
 ### Not settled yet
 
-Before a release sends reports, Ody's developers need to check the
-following and publish the answers here.
+Before enabling reporting, Ody's developers still need to:
 
-- What Cloudflare keeps about requests to the Worker. The Worker's own
-  logging is off in its configuration. Cloudflare's network and security
-  logs for the zone are a separate setting.
-- A contact address and a response time for deletion requests.
-- Whether the law of any place Ody is offered needs consent before
-  Minimal, a different default or more notice. No such review has been
-  done, and this page claims no compliance.
+- Verify account and zone logging, including Logpush, Log Explorer and
+  retention settings. The December 2026 check could read the Worker
+  configuration but had no permission to read those separate controls.
+- Verify deletion by hashed installation ID for events without a person
+  profile. Confirm removal with synthetic data before relying on it.
+- Review where prior consent or additional notice is required. Minimal
+  starts automatically for new installations and upgrades. If the default
+  or notice must change, make that change before enabling reporting.
 
 ## Rollout
 
@@ -199,17 +228,18 @@ following and publish the answers here.
    [operator checklist](https://github.com/odybrowser/metrics#operator-checklist).
 2. Settle every point under [Not settled yet](#not-settled-yet) and edit
    this page.
-3. Explain what Ody sends and how to opt out on the website and in the
-   release notes for the first version that enables reporting.
-4. Build that release with the endpoint:
+3. Verify that the [website disclosure](https://odybrowser.com/privacy/)
+   is live. Put the default, the Off setting and the deletion instructions
+   in the release notes for the first version that enables reporting.
+4. Set `version` to the approved release number and build with the endpoint:
 
    ```sh
-   ODY_ANALYTICS_ENDPOINT=https://metrics.odybrowser.com/v1/events scripts/release.sh 1.1.0
+   ODY_ANALYTICS_ENDPOINT=https://metrics.odybrowser.com/v1/events scripts/release.sh "$version"
    ```
 
    `scripts/package.sh --developer-id` writes it to `OdyAnalyticsEndpoint`
    in the app's `Info.plist` and logs which of the two it built. Without
-   the variable the release sends nothing, as every release so far.
+   the variable the release sends no usage data.
 
 To stop collecting, publish a release built without the variable. Removing
 the Worker stops delivery at once: each copy keeps at most 100 events for
@@ -392,6 +422,12 @@ sent synthetic reports for two days from one simulated installation.
 PostHog showed two events after one was sent twice. Both carried the
 expected hash and no client IP or location fields. No matching person
 profile was created. The Worker rejected a request with an extra field.
+
+The December 2026 settings check confirmed the custom domain, all three
+secret names and separate rate limit namespaces for this Worker. PostHog
+uses UTC, discards IP addresses and has GeoIP, autocapture, session replay,
+heatmaps, surveys and automatic exception capture disabled. The usage
+dashboard excludes the synthetic version and build.
 
 The production GET response and rate-limit enforcement remain unverified.
 The [rollout](#rollout) is still pending.
