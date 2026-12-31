@@ -52,7 +52,8 @@ struct AnalyticsPreferences: View {
                     Text("Minimal").tag(AnalyticsSetting.minimal)
                     Text("Off").tag(AnalyticsSetting.off)
                 }
-                .preferencePopup()
+                .labelsHidden()
+                .fixedSize()
                 .disabled(analytics.availability != .available)
             }
         }
