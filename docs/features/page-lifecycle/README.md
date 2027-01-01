@@ -669,8 +669,8 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`LifecycleHold.keptActive`**: An app hold like the other four, so the two request paths refuse a kept page whoever asks.
 - **`KeptSiteSwitch.isSetByProfile`**: True only in an Incognito window, where the profile's entry cannot be changed.
 - **`MemorySaverPreferences`**: Ody's own section, words and layout. Arc has no such setting and Dia's was not copied. The list is dimmed and disabled while the switch is off and is kept. In Advanced, above More Settings…, since 2026-12-31. Its switch names the switch style itself, as Advanced sets none for what it holds.
-- **`MemorySaverPreferences.body`**, at `.popover(isPresented: $showsInfo) {`: The words follow [what the engine protects](#what-the-engine-protects): audio and a call stop a pause and an unload, and unsaved changes stop an unload only. They leave out the other reasons a tab is left alone.
-- **`MemorySaverPreferences.profile`**: The first profile until one is chosen. The picker shows only with more than one profile, and the caption then says the switch is for all of them and the list for one.
+- **`MemorySaverPreferences.body`**, at `.popover(isPresented: $showsInfo) {`: The words say what Memory Saver is for and that an unloaded tab reloads. They leave out the pause and [what the engine protects](#what-the-engine-protects).
+- **`MemorySaverPreferences.profile`**: The first profile until one is chosen. The picker shows only with more than one profile. The caption says each profile has its own list, with one profile too.
 - **`KeptSitesList.body`**, at `.onExitCommand`: Ody's own. Escape ends editing in the site field and keeps what was typed. It arrives as the text system's cancel command, after an input method has had the key.
 - **`SiteSettingsSection.body`**, at `Keep Site Active`: Ody's own row, after the ad blocker's. Disabled while Memory Saver is off, with a tooltip that says why.
 - **`StyleSheetRequest`** in `page_operations.cc`: One request owns its endpoint until a reply, a process exit or the deadline.
@@ -1059,7 +1059,7 @@ On an install with no saved choice it now starts on, so turn it off first:
    With VoiceOver the button reads "Remove example.com" and the field names
    the profile.
 3. With two profiles, the row has a profile picker and the caption says
-   Memory Saver applies to all profiles. A site added under one profile is
+   each profile has its own list. A site added under one profile is
    not listed under the other.
 4. On a site, open Site Controls: Keep Site Active reads Off. Press it. It
    reads On, and the site is listed in Settings under that tab's profile.
