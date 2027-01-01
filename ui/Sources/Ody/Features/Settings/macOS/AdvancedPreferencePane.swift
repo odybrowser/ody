@@ -2,6 +2,9 @@ import OdyApplication
 import SwiftUI
 
 struct AdvancedPreferencePane: View {
+    let keptSites: KeptSites
+    let state: PreferencesState
+    let memorySaverUsed: () -> Void
     let setRestoresLastSession: (Bool) -> Void
     let openMoreSettings: () -> Void
     @AppStorage(TabReorderingHaptics.key) private var hapticsDisabled = false
@@ -39,6 +42,7 @@ struct AdvancedPreferencePane: View {
                         "Enable Picture in Picture when you leave a video tab", symbol: "play.square", tile: .purple,
                         isOn: inverted($autoPipDisabled))
                 }
+                MemorySaverPreferences(sites: keptSites, profiles: state.profiles, used: memorySaverUsed)
                 Button("More Settings…", action: openMoreSettings)
             }
             .padding(.horizontal, 64)

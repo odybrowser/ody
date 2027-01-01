@@ -52,6 +52,7 @@ struct MemorySaverPreferences: View {
                     }
                 )
                 .labelsHidden()
+                .toggleStyle(.switch)
                 .controlSize(.mini)
             }
             if let profile {
