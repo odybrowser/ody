@@ -45,6 +45,8 @@ Arc has one GitHub folder per Space and no other source.
   Draft Pull Requests belong to pull requests only. Issues have Assigned
   to Me and Created by Me. Both GitHub sources have Repositories. A feed
   has Edit Feed URL…, Item Limit and Time Range.
+- **A row's menu.** A pull request row has Copy PR # and an issue row Copy
+  Issue #, both copying the number. A feed row has neither.
 - **What is saved.** The source is the folder's `management`, and its
   choices are in `ManagedFolderChoices` as before, with `feedAddress`,
   `feedTitle`, `itemLimit` and `maxAgeHours` added for feeds. The storage
@@ -109,7 +111,8 @@ Arc has one GitHub folder per Space and no other source.
 - **Rows.** A new entry's row goes after the entry before it in the feed,
   and at the top when it is the newest. A row's icon is the one the
   profile already has for the entry's page or the feed's site. Otherwise
-  the row gets its icon when it is opened.
+  the row gets its icon when it is opened. The lookup ends after the row
+  is drawn, so `SavedFavicons` publishes a content's first saved icon.
 - **Untrusted text.** A feed is parsed off the main thread with external
   entities off. A feed over 4 MiB, in an unknown encoding or with an
   entity declaration is refused, which rules out entity expansion. Titles
