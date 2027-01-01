@@ -18,10 +18,7 @@ final class StoreOutlineCommands: CommandHandling {
             return CommandState(
                 isEnabled: true, title: scope.chrome.mode == .anchored ? "Hide Sidebar" : "Show Sidebar")
         case .newFolderIn(let space): return .enabled(scope.app.isShared(space))
-        case .toggleGitHubFolder(let space):
-            return CommandState(
-                isEnabled: scope.app.isShared(space) && scope.kind == .regular,
-                isOn: scope.folders.hasManaged(in: space))
+        case .newLiveFolder(_, let space): return .enabled(scope.app.isShared(space) && scope.kind == .regular)
         case .focusSidebar, .newFolder, .setAllFoldersExpanded: return .enabled
         }
     }
@@ -43,7 +40,7 @@ final class StoreOutlineCommands: CommandHandling {
             _ = scope.folders.create(in: space, startEditing: true)
         case .setAllFoldersExpanded(let expanded):
             scope.state.setAllExpanded(expanded, in: scope.selection.shownSpace)
-        case .toggleGitHubFolder(let space): scope.folders.toggleManaged(in: space)
+        case .newLiveFolder(let management, let space): scope.folders.createLive(management, in: space)
         }
     }
 

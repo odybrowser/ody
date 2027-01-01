@@ -17,8 +17,9 @@ struct FolderRowMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         if row.isManaged {
+            let options = chrome.managedFolderOptions(for: folder)
             menu.items = [
-                MenuActionItem("Pull Requests", submenu: chrome.managedFolderOptions(for: folder)),
+                MenuActionItem(options?.title ?? "Live Folder", submenu: options),
                 .separator(),
                 MenuActionItem("Change Icon…", changeIcon),
                 MenuActionItem("Rename…", rename),

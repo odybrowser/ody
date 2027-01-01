@@ -17,7 +17,8 @@ extension FolderEditing {
                         let record = store.folder(folder)
                     else { return nil }
                     return FolderDeletion.Subject(
-                        title: record.title.isEmpty ? "Untitled" : record.title, isLive: record.isManaged,
+                        title: record.title.isEmpty ? "Untitled" : record.title, icon: record.icon,
+                        live: record.management,
                         isEmpty: store.items(in: .folder(folder)).isEmpty)
                 },
                 delete: { [weak self] in self?.delete(FolderID($0)) }))

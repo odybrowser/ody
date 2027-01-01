@@ -176,6 +176,15 @@ final class ApplicationScope {
         liveFolders.quitting = { [weak self] in self?.isQuitting ?? true }
         liveFolders.kept = { [windows] in Set(windows.all.compactMap(\.selection.current)) }
         liveFolders.shownSpaces = { [windows] in Set(windows.all.map(\.selection.shownSpace)) }
+        liveFolders.lookUpIcon = { [engine, favicons] content, pages, profile in
+            Task { @MainActor in
+                let context = engine.browserContext(id: profile.rawValue)
+                for page in pages {
+                    guard let icon = await context.favicon(forPageAt: page) else { continue }
+                    return favicons.set(icon, for: content)
+                }
+            }
+        }
         liveFolders.prune()
         runtime.windowClosed = { [weak self] record in
             guard let self, !runtime.isShuttingDown, !storage.coordinator.isFrozen else { return }

@@ -32,13 +32,13 @@ final class SidebarRowFacts {
 
     func subtitle(of content: ContentID, at url: URL?) -> String? {
         guard let live = scope.records.tab(holding: content)?.liveLink, let url,
-            let request = scope.app.liveFolders.request(for: content)
+            let subtitle = scope.app.liveFolders.subtitle(for: content)
         else { return nil }
         let address = url.absoluteString
         guard address.hasPrefix(live.absoluteString) || address.hasSuffix("pr=" + live.lastPathComponent) else {
             return nil
         }
-        return request.subtitle
+        return subtitle
     }
 
     private func refine(_ state: inout TabRowState) {

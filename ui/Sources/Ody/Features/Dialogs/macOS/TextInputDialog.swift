@@ -8,6 +8,7 @@ struct TextInputDialog: View {
     let confirmTitle: String
     let isValidWhenEmpty: Bool
     let width: CGFloat
+    let accepts: (String) -> Bool
     let onSubmit: (String) -> Void
     let onCancel: () -> Void
     @State private var text: String
@@ -16,6 +17,7 @@ struct TextInputDialog: View {
     init(
         title: LocalizedStringKey, message: String? = nil, icon: NSImage? = nil, text: String, placeholder: String,
         confirmTitle: String, isValidWhenEmpty: Bool = true, width: CGFloat = 450,
+        accepts: @escaping (String) -> Bool = { _ in true },
         onSubmit: @escaping (String) -> Void, onCancel: @escaping () -> Void
     ) {
         self.title = title
@@ -25,13 +27,14 @@ struct TextInputDialog: View {
         self.confirmTitle = confirmTitle
         self.isValidWhenEmpty = isValidWhenEmpty
         self.width = width
+        self.accepts = accepts
         self.onSubmit = onSubmit
         self.onCancel = onCancel
         _text = State(initialValue: text)
     }
 
     private var canSubmit: Bool {
-        isValidWhenEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        (isValidWhenEmpty || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) && accepts(text)
     }
 
     private func submit() {

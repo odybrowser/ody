@@ -82,28 +82,3 @@ package enum GitHubPullRequestFilter: String, Codable, CaseIterable {
         }
     }
 }
-
-package enum GitHubFolderError: Error, Codable, Hashable {
-    case signedOut, singleSignOn(URL), unavailable
-
-    package var message: String {
-        switch self {
-        case .signedOut: "Sign back in to GitHub."
-        case .singleSignOn: "Login with SSO to unlock this folder"
-        case .unavailable: "We’re having trouble connecting to GitHub; click here to see your Pull Requests."
-        }
-    }
-
-    package var symbol: String {
-        if case .singleSignOn = self { return "key" }
-        return "exclamationmark.triangle"
-    }
-
-    package var destination: URL {
-        switch self {
-        case .signedOut: URL(string: "https://github.com/login")!
-        case .singleSignOn(let url): url
-        case .unavailable: URL(string: "https://github.com/pulls")!
-        }
-    }
-}

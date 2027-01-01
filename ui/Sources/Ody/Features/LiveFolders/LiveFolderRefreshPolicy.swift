@@ -10,13 +10,9 @@ package enum LiveFolderRefreshPolicy {
         manual || waitingToRetry || profile != requested
     }
 
-    package static func isStale(
-        started profile: UUID, filters: Set<GitHubPullRequestFilter>?, now folder: GitHubLiveFolder?
-    )
-        -> Bool
-    {
-        guard let folder, folder.profileID == profile else { return true }
-        return filters.map { $0 != folder.enabledFilters } ?? false
+    package static func isStale(started: LiveFolder, read: Bool, now folder: LiveFolder?) -> Bool {
+        guard let folder, folder.profileID == started.profileID, folder.source == started.source else { return true }
+        return read && !started.readsLike(folder)
     }
 
     package static func delay(since lastFetch: Date?, manual: Bool, now: Date) -> TimeInterval {
@@ -24,9 +20,11 @@ package enum LiveFolderRefreshPolicy {
         return max(0, min(spacing, spacing + lastFetch.timeIntervalSince(now)))
     }
 
-    package static func retries(after error: GitHubFolderError, attempt: Int, persistentFailure: Bool) -> Bool {
+    package static func retries(after error: LiveFolderError, attempt: Int, persistentFailure: Bool) -> Bool {
         guard attempt == 0, !persistentFailure else { return false }
-        if case .singleSignOn = error { return false }
-        return true
+        switch error {
+        case .singleSignOn, .notAFeed: return false
+        case .signedOut, .unavailable: return true
+        }
     }
 }

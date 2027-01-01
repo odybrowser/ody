@@ -1,5 +1,4 @@
 import Foundation
-import OdyLiveFolders
 
 enum LegacyFileError: Error {
     case newerVersion(Int)
@@ -101,7 +100,7 @@ struct LegacySidebarFile: Decodable {
                     LegacyFolder(
                         id: id, title: title,
                         icon: try values.decodeIfPresent(CustomInfo.self, forKey: .customInfo)?.icon,
-                        gitHub: try values.decodeIfPresent(GitHubLiveFolder.self, forKey: .gitHub)))
+                        gitHub: try values.decodeIfPresent(LegacyGitHubFolder.self, forKey: .gitHub)))
             case "splitView":
                 var data =
                     try values.decodeIfPresent(LegacySplit.self, forKey: .splitView)

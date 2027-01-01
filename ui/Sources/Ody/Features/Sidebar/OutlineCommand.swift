@@ -1,3 +1,4 @@
+import OdyDomain
 import OdyIdentity
 
 package enum OutlineCommand: Hashable, Sendable {
@@ -5,5 +6,5 @@ package enum OutlineCommand: Hashable, Sendable {
     case newFolder
     case newFolderIn(SpaceID)
     case setAllFoldersExpanded(Bool)
-    case toggleGitHubFolder(SpaceID)
+    case newLiveFolder(FolderManagement, in: SpaceID)
 }

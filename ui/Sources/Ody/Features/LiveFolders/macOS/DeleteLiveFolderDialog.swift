@@ -2,6 +2,8 @@ import SwiftUI
 
 struct DeleteLiveFolderDialog: View {
     let title: String
+    let icon: String?
+    let isFeed: Bool
     let cancel: () -> Void
     let delete: () -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -10,14 +12,16 @@ struct DeleteLiveFolderDialog: View {
     var body: some View {
         let dark = colorScheme == .dark
         VStack(alignment: .leading, spacing: 0) {
-            FolderIcon(state: .collapsed, customIcon: "github", theme: theme)
+            FolderIcon(state: .collapsed, customIcon: icon, theme: theme)
                 .frame(width: FolderIcon.size.width, height: FolderIcon.size.height)
                 .scaleEffect(2.8)
                 .frame(width: 62, height: 62)
                 .accessibilityHidden(true)
             DialogText(
                 title: "Delete your \(title) Live Folder?",
-                message: "You can restore this folder at any time by right-clicking the sidebar."
+                message: isFeed
+                    ? "You can add this feed again at any time by right-clicking the sidebar."
+                    : "You can restore this folder at any time by right-clicking the sidebar."
             )
             .padding(.top, 17)
             .padding(.trailing, 10)

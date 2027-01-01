@@ -9,6 +9,7 @@ final class FolderEditing {
     var window: () -> NSWindow? = { nil }
     var leaveLibrary: () -> Void = {}
     var refresh: (FolderID, Bool) -> Void = { _, _ in }
+    var setFeed: (FolderID, URL) -> Void = { _, _ in }
     let records: WindowRecords
     let selection: WindowSelection
     let state: WindowState
@@ -94,31 +95,6 @@ final class FolderEditing {
             let index = store.items(in: parent).firstIndex(of: .folder(folder))
         else { return }
         _ = try? store.commit(copies(of: .folder(folder), in: store, into: parent, at: index + 1))
-    }
-
-    func managed(in space: SpaceID) -> FolderID? {
-        guard let store = records.store(owning: space) else { return nil }
-        return store.records.descendants(of: .container(.pinned(space))).compactMap(\.folder)
-            .first { store.folder($0)?.isManaged == true }
-    }
-
-    func hasManaged(in space: SpaceID) -> Bool { managed(in: space) != nil }
-
-    func toggleManaged(in space: SpaceID) {
-        guard records.kind == .regular, let store = records.store(owning: space),
-            store.space(space)?.isShared == true
-        else { return }
-        if let managed = managed(in: space) { return confirmDeletion(of: [managed]) }
-        leaveLibrary()
-        if space != selection.shownSpace { switching.selectSpace(space) }
-        let folder = Folder(
-            id: FolderID(UUID()), title: "Pull Requests", icon: "github", management: .gitHubPullRequests)
-        guard (try? store.commit(.insertFolder(folder, into: .container(.pinned(space)), at: nil))) != nil else {
-            return
-        }
-        created(folder.id, startEditing: false)
-        state.revealManaged(folder.id, for: .seconds(LiveFolderReveal.duration))
-        refresh(folder.id, true)
     }
 
     private func copies(of item: ItemID, in store: TabStore, into parent: ParentID, at index: Int?) -> [TabEdit] {

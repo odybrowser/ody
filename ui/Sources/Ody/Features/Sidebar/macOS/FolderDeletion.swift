@@ -1,11 +1,13 @@
 import AppKit
+import OdyDomain
 import SwiftUI
 
 @MainActor
 enum FolderDeletion {
     struct Subject {
         let title: String
-        let isLive: Bool
+        var icon: String?
+        let live: FolderManagement?
         let isEmpty: Bool
     }
 
@@ -19,10 +21,12 @@ enum FolderDeletion {
         for index in ids.indices {
             let id = ids[index]
             guard let folder = host.subject(id) else { continue }
-            if folder.isLive {
+            if let live = folder.live {
                 guard let window = host.window() else { return }
                 DialogSheet.present(on: window, onDismiss: { confirm(ids[(index + 1)...], with: host) }) { dismiss in
-                    DeleteLiveFolderDialog(title: folder.title, cancel: dismiss) {
+                    DeleteLiveFolderDialog(
+                        title: folder.title, icon: folder.icon, isFeed: live == .feed, cancel: dismiss
+                    ) {
                         host.delete(id)
                         dismiss()
                     }
