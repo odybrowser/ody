@@ -43,7 +43,7 @@ section and `AdBlockSettingsDialog.swift` its Advanced Ad Block Settings
 dialog. The [ad blocker](../ad-blocker/README.md) note says which of their
 words and sizes are Arc's.
 
-`Features/Settings/macOS/MemorySaverPreferences.swift` draws General's
+`Features/Settings/macOS/MemorySaverPreferences.swift` draws Advanced's
 Performance section: the Memory Saver switch and a profile's list of sites
 kept active. The [page lifecycle](../page-lifecycle/README.md#memory-saver)
 note has its rules and its members' decisions. The section, its words and
@@ -78,8 +78,8 @@ From `PreferencesFeature/SettingsWindow.swift`, split into `Features/Settings/ma
 
 - **`SettingsWindowController`**: As Arc's Settings: toolbar tabs, one fixed size for every pane, and the title is the pane's name.
 - **`SettingsWindowController.showWindow`**: Arc's opens on its first pane and on the default profile each time; Ody's first pane is General.
-- **`SettingsWindowController.showWindow`**, at `makeFirstResponder(nil)`, and **`SettingsTabs.tabView(_:didSelect:)`**: Ody's own. AppKit gives the keyboard to General's only text field, the Memory Saver site field, when the window opens and when General becomes the selected pane. Both clear it afterwards, and bringing an already open window forward keeps the current edit. Setting each tab's `initialFirstResponder` instead was tried: the next key view then no longer reached the field, and returning to General still focused it.
-- **`SettingsWindow.sendEvent`**: Ody's own. In General a click outside the field being edited ends the edit and keeps what was typed. The click still reaches its target, so Add Site works on the first click. A hosted field's `visibleRect` spans the whole pane, so it is intersected with the bounds. Escape is the field's own, in the [page lifecycle](../page-lifecycle/README.md#site-field-focus) note with the run.
+- **`SettingsWindowController.showWindow`**, at `makeFirstResponder(nil)`, and **`SettingsTabs.tabView(_:didSelect:)`**: Ody's own. AppKit gives the keyboard to the Memory Saver site field, its pane's only text field, when that pane becomes the selected one, and did so when the window opened while the field was in General. Both clear it afterwards, and bringing an already open window forward keeps the current edit. The field is in Advanced since 2026-12-31, so `SettingsTabs` clears for Advanced. `showWindow` still clears on opening. Setting each tab's `initialFirstResponder` instead was tried: the next key view then no longer reached the field, and returning to General still focused it.
+- **`SettingsWindow.sendEvent`**: Ody's own. In Advanced, where the site field is, a click outside the field being edited ends the edit and keeps what was typed. The click still reaches its target, so Add Site works on the first click. A hosted field's `visibleRect` spans the whole pane, so it is intersected with the bounds. Escape is the field's own, in the [page lifecycle](../page-lifecycle/README.md#site-field-focus) note with the run.
 - **`SettingsWindowController.showShortcuts`**: As Arc's `showPreferences(pane:initiallySelectedKeyBindableActionIdentifier:)`: the Shortcuts pane with the binding on its detail side, and the list left where it is.
 - **`SettingsWindowController.bringForwardIfOpen`**: As Arc: an open Settings comes back in front, key, once a create sheet ends with no question about Spaces after it, wherever the sheet was opened from. Arc makes no call for it; making one is Ody's own.
 - **`SettingsWindowController.profileCreated`**: As Arc: the list is read again and shows the new profile.
@@ -116,7 +116,7 @@ From `PreferencesFeature/ShortcutsPane.swift`, split into `Features/Settings/mac
 
 From `PreferencesFeature/AdvancedPreferencePane.swift`, now `Features/Settings/macOS/AdvancedPreferencePane.swift`.
 
-- **`AdvancedPreferencePane`**: As Arc's Advanced pane, with only the rows whose feature Ody has, each in Arc's section and order.
+- **`AdvancedPreferencePane`**: As Arc's Advanced pane, with only the rows whose feature Ody has, each in Arc's section and order. Ody's own: the [Memory Saver](../page-lifecycle/README.md#memory-saver) section above More Settings…, moved from General on 2026-12-31. The pane reads the profiles from `PreferencesState` in `body`, so the section's picker follows a profile made, renamed or deleted while Settings is open.
 - **`AdvancedPreferencePane.setRestoresLastSession`**: As Arc's switch, which also sets the engine's feature as it changes.
 - **`AdvancedPreferencePane.inverted`**: Arc stores these switches as `…Disabled`, written false when turned on.
 
