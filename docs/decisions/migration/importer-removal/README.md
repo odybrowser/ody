@@ -12,9 +12,12 @@ It is about 1,770 lines in 22 files and was never meant to stay.
 
 - [ ] **Wait.** Not before 2027-02-01, about a month after the first release
       with the importer.
-- [ ] **Check that no install still needs it.** An install needs it only if
-      it has never launched 1.1.0 or later. Once launched there, its data is
-      converted and the importer never runs for it again.
+- [ ] **Check that no install still needs it.** An install needs it until
+      1.1.0 or later has imported its files, which leaves
+      `Storage/selection.json` in the data directory. From then on the
+      importer never runs for it again. A launch is not enough: an import
+      that was refused because `sidebar.json` or `windows.json` could not be
+      read selects nothing, and the next launch tries again.
 - [ ] **Decide what a build without the importer does when it finds only
       `sidebar.json`.** An update goes straight from the installed version to
       the newest one. Without a decision, such an install opens with an empty
