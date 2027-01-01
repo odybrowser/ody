@@ -30,7 +30,7 @@ for the measurements and their limits.
 | `ui/Sources/Ody/Features/Windows/LiveLifecycle.swift`, `WindowCoordinator+Lifecycle.swift` | `OdyApplication` | The app's own holds and the one path to a page's requests. |
 | `ui/Sources/Ody/Features/Optimizer` | `OdyApplication` | `OptimizerSettings`, `BackgroundPolicy` and `BackgroundOptimizer`. `UsageClock`, the [time a page is charged](#the-usage-clock). `KeptHosts` and `KeptSites`, the [sites kept active](#sites-kept-active). |
 | `ui/Sources/Ody/Features/Optimizer/macOS` | `Ody` | `EngineOptimizer`, which reads the preferences, follows the switch and runs the sweeps. `UsageActivity`, which says whether the Mac is in use. `KeptSiteSwitch`, the Site Controls row's state. |
-| `ui/Sources/Ody/Features/Settings/macOS/MemorySaverPreferences.swift` | `Ody` | The Performance section of Settings ▸ General. |
+| `ui/Sources/Ody/Features/Settings/macOS/MemorySaverPreferences.swift` | `Ody` | The Performance section of Settings ▸ Advanced. |
 | `ui/Sources/Ody/Features/Navigation/macOS/SiteSettingsSection.swift` | `Ody` | The Keep Site Active row of Site Controls. |
 
 ## Six different endings
@@ -347,10 +347,10 @@ age, whatever the switch and the list say.
 
 ### Memory Saver
 
-Settings ▸ General has a Performance section with one switch, Memory Saver,
-on by default. It writes the `optimizerEnabled` preference that
-`-optimizerEnabled YES` always set, so an install that turned the policy on
-by hand shows the switch on.
+Settings ▸ Advanced has a Performance section with one switch, Memory Saver,
+on by default. The section was in General until 2026-12-31. It writes the
+`optimizerEnabled` preference that `-optimizerEnabled YES` always set, so an
+install that turned the policy on by hand shows the switch on.
 
 **The default.** With nothing stored under `optimizerEnabled`, Memory Saver
 is on. A stored value always wins:
@@ -432,7 +432,7 @@ A profile has a list of sites that Memory Saver leaves alone. A page on one
 is never asked to vote or to discard by the policy, and a vote it holds is
 released. The list is one owner, `KeptSites`, with two editors:
 
-- **Settings ▸ General ▸ Performance** lists the sites of one profile, with
+- **Settings ▸ Advanced ▸ Performance** lists the sites of one profile, with
   a profile picker when there are several, a field to add one and a remove
   button on each row.
 - **Site Controls** has a Keep Site Active row for the page in front, On or
@@ -523,7 +523,7 @@ What the stored switch ran before the patch, from the pinned source at
 | Runs in Ody | When its switch is on | Never, since patch 0060 |
 | Switch | `optimizerEnabled` in Ody's preferences | `performance_tuning.high_efficiency_mode.state` in Local State, for every profile |
 | Default | On, unless a choice is stored | Off (`kDisabled`). No feature turns it on |
-| Turned on by | Settings ▸ General | `chrome://settings/performance`, an enterprise policy, or a Local State that already holds it |
+| Turned on by | Settings ▸ Advanced | `chrome://settings/performance`, an enterprise policy, or a Local State that already holds it |
 | Timer | The sweep, on the usage clock | One timer per tab from when it is hidden: 2, 4 or 6 hours by `high_efficiency_mode.aggressiveness`, not counting time asleep. A tab shown again more than 15 times (5 at the longest setting) gets none |
 | Acts on | Pages in the content index | Every tab of the engine. An Ody page is one, as Core discards it through the same tab handle |
 | Asks | `Page::Discard`: Ody's holds, the request count, sockets, shared workers, `beforeunload`, then Chromium's eligibility | Chromium's eligibility only |
@@ -668,7 +668,8 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`WindowCoordinator.keepsActive`**: A closure, so `Features/Windows` does not name the optimizer's list.
 - **`LifecycleHold.keptActive`**: An app hold like the other four, so the two request paths refuse a kept page whoever asks.
 - **`KeptSiteSwitch.isSetByProfile`**: True only in an Incognito window, where the profile's entry cannot be changed.
-- **`MemorySaverPreferences`**: Ody's own section, words and layout. Arc has no such setting and Dia's was not copied. The list is dimmed and disabled while the switch is off and is kept.
+- **`MemorySaverPreferences`**: Ody's own section, words and layout. Arc has no such setting and Dia's was not copied. The list is dimmed and disabled while the switch is off and is kept. In Advanced, above More Settings…, since 2026-12-31. Its switch names the switch style itself, as Advanced sets none for what it holds.
+- **`MemorySaverPreferences.body`**, at `.popover(isPresented: $showsInfo) {`: The words follow [what the engine protects](#what-the-engine-protects): audio and a call stop a pause and an unload, and unsaved changes stop an unload only. They leave out the other reasons a tab is left alone.
 - **`MemorySaverPreferences.profile`**: The first profile until one is chosen. The picker shows only with more than one profile, and the caption then says the switch is for all of them and the list for one.
 - **`KeptSitesList.body`**, at `.onExitCommand`: Ody's own. Escape ends editing in the site field and keeps what was typed. It arrives as the text system's cancel command, after an input method has had the key.
 - **`SiteSettingsSection.body`**, at `Keep Site Active`: Ody's own row, after the ad blocker's. Disabled while Memory Saver is off, with a tooltip that says why.
@@ -1047,10 +1048,10 @@ that page's idle time again.
 
 **By hand**, as no native control was pressed. The Settings section and the
 Site Controls row were built, and were not opened in a run. The steps were
-written when the switch was off by default. On an install with no saved
-choice it now starts on, so turn it off first:
+written when the switch was off by default and the section was in General.
+On an install with no saved choice it now starts on, so turn it off first:
 
-1. Open Settings ▸ General. Under Performance, Memory Saver is off, and the
+1. Open Settings ▸ Advanced. Under Performance, Memory Saver is off, and the
    list below it is dimmed. The info button says what it does.
 2. Turn it on. The list is enabled. Type `Example.com/path` and press
    Return: the row reads `example.com`. Type `not a site`: the caption asks
@@ -1100,6 +1101,10 @@ caret at 0, 1, 3, 8 and 12.
 Not exercised: a physical keyboard and mouse, an input method, and a click
 that brings a background Settings window forward. Marked text that the
 probe set, with no input method behind it, did not hold Escape back.
+
+These results cover the field in General. It moved to Advanced on
+2026-12-31. Focus, click-through and keyboard navigation have not been
+verified there.
 
 ### Chromium's timer off
 
@@ -1253,7 +1258,7 @@ held no `optimizerEnabled` either.
 
 **By hand:**
 
-1. With a new data directory and no saved choice, open Settings ▸ General.
+1. With a new data directory and no saved choice, open Settings ▸ Advanced.
    Memory Saver is on and the list below it is enabled. Site Controls on a
    site shows Keep Site Active enabled.
 2. Turn Memory Saver off, quit and open Ody again: it is off, and the list
@@ -1289,9 +1294,10 @@ They also found that the policy as merged could not discard a page it had
 frozen, which is every page it reaches at the default thresholds. That is
 fixed and seen.
 
-Since 2026-12-28 it is a setting, Memory Saver in Settings ▸ General, with
-a list of sites to leave alone. It stayed off by default at first, for what
-was left, and none of the four has been closed since:
+Since 2026-12-28 it is a setting, Memory Saver in Settings ▸ Advanced
+(General until 2026-12-31), with a list of sites to leave alone. It stayed
+off by default at first, for what was left, and none of the four has been
+closed since:
 
 1. **Typed input was sent by a debugging client**, not by the keyboard. The
    engine's signal is the same for both by source, and no native key was
