@@ -12,7 +12,8 @@ struct SpaceCreationView: View {
     let profiles: any ProfileQueries
     let creation: SpaceCreation
     let newProfile: () -> Void
-    var focusesName = true
+    let focusesName: Bool
+    @State private var hasFocusedName = false
     @State private var pickingIcon = false
     @State private var choosingTheme = false
     @State private var lifted = false
@@ -41,7 +42,10 @@ struct SpaceCreationView: View {
         }
         .padding(.horizontal, 14)
         .allowsHitTesting(editing)
-        .onAppear { if focusesName { nameFocused = true } }
+        .onChange(of: focusesName, initial: true) {
+            guard focusesName, !hasFocusedName else { return }
+            (hasFocusedName, nameFocused) = (true, true)
+        }
         .task(id: editing) {
             guard !editing else { return }
             let clicked = ContinuousClock.now
