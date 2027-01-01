@@ -81,7 +81,7 @@ struct SidebarPagingContainerView: View {
         .opacity(fade.map { $0.panel == nil ? 1 - $0.pages : $0.pages } ?? 1)
         .overlay(alignment: .topLeading) {
             if let creation = features.spaces.creation, let index = features.spaces.creationIndex {
-                creationView(creation)
+                creationView(creation, focusesName: fade == nil && !layout.isPaging)
                     .frame(width: width)
                     .offset(x: fade == nil ? CGFloat(index) * width - offset : 0)
                     .opacity(fade.map { Double($0.pages) } ?? 1)
@@ -100,7 +100,7 @@ struct SidebarPagingContainerView: View {
 }
 
 extension SidebarPagingContainerView {
-    fileprivate func creationView(_ creation: SpaceCreation, focusesName: Bool = true) -> SpaceCreationView {
+    fileprivate func creationView(_ creation: SpaceCreation, focusesName: Bool) -> SpaceCreationView {
         SpaceCreationView(
             spaces: features.spaces, profiles: features.profiles, creation: creation,
             newProfile: { [features] in features.spacePages.askNewProfileForCreation() },
