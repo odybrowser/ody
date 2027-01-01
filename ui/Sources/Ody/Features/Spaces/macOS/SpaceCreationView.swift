@@ -101,6 +101,7 @@ struct SpaceCreationView: View {
                                 reducingMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
                         }
                 }
+                .background(ClickAwayMonitor(isActive: nameFocused) { nameFocused = false })
                 card {
                     icon { Image(systemName: "face.smiling") }
                     Text("Profile")
