@@ -6,5 +6,5 @@ package enum OutlineCommand: Hashable, Sendable {
     case newFolder
     case newFolderIn(SpaceID)
     case setAllFoldersExpanded(Bool)
-    case newLiveFolder(FolderManagement, in: SpaceID)
+    case toggleLiveFolder(FolderManagement, in: SpaceID)
 }

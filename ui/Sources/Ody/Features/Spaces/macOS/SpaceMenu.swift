@@ -28,7 +28,7 @@ struct SpaceMenu {
             MenuActionItem("New Folder", .outline(.newFolderIn(space.id)), in: commands),
             MenuActionItem(
                 "Live Folders", submenu: liveFolders(),
-                enabled: commands.state(of: .outline(.newLiveFolder(.gitHubPullRequests, in: space.id))).isEnabled),
+                enabled: commands.state(of: .outline(.toggleLiveFolder(.gitHubPullRequests, in: space.id))).isEnabled),
             .separator(),
             MenuActionItem("Share Space…"),
         ]
@@ -59,7 +59,7 @@ struct SpaceMenu {
         for management in [FolderManagement.gitHubPullRequests, .gitHubIssues, .feed] {
             menu.addItem(
                 MenuActionItem(
-                    management.source.menuTitle, .outline(.newLiveFolder(management, in: space.id)), in: commands))
+                    management.source.menuTitle, .outline(.toggleLiveFolder(management, in: space.id)), in: commands))
         }
         return menu
     }

@@ -18,7 +18,10 @@ final class StoreOutlineCommands: CommandHandling {
             return CommandState(
                 isEnabled: true, title: scope.chrome.mode == .anchored ? "Hide Sidebar" : "Show Sidebar")
         case .newFolderIn(let space): return .enabled(scope.app.isShared(space))
-        case .newLiveFolder(_, let space): return .enabled(scope.app.isShared(space) && scope.kind == .regular)
+        case .toggleLiveFolder(let management, let space):
+            return CommandState(
+                isEnabled: scope.app.isShared(space) && scope.kind == .regular,
+                isOn: management == .feed ? nil : scope.folders.live(management, in: space) != nil)
         case .focusSidebar, .newFolder, .setAllFoldersExpanded: return .enabled
         }
     }
@@ -40,7 +43,7 @@ final class StoreOutlineCommands: CommandHandling {
             _ = scope.folders.create(in: space, startEditing: true)
         case .setAllFoldersExpanded(let expanded):
             scope.state.setAllExpanded(expanded, in: scope.selection.shownSpace)
-        case .newLiveFolder(let management, let space): scope.folders.createLive(management, in: space)
+        case .toggleLiveFolder(let management, let space): scope.folders.toggleLive(management, in: space)
         }
     }
 
