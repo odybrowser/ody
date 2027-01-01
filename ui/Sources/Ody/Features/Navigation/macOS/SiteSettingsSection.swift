@@ -51,8 +51,8 @@ struct SiteSettingsSection: View {
                             : "The built-in ad blocker is disabled for this site.")
             }
             if let kept = settings.keptSite {
-                let on = kept.isOn
-                SiteSettingRow(title: "Keep Site Active", value: on ? "On" : "Off", symbol: "bolt.fill", isOn: on) {
+                let on = memorySaverIsOn && !kept.isKept
+                SiteSettingRow(title: "Memory Saver", value: on ? "On" : "Off", symbol: "bolt.fill", isOn: on) {
                     kept.toggle()
                     settings.noted(.feature(.memorySaver))
                 }

@@ -31,7 +31,7 @@ for the measurements and their limits.
 | `ui/Sources/Ody/Features/Optimizer` | `OdyApplication` | `OptimizerSettings`, `BackgroundPolicy` and `BackgroundOptimizer`. `UsageClock`, the [time a page is charged](#the-usage-clock). `KeptHosts` and `KeptSites`, the [sites kept active](#sites-kept-active). |
 | `ui/Sources/Ody/Features/Optimizer/macOS` | `Ody` | `EngineOptimizer`, which reads the preferences, follows the switch and runs the sweeps. `UsageActivity`, which says whether the Mac is in use. `KeptSiteSwitch`, the Site Controls row's state. |
 | `ui/Sources/Ody/Features/Settings/macOS/MemorySaverPreferences.swift` | `Ody` | The Performance section of Settings ▸ Advanced. |
-| `ui/Sources/Ody/Features/Navigation/macOS/SiteSettingsSection.swift` | `Ody` | The Keep Site Active row of Site Controls. |
+| `ui/Sources/Ody/Features/Navigation/macOS/SiteSettingsSection.swift` | `Ody` | The Memory Saver row in Site Controls. |
 
 ## Six different endings
 
@@ -371,9 +371,8 @@ stored at launch or by a migration, so an install that never presses the
 switch keeps nothing stored and follows whatever the default is. One value,
 `OptimizerSettings.isEnabledByDefault`, is what everything reads when
 nothing is stored: the model's `isEnabled`, the getter `EngineOptimizer`
-reads and observes, the switch in Settings and the Keep Site Active row in
-Site Controls. They agree from launch, whether or not Settings was ever
-opened.
+reads and observes, the switch in Settings and the Memory Saver row in
+Site Controls. The row also checks whether the site is exempt.
 
 `EngineOptimizer` observes the preference and follows it at once, wherever
 it was written:
@@ -435,11 +434,12 @@ released. The list is one owner, `KeptSites`, with two editors:
 - **Settings ▸ Advanced ▸ Performance** lists the sites of one profile, with
   a profile picker when there are several, a field to add one and a remove
   button on each row.
-- **Site Controls** has a Keep Site Active row for the page in front, On or
-  Off, which adds or removes the page's site in the profile of its tab.
+- **Site Controls** shows whether Memory Saver applies to the current site.
+  Turn it off to add the site to the tab's profile exceptions. Turn it on
+  to remove the exception.
 
-Both are dimmed while Memory Saver is off, as the list has no effect then.
-The list itself is kept.
+When Memory Saver is off in Settings, the list is dimmed and the Site
+Controls row reads Off and is disabled. Saved exceptions stay in place.
 
 **Where it is stored.** `MemorySaverSites.json` in Ody's data directory,
 as `{"sites": {"<profile id>": ["host", …]}}`, written whole at each change.
@@ -477,9 +477,9 @@ one.
   an IPv6 address in brackets, as in an address: `[::1]` or
   `http://[::1]:8080/` is stored as `::1`, which is the host a page on it
   has. Without brackets it is refused, and so is one with a zone.
-- **Turning the row off** on a page removes every entry that covers the
-  page's host, so `example.com` goes when the row is turned off on
-  `mail.example.com`. The row then reads Off, which is what was asked.
+- **Turning Memory Saver on for a site** removes every exception that covers
+  the page's host. For example, turning it on for `mail.example.com` removes
+  an `example.com` exception, affecting other subdomains too.
 
 **Navigation.** The list is asked for the page's committed address and for
 the address it is loading, at each sweep and again before each request. A
@@ -499,9 +499,8 @@ with the idle time it already had. A redirect counts where it lands.
 kept active in the profile is kept there too. A choice made in an Incognito
 window's Site Controls is held in memory for that Incognito session, applies
 only to it and is never written. It ends with the session's last window.
-From an Incognito window the row cannot turn off a site the profile keeps:
-it shows On, dimmed, and says the profile's settings keep it. So a private
-visit leaves no trace in the file, and cannot change what the profile does.
+For a site the profile keeps active, Memory Saver reads Off in Incognito.
+The row is dimmed because a private window cannot remove a profile exception.
 
 ### Chromium's own Memory Saver
 
@@ -557,8 +556,8 @@ What the patch leaves alone:
 - **Chromium's exception list.** A site on it is still refused by the engine
   as `optedOut`, for Ody's discard and, as Chromium 159 has freezing follow
   that list, for Ody's freeze vote. It still keeps a page from a pressure
-  discard and from the Battery Saver freeze. That is why Keep Site Active is
-  not stored there: the brief keeps pressure handling as it is.
+  discard and from the Battery Saver freeze. Ody stores its own exceptions
+  separately to preserve the engine's pressure handling.
 - **What neither switch reaches.** The engine discards the least important
   eligible tab under critical memory pressure, discards a frozen page whose
   memory keeps growing, and under Battery Saver freezes a hidden page that
@@ -660,7 +659,7 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`KeptHosts.entry(for:)`**: `www.` is dropped only when the rest has a registrable domain, so `www.example.com` is stored as `example.com` and a host named `www.localhost` stays whole.
 - **`KeptHosts.covers`**: The dot is part of the suffix, so `notexample.com` is not under `example.com`. The registrable domain is asked of the entry, not the host.
 - **`KeptSites.saved`, `unsaved`**: Saved entries by profile, and an Incognito session's own by context. Only `saved` is written.
-- **`KeptSites.setKept`**: Off removes every covering entry, so the row reads Off afterwards. In an Incognito context it touches `unsaved` only, which is why the row is disabled there for a site the profile keeps.
+- **`KeptSites.setKept`**: Turning Memory Saver on for a site removes every covering entry. In an Incognito context it touches `unsaved` only, which is why the row is disabled there for a site the profile keeps.
 - **`KeptSites.init`**: Reads the file once. Nothing is pruned at launch: the engine has not listed every profile when the application scope is made, and a prune there emptied the file on the live engine. A profile's list goes with `forget`, from `removeProfile`.
 - **`KeptSites.endPrivateSessions`**: Called where the stores change, with the contexts that have no store left.
 - **`KeptSites.changed`**: The optimizer's hook. The views read the observable properties.
@@ -672,7 +671,7 @@ The sources carry no comments. What would stand beside a member is kept here.
 - **`MemorySaverPreferences.body`**, at `.popover(isPresented: $showsInfo) {`: The words say what Memory Saver is for and that an unloaded tab reloads. They leave out the pause and [what the engine protects](#what-the-engine-protects).
 - **`MemorySaverPreferences.profile`**: The first profile until one is chosen. The picker shows only with more than one profile. The caption says each profile has its own list, with one profile too.
 - **`KeptSitesList.body`**, at `.onExitCommand`: Ody's own. Escape ends editing in the site field and keeps what was typed. It arrives as the text system's cancel command, after an input method has had the key.
-- **`SiteSettingsSection.body`**, at `Keep Site Active`: Ody's own row, after the ad blocker's. Disabled while Memory Saver is off, with a tooltip that says why.
+- **`SiteSettingsSection.body`**, at `Memory Saver`: The row reads On only when the global switch is on and the site has no exception. Its tooltip explains why a disabled row reads Off.
 - **`StyleSheetRequest`** in `page_operations.cc`: One request owns its endpoint until a reply, a process exit or the deadline.
 - **`StyleSheetRequest::OnDeadline`**: A crash can close the pipe before Chromium reports the process exit, so a closed pipe at the deadline is reported as disconnected and not as timed out.
 - **`GetFreezeAnswer`**, at `IsDebuggerAttached`: Ody's own, above.
@@ -995,7 +994,7 @@ never committed. About eighty checks passed:
 | The clock | Counts only in use. A gap of eight hours it was not told of counts as ten minutes. A wall clock set back adds nothing |
 | Thresholds | A vote at 30 minutes of use, a discard at 4 hours of use. 23 hours in the background gives neither, 24 hours gives the fallback discard, which still keeps the most recent pages |
 | Shown pages | A presented page is never asked. A page shown through a 30 hour sleep is not aged |
-| Kept sites | Never asked to vote or discard. Adding a site thaws its frozen pages in the same turn and only in that profile. Turning the row off on a subdomain removes the covering entry. A page is kept from the sweep after it navigates onto a site and is ordinary after it navigates off |
+| Kept sites | Never asked to vote or discard. Adding a site thaws its frozen pages in the same turn and only in that profile. Removing a subdomain’s exemption removes the covering entry. A page is kept from the sweep after it navigates onto a site and is ordinary after it navigates off |
 | Private windows | A choice is held in memory and is never in the file. It ends with the session. A private window cannot remove a profile's entry. A reload of the list reads what was saved, and deleting a profile removes its list |
 | Races | A site added while a discard waits on its count stops the discard and notes nothing. The switch turned off during a count gives no discard and releases every vote. On again restarts idle time. A vote cast after the turn-off is released |
 
@@ -1061,14 +1060,15 @@ On an install with no saved choice it now starts on, so turn it off first:
 3. With two profiles, the row has a profile picker and the caption says
    each profile has its own list. A site added under one profile is
    not listed under the other.
-4. On a site, open Site Controls: Keep Site Active reads Off. Press it. It
-   reads On, and the site is listed in Settings under that tab's profile.
-   Press it again and the entry is gone from Settings.
-5. Turn Memory Saver off in Settings. The row in Site Controls is dimmed
-   and its tooltip says Memory Saver is off.
-6. In an Incognito window on a site the profile keeps, the row is On and
-   dimmed. On another site, turn it on, close every Incognito window, open
-   one again: the row is Off, and `MemorySaverSites.json` never held it.
+4. Open Site Controls on a site with no exception. Memory Saver reads On.
+   Press it and check that it reads Off and the site appears in Settings
+   under that tab's profile. Press it again to restore On and remove the entry.
+5. Turn Memory Saver off in Settings. The Site Controls row reads Off and
+   is dimmed. Its tooltip says Memory Saver is off. Turn it back on in Settings.
+6. In an Incognito window on a site the profile keeps, the row reads Off and
+   is dimmed. On another site, turn Memory Saver off in Site Controls. Close
+   every Incognito window and open one again. The row now reads On for that
+   site and `MemorySaverSites.json` never held it.
 7. With Memory Saver on, leave a tab in the background while using Ody for
    half an hour. It freezes: a page that counts in its title stops. Select
    it and it runs on. Lock the screen for half an hour instead and it does
@@ -1248,7 +1248,7 @@ held no `optimizerEnabled` either.
 
 - Settings and Site Controls were not opened, as no native control can be
   pressed or read under the rule above. That the switch shows on, that the
-  list and the Keep Site Active row are enabled with nothing stored, and
+  list and the per-site row are enabled with nothing stored, and
   that the switch stores off when pressed are from the source: both views
   read the same key with the same default as the runtime.
 - An upgrade was not staged with an older build. Its two cases are the
@@ -1260,7 +1260,7 @@ held no `optimizerEnabled` either.
 
 1. With a new data directory and no saved choice, open Settings ▸ Advanced.
    Memory Saver is on and the list below it is enabled. Site Controls on a
-   site shows Keep Site Active enabled.
+   site without an exception shows Memory Saver On.
 2. Turn Memory Saver off, quit and open Ody again: it is off, and the list
    and the row are dimmed.
 3. Turn it on, quit and open again: it is on.
