@@ -91,9 +91,9 @@ Arc has one GitHub folder per Space and no other source.
 
 - **Formats.** RSS 2.0, RSS 1.0 and Atom. An entry needs a link with an
   `http` or `https` address and no user name in it. A relative link is
-  resolved against the feed's address, and an RSS `guid` stands in for a
-  missing link when it is a permalink. Entries with the same link count
-  once.
+  resolved against the `xml:base` it inherits, or the feed's address when
+  none is set. An RSS `guid` stands in for a missing link when it is a
+  permalink. Entries with the same link count once.
 - **One address per folder.** The prompt takes an `http` or `https`
   address, a bare host or a `feed:` address. Edit Feed URL… changes it,
   clears the folder's dismissals and reads the new feed.
