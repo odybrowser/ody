@@ -1,0 +1,78 @@
+---
+title: How a Live Folder updates
+description: Follow a GitHub or feed refresh from the Space’s profile to the tabs in the sidebar. Compare a new result, an empty list and a failed read.
+---
+
+import LiveFolderFlow from '@site/src/components/LiveFolderFlow';
+
+Imagine you’re reading the release notes for Ody 1.1.0 when a new release
+appears. The folder can add the new release and remove an older entry
+without closing the page you’re reading.
+
+Choose a source, then try **New item**, **Empty** and **Failed**. The examples
+use sample data. The three built-in sources follow [PR #380][pr]. The dashed
+**Custom API** path is a design proposal.
+
+<LiveFolderFlow />
+
+## Follow one refresh
+
+1. **Choose a folder.** In the Space menu, each choice under **Live Folders**
+   adds a folder. Two folders can follow the same source with different
+   filters. Each saves its own settings and the links you’ve dismissed.
+2. **Read in the Space’s profile.** [`LiveFolderRefreshes`][refresh] keeps one
+   schedule per folder. A timer checks whether the Space is showing before
+   starting a read. You can also choose **Refresh** from the folder menu.
+   The reader uses the profile’s browser session. Ody discards a late
+   result if the folder disappears or its profile or query changes.
+3. **Turn the response into a list.** [`LiveFolderListing`][listing] keeps
+   pull request details so the folder can apply draft and review filters.
+   Issues and feed entries use `LiveFolderItem`, a URL and title with an
+   optional subtitle and group. For issues, those are the author and repository.
+4. **Compare links inside this folder.** [`LiveFolderRows.plan`][rows] skips
+   dismissed links, matches each URL to an existing tab and plans the edits.
+   A renamed item keeps its tab. A link that disappears can lose its row
+   unless a window is showing that tab.
+5. **Commit the edits.** [`StoreLiveFolders`][store] sends the insertions,
+   title changes and removals to [`TabStore`](../../programming/state/README.mdx).
+   New rows can appear before their pages load.
+
+## Why an empty folder and a failed refresh differ
+
+In the feed example, **New item** returns Ody 1.3.0. The old links have
+dropped out of the sample feed. Ody removes 1.2.0 but keeps 1.1.0 open.
+**Empty** also removes 1.2.0, this time with no new release to add.
+**Failed** keeps both tabs. A sign-in page or an unreadable response tells
+Ody nothing about which links have disappeared.
+
+Closing a row yourself hides that link in this folder only. A link that
+Ody removes during a refresh can come back when the source lists it again.
+See [Live Folders and sidebar previews](../sidebar-previews/README.md)
+for the source settings and verification limits.
+
+## Where a custom API could fit
+
+Ody selects a reader from [a fixed list of sources][sources]. A JSON reader
+would need a new source and a way to configure the request and map its
+response. For example, a ticket service might return this response to
+`GET /tickets`:
+
+```json
+{
+  "results": [
+    { "summary": "Checkout", "web_url": "https://example.org/tickets/T-82" }
+  ]
+}
+```
+
+A reader could take each entry in `results`, use `summary` as the title
+and validate `web_url` as the link. The existing folder logic could then
+handle filters, dismissals and tab edits. How to authorize an endpoint
+and decide which credentials it can receive remains an open question.
+
+[pr]: https://github.com/odybrowser/ody/pull/380
+[refresh]: https://github.com/odybrowser/ody/blob/f80786b50e33472fcfc076a2ba39184b0e1dfb21/ui/Sources/Ody/Features/LiveFolders/macOS/LiveFolderRefreshes.swift
+[listing]: https://github.com/odybrowser/ody/blob/f80786b50e33472fcfc076a2ba39184b0e1dfb21/ui/Sources/Ody/Features/LiveFolders/LiveFolderItem.swift
+[rows]: https://github.com/odybrowser/ody/blob/f80786b50e33472fcfc076a2ba39184b0e1dfb21/ui/Sources/Ody/Features/LiveFolders/LiveFolderRows.swift
+[store]: https://github.com/odybrowser/ody/blob/f80786b50e33472fcfc076a2ba39184b0e1dfb21/ui/Sources/Ody/Features/LiveFolders/macOS/StoreLiveFolders%2BChoices.swift
+[sources]: https://github.com/odybrowser/ody/blob/f80786b50e33472fcfc076a2ba39184b0e1dfb21/ui/Sources/Ody/Features/LiveFolders/LiveFolderSource.swift

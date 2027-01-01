@@ -68,6 +68,7 @@ Historical decisions keep the member names used when the behavior was observed.
 - [Developer tools](developer/README.md)
 - [Import](import/README.md)
 - [Live Folders and sidebar previews](sidebar-previews/README.md)
+- [How a Live Folder updates](live-folder-refresh/README.mdx)
 - [Captures](capture/README.md)
 - [Software updates](updates/README.md)
 - [Usage data](usage-data/README.md)

@@ -1,5 +1,7 @@
 # Live Folders and sidebar previews
 
+[Follow a Live Folder refresh](../live-folder-refresh/README.mdx) to see which tabs stay open when a read returns no items or fails.
+
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 shows where the stores, window owners and native views fit together.
 

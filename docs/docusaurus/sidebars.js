@@ -136,6 +136,7 @@ const sidebars = {
             page("features/protected-media", "Protected media and codecs"),
             page("features/developer", "Developer tools"),
             page("features/sidebar-previews", "Live Folders and sidebar previews"),
+            page("features/live-folder-refresh", "How a Live Folder updates"),
             page("features/capture", "Captures"),
             page("features/updates", "Software updates"),
             page("features/usage-data", "Usage data"),
