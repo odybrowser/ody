@@ -10,7 +10,8 @@ values and actions it needs and no window model.
 
 - `Features/Controls/macOS/` holds Arc's shared controls: the chrome button
   style, the folder icon, the marquee text, the page swipe, the menu
-  helpers, the inline rename field and the loading indicator.
+  helpers, the inline rename field, the click-away monitor and the loading
+  indicator.
 - `Features/Windows/macOS/` holds the window controls: the standard
   buttons, the title-bar strip, the content grabber, window motion and
   placement.
@@ -40,6 +41,10 @@ From `ARCUI/ARCUIColors.swift`, now `Features/Controls/macOS/ARCUIColors.swift`.
 From `ARCUI/CircularProgressView.swift`, now `Features/Controls/macOS/CircularProgressView.swift`.
 
 - **`CircularProgressView`**: Arc's `CircularProgressView`: a 30 pt disc in the theme's cutout colour with a symbol in its strongest, ringed in the strongest as far as the progress goes. Activated, the two colours swap in 0.05 s and the disc then bounces once to 1.15; going back swaps them with no bounce.
+
+`Features/Controls/macOS/ClickAwayMonitor.swift` keeps this member.
+
+- **`ClickAwayMonitor`**: Ody's own. Placed behind a view, it reports a press in the same window that lands outside that view while it is active, and lets the press through.
 
 From `ARCUI/DisplayLinkTicker.swift`, now `Features/Controls/macOS/DisplayLinkTicker.swift`.
 

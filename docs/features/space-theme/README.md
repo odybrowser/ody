@@ -101,7 +101,9 @@ From `SpaceCreation/SpaceCreationView.swift`, now `Features/Spaces/macOS/SpaceCr
 
 - **`SpaceCreationView`**: Arc's `SpaceCreationView`, as measured on Arc: 36 pt cards 14 pt in from the sidebar's edges and 8 pt apart, the name field lighter than the other two, Create Space and Cancel at the bottom. After Create Space it plays Arc's splash: the form fades, the header artwork drops, doubles and flips into a 🙌 card, a glow pulses, the card fades, and the Space is made, 2.18 s after the click.
 - **`SpaceCreationView.artworkTop`**: Where the header artwork rests, as measured on Arc, and its height.
-- **`SpaceCreationView.focusesName`**: Off for the copy that fades out once the panel has gone.
+- **`SpaceCreationView.focusesName`**: On once the panel rests: faded in, with the pager settled after the pull. As Arc: the name then has the caret. Off for the copy that fades out once the panel has gone.
+- **`SpaceCreationView.body`**, at `.onChange(of: focusesName, initial: true) {`: Ody's own: the name takes the keyboard the first time the panel rests and not again, so a swipe that turns back and a change elsewhere in the panel leave it as it was. Asked as the panel appeared, it did not take after the pull.
+- **`SpaceCreationView.form`**, at `.background(ClickAwayMonitor(`: As Arc: a click on a blank part of the panel takes the caret from the name and keeps the draft. Ody's own: so does a press anywhere else in the window outside the name's card, and the press still reaches what it lands on. A click on the name gives the caret back. Neither this nor the caret after the pull has been seen in a running build.
 - **`SpaceCreationView.rest`**: As measured on Arc: the card ends centred across the sidebar, 12 pt below the panel's middle.
 - **`SpaceCreationView.body`**, at `.task(id: editing) {`: As measured on Arc, from the click: the artwork moves from 0.3 s, the glow at 1.33 s, the card fades from 1.775 s, and the Space is made at 2.18 s.
 - **`SpaceCreationView.form`**, at `.background(`: As Arc: its popover points at the row, and what is chosen shows on the window before Create.
