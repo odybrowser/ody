@@ -32,9 +32,9 @@ struct MemorySaverPreferences: View {
                     .popover(isPresented: $showsInfo) {
                         Text(
                             """
-                            Ody pauses tabs you have not used for a while and later unloads them to free memory. \
-                            An unloaded tab loads again when you open it. Tabs that are playing, in a call or \
-                            holding something you typed are left alone.
+                            Ody pauses inactive tabs and may unload them to free up memory. Unloaded tabs reload \
+                            when you return. Tabs playing audio or on a call stay active. Ody won’t unload a tab \
+                            if it detects unsaved changes.
                             """
                         )
                         .frame(width: 300, alignment: .leading)
@@ -68,8 +68,8 @@ struct MemorySaverPreferences: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(
                 profiles.count > 1
-                    ? "Memory Saver applies to all profiles. Each profile has its own list of sites."
-                    : "Sites on this list are never paused or unloaded by Memory Saver.")
+                    ? "Memory Saver applies to all profiles. This list applies only to the selected profile."
+                    : "Memory Saver won’t pause or unload tabs from these sites.")
             if wasRefused { Text("Enter a site’s address, like example.com.") }
             if let error = sites.error { Text(error) }
         }
@@ -91,7 +91,7 @@ private struct KeptSitesList: View {
 
     var body: some View {
         PreferenceRow {
-            Text(profiles.count > 1 ? "Always keep these sites active in" : "Always keep these sites active")
+            Text("Keep these sites active")
         } control: {
             if profiles.count > 1 {
                 Picker(
