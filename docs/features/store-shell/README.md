@@ -140,8 +140,9 @@ other window to appear in.
 ### Live Folders
 
 - What the user chose stays with the folder in its context database: hidden
-  links, filters and hidden repositories (`folder.choices`, written with
-  `.setFolderChoices`). The importer reads them from the legacy folder.
+  links, filters, hidden repositories and a feed's address, limit and time
+  range (`folder.choices`, written with `.setFolderChoices`). The importer
+  reads them from the legacy folder.
 - A fetch's rows are tabs in the folder and are saved like any tab. The
   fetched request list, the time of the last fetch and the last error live
   in `StoreLiveFolders` for the launch only. A failed fetch keeps the rows
