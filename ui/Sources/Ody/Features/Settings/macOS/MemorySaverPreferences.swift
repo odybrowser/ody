@@ -32,9 +32,8 @@ struct MemorySaverPreferences: View {
                     .popover(isPresented: $showsInfo) {
                         Text(
                             """
-                            Ody pauses inactive tabs and may unload them to free up memory. Unloaded tabs reload \
-                            when you return. Tabs playing audio or on a call stay active. Ody won’t unload a tab \
-                            if it detects unsaved changes.
+                            Ody frees up memory from inactive tabs so your active tabs and other apps run \
+                            smoothly. Unloaded tabs automatically reload when you return.
                             """
                         )
                         .frame(width: 300, alignment: .leading)
@@ -66,10 +65,7 @@ struct MemorySaverPreferences: View {
             }
         }
         VStack(alignment: .leading, spacing: 4) {
-            Text(
-                profiles.count > 1
-                    ? "Memory Saver applies to all profiles. This list applies only to the selected profile."
-                    : "Memory Saver won’t pause or unload tabs from these sites.")
+            Text("Each profile has its own list of exceptions.")
             if wasRefused { Text("Enter a site’s address, like example.com.") }
             if let error = sites.error { Text(error) }
         }
