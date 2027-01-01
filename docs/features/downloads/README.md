@@ -187,8 +187,15 @@ Measurements and names behind the Library's views:
   10% when chosen and 5% under the pointer, which draws in by 2 pt while
   pressed.
 - A list's header is 56 pt, with a 36 pt rounded translucent search field
-  beside a Filter toggle and no divider beneath. The filter panel replaces the
-  list column in place. The empty state's spacing is Ody's own.
+  beside a Filter toggle and no divider beneath. Downloads' filter panel
+  replaces the list column in place. The Archive's replaces only the header,
+  as in Arc, and the list stays beneath it and follows each chip at once. Its
+  chips take their own height, and scroll on their own when the column is too
+  short for them, so the list keeps its room. Done brings the search field
+  back with the search and the chosen chips kept. A search or filter that
+  matches nothing reads "No matching tabs", which is Ody's own wording. The
+  empty state's spacing is Ody's own. The Archive's filter layout has not
+  been looked at in a running build.
 - The Library button, as measured on Arc, is a filled archive box about 14 by
   16.5 pt in a 32 pt button, in the header's grey.
 - Media finds screenshots by the system's capture attribute,

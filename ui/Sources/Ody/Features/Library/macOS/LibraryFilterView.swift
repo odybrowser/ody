@@ -4,45 +4,61 @@ struct LibraryFilterView<Content: View>: View {
     let title: String
     let done: () -> Void
     @ViewBuilder let content: () -> Content
-    @State private var hoveringDone = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(title)
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Color.primary)
-                Spacer(minLength: 8)
-                Button(action: done) {
-                    Text("Done")
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(Color.primary.opacity(hoveringDone ? 1 : 0.85))
-                        .padding(.horizontal, 14)
-                        .frame(height: 36)
-                        .background(
-                            Color.primary.opacity(hoveringDone ? 0.15 : 0.09),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        )
-                        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.defaultAction)
-                .onHover { hoveringDone = $0 }
-            }
-            .padding(.leading, 12)
-            .padding(.trailing, 8)
-            .padding(.vertical, 10)
-
+            LibraryFilterHeader(title: title, done: done)
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    content()
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
+                LibraryFilterSections(content: content)
             }
         }
+    }
+}
+
+struct LibraryFilterHeader: View {
+    let title: String
+    let done: () -> Void
+    @State private var hoveringDone = false
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(Color.primary)
+            Spacer(minLength: 8)
+            Button(action: done) {
+                Text("Done")
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(hoveringDone ? 1 : 0.85))
+                    .padding(.horizontal, 14)
+                    .frame(height: 36)
+                    .background(
+                        Color.primary.opacity(hoveringDone ? 0.15 : 0.09),
+                        in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.defaultAction)
+            .onHover { hoveringDone = $0 }
+        }
+        .padding(.leading, 12)
+        .padding(.trailing, 8)
+        .padding(.vertical, 10)
+    }
+}
+
+struct LibraryFilterSections<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
     }
 }
 
