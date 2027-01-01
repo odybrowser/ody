@@ -130,6 +130,7 @@ extension WindowScope {
         folders.window = window
         folders.leaveLibrary = exitLibrary
         folders.refresh = { [app] folder, manual in app.liveFolders.refresh(folder, manual: manual) }
+        folders.setFeed = { [app] folder, address in app.liveFolders.setFeedAddress(address, in: folder) }
         moves.toast = toast
         moves.endToast = { [features] in features.toasts.dismiss($0) }
         moves.window = window

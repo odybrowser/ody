@@ -13,7 +13,8 @@ package struct LiveFolderRow: Hashable, Sendable {
 package struct LiveFolderRowPlan: Equatable {
     package var removed: [UUID] = []
     package var retitled: [UUID: String] = [:]
-    package var inserted: [GitHubPullRequest] = []
+    package var inserted: [LiveFolderItem] = []
+    package var anchors: [URL: UUID] = [:]
 }
 
 package enum LiveFolderRows {
@@ -39,7 +40,7 @@ package enum LiveFolderRows {
     }
 
     package static func plan(
-        _ requests: [GitHubPullRequest], rows: [LiveFolderRow], folder: GitHubLiveFolder, repository: String? = nil,
+        _ listing: LiveFolderListing, rows: [LiveFolderRow], folder: LiveFolder, repository: String? = nil,
         keeping current: Set<UUID>, at now: Date
     ) -> LiveFolderRowPlan {
         func inScope(_ url: URL) -> Bool {
@@ -50,21 +51,19 @@ package enum LiveFolderRows {
         for row in rows where inScope(row.url) {
             if existing[row.url] == nil { existing[row.url] = row.id } else { plan.removed.append(row.id) }
         }
-        let visible = requests.filter {
-            inScope($0.url) && folder.includesRepository(GitHubPullRequest.repository(of: $0.url))
-                && !folder.hidden.contains($0.url) && $0.matches(folder.enabledFilters)
-                && (folder.includesDrafts || $0.status != .draft) && $0.mayAppear(at: now)
-                && (!$0.isResolved || existing[$0.url] != nil)
-        }
+        let visible = listing.visible(in: folder, shown: Set(existing.keys), at: now).filter { inScope($0.url) }
         let urls = Set(visible.map(\.url))
         for row in rows where existing[row.url] == row.id && !urls.contains(row.url) && !current.contains(row.id) {
             plan.removed.append(row.id)
         }
-        for request in visible {
-            if let id = existing[request.url] {
-                plan.retitled[id] = request.title
+        var anchor: UUID?
+        for item in visible {
+            if let id = existing[item.url] {
+                plan.retitled[id] = item.title
+                anchor = id
             } else {
-                plan.inserted.append(request)
+                plan.inserted.append(item)
+                if folder.source == .feed { plan.anchors[item.url] = anchor }
             }
         }
         return plan

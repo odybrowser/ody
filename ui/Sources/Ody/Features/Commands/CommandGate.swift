@@ -19,7 +19,7 @@ package enum CommandGate {
         switch command {
         case .little, .chrome, .peek, .spaces(.setProfile), .spaces(.newProfileFor), .spaces(.export), .spaces(.delete),
             .spaces(.manage), .spaces(.renameSpace), .spaces(.editThemeOf), .outline(.newFolderIn),
-            .outline(.toggleGitHubFolder):
+            .outline(.newLiveFolder):
             true
         default: false
         }

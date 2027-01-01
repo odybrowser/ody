@@ -47,7 +47,12 @@ final class StoreRowChrome: SidebarRowChrome {
     }
 
     func managedFolderOptions(for folder: FolderID) -> NSMenu? {
-        scope.flatMap { StoreLiveFolderMenu(folders: $0.app.liveFolders, folder: folder).make() }
+        scope.flatMap { scope in
+            StoreLiveFolderMenu(folders: scope.app.liveFolders, folder: folder) { [weak scope] in
+                scope?.folders.editFeed(of: folder)
+            }
+            .make()
+        }
     }
 
     func previews(_ content: ContentID, eligible: Bool) -> Bool {

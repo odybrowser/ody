@@ -1,5 +1,7 @@
 import AppKit
 import OdyApplication
+import OdyDomain
+import OdyLiveFolders
 import OdyProfiles
 
 @MainActor
@@ -26,7 +28,7 @@ struct SpaceMenu {
             MenuActionItem("New Folder", .outline(.newFolderIn(space.id)), in: commands),
             MenuActionItem(
                 "Live Folders", submenu: liveFolders(),
-                enabled: commands.state(of: .outline(.toggleGitHubFolder(space.id))).isEnabled),
+                enabled: commands.state(of: .outline(.newLiveFolder(.gitHubPullRequests, in: space.id))).isEnabled),
             .separator(),
             MenuActionItem("Share Space…"),
         ]
@@ -54,7 +56,11 @@ struct SpaceMenu {
 
     private func liveFolders() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(MenuActionItem("GitHub", .outline(.toggleGitHubFolder(space.id)), in: commands))
+        for management in [FolderManagement.gitHubPullRequests, .gitHubIssues, .feed] {
+            menu.addItem(
+                MenuActionItem(
+                    management.source.menuTitle, .outline(.newLiveFolder(management, in: space.id)), in: commands))
+        }
         return menu
     }
 

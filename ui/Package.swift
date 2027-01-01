@@ -70,9 +70,10 @@ let sharedFeatureSources: [String: [String]] = [
         "LittleReuse.swift", "LittleSession.swift",
     ],
     "LiveFolders": [
-        "GitHubLiveFolder.swift", "GitHubPullRequest.swift", "GitHubPullRequestResults.swift",
-        "GitHubPullRequestSearch.swift", "LiveFolderFetchInterval.swift", "LiveFolderRefreshPolicy.swift",
-        "LiveFolderRows.swift",
+        "Feed.swift", "FeedSettings.swift", "GitHubIssueSearch.swift", "GitHubPullRequest.swift",
+        "GitHubPullRequestResults.swift", "GitHubPullRequestSearch.swift", "LiveFolder.swift",
+        "LiveFolderError.swift", "LiveFolderFetchInterval.swift", "LiveFolderItem.swift",
+        "LiveFolderRefreshPolicy.swift", "LiveFolderRows.swift", "LiveFolderSource.swift",
     ],
     "Media": [
         "MediaControlsFlags.swift", "MediaTargeting.swift", "MediaTray.swift", "PictureInPictureConfiguration.swift",

@@ -3,8 +3,6 @@ import ODK
 import OdyLiveFolders
 
 enum GitHubPullRequests {
-    static let github = URL(string: "https://github.com")!
-
     @MainActor
     static func fetch(
         _ filters: Set<GitHubPullRequestFilter>, shown: [GitHubPullRequest], in context: any BrowserContext
@@ -48,15 +46,15 @@ enum GitHubPullRequests {
         private mutating func page(_ number: Int, of search: GitHubPullRequestSearch, open: Bool) async throws -> Page {
             try Task.checkCancellation()
             var address = search.address(page: number, open: open, legacy: legacy)
-            guard var response = await context.loadDocument(at: address) else { throw GitHubFolderError.unavailable }
-            if !legacy, response.url.host == github.host,
+            guard var response = await context.loadDocument(at: address) else { throw LiveFolderError.unavailable }
+            if !legacy, response.url.host == GitHubPage.github.host,
                 response.status == 404 || (response.status == 200 && response.url.path == "/pulls")
             {
                 try Task.checkCancellation()
                 legacy = true
                 address = search.address(page: number, open: open, legacy: true)
                 guard let reissued = await context.loadDocument(at: address) else {
-                    throw GitHubFolderError.unavailable
+                    throw LiveFolderError.unavailable
                 }
                 response = reissued
             }

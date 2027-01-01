@@ -12,14 +12,15 @@ final class StoreLiveFolders: LiveFolderHost {
         var context: ContextID
         var lastFetch: Date?
         var failedSince: Date?
-        var error: GitHubFolderError?
-        var requests: [GitHubPullRequest]?
+        var error: LiveFolderError?
+        var listing: LiveFolderListing?
     }
 
     private(set) var fetched: [FolderID: Fetched] = [:]
     @ObservationIgnored var quitting: () -> Bool = { false }
     @ObservationIgnored var kept: () -> Set<ContentID> = { [] }
     @ObservationIgnored var shownSpaces: () -> Set<SpaceID> = { [] }
+    @ObservationIgnored var lookUpIcon: (ContentID, [URL], ProfileID) -> Void = { _, _, _ in }
     @ObservationIgnored let stores: ContextStores
     @ObservationIgnored let refreshes: LiveFolderRefreshes
 
@@ -35,23 +36,27 @@ final class StoreLiveFolders: LiveFolderHost {
         stores.regularStores.first { $0.folder(folder)?.isManaged == true }
     }
 
-    func folder(_ id: FolderID) -> GitHubLiveFolder? {
-        guard let store = store(holding: id), let record = store.folder(id) else { return nil }
-        var live = GitHubLiveFolder(profileID: store.context.profile.rawValue)
+    func folder(_ id: FolderID) -> LiveFolder? {
+        guard let store = store(holding: id), let record = store.folder(id), let source = record.management?.source
+        else { return nil }
+        var live = LiveFolder(profileID: store.context.profile.rawValue, source: source)
         live.hidden = record.choices?.hiddenLinks ?? []
-        live.filters = record.choices?.filters.map { Set($0.compactMap(GitHubPullRequestFilter.init(rawValue:))) }
+        live.filters = record.choices?.filters
         live.hiddenRepositories = record.choices?.hiddenRepositories
         live.interval = record.choices?.fetchMinutes.flatMap(LiveFolderFetchInterval.init(rawValue:))
         live.drafts = record.choices?.includesDrafts
+        live.address = record.choices?.feedAddress
+        live.limit = record.choices?.itemLimit.flatMap(FeedItemLimit.init(rawValue:))
+        live.age = record.choices?.maxAgeHours.flatMap(FeedAge.init(rawValue:))
         guard let status = fetched[id], status.context == store.context else { return live }
         live.lastFetch = status.lastFetch
         live.failedSince = status.failedSince
         live.error = status.error
-        live.fetchedRequests = status.requests
+        live.listing = status.listing
         return live
     }
 
-    func liveFolder(_ id: UUID) -> GitHubLiveFolder? { folder(FolderID(id)) }
+    func liveFolder(_ id: UUID) -> LiveFolder? { folder(FolderID(id)) }
 
     func isShown(_ id: UUID) -> Bool {
         let folder = FolderID(id)
@@ -61,29 +66,53 @@ final class StoreLiveFolders: LiveFolderHost {
         return shownSpaces().contains(space)
     }
 
-    func shownRequests(_ id: UUID) -> [GitHubPullRequest] {
+    func shown(_ id: UUID) -> LiveFolderListing {
         let folder = FolderID(id)
-        let known = Dictionary(cached(in: folder).map { ($0.url, $0) }) { first, _ in first }
-        return rows(in: folder).map {
-            known[$0.url] ?? GitHubPullRequest(url: $0.url, title: $0.tab.contents.first?.title ?? "")
+        let rows = rows(in: folder)
+        switch cached(in: folder) {
+        case .pullRequests(let requests):
+            let known = Dictionary(requests.map { ($0.url, $0) }) { first, _ in first }
+            return .pullRequests(
+                rows.map { known[$0.url] ?? GitHubPullRequest(url: $0.url, title: $0.tab.contents.first?.title ?? "") })
+        case .items(let items):
+            let known = Dictionary(items.map { ($0.url, $0) }) { first, _ in first }
+            let grouped = self.folder(folder)?.source.listsRepositories == true
+            return .items(rows.map { known[$0.url] ?? bare($0, grouped: grouped) })
         }
     }
 
-    func apply(_ result: Result<[GitHubPullRequest], GitHubFolderError>, to id: UUID, at now: Date) {
+    private func bare(_ row: (tab: Tab, url: URL), grouped: Bool) -> LiveFolderItem {
+        LiveFolderItem(
+            url: row.url, title: row.tab.contents.first?.title ?? "",
+            group: grouped ? GitHubPullRequest.repository(of: row.url) : nil)
+    }
+
+    func apply(_ result: Result<LiveFolderRead, LiveFolderError>, to id: UUID, at now: Date) {
         let folder = FolderID(id)
         guard let store = store(holding: folder) else { return }
         var status =
             fetched[folder].flatMap { $0.context == store.context ? $0 : nil } ?? Fetched(context: store.context)
         status.lastFetch = now
         switch result {
-        case .success(let requests):
-            let cached = cached(in: folder)
-            let dated = LiveFolderRows.dated(requests, after: cached, at: now)
-            reconcile(dated, in: folder, at: now)
-            let links = Set(rows(in: folder).map(\.url))
-            status.requests = LiveFolderRows.remembered(dated, cached: cached, kept: links)
+        case .success(let read):
+            var listing = read.listing
+            let cached = cached(in: folder).pullRequests
+            if case .pullRequests(let requests) = listing {
+                listing = .pullRequests(LiveFolderRows.dated(requests, after: cached, at: now))
+            }
+            let inserted = reconcile(listing, in: folder, at: now)
+            if case .pullRequests(let dated) = listing {
+                let links = Set(rows(in: folder).map(\.url))
+                listing = .pullRequests(LiveFolderRows.remembered(dated, cached: cached, kept: links))
+            }
+            status.listing = listing
             status.error = nil
             status.failedSince = nil
+            if let title = read.title { adopt(title, in: folder) }
+            if let offered = read.offered { forgetHidden(outside: offered, in: folder) }
+            for (content, page) in inserted where self.folder(folder)?.source == .feed {
+                lookUpIcon(content, [page] + (read.site.map { [$0] } ?? []), store.context.profile)
+            }
         case .failure(let error):
             status.error = error
             status.failedSince = status.failedSince ?? now
@@ -91,7 +120,7 @@ final class StoreLiveFolders: LiveFolderHost {
         fetched[folder] = status
     }
 
-    func setFetched(_ status: Fetched, for folder: FolderID) {
+    func setFetched(_ status: Fetched?, for folder: FolderID) {
         fetched[folder] = status
     }
 
@@ -113,12 +142,12 @@ final class StoreLiveFolders: LiveFolderHost {
             Set(stores.regularStores.flatMap { $0.records.folders.values.filter(\.isManaged).map(\.id.rawValue) }))
     }
 
-    func request(for content: ContentID) -> GitHubPullRequest? {
+    func subtitle(for content: ContentID) -> String? {
         for store in stores.regularStores {
             guard let tab = store.records.owner(of: content), let link = tab.liveLink,
                 let folder = store.records.parent(of: .tab(tab.id))?.folder
             else { continue }
-            return fetched[folder]?.requests?.first { $0.url == link }
+            return fetched[folder]?.listing?.subtitle(of: link)
         }
         return nil
     }
@@ -130,8 +159,24 @@ final class StoreLiveFolders: LiveFolderHost {
         }
     }
 
-    func cached(in folder: FolderID) -> [GitHubPullRequest] {
-        if let known = self.folder(folder)?.fetchedRequests { return known }
-        return rows(in: folder).map { GitHubPullRequest(url: $0.url, title: $0.tab.contents.first?.title ?? "") }
+    func cached(in folder: FolderID) -> LiveFolderListing {
+        let live = self.folder(folder)
+        if let known = live?.listing { return known }
+        let rows = rows(in: folder)
+        if live?.source == .gitHubPullRequests {
+            return .pullRequests(
+                rows.map { GitHubPullRequest(url: $0.url, title: $0.tab.contents.first?.title ?? "") })
+        }
+        return .items(rows.map { bare($0, grouped: live?.source.listsRepositories == true) })
+    }
+}
+
+extension FolderManagement {
+    var source: LiveFolderSource {
+        switch self {
+        case .gitHubPullRequests: .gitHubPullRequests
+        case .gitHubIssues: .gitHubIssues
+        case .feed: .feed
+        }
     }
 }

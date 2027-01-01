@@ -2,7 +2,6 @@ import Foundation
 import ODK
 import OdyApplication
 import OdyDomain
-import OdyLiveFolders
 
 enum LegacyContainer: Hashable, Codable {
     case standalone(UUID)
@@ -166,7 +165,7 @@ struct LegacyFolder: Identifiable, Hashable {
     var title: String
     var icon: String?
 
-    var gitHub: GitHubLiveFolder?
+    var gitHub: LegacyGitHubFolder?
 
     var displayTitle: String { title.isEmpty ? "Untitled" : title }
 }

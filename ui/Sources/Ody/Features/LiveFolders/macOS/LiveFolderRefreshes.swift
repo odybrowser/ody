@@ -5,10 +5,10 @@ import OdyLiveFolders
 @MainActor
 protocol LiveFolderHost: AnyObject {
     var isQuitting: Bool { get }
-    func liveFolder(_ id: UUID) -> GitHubLiveFolder?
+    func liveFolder(_ id: UUID) -> LiveFolder?
     func isShown(_ id: UUID) -> Bool
-    func shownRequests(_ id: UUID) -> [GitHubPullRequest]
-    func apply(_ result: Result<[GitHubPullRequest], GitHubFolderError>, to id: UUID, at now: Date)
+    func shown(_ id: UUID) -> LiveFolderListing
+    func apply(_ result: Result<LiveFolderRead, LiveFolderError>, to id: UUID, at now: Date)
 }
 
 @MainActor
@@ -84,21 +84,18 @@ final class LiveFolderRefreshes {
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             for attempt in 0...1 {
                 guard let host, !Task.isCancelled, !host.isQuitting,
-                    !LiveFolderRefreshPolicy.isStale(started: live.profileID, filters: nil, now: host.liveFolder(id))
+                    !LiveFolderRefreshPolicy.isStale(started: live, read: false, now: host.liveFolder(id))
                 else { break }
                 self?.jobs[id]?.waitingToRetry = false
-                let result: Result<[GitHubPullRequest], GitHubFolderError>
+                let result: Result<LiveFolderRead, LiveFolderError>
                 do {
                     result = .success(
-                        try await GitHubPullRequests.fetch(
-                            live.enabledFilters, shown: host.shownRequests(id),
-                            in: engine.browserContext(id: live.profileID)))
+                        try await Self.read(live, shown: host.shown(id), in: engine.browserContext(id: live.profileID)))
                 } catch {
-                    result = .failure(error as? GitHubFolderError ?? .unavailable)
+                    result = .failure(error as? LiveFolderError ?? .unavailable)
                 }
                 guard !Task.isCancelled, !host.isQuitting,
-                    !LiveFolderRefreshPolicy.isStale(
-                        started: live.profileID, filters: live.enabledFilters, now: host.liveFolder(id))
+                    !LiveFolderRefreshPolicy.isStale(started: live, read: true, now: host.liveFolder(id))
                 else { break }
                 host.apply(result, to: id, at: .now)
                 guard case .failure(let error) = result,
@@ -112,5 +109,20 @@ final class LiveFolderRefreshes {
             if !Task.isCancelled { self?.jobs[id] = nil }
         }
         jobs[id] = Job(profileID: live.profileID, task: task)
+    }
+
+    private static func read(
+        _ live: LiveFolder, shown: LiveFolderListing, in context: any BrowserContext
+    ) async throws -> LiveFolderRead {
+        switch live.source {
+        case .gitHubPullRequests:
+            LiveFolderRead(
+                listing: .pullRequests(
+                    try await GitHubPullRequests.fetch(live.enabledFilters, shown: shown.pullRequests, in: context)))
+        case .gitHubIssues:
+            LiveFolderRead(
+                listing: .items(try await GitHubIssues.fetch(live.issueFilters, shown: shown.items, in: context)))
+        case .feed: try await FeedReader.read(live, in: context)
+        }
     }
 }
