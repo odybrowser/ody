@@ -5,6 +5,20 @@ import OdyIdentity
 import OdyLiveFolders
 
 extension FolderEditing {
+    func live(_ management: FolderManagement, in space: SpaceID) -> FolderID? {
+        guard let store = records.store(owning: space) else { return nil }
+        return store.records.descendants(of: .container(.pinned(space))).compactMap(\.folder).first {
+            store.folder($0)?.management == management
+        }
+    }
+
+    func toggleLive(_ management: FolderManagement, in space: SpaceID) {
+        guard management != .feed, let folder = live(management, in: space) else {
+            return createLive(management, in: space)
+        }
+        confirmDeletion(of: [folder])
+    }
+
     func createLive(_ management: FolderManagement, in space: SpaceID) {
         guard records.kind == .regular, records.store(owning: space)?.space(space)?.isShared == true else { return }
         guard management == .feed else { return insertLive(management, in: space) }
