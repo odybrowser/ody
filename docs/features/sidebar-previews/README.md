@@ -37,11 +37,22 @@ Ody's own, decided on 2027-01-01 after a look at
 [Zen's Live Folders](https://github.com/zen-browser/desktop/tree/9db948aac6b7e7603a5917913749954d9f650f26/src/zen/live-folders).
 Arc has one GitHub folder per Space and no other source.
 
-- **Each folder is created on its own.** The Space menu's Live Folders
-  submenu lists GitHub Pull Requests, GitHub Issues and RSS Feed…. Each
-  choice adds a folder to the Space, so a Space can hold several of one
-  source, each with its own choices. The menu no longer has a checkmark
-  and no longer removes a folder: a folder is deleted from its own menu.
+- **A GitHub source is on or off in a Space.** The Space menu's Live
+  Folders submenu lists GitHub Pull Requests, GitHub Issues and RSS Feed….
+  As Arc's GitHub item, each GitHub choice is a toggle of its own: it has a
+  checkmark while the Space's pinned section holds a folder of that source,
+  renamed or inside another folder, and choosing it then asks with the
+  Live Folder's delete dialog. Cancel keeps the folder and Delete Folder
+  removes it. Without such a folder the choice adds one. Arc's checkmark
+  is confirmed by a static read of Arc 1.174.3. Whether Arc asks before it
+  removes the folder from this menu was not traced, so asking is Ody's
+  own, decided on 2027-01-01.
+- **A feed is added each time.** RSS Feed… has no checkmark and always
+  asks for an address, so a Space can follow several feeds.
+- **Folders doubled earlier stay.** A Space that already holds two folders
+  of one GitHub source keeps both with their choices. The checked item
+  asks about the first in sidebar order and stays checked while another is
+  left.
 - **A folder's menu.** Every source has the Last fetch line, Fetch
   Interval and Refresh. Created by Me, the two review filters and Include
   Draft Pull Requests belong to pull requests only. Issues have Assigned
@@ -216,9 +227,12 @@ neither and behaves as 30 minutes with drafts included.
 - The menu and the rows' subtitles were not looked at in a running app. The
   menu was built and its items chosen as objects against the real stores,
   and the rows were read from the copy's database.
-- The Space menu's Live Folders submenu, a folder's menu for Issues and
-  feeds, the feed address prompt and the delete dialog were not seen or
-  used in a running app.
+- The Space menu's Live Folders submenu, its checkmarks, a folder's menu
+  for Issues and feeds, the feed address prompt and the delete dialog were
+  not seen or used in a running app. The toggle's checkmark state, the
+  add, the refusal to add a second folder and the removal ran as commands
+  against the real stores on the stub engine with no window, so the dialog
+  itself, its Cancel and its Delete Folder button were never pressed.
 - No signed-in GitHub issues dashboard was read. The issues parser ran on a
   real repository issues page and on fixtures, and the shape of the
   dashboard's own embedded results is taken from that page.
@@ -260,8 +274,8 @@ From the move to shared sources:
 - **`GitHubLiveFolder`** is `LiveFolder` in `Features/LiveFolders/LiveFolder.swift`, with the folder's source, and **`GitHubFolderError`** is `LiveFolderError`. The legacy importer keeps the shape it reads as `LegacyGitHubFolder` in `Features/LegacyImport/macOS/`.
 - **`GitHubPullRequests.document`**, **`login`**, **`ssoURL`** and the embedded JSON scan are in `Features/LiveFolders/macOS/GitHubPage.swift`, shared with `GitHubIssues`.
 - **The rule for which pull requests show** moved from `LiveFolderRows.plan` to `LiveFolderListing.visible`, unchanged.
-- **`StoreLiveFolders.request(for:)`** is `subtitle(for:)`, and **`OutlineCommand.toggleGitHubFolder`** is `newLiveFolder`.
-- **`FolderEditing.managed(in:)`**, **`hasManaged(in:)`** and **`toggleManaged(in:)`** are gone with the single folder per Space. `FolderEditing.createLive` creates a folder.
+- **`StoreLiveFolders.request(for:)`** is `subtitle(for:)`, and **`OutlineCommand.toggleGitHubFolder`** is `toggleLiveFolder`.
+- **`FolderEditing.managed(in:)`**, **`hasManaged(in:)`** and **`toggleManaged(in:)`** are `FolderEditing.live(_:in:)`, which finds a source's folder in a Space, and `toggleLive`. `FolderEditing.createLive` creates a folder.
 
 ### Sidebar preview views and native code
 
