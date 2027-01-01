@@ -347,6 +347,8 @@ final class StubBrowserContext: BrowserContext {
             let xml = "<feed xmlns=\"http://purl.org/atom/ns#\">" + entries + "</feed>"
             return ProfileDocument(url: url, status: 200, body: Data(xml.utf8))
         }
+        if let feed = StubFeed.document(at: url) { return feed }
+        if url.host == "github.com", url.path == "/issues/assigned" { return StubFeed.issues(at: url) }
         guard url.host == "github.com", ["/pulls/authored", "/pulls/reviews", "/pulls/involves"].contains(url.path)
         else { return nil }
         func row(
