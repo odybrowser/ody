@@ -2,7 +2,7 @@ import Foundation
 import OdyIdentity
 
 package enum FolderManagement: String, Hashable, Sendable, Codable {
-    case gitHubPullRequests
+    case gitHubPullRequests, gitHubIssues, feed
 }
 
 package struct ManagedFolderChoices: Hashable, Sendable, Codable {
@@ -11,21 +11,27 @@ package struct ManagedFolderChoices: Hashable, Sendable, Codable {
     package var hiddenRepositories: Set<String>?
     package var fetchMinutes: Int?
     package var includesDrafts: Bool?
+    package var feedAddress: URL?
+    package var feedTitle: String?
+    package var itemLimit: Int?
+    package var maxAgeHours: Int?
 
     package init(
         hiddenLinks: Set<URL> = [], filters: Set<String>? = nil, hiddenRepositories: Set<String>? = nil,
-        fetchMinutes: Int? = nil, includesDrafts: Bool? = nil
+        fetchMinutes: Int? = nil, includesDrafts: Bool? = nil, feedAddress: URL? = nil
     ) {
         self.hiddenLinks = hiddenLinks
         self.filters = filters
         self.hiddenRepositories = hiddenRepositories
         self.fetchMinutes = fetchMinutes
         self.includesDrafts = includesDrafts
+        self.feedAddress = feedAddress
     }
 
     package var isEmpty: Bool {
         hiddenLinks.isEmpty && filters == nil && hiddenRepositories == nil && fetchMinutes == nil
-            && includesDrafts == nil
+            && includesDrafts == nil && feedAddress == nil && feedTitle == nil && itemLimit == nil
+            && maxAgeHours == nil
     }
 }
 
