@@ -58,13 +58,29 @@ enum FeedReader {
             let permalinks = children(named: "guid", of: element).filter {
                 $0.attribute(forName: "isPermaLink")?.stringValue != "false"
             }
-            return (links + permalinks).lazy
-                .compactMap { $0.stringValue.flatMap { FeedAddress.link($0, relativeTo: address) } }.first
+            return (links + permalinks).lazy.compactMap { link in
+                link.stringValue.flatMap { FeedAddress.link($0, relativeTo: base(of: link, under: address)) }
+            }.first
         }
         func relation(_ link: XMLElement) -> String { link.attribute(forName: "rel")?.stringValue ?? "alternate" }
         let pages = links.filter { relation($0) == "alternate" } + links.filter { relation($0) != "alternate" }
-        return pages.lazy.compactMap {
-            $0.attribute(forName: "href")?.stringValue.flatMap { FeedAddress.link($0, relativeTo: address) }
+        return pages.lazy.compactMap { link in
+            link.attribute(forName: "href")?.stringValue.flatMap {
+                FeedAddress.link($0, relativeTo: base(of: link, under: address))
+            }
         }.first
+    }
+
+    private static func base(of element: XMLElement, under address: URL) -> URL {
+        var path: [XMLElement] = []
+        var node: XMLNode? = element
+        while let current = node as? XMLElement {
+            path.append(current)
+            node = current.parent
+        }
+        return path.reversed().reduce(address) { base, element in
+            element.attribute(forName: "xml:base")?.stringValue.flatMap { FeedAddress.link($0, relativeTo: base) }
+                ?? base
+        }
     }
 }
