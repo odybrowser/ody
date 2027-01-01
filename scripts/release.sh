@@ -17,7 +17,8 @@ Usage: scripts/release.sh [--test] <version>
 
 Release a clean, pushed main, for example scripts/release.sh 1.0.1. Prepare the notes, build the official
 engine and app, submit the signed disk image to Apple, staple on a GitHub Mac and sign the Sparkle update.
-Only an explicit y publishes the verified draft and deploys the website. Rerun to review a saved draft.
+The release includes the production usage data endpoint. Only an explicit y publishes the verified draft
+and deploys the website. Rerun to review a saved draft.
 
 --test   Use a disposable draft with real notarization. Delete it after verification and never publish or deploy.
 
@@ -41,6 +42,7 @@ done
 repo=odybrowser/ody
 site=odybrowser/www
 feed_url=https://odybrowser.com/updates.xml
+analytics_endpoint=https://metrics.odybrowser.com/v1/events
 tag="v$app_version"
 
 cd "$repo_root"
@@ -123,8 +125,14 @@ read_draft() {
     die "draft no longer matches $tag at $commit"
 }
 
+check_analytics() {
+  [[ "$(plutil -extract OdyAnalyticsEndpoint raw -o - "$1/Contents/Info.plist")" == "$analytics_endpoint" ]] ||
+    die "$1 is missing the production usage data endpoint"
+}
+
 check_assets() {
   local file
+  check_analytics "$work/unpacked/Ody.app"
   read_draft
   jq -e --arg text "$release_notes" '(.assets | length) == 3 and .body == $text' "$work/draft.json" >/dev/null ||
     die "check the release notes and files in draft $release"
@@ -141,7 +149,8 @@ if [[ -z "$release" ]]; then
   xcrun notarytool history --keychain-profile "${ODY_NOTARY_PROFILE:-ody-notary}" --output-format json >/dev/null
   scripts/build.sh --official
   unchanged
-  scripts/package.sh --developer-id "$app_version" "$build_number"
+  ODY_ANALYTICS_ENDPOINT="$analytics_endpoint" scripts/package.sh --developer-id "$app_version" "$build_number"
+  check_analytics "$work/input/Ody/Ody.app"
   unchanged
 
   # The next Chromium build overwrites its symbols. Archive only a matching dSYM.

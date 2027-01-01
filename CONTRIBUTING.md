@@ -212,10 +212,11 @@ client, `jq` and a current `gh` signed in with release and Actions access to
 `odybrowser/ody` and deployment access to `odybrowser/www`. Keep credentials
 on the Mac. The GitHub workflow uses only its temporary repository token.
 
-Leave `ODY_ANALYTICS_ENDPOINT` unset until the
-[usage data rollout](docs/features/usage-data/README.md#rollout) is ready
-for its first reporting release. The [metrics Worker](https://github.com/odybrowser/metrics)
-is deployed separately. A release built without the endpoint sends no usage data.
+The release script sets the [usage data endpoint](docs/features/usage-data/README.md#rollout)
+to `https://metrics.odybrowser.com/v1/events` regardless of the shell's
+`ODY_ANALYTICS_ENDPOINT`. It checks the signed app before notarization and
+the app in the update archive before publication, including on a resumed
+draft. A user's **Off** setting survives the update.
 
 1. Edit `.build/dist/notes-1.0.1.md` when prompted. An existing file is reused.
    The script builds the official engine incrementally, checks its source and
