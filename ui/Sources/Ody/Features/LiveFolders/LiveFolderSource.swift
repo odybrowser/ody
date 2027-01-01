@@ -27,4 +27,12 @@ package enum LiveFolderSource: String, CaseIterable, Sendable {
     }
 
     package var listsRepositories: Bool { self != .feed }
+
+    package var numberTitle: String? {
+        switch self {
+        case .gitHubPullRequests: "Copy PR #"
+        case .gitHubIssues: "Copy Issue #"
+        case .feed: nil
+        }
+    }
 }

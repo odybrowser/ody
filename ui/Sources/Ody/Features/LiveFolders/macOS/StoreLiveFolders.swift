@@ -142,14 +142,22 @@ final class StoreLiveFolders: LiveFolderHost {
             Set(stores.regularStores.flatMap { $0.records.folders.values.filter(\.isManaged).map(\.id.rawValue) }))
     }
 
-    func subtitle(for content: ContentID) -> String? {
+    private func row(of content: ContentID) -> (store: TabStore, folder: FolderID, link: URL)? {
         for store in stores.regularStores {
             guard let tab = store.records.owner(of: content), let link = tab.liveLink,
                 let folder = store.records.parent(of: .tab(tab.id))?.folder
             else { continue }
-            return fetched[folder]?.listing?.subtitle(of: link)
+            return (store, folder, link)
         }
         return nil
+    }
+
+    func subtitle(for content: ContentID) -> String? {
+        row(of: content).flatMap { fetched[$0.folder]?.listing?.subtitle(of: $0.link) }
+    }
+
+    func numberTitle(for content: ContentID) -> String? {
+        row(of: content).flatMap { $0.store.folder($0.folder)?.management?.source.numberTitle }
     }
 
     func rows(in folder: FolderID) -> [(tab: Tab, url: URL)] {

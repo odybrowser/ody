@@ -28,11 +28,13 @@ struct StoreTabMenu {
         menu.addItem(copy)
         if let url = scope.links.address(of: content) { menu.addItem(MenuActionItem("Share", submenu: .sharing(url))) }
         if let url = liveLink {
-            menu.addItem(
-                MenuActionItem("Copy PR #") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(url.lastPathComponent, forType: .string)
-                })
+            if let title = scope.app.liveFolders.numberTitle(for: content) {
+                menu.addItem(
+                    MenuActionItem(title) {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(url.lastPathComponent, forType: .string)
+                    })
+            }
             menu.addItem(.separator())
             menu.addItem(MenuActionItem("Archive Item") { [scope, content] in scope.closing.archivePinned(content) })
             return menu
