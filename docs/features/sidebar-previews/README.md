@@ -3,25 +3,120 @@
 Ody implementation notes. The [UI architecture](../../architecture/ui/README.mdx)
 shows where the stores, window owners and native views fit together.
 
-A GitHub Live Folder lists a profile's open pull requests. A pinned Gmail,
-Outlook or Google Calendar tab shows a preview on hover. Each refresh and
-each sign-in belongs to the profile it started for.
+A Live Folder lists what one source returns for its Space's profile: open
+GitHub pull requests, open GitHub issues or the entries of an RSS or Atom
+feed. A pinned Gmail, Outlook or Google Calendar tab shows a preview on
+hover. Each refresh and each sign-in belongs to the profile it started for.
 
 ## Where it lives
 
-- `Features/LiveFolders/` holds the pull request values, the saved folder
-  record, the searches and how their results combine, the row plan, the
-  fetch interval and the refresh policy.
-  `macOS/GitHubPullRequests` reads the pages of each search and
-  `macOS/GitHubPullRequests+Page` parses one.
-  `macOS/LiveFolderRefreshes` runs one job and one schedule per folder for
-  the application.
+- `Features/LiveFolders/` holds what the sources share: `LiveFolderSource`,
+  the folder's view `LiveFolder`, `LiveFolderItem` and `LiveFolderListing`
+  for what a read returned, `LiveFolderError` and its warning, the row
+  plan, the fetch interval and the refresh policy. Beside them are the pull
+  request values and searches, `GitHubIssueSearch`, and `Feed` with
+  `FeedSettings` for a feed's entries, limits and address rules.
+- `macOS/LiveFolderRefreshes` runs one job and one schedule per folder for
+  the application and hands a read to the folder's source:
+  `macOS/GitHubPullRequests` with `macOS/GitHubPullRequests+Page`,
+  `macOS/GitHubIssues` or `macOS/FeedReader`. `macOS/GitHubPage` holds the
+  checks both GitHub sources make of a page. `macOS/StoreLiveFolders`
+  applies a read to the folder's rows and keeps its choices.
 - `Features/SidebarPreviews/` holds the 60 s refresh gate, the per-profile
   registry and the sign-in flows keyed by tab. `macOS/AccountPreviews` keeps
   the application's registries, credentials and preferences, and
   `macOS/SidebarPreviewsController` decides what a window's row previews.
 - A job or a sign-in whose profile changes or is deleted is cancelled. A
   result that arrives late is dropped.
+
+## Sources and folders
+
+Ody's own, decided on 2027-01-01 after a look at
+[Zen's Live Folders](https://github.com/zen-browser/desktop/tree/9db948aac6b7e7603a5917913749954d9f650f26/src/zen/live-folders).
+Arc has one GitHub folder per Space and no other source.
+
+- **Each folder is created on its own.** The Space menu's Live Folders
+  submenu lists GitHub Pull Requests, GitHub Issues and RSS Feed…. Each
+  choice adds a folder to the Space, so a Space can hold several of one
+  source, each with its own choices. The menu no longer has a checkmark
+  and no longer removes a folder: a folder is deleted from its own menu.
+- **A folder's menu.** Every source has the Last fetch line, Fetch
+  Interval and Refresh. Created by Me, the two review filters and Include
+  Draft Pull Requests belong to pull requests only. Issues have Assigned
+  to Me and Created by Me. Both GitHub sources have Repositories. A feed
+  has Edit Feed URL…, Item Limit and Time Range.
+- **What is saved.** The source is the folder's `management`, and its
+  choices are in `ManagedFolderChoices` as before, with `feedAddress`,
+  `feedTitle`, `itemLimit` and `maxAgeHours` added for feeds. The storage
+  schema is unchanged, so a pull request folder saved by an earlier
+  version keeps its rows, filters, hidden links and hidden repositories.
+  An earlier version that meets an Issues or feed folder sets that
+  profile's Spaces aside as unreadable until Ody is updated again.
+- **An item is its link.** A row is a tab whose `liveLink` is the item's
+  address, unique within its folder. A GitHub item's link is built from
+  its repository and number. A feed entry's is its own link, not its GUID
+  or Atom id, which would need a new column.
+- **Dismissals belong to one folder.** Closing a row adds its link to that
+  folder's `hiddenLinks`, and only a close by the user does. A row that a
+  refresh removes because its item left the results is not hidden and
+  comes back with the item. The same item in another folder is untouched.
+  A GitHub folder keeps its hidden links for as long as it lives. A feed
+  folder forgets one once a read no longer lists its entry, so a busy feed
+  does not grow the list without end.
+- **A failed read is not an empty one.** A read that fails, lands on a
+  sign-in page or cannot be parsed sets the folder's error and leaves its
+  rows alone. Only a read that succeeded with nothing in it empties the
+  folder. The warning under the folder shows at once for a sign-in, an SSO
+  wall or an address that is not a feed, and after 30 seconds of failures
+  for a source that does not answer.
+
+## GitHub issues
+
+- **One search.** `is:issue is:open archived:false sort:updated-desc` with
+  `assignee:@me`, `author:@me` or both joined by `OR`, read at
+  `/issues/assigned` in the Space's profile, the query Zen sends. Assigned
+  to Me is on and Created by Me off in a new folder.
+- **Pages.** Up to ten, as for pull requests. A page is read from the
+  dashboard's embedded results, or from its list links when those are
+  missing. A search that stopped early, or a page with a row that could
+  not be read, keeps the rows it did not see.
+- **Signed out.** GitHub answers this address with a 404 when nobody is
+  signed in, so a 404 here reads as signed out.
+- **Empty.** Only embedded results with no rows count as no issues. A page
+  with neither results nor links is a failed read.
+- A row's subtitle is the issue's author. Issues have no Merged or Closed
+  line: an issue that is no longer open leaves with the next complete read.
+
+## Feeds
+
+- **Formats.** RSS 2.0, RSS 1.0 and Atom. An entry needs a link with an
+  `http` or `https` address and no user name in it. A relative link is
+  resolved against the feed's address, and an RSS `guid` stands in for a
+  missing link when it is a permalink. Entries with the same link count
+  once.
+- **One address per folder.** The prompt takes an `http` or `https`
+  address, a bare host or a `feed:` address. Edit Feed URL… changes it,
+  clears the folder's dismissals and reads the new feed.
+- **Read through the engine, in the folder's profile,** with
+  `BrowserContext.loadDocument`, so a feed behind a sign-in reads with that
+  profile's cookies. That loader reads `https` only, so an `http` address
+  is read at its `https` form. Plain `http` feeds need a change in Core.
+- **Title.** A new folder is named after the feed's host and takes the
+  feed's title at the first read. A name the user gave is kept.
+- **Item Limit** is 5, 10, 25 or 50 and 10 by default: the newest entries
+  in the feed's order. **Time Range** is All Time by default, or 1, 6, 12
+  or 24 hours or 3 days. An entry with no date shows under All Time only.
+- **Rows.** A new entry's row goes after the entry before it in the feed,
+  and at the top when it is the newest. A row's icon is the one the
+  profile already has for the entry's page or the feed's site. Otherwise
+  the row gets its icon when it is opened.
+- **Untrusted text.** A feed is parsed off the main thread with external
+  entities off. A feed over 4 MiB, in an unknown encoding or with an
+  entity declaration is refused, which rules out entity expansion. Titles
+  lose their tags and are cut at 300 characters. A feed's links are only
+  ever opened as tabs.
+- The folder's icon is a symbol, since a folder icon is drawn as a tinted
+  mask and cannot show a site's icon.
 
 ## What a refresh reads
 
@@ -116,6 +211,14 @@ neither and behaves as 30 minutes with drafts included.
 - The menu and the rows' subtitles were not looked at in a running app. The
   menu was built and its items chosen as objects against the real stores,
   and the rows were read from the copy's database.
+- The Space menu's Live Folders submenu, a folder's menu for Issues and
+  feeds, the feed address prompt and the delete dialog were not seen or
+  used in a running app.
+- No signed-in GitHub issues dashboard was read. The issues parser ran on a
+  real repository issues page and on fixtures, and the shape of the
+  dashboard's own embedded results is taken from that page.
+- Closing a row was replayed as the two edits a close commits, not by
+  closing a tab in a window.
 
 ## Decisions that moved with their members
 
@@ -141,11 +244,19 @@ From `LiveFolders/GitHubPullRequests.swift`, now `Features/LiveFolders/macOS/Git
 - **`GitHubPullRequests.fetch`**: Ody's own since 2026-12-30, see [what a refresh reads](#what-a-refresh-reads). Arc's refresh reads one page of each search over the last 14 days, closed and merged PRs included.
 - **`GitHubPullRequestSearch.all`**: Arc's four searches and their filters. A folder with no rows yet asks only for yours and your review requests, as Arc's.
 - **`GitHubPullRequests.Reader.page`**, at `if !legacy, response.url.host == github.host,`: Older dashboards serve these searches at /pulls. Reissue the query if a redirect dropped it.
-- **`GitHubPullRequests.login`**, at `return try content.results.compactMap { result in`: As Arc's dashboard parser, which skips a row without a date.
-- **`GitHubPullRequests.parse`**, at `guard !hasDashboardLayout, path == "/pulls" else { throw GitHubFolderError.unavailab …`: The Inbox also renders a blankslate. Only a legacy results page can use it as an empty search.
+- **`GitHubPullRequests.parse`**, at `return try content.results.compactMap { result in`: As Arc's dashboard parser, which skips a row without a date.
+- **`GitHubPullRequests.parse`**, at `guard !hasDashboardLayout, path == "/pulls" else { throw LiveFolderError.unavailab …`: The Inbox also renders a blankslate. Only a legacy results page can use it as an empty search.
 - **`GitHubPullRequests.line`**: As Arc's legacy list parser: the row's state icon, and its one relative time.
 - **`GitHubPullRequests.parse`**, at `if items.isEmpty {`: An unfamiliar page must not empty a folder that was fetched successfully.
 - **`GitHubPullRequests.list`**, at `or contains(concat(' ',normalize-space(@class),' '),' js-active-navigation-container …`: *[@id='js-issues-toolbar' or contains(concat(' ',normalize-space(@class),' '),' js-navigation-container ')
+
+From the move to shared sources:
+
+- **`GitHubLiveFolder`** is `LiveFolder` in `Features/LiveFolders/LiveFolder.swift`, with the folder's source, and **`GitHubFolderError`** is `LiveFolderError`. The legacy importer keeps the shape it reads as `LegacyGitHubFolder` in `Features/LegacyImport/macOS/`.
+- **`GitHubPullRequests.document`**, **`login`**, **`ssoURL`** and the embedded JSON scan are in `Features/LiveFolders/macOS/GitHubPage.swift`, shared with `GitHubIssues`.
+- **The rule for which pull requests show** moved from `LiveFolderRows.plan` to `LiveFolderListing.visible`, unchanged.
+- **`StoreLiveFolders.request(for:)`** is `subtitle(for:)`, and **`OutlineCommand.toggleGitHubFolder`** is `newLiveFolder`.
+- **`FolderEditing.managed(in:)`**, **`hasManaged(in:)`** and **`toggleManaged(in:)`** are gone with the single folder per Space. `FolderEditing.createLive` creates a folder.
 
 ### Sidebar preview views and native code
 
@@ -159,7 +270,7 @@ From `SidebarUI/PreviewCredentials.swift`, now `Features/SidebarPreviews/macOS/P
 
 ### Live Folder rows
 
-From `LiveFolders/GitHubLiveFolder.swift`, which is gone. Its members are in `Features/LiveFolders/macOS/StoreLiveFolders.swift`, where the entries named on `SidebarState` went, `Features/LiveFolders/LiveFolderRows.swift`, `Features/LiveFolders/GitHubLiveFolder.swift`, `Features/LiveFolders/macOS/LiveFolderRefreshes.swift`.
+From `LiveFolders/GitHubLiveFolder.swift`, which is gone. Its members are in `Features/LiveFolders/macOS/StoreLiveFolders.swift`, where the entries named on `SidebarState` went, `Features/LiveFolders/LiveFolderRows.swift`, `Features/LiveFolders/LiveFolder.swift`, `Features/LiveFolders/macOS/LiveFolderRefreshes.swift`.
 
 - **`SidebarState.cachedPullRequests`**, at `return tree.tabs(under: folderID).compactMap { tab in`: Older snapshots hold the last results only in the managed tabs.
 - **`SidebarState.pullRequest`**: The PR behind a Live Folder's row.

@@ -83,7 +83,7 @@ A feature folder's shared files become a target when three things hold.
 | `OdyCapture` | `Capture/` | `OdyIdentity` | The capture commands, file names, notices and session |
 | `OdyDialogs` | `Dialogs/` | `OdyIdentity` | A page's pending requests and the permission prompt |
 | `OdyLinkRouting` | `LinkRouting/` | `OdyIdentity` | Air Traffic Control rules, link outcomes, sign-in flows and the page locks |
-| `OdyLiveFolders` | `LiveFolders/` | Nothing | The GitHub folder, its rows and refresh policy |
+| `OdyLiveFolders` | `LiveFolders/` | Nothing | Live Folder sources, rows and refresh policy |
 | `OdyMedia` | `Media/` | `OdyIdentity` | The Picture in Picture rule, its states and the mini players' tray |
 | `OdyProfiles` | `Profiles/` | `OdyIdentity` | Profile names and what blocks a deletion |
 | `OdySidebarPreviews` | `SidebarPreviews/` | `OdyIdentity` | Calendar events, the refresh gate and sign-in flows |
