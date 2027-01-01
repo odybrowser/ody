@@ -1,10 +1,9 @@
 # Usage data
 
-**Ody 1.2.0 and earlier send no usage data.** The
-[metrics Worker](https://github.com/odybrowser/metrics) is live and has
-been checked with synthetic reports. Deploying the Worker cannot turn on
-reporting in an installed copy of Ody. That requires an
-[update built with the endpoint](#rollout).
+**Ody 1.3.0 introduced Minimal usage reporting.** It is on by default
+unless you chose **Off**. Ody 1.2.0 and earlier send no usage data.
+The [release script](#rollout) includes the address of the
+[metrics Worker](https://github.com/odybrowser/metrics) in the app.
 
 We use reports to estimate how many installations stay active, which
 features people use and how quickly updates reach them. One person can
@@ -211,7 +210,7 @@ locate reports under the previous one.
 
 ### Not settled yet
 
-Before enabling reporting, Ody's developers still need to:
+The December 2026 review left these items open for follow-up:
 
 - Verify account and zone logging, including Logpush, Log Explorer and
   retention settings. The December 2026 check could read the Worker
@@ -220,30 +219,28 @@ Before enabling reporting, Ody's developers still need to:
   profile. Confirm removal with synthetic data before relying on it.
 - Review where prior consent or additional notice is required. Minimal
   starts automatically for new installations and upgrades. If the default
-  or notice must change, make that change before enabling reporting.
+  or notice needs to change, update the app and the website disclosure.
 
 ## Rollout
 
-1. Recheck the live Worker and PostHog settings using the
-   [operator checklist](https://github.com/odybrowser/metrics#operator-checklist).
-2. Settle every point under [Not settled yet](#not-settled-yet) and edit
-   this page.
-3. Verify that the [website disclosure](https://odybrowser.com/privacy/)
-   is live. Put the default, the Off setting and the deletion instructions
-   in the release notes for the first version that enables reporting.
-4. Set `version` to the approved release number and build with the endpoint:
+Run `scripts/release.sh "$version"` from a clean, pushed main.
+The script supplies `https://metrics.odybrowser.com/v1/events` to
+`scripts/package.sh --developer-id` even when the shell has no
+`ODY_ANALYTICS_ENDPOINT` or sets it to another value. The packaging
+script writes the address to `OdyAnalyticsEndpoint` in the app's
+`Info.plist`. The release stops if that address is missing or different
+in the signed app before notarization or in the unpacked update before
+publication. The update check also runs when resuming a draft.
 
-   ```sh
-   ODY_ANALYTICS_ENDPOINT=https://metrics.odybrowser.com/v1/events scripts/release.sh "$version"
-   ```
+Running `scripts/package.sh` directly still leaves reporting off by
+default. To stop reporting in distributed copies through an update,
+change the release configuration and its checks and ship a new version.
+Removing the Worker stops delivery. Each copy keeps at most 100 events
+for at most seven days and retries a few times a day.
 
-   `scripts/package.sh --developer-id` writes it to `OdyAnalyticsEndpoint`
-   in the app's `Info.plist` and logs which of the two it built. Without
-   the variable the release sends no usage data.
-
-To stop collecting, publish a release built without the variable. Removing
-the Worker stops delivery at once: each copy keeps at most 100 events for
-at most seven days, retries a few times a day and then drops them.
+Keep the [website disclosure](https://odybrowser.com/privacy/) and the
+[operator checklist](https://github.com/odybrowser/metrics#operator-checklist)
+current. Track the remaining [verification items](#not-settled-yet).
 
 ## How it works
 
@@ -434,7 +431,6 @@ heatmaps, surveys and automatic exception capture disabled. The usage
 dashboard excludes the synthetic version and build.
 
 The production GET response and rate-limit enforcement remain unverified.
-The [rollout](#rollout) is still pending.
 
 ### Local checks
 
