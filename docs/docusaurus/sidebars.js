@@ -179,6 +179,7 @@ const sidebars = {
             page("decisions/migration/features", "Feature migrations"),
             page("decisions/migration/activation", "Switch and retire"),
             page("decisions/migration/cleanup", "Migration cleanup checklist"),
+            page("decisions/migration/importer-removal", "Removing the legacy importer"),
             page("decisions/migration/optimizer", "Engine optimizer"),
           ],
         },

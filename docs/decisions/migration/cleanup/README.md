@@ -679,6 +679,9 @@ after it.
 
 ## Kept on purpose
 
+The importer is kept for a while, not for good. Its
+[removal plan](../importer-removal/README.md) lists what goes and when.
+
 | Code | Owner | Why |
 | --- | --- | --- |
 | The reader of `sidebar.json` and `windows.json` with its `Legacy` records, plan, audit and recovery choices | `Features/LegacyImport/macOS/` | A release can still meet a data directory of an earlier version. |
