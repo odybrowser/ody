@@ -1,15 +1,12 @@
 import ODK
 import OdyAdBlocker
 import OdyAnalytics
-import OdyApplication
 import OdyUpdates
 import SwiftUI
 
 struct GeneralPreferencePane: View {
     let adBlocker: AdBlocker
     let analytics: AnalyticsClient
-    let keptSites: KeptSites
-    let state: PreferencesState
     @Bindable var previews: PreviewPreferences
     @Bindable var softwareUpdate: SoftwareUpdate
     @State private var showsPreviews = false
@@ -68,9 +65,6 @@ struct GeneralPreferencePane: View {
                     } control: {
                         Button("Profile Settings…", action: showProfiles)
                     }
-                }
-                MemorySaverPreferences(sites: keptSites, profiles: state.profiles) {
-                    analytics.feature(.memorySaver)
                 }
                 AdBlockPreferences(adBlocker: adBlocker, openInfo: openHelp) { analytics.feature(.adBlocker) }
                 AnalyticsPreferences(analytics: analytics, openInfo: openHelp)

@@ -26,8 +26,7 @@ final class SettingsWindowController: NSWindowController {
         tabs.tabStyle = .toolbar
         add("General", symbol: "gearshape") {
             GeneralPreferencePane(
-                adBlocker: clients.adBlocker, analytics: clients.analytics, keptSites: clients.keptSites, state: state,
-                previews: features.accounts.preferences,
+                adBlocker: clients.adBlocker, analytics: clients.analytics, previews: features.accounts.preferences,
                 softwareUpdate: features.updates, openHelp: openHelp
             ) { [weak tabs] in
                 tabs?.selectedTabViewItemIndex = 1
@@ -51,7 +50,11 @@ final class SettingsWindowController: NSWindowController {
             }
         }
         add("Advanced", symbol: "slider.horizontal.3") {
-            AdvancedPreferencePane(setRestoresLastSession: engine.setRestoresLastSession) {
+            AdvancedPreferencePane(
+                keptSites: clients.keptSites, state: state,
+                memorySaverUsed: { clients.analytics.feature(.memorySaver) },
+                setRestoresLastSession: engine.setRestoresLastSession
+            ) {
                 openSettings(.settings, frontProfile() ?? BrowserProfile.initialID)
             }
         }
@@ -156,7 +159,7 @@ final class SettingsWindowController: NSWindowController {
 private final class SettingsWindow: NSWindow {
     override func sendEvent(_ event: NSEvent) {
         if event.type == .leftMouseDown,
-            (contentViewController as? NSTabViewController)?.selectedTabViewItemIndex == SettingsPane.general.rawValue,
+            (contentViewController as? NSTabViewController)?.selectedTabViewItemIndex == SettingsPane.advanced.rawValue,
             let field = (firstResponder as? NSTextView)?.delegate as? NSTextField,
             !field.bounds.intersection(field.visibleRect).contains(field.convert(event.locationInWindow, from: nil))
         {
@@ -169,7 +172,7 @@ private final class SettingsWindow: NSWindow {
 private final class SettingsTabs: NSTabViewController {
     override func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
         super.tabView(tabView, didSelect: tabViewItem)
-        if selectedTabViewItemIndex == SettingsPane.general.rawValue {
+        if selectedTabViewItemIndex == SettingsPane.advanced.rawValue {
             tabView.window?.makeFirstResponder(nil)
         }
     }
