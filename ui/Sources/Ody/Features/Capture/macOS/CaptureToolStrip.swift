@@ -37,13 +37,20 @@ struct CaptureToolStrip: View {
             .captureChip(palette)
             rows(settings, compact: false)
             rows(settings, compact: true)
+            rows(settings, compact: true, scrolls: true)
         }
         .environment(\.colorScheme, .dark)
     }
 
-    private func rows(_ settings: CaptureMarkSettings?, compact: Bool) -> some View {
+    private func rows(_ settings: CaptureMarkSettings?, compact: Bool, scrolls: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let settings { settings.captureChip(palette) }
+            if let settings {
+                if scrolls {
+                    ScrollView(.horizontal, showsIndicators: false) { settings }.captureChip(palette)
+                } else {
+                    settings.captureChip(palette)
+                }
+            }
             HStack(spacing: 2) { tools(compact: compact) }.captureChip(palette)
         }
     }

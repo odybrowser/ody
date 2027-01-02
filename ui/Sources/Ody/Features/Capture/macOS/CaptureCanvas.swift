@@ -30,7 +30,7 @@ struct CaptureCanvas: View {
             context.stroke(
                 Path(mark.outline), with: .color(Self.ink.opacity(mark.tracesStroke ? 0.35 : 0.8)),
                 style: StrokeStyle(
-                    lineWidth: (mark.tracesStroke ? mark.style.width : 0) + 2 / scale, lineCap: .round,
+                    lineWidth: (mark.tracesStroke ? mark.strokeWidth : 0) + 2 / scale, lineCap: .round,
                     lineJoin: .round))
             for handle in mark.handles {
                 let dot = Path(

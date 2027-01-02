@@ -11,7 +11,7 @@ final class CaptureCanvasFocus {
 }
 
 struct CaptureCanvasInput: NSViewRepresentable {
-    enum Key { case delete, duplicate, undo, redo, finish, cancel }
+    enum Key { case delete, duplicate, copy, cut, paste, undo, redo, finish, cancel }
 
     struct Events {
         var press: (_ at: CGPoint, _ flags: NSEvent.ModifierFlags, _ clicks: Int, _ panning: Bool) -> Void
@@ -125,6 +125,9 @@ struct CaptureCanvasInput: NSViewRepresentable {
             case (.command, "z"): key = .undo
             case ([.command, .shift], "z"), ([.command, .shift], "Z"): key = .redo
             case (.command, "d"): key = .duplicate
+            case (.command, "c"): key = .copy
+            case (.command, "x"): key = .cut
+            case (.command, "v"): key = .paste
             default: return super.performKeyEquivalent(with: event)
             }
             return events?.key(key) == true || super.performKeyEquivalent(with: event)

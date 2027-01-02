@@ -109,6 +109,15 @@ final class CaptureEditorModel {
                 case .duplicate:
                     guard let id = editing.selection else { return false }
                     editing.duplicate(id)
+                case .copy:
+                    guard let id = editing.selection else { return false }
+                    editing.copy(id)
+                case .cut:
+                    guard let id = editing.selection else { return false }
+                    editing.cut(id)
+                case .paste:
+                    guard editing.canPaste else { return false }
+                    editing.paste()
                 case .undo: editing.undo()
                 case .redo: editing.redo()
                 case .finish: finish()

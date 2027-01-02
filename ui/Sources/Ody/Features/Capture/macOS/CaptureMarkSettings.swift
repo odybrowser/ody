@@ -13,17 +13,26 @@ struct CaptureMarkSettings: View {
             switch editing.context {
             case .rectangle:
                 color(style)
-                CaptureStripButton(title: "Fill", symbol: "square.fill", isActive: style.isFilled, palette: palette) {
-                    model.edit { $0.restyle { $0.isFilled.toggle() } }
+                if editing.selected != nil {
+                    CaptureStripButton(
+                        title: "Fill", symbol: "square.lefthalf.filled", isActive: style.isFilled, palette: palette
+                    ) { restyle { $0.isFilled.toggle() } }
                 }
                 if style.isFilled { opacity(style) } else { thickness(style) }
-            case .ellipse, .arrow:
+            case .ellipse, .line:
                 color(style)
                 thickness(style)
-            case .pen:
+            case .arrow:
                 color(style)
                 thickness(style)
-                if editing.tool == .pen {
+                CaptureStyleMenu(title: "Arrow Style", symbol: style.arrow.symbol, value: style.arrow) { arrow in
+                    restyle { $0.arrow = arrow }
+                }
+            case .pen, .highlighter:
+                color(style)
+                thickness(style)
+                if editing.context == .highlighter { opacity(style) }
+                if editing.tool.drawsFreehand {
                     CaptureStripButton(
                         title: editing.isCanvasLocked ? "Unlock Canvas" : "Lock Canvas",
                         symbol: editing.isCanvasLocked ? "lock.fill" : "lock.open", palette: palette
@@ -33,12 +42,24 @@ struct CaptureMarkSettings: View {
                 color(style)
                 Menu {
                     ForEach(CaptureMarkStyle.fontSizes, id: \.self) { size in
-                        Button("\(Int(size)) pt") { model.edit { $0.restyle { $0.fontSize = size } } }
+                        Button("\(Int(size)) pt") { restyle { $0.fontSize = size } }
                     }
                 } label: {
                     Text("\(Int(style.fontSize.rounded())) pt").font(.system(size: 12, weight: .medium))
                 }
                 .captureMenu(width: 58).accessibilityLabel("Text Size").odyToolTip("Text Size")
+                CaptureStyleMenu(title: "Text Style", symbol: "textformat", value: style.text) { text in
+                    restyle { $0.text = text }
+                }
+            case .counter:
+                if let mark = editing.selected { CaptureNumberStepper(model: model, mark: mark, palette: palette) }
+                color(style)
+                CaptureThicknessPicker(
+                    width: style.fontSize, values: CaptureMarkStyle.badgeSizes, title: "Size", palette: palette
+                ) { size in restyle { $0.fontSize = size } }
+                CaptureStyleMenu(title: "Badge Style", symbol: style.badge.symbol, value: style.badge) { badge in
+                    restyle { $0.badge = badge }
+                }
             case .redact: CaptureEffectSettings(model: model, kind: .redact)
             case .spotlight: CaptureEffectSettings(model: model, kind: .spotlight)
             case .image:
@@ -62,28 +83,23 @@ struct CaptureMarkSettings: View {
         }
     }
 
+    private func restyle(_ change: (inout CaptureMarkStyle) -> Void) {
+        model.edit { $0.restyle(change) }
+    }
+
     private func color(_ style: CaptureMarkStyle) -> some View {
-        CaptureColorButton(color: style.color) { swatch in model.edit { $0.restyle { $0.color = swatch } } }
+        CaptureColorButton(color: style.color) { swatch in restyle { $0.color = swatch } }
     }
 
     private func thickness(_ style: CaptureMarkStyle) -> some View {
-        CaptureThicknessPicker(width: style.width, palette: palette) { width in
-            model.edit { $0.restyle { $0.width = width } }
-        }
+        CaptureThicknessPicker(width: style.width, palette: palette) { width in restyle { $0.width = width } }
     }
 
     private func opacity(_ style: CaptureMarkStyle) -> some View {
         CaptureSettingSlider(title: "Opacity", value: style.opacity, range: 0.1...1, isPercent: true) { began in
             model.edit { began ? $0.beginChange() : $0.endChange() }
         } set: { value in
-            model.edit { $0.restyle { $0.opacity = value } }
+            restyle { $0.opacity = value }
         }
-    }
-}
-
-extension View {
-    func captureMenu(width: CGFloat = 36) -> some View {
-        menuStyle(.borderlessButton).menuIndicator(.hidden).font(.system(size: 15, weight: .medium)).fixedSize()
-            .frame(width: width, height: 36)
     }
 }
