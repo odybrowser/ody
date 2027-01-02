@@ -56,11 +56,11 @@ final class CaptureController: CommandHandling {
     }
 
     func copy(_ png: Data?, for page: UUID) {
-        let copied =
-            png.map {
-                pasteboard.clearContents()
-                return pasteboard.setData($0, forType: .png)
-            } ?? false
-        host?.show(copied ? .copied : .copyFailed, on: page)
+        host?.show(png.map(write) ?? false ? .copied : .copyFailed, on: page)
+    }
+
+    func write(_ png: Data) -> Bool {
+        pasteboard.clearContents()
+        return pasteboard.setData(png, forType: .png)
     }
 }

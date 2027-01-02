@@ -75,6 +75,8 @@ final class CaptureLibrary {
         return file
     }
 
+    func holds(_ file: URL) -> Bool { items.contains { $0.file == file } }
+
     func update(_ file: URL, with png: Data) throws {
         try png.write(to: file, options: .atomic)
         revisions[file] = UUID()

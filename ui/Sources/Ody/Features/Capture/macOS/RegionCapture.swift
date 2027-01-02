@@ -49,7 +49,9 @@ final class RegionCapture {
                     if let self, let capture, let page { self.begin(on: page, in: capture) }
                 } edit: { [weak view, weak capture] in
                     if let view, let capture, let host = capture.host {
-                        view.edit(result, palette: host.theme.primaryColorPalette, library: capture.library)
+                        view.edit(
+                            result, palette: host.theme.primaryColorPalette, capture: capture,
+                            source: session.address)
                     }
                 }
                 view.show(menu)

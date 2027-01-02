@@ -177,20 +177,35 @@ final class RegionSelectionView: NSView {
 
     private var editing = false
 
-    func edit(_ result: CapturedRegion, palette: WindowTheme.PrimaryColorPalette, library: CaptureLibrary) {
+    func edit(
+        _ result: CapturedRegion, palette: WindowTheme.PrimaryColorPalette, capture: CaptureController, source: URL?
+    ) {
         guard let window, !editing else { return }
+        let library = capture.library
         editing = true
         let dismiss = { [weak self] in
             self?.editing = false
             self?.editor.close()
         }
         editor.show(over: window, onClose: dismiss) {
-            CaptureEditor(result: result, palette: palette, cancel: dismiss) {
-                [weak self] annotations, image in
+            CaptureEditor(
+                result: result, palette: palette, library: library, cancel: dismiss,
+                copy: { [weak capture] image in (try? result.png(image)).flatMap { capture?.write($0) } ?? false },
+                save: { [weak self] annotations, image in
+                    do {
+                        try result.store(image, in: library, from: source)
+                        result.annotations = annotations
+                        result.image = image
+                        self?.needsDisplay = true
+                        return true
+                    } catch {
+                        window.presentError(error)
+                        return false
+                    }
+                }
+            ) { [weak self] annotations, image in
                 do {
-                    if let file = result.savedFile { try library.update(file, with: result.png(image)) }
-                    result.annotations = annotations
-                    result.image = image
+                    try result.apply(annotations, image, in: library)
                     self?.needsDisplay = true
                     dismiss()
                 } catch { window.presentError(error) }
