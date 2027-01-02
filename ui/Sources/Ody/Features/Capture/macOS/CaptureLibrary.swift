@@ -88,8 +88,26 @@ final class CaptureLibrary {
 
     func holds(_ file: URL) -> Bool { items.contains { $0.file == file } }
 
-    func update(_ file: URL, with png: Data) throws {
-        try png.write(to: file, options: .atomic)
+    func update(_ file: URL, with png: Data, project: CaptureProjectFolder.Contents) throws {
+        let folder = CaptureProjectFolder(beside: file)
+        guard editable.contains(file), folder.exists else {
+            editable.remove(file)
+            try png.write(to: file, options: .atomic)
+            revisions[file] = UUID()
+            return
+        }
+        let staged = try folder.stage(project)
+        let previous = try? Data(contentsOf: file)
+        do {
+            try png.write(to: file, options: .atomic)
+            do { try folder.adopt(staged) } catch {
+                try? previous?.write(to: file, options: .atomic)
+                throw error
+            }
+        } catch {
+            try? FileManager.default.removeItem(at: staged)
+            throw error
+        }
         revisions[file] = UUID()
     }
 

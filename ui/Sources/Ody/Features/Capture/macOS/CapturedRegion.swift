@@ -60,8 +60,7 @@ final class CapturedRegion {
     private func store(_ edit: CaptureEdit, in library: CaptureLibrary, from source: URL?) throws {
         let data = try png(edit.image)
         if let file = savedFile, library.holds(file) {
-            if library.editable.contains(file) { try library.keep(project(edit.document, edit.assets), for: file) }
-            try library.update(file, with: data)
+            try library.update(file, with: data, project: project(edit.document, edit.assets))
         } else {
             savedFile = try library.save(data, from: source)
         }
