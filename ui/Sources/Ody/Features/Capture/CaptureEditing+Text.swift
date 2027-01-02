@@ -18,7 +18,7 @@ extension CaptureEditing {
         history.begin(document)
         mark.text = value
         mark.points = textPoints(mark)
-        document[mark.id] = mark
+        document[mark.id] = mark.moved(by: .zero, in: size)
     }
 
     package mutating func endText() {

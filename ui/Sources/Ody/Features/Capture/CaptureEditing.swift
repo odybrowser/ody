@@ -91,7 +91,10 @@ package struct CaptureEditing {
         if let tool = selected?.tool ?? (tool.kind == nil ? nil : tool) { defaults.styles[tool] = next }
         guard var mark = selected else { return }
         mark.style = next.scaled(by: unit)
-        if mark.kind == .text { mark.points = textPoints(mark) }
+        if mark.kind == .text {
+            mark.points = textPoints(mark)
+            mark = mark.moved(by: .zero, in: size)
+        }
         edit { $0[mark.id] = mark }
     }
 
