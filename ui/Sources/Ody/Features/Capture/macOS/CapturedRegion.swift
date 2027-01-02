@@ -44,11 +44,6 @@ final class CapturedRegion {
 
     func isEditable(in library: CaptureLibrary) -> Bool { savedFile.map(library.editable.contains) ?? false }
 
-    func keepEditable(in library: CaptureLibrary) throws {
-        guard let file = savedFile else { throw CocoaError(.fileNoSuchFile) }
-        try library.keep(project(document, assets), for: file)
-    }
-
     private func project(_ document: CaptureDocument, _ assets: [UUID: CGImage]) -> CaptureProjectFolder.Contents {
         CaptureProjectFolder.Contents(document: document, unit: unit, original: original, assets: assets)
     }
@@ -59,10 +54,11 @@ final class CapturedRegion {
 
     private func store(_ edit: CaptureEdit, in library: CaptureLibrary, from source: URL?) throws {
         let data = try png(edit.image)
+        let copy = project(edit.document, edit.assets)
         if let file = savedFile, library.holds(file) {
-            try library.update(file, with: data, project: project(edit.document, edit.assets))
+            try library.update(file, with: data, project: copy)
         } else {
-            savedFile = try library.save(data, from: source)
+            savedFile = try library.save(data, project: copy, from: source)
         }
     }
 
