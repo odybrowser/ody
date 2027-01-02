@@ -12,13 +12,13 @@ struct CaptureActionMenu: View {
     let edit: () -> Void
 
     private enum Action: String, CaseIterable {
-        case library = "Save to Library", keep = "Keep Editable Copy", copy = "Copy", save = "Save…"
+        case library = "Save to Library", project = "Remove Editable Copy", copy = "Copy", save = "Save…"
         case message = "Send via iMessage…", edit = "Edit", retake = "Retake"
 
         var symbol: String {
             switch self {
             case .library: "circle"
-            case .keep: "square.stack.3d.up"
+            case .project: "square.stack.3d.up"
             case .copy: "doc.on.doc"
             case .save: "square.and.arrow.down.fill"
             case .message: "message.fill"
@@ -39,10 +39,12 @@ struct CaptureActionMenu: View {
     private func title(_ action: Action) -> String {
         switch action {
         case .library where isSaved: "Saved to Library"
-        case .keep: isEditable ? CaptureProjectPrompt.removeTitle : CaptureProjectPrompt.keepTitle
+        case .project: CaptureProjectPrompt.removeTitle
         default: action.rawValue
         }
     }
+
+    private func isOffered(_ action: Action) -> Bool { action != .project || isEditable }
 
     private var matches: [Action] {
         Action.allCases.filter { action in
@@ -78,7 +80,7 @@ struct CaptureActionMenu: View {
                         Image(
                             systemName: action == .library && isSaved
                                 ? "checkmark.circle.fill"
-                                : action == .keep && isEditable ? "square.stack.3d.up.fill" : action.symbol
+                                : action == .project && isEditable ? "square.stack.3d.up.fill" : action.symbol
                         )
                         .foregroundStyle(.white.opacity(0.45)).frame(width: 18)
                         Text(title(action))
@@ -90,12 +92,13 @@ struct CaptureActionMenu: View {
                     }
                     .padding(.horizontal, 8).frame(height: 33)
                     .background(
-                        hovered == action ? Color(red: 0.25, green: 0.24, blue: 0.39) : .clear,
+                        hovered == action && isOffered(action) ? Color(red: 0.25, green: 0.24, blue: 0.39) : .clear,
                         in: RoundedRectangle(cornerRadius: 6)
                     )
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(!isOffered(action))
                 .accessibilityLabel(action == .library && isSaved ? "Remove from Library" : title(action))
                 .accessibilityValue(action == .library && isSaved ? "Saved to Library" : "")
                 .onHover { inside in
@@ -122,12 +125,8 @@ struct CaptureActionMenu: View {
                     try result.store(result.image, in: capture.library, from: source)
                     capture.host?.show(.savedToLibrary, on: pageID)
                 }
-            case .keep:
-                if let file = result.savedFile, isEditable {
-                    capture.removeEditableCopy(of: file)
-                } else {
-                    capture.keepEditableCopy(of: result, from: source)
-                }
+            case .project:
+                if let file = result.savedFile, isEditable { capture.removeEditableCopy(of: file) }
             case .copy: capture.copy(try result.png(), for: pageID)
             case .save:
                 guard let window = capture.host?.window else { return }

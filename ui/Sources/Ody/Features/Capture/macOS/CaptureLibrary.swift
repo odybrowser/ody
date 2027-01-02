@@ -59,7 +59,7 @@ final class CaptureLibrary {
         }
     }
 
-    func save(_ png: Data, from source: URL?) throws -> URL {
+    func save(_ png: Data, project: CaptureProjectFolder.Contents, from source: URL?) throws -> URL {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let date = Date.now
         let stamp = date.ISO8601Format().replacingOccurrences(of: ":", with: "-")
@@ -75,7 +75,9 @@ final class CaptureLibrary {
             to: metadataFile, options: .atomic)
         do {
             try png.write(to: file, options: .atomic)
+            try CaptureProjectFolder(beside: file).write(project)
         } catch {
+            try? FileManager.default.removeItem(at: file)
             try? FileManager.default.removeItem(at: metadataFile)
             throw error
         }
@@ -83,6 +85,7 @@ final class CaptureLibrary {
             MediaItem(
                 file: file, date: date, isMovie: false, captureTitle: address ?? file.lastPathComponent,
                 sourceURL: sourceURL), at: 0)
+        editable.insert(file)
         return file
     }
 
@@ -109,12 +112,6 @@ final class CaptureLibrary {
             throw error
         }
         revisions[file] = UUID()
-    }
-
-    func keep(_ project: CaptureProjectFolder.Contents, for file: URL) throws {
-        guard holds(file) else { throw CocoaError(.fileNoSuchFile) }
-        try CaptureProjectFolder(beside: file).write(project)
-        editable.insert(file)
     }
 
     func project(of file: URL) throws -> CaptureProjectFolder.Contents {

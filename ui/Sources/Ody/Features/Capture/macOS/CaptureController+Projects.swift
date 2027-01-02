@@ -2,16 +2,6 @@ import AppKit
 import OdyCapture
 
 extension CaptureController {
-    func keepEditableCopy(of result: CapturedRegion, from source: URL?) {
-        ask(.keep) { [weak self] in
-            guard let self else { return }
-            do {
-                if !result.isSaved(in: library) { try result.store(result.image, in: library, from: source) }
-                try result.keepEditable(in: library)
-            } catch { host?.window?.presentError(error) }
-        }
-    }
-
     func removeEditableCopy(of file: URL) {
         ask(.remove) { [weak self] in
             guard let self else { return }
@@ -74,7 +64,7 @@ extension CaptureController {
         if let action = prompt.action {
             alert.addButton(withTitle: action)
             alert.addButton(withTitle: "Cancel")
-            alert.buttons[0].hasDestructiveAction = prompt == .remove
+            alert.buttons[0].hasDestructiveAction = true
         }
         alert.beginSheetModal(for: window) { response in
             if prompt.action != nil, response == .alertFirstButtonReturn { work() }
