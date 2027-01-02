@@ -26,7 +26,8 @@ traced for this, and Dia 1.63.0 has no comparable markup editor.
 ### Marks
 
 Everything drawn in **Edit** is a mark: a placed image, rectangle, ellipse,
-arrow, text, pencil stroke, redaction or spotlight. A mark keeps its own
+line, arrow, text, counter, pencil stroke, highlight, redaction or
+spotlight. A mark keeps its own
 geometry and style until the editor closes, so it can be clicked again after
 others are drawn, then moved, resized, restyled, duplicated or deleted. Each
 of those is one undo step. A click alone is none.
@@ -37,16 +38,26 @@ of those is one undo step. A click alone is none.
   shape tool is armed switches to Select and picks it.
 - A selected mark shows its handles, which stay 16 points across at any
   zoom. Dragging one resizes from the opposite corner or end. Text resizes
-  its font, and a placed image keeps its proportions.
-- Shift constrains a new or resized shape to a square, snaps an arrow to 45°
-  and keeps a move on one axis. Option-drag leaves a copy behind. ⌘D
-  duplicates and Delete removes the selected mark.
+  its font, and a placed image and a counter keep their proportions. A line
+  and an arrow have a handle at each end, and a curved arrow a third that
+  bends it.
+- Shift constrains a new or resized shape to a square, snaps a line or an
+  arrow to 45°, draws a straight highlight and keeps a move on one axis.
+  Option-drag leaves a copy behind. ⌘D duplicates and Delete removes the
+  selected mark.
+- ⌘C, ⌘X and ⌘V copy, cut and paste the selected mark inside the editor.
+  They never touch the system clipboard, which only **Copy** in the save
+  controls writes, with the flattened image.
 - ⌘Z and ⇧⌘Z step through every change, a style or an effect change too.
 - A mark stays inside the capture. A move stops at the edge and a resize is
   fitted to it. Only a text typed longer than the capture is wide runs past
   the edge, where it is cut.
-- **Pencil** draws over other marks by default. **Unlock Canvas** in its
-  controls lets a press on a stroke select it.
+- **Pencil** and **Highlighter** draw over other marks by default.
+  **Unlock Canvas** in their controls lets a press on a stroke select it.
+- A counter starts at 1 and each new one follows the highest number in the
+  capture. Changing one number leaves the others.
+- A pencil stroke is simplified when the pointer lifts and drawn as a curve
+  through what is left, within three quarters of a point of the drawn path.
 
 A press takes the first of these it finds: a handle of the selected mark, a
 mark of the armed kind, then the front mark under the pointer. Redactions
@@ -64,16 +75,26 @@ style, which Ody keeps until it quits.
 
 | Mark | Controls |
 | --- | --- |
-| Rectangle, ellipse | Colour, thickness, fill |
-| Arrow, pencil | Colour, thickness |
-| Text | Colour, size |
+| Rectangle | Colour, fill, thickness for an outline, opacity for a fill |
+| Ellipse, line | Colour, thickness |
+| Arrow | Colour, thickness, style: standard, double-ended, curved, tapered |
+| Text | Colour, size, style: plain, boxed, outlined, rounded, monospaced, rounded boxed, monospaced boxed |
+| Counter | Number, colour, size, badge: circle, outlined circle, rounded square |
+| Pencil | Colour, thickness |
+| Highlighter | Colour, thickness, opacity |
 | Image | Opacity, original size |
 | Spotlight | Shape of this window, backdrop of all |
 | Redaction | Style and strength of all |
 
+**Rectangle** and **Filled Rectangle** are two tools for one kind of mark.
+Each draws its own form, and **Fill** on a selected rectangle switches it
+without redrawing. A highlight multiplies its colour into the capture, so
+dark text under it stays dark.
+
 The strip wraps to a second row and then folds the drawing tools into a menu
-when the window is narrow. Select, Redact and Spotlight stay visible. The
-strip and the save controls move away from a selected mark's handles.
+when the window is narrow. Select, Redact and Spotlight stay visible, and
+the controls scroll sideways when they are wider than the window. The strip
+and the save controls move away from a selected mark's handles.
 
 Each mark is an accessibility element with Select, Delete, Duplicate, move
 and resize actions.
