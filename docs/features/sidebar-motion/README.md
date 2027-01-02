@@ -224,7 +224,8 @@ card leaves the panel away until the pointer brings it out, as open-arch does.
 ## Library ▸ Spaces
 
 The rail has Downloads, Spaces and Archived Tabs, in Arc's order, and its own
-window buttons at 16, 21. Its items are 97 by 80 pt, 20 pt apart. As in Arc, a
+window buttons at 16, 21. Ody's last item reads
+[History or Archive](../downloads/README.md#history-and-archive). Its items are 97 by 80 pt, 20 pt apart. As in Arc, a
 label and the fill behind an item are the label colour, black or white by the
 theme's content: the label at 70% and full for the chosen page, the fill at
 10% for the chosen page and 5% under the pointer, with 12 pt corners. An icon

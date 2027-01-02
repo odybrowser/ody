@@ -118,6 +118,7 @@ Historical decisions keep the member names used when the behavior was observed.
 | Configure auto-archive interval per profile | ✅ | ✅ |
 | Archive browser and archived-tab restoration | ✅ | ✅ |
 | Search archived tabs † | ✅ | Title and URL search in the Archive |
+| [History in the Library](downloads/README.md#history-and-archive) | — | Zen's History and Closed tabs choice; built, not seen in a running build |
 | Clear the entire Archive † | ✅ | Clear and confirmation checked on the stub |
 | [Folders and nested folders](sidebar/README.md#folders) | ✅ | ✅ |
 | Rename, duplicate and move folders | ✅ | Rename and drag to move |

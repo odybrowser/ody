@@ -96,6 +96,54 @@ AirDrop, Open in ‹App›, Show in Finder, Hide from Ody and Move to Trash for 
 finished one; none for a cancelled or failed one. No pause, resume or retry
 anywhere, as in Arc, though the engine can.
 
+### History and Archive
+
+The last rail item is one section with two sources, as in Zen 1.28b: the
+pages the shown Space's Profile visited, or the tabs Ody closed. Filter has
+"What to look through" with History and Closed tabs, one of them always
+chosen. The rail reads History or Archive to match, and so do the search
+prompt and the filter title. The choice is kept in `home.json` as
+`historySource`, one for the app, across launches. It is History until
+chosen. The section keeps Arc's saved name, `ArchivePage`.
+
+Both sources share the search field and two more filter groups. "When was it
+visited?" has Today, This Week and This Month, which are the last 1, 7 and
+30 days as Zen counts them; a second click clears it. For Closed tabs the
+heading reads "When was it closed?", Ody's own wording. "Sort by" has By
+Date, grouped by day, By Site, grouped by host in name order with pages that
+have no host under Other, and By Last Visited, one list with no headings.
+"How was the tab closed?" and "Where was the tab?" show for Closed tabs
+only, and keep what was chosen while History shows.
+
+History comes from the engine's text search, newest first, with one row for
+each address. The list asks for 100 rows and for 100 more each time its end
+scrolls into view. It reads again when the section opens, when the shown
+Space has another Profile, and when the search or the period changes; a
+visit made while the list shows does not appear until then. A row shows the
+title, the address and the time of the visit. A click, the Reopen button or
+Reopen Page in its menu opens the address in a new tab in the shown Space
+and leaves the Library. History only ever lists one Profile, and the tab
+opens in the shown Space without link routing, so a visit never crosses to
+another Profile. A visit and a closed tab stay different records: nothing
+here writes to the engine's history.
+
+Closed tabs are the Archive as before, from every Profile, with peek,
+Restore and Delete. Changing the source closes an archived tab's peek.
+An Incognito window's Library has neither source.
+
+View Archive… opens the section on Closed tabs and keeps that choice. It
+reads Hide Archive only while Closed tabs shows. Clear Archive and View
+History (⌘Y, `chrome://history/`, as in Arc) are unchanged.
+
+Not built yet, since each needs Core work: By Most Visited, Zen's Date order
+of one row per page per day, Forget This Page and Clear history, and a list
+that follows visits as they happen. ⌘-click to open a visit behind is not
+built either.
+
+None of this has been seen in a running build. Both apps were built and
+started from renamed copies; the Library is native, and the one tool allowed
+for interaction here, Chrome DevTools MCP, cannot reach it.
+
 ## Quitting
 
 Quitting with downloads running asks first, with Arc's words: "Downloads in
@@ -193,7 +241,8 @@ Measurements and names behind the Library's views:
   chips take their own height, and scroll on their own when the column is too
   short for them, so the list keeps its room. Done brings the search field
   back with the search and the chosen chips kept. A search or filter that
-  matches nothing reads "No matching tabs", which is Ody's own wording. The
+  matches nothing reads "No matching tabs", or "No matching pages" for
+  History, which is Ody's own wording. The
   empty state's spacing is Ody's own. The Archive's filter layout has not
   been looked at in a running build.
 - The Library button, as measured on Arc, is a filled archive box about 14 by
