@@ -47,7 +47,7 @@ extension CaptureMark {
             context.addPath(outline)
             context.setStrokeColor(color)
             context.setLineWidth(strokeWidth)
-            context.setLineCap(kind == .highlighter ? .butt : .round)
+            context.setLineCap(.round)
             context.setLineJoin(.round)
             context.strokePath()
         }

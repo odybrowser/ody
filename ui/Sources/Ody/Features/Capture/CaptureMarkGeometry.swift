@@ -11,7 +11,7 @@ extension CaptureMark {
     package enum Handle: Hashable, Sendable { case corner(Int), point(Int) }
 
     package var bounds: CGRect {
-        spine.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
+        (kind == .arrow ? spine : points).reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
     }
 
     package var handles: [(handle: Handle, at: CGPoint)] {

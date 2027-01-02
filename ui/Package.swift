@@ -23,7 +23,8 @@ let sharedFeatureSources: [String: [String]] = [
         "DeferredUndo.swift", "Restoration.swift", "UndoRegistering.swift", "UndoStrings.swift", "WindowArchive.swift",
     ],
     "Capture": [
-        "CaptureColor.swift", "CaptureCommand.swift", "CaptureDocument.swift", "CaptureEditing+Objects.swift",
+        "CaptureArrow.swift", "CaptureColor.swift", "CaptureCommand.swift", "CaptureDocument.swift",
+        "CaptureEditing+Objects.swift",
         "CaptureEditing+Pointer.swift", "CaptureEditing+Text.swift", "CaptureEditing.swift", "CaptureFileName.swift",
         "CaptureHistory.swift", "CaptureHitTesting.swift", "CaptureMark.swift", "CaptureMarkGeometry.swift",
         "CaptureMarkStyle.swift", "CaptureNotice.swift", "CaptureSession.swift", "CaptureStroke.swift",
