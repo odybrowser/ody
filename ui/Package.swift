@@ -55,10 +55,11 @@ let sharedFeatureSources: [String: [String]] = [
         "ImportedNode.swift",
     ],
     "Library": [
-        "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "LibraryAction.swift",
+        "ArchiveFilter.swift", "ArchiveReader.swift", "FlyoutSource.swift", "HistoryPeriod.swift", "HistorySort.swift",
+        "HistorySource.swift", "LibraryAction.swift",
         "LibraryCommand.swift", "LibraryDependencies.swift", "LibraryFile.swift", "LibraryPrivacy.swift",
         "LibraryProjections.swift", "LibrarySection.swift", "LibraryViewModel.swift", "MediaItem.swift",
-        "StorableHome.swift", "WindowLibrary.swift",
+        "StorableHome.swift", "VisitHistory.swift", "WindowLibrary.swift",
     ],
     "LinkRouting": [
         "KnownAuthFlow.swift", "LinkExplainedOutcome.swift", "LinkRouter.swift", "LinkRouting.swift",

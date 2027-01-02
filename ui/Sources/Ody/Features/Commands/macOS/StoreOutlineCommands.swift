@@ -82,7 +82,8 @@ final class StoreLibraryCommands: CommandHandling {
             return CommandState(
                 isEnabled: true, title: section == .downloads ? "Hide Downloads" : "View Downloads…")
         case .toggleArchive:
-            return CommandState(isEnabled: true, title: section == .archive ? "Hide Archive" : "View Archive…")
+            return CommandState(
+                isEnabled: true, title: showsClosedTabs(in: scope) ? "Hide Archive" : "View Archive…")
         case .viewMedia: return .enabled
         case .clearArchive: return .enabled(!scope.archive.entries.isEmpty)
         }
@@ -94,10 +95,17 @@ final class StoreLibraryCommands: CommandHandling {
         switch command {
         case .toggle: if library.section != nil { library.exit() } else { library.view() }
         case .toggleDownloads: if library.section == .downloads { library.exit() } else { library.view(.downloads) }
-        case .toggleArchive: if library.section == .archive { library.exit() } else { library.view(.archive) }
+        case .toggleArchive:
+            guard !showsClosedTabs(in: scope) else { return library.exit() }
+            scope.hosts.library?.show(.closedTabs)
+            library.view(.archive)
         case .viewMedia: library.view(.media)
         case .clearArchive: confirmClearing(in: scope)
         }
+    }
+
+    private func showsClosedTabs(in scope: WindowScope) -> Bool {
+        scope.library.section == .archive && scope.app.home.historySource == .closedTabs
     }
 
     private func confirmClearing(in scope: WindowScope) {

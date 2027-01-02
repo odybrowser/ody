@@ -24,6 +24,7 @@ package protocol LibraryHost {
     var sections: [LibrarySection] { get }
     var profiles: [LibraryProfile] { get }
     var flyoutSources: Set<FlyoutSource> { get }
+    var historySource: HistorySource { get }
     func perform(_ action: LibraryWindowAction)
     func report(_ error: any Error)
     func previewClosed()
@@ -34,15 +35,17 @@ package struct LibraryDependencies {
     package var downloads: DownloadsController
     package var captures: any LibraryCaptures
     package var archive: any ArchiveReader
+    package var history: any LibraryHistory
     package var host: any LibraryHost
 
     package init(
         downloads: DownloadsController, captures: any LibraryCaptures, archive: any ArchiveReader,
-        host: any LibraryHost
+        history: any LibraryHistory, host: any LibraryHost
     ) {
         self.downloads = downloads
         self.captures = captures
         self.archive = archive
+        self.history = history
         self.host = host
     }
 }

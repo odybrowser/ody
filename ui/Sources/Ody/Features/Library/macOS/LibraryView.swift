@@ -6,6 +6,7 @@ struct LibraryView<SpacesPage: View>: View {
     let section: LibrarySection
     let width: CGFloat
     let favicon: (UUID) -> NSImage?
+    let visitIcon: (URL) async -> NSImage?
     @ViewBuilder let spaces: SpacesPage
 
     var body: some View {
@@ -16,7 +17,7 @@ struct LibraryView<SpacesPage: View>: View {
                 case .media: MediaPage(library: library)
                 case .downloads: DownloadsPage(library: library)
                 case .spaces: spaces
-                case .archive: ArchivePage(library: library, favicon: favicon)
+                case .archive: HistoryPage(library: library, favicon: favicon, visitIcon: visitIcon)
                 }
             }
             .frame(maxWidth: .infinity)

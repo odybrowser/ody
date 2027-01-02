@@ -14,6 +14,19 @@ struct LibrarySectionHeader: View {
     }
 }
 
+struct LibraryGroupHeader: View {
+    let title: String?
+    let isFirst: Bool
+
+    var body: some View {
+        if let title {
+            LibrarySectionHeader(title: title, isFirst: isFirst)
+        } else {
+            Color.clear.frame(height: 8)
+        }
+    }
+}
+
 struct LibraryEmptyState: View {
     let symbol: String
     let title: String
