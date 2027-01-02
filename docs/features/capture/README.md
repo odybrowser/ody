@@ -20,9 +20,8 @@ flow: select, then copy, save, edit or send from the action menu.
 
 ## Editing a region capture
 
-Ody's own, after CleanShot X 5.0.5's editor where the plan names it. Arc's
-editor was not traced for this, and Dia 1.63.0 has no comparable markup
-editor.
+Ody's own, modelled on the editor of CleanShot X 5.0.5. Arc's editor was not
+traced for this, and Dia 1.63.0 has no comparable markup editor.
 
 ### Marks
 
