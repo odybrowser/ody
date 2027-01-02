@@ -163,7 +163,7 @@ extension CaptureEditing {
 
     private func badge(at point: CGPoint) -> CaptureMark {
         let style = newStyle
-        let next = (document.marks(of: .counter).map(\.number).max() ?? 0) + 1
+        let next = min(CaptureMark.numbers.upperBound, (document.marks(of: .counter).map(\.number).max() ?? 0) + 1)
         return CaptureMark(
             kind: .counter, points: CaptureMark.badge(at: clamped(point), fontSize: style.fontSize), style: style,
             text: "\(next)"
