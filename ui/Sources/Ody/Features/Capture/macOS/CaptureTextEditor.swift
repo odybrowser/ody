@@ -25,9 +25,11 @@ struct CaptureTextEditor: View {
                     .foregroundStyle(isBoxed ? Color(cgColor: style.color.ink) : style.color.color)
                     .frame(width: max(90, frame.width + 16 - padding.width * 2), alignment: .leading)
                     .padding(.horizontal, padding.width).padding(.vertical, padding.height)
-                    .background(
-                        isBoxed ? style.color.color : .clear, in: RoundedRectangle(cornerRadius: style.fontSize * 0.3)
-                    )
+                    .background(alignment: .topLeading) {
+                        RoundedRectangle(cornerRadius: min(style.fontSize * 0.3, frame.height / 2))
+                            .fill(isBoxed ? style.color.color : .clear)
+                            .frame(width: frame.width, height: frame.height)
+                    }
                     .offset(x: frame.minX, y: frame.minY)
             }
         }
