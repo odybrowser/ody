@@ -16,6 +16,23 @@ struct CaptureEditorActions: View {
 
     static let compactWidth: CGFloat = 158
     static let titledWidth: CGFloat = 410
+    static let height: CGFloat = 44
+    static let paletteSize = CGSize(width: 192, height: 72)
+
+    static func frame(in size: CGSize, over capture: CGRect) -> CGRect {
+        let end = min(size.width - 4, max(capture.maxX - 12, 4 + titledWidth))
+        let width = end - 4 >= titledWidth ? titledWidth : compactWidth
+        return CGRect(
+            x: end - width, y: max(4, min(capture.minY + 12, capture.maxY - 104)), width: width, height: height)
+    }
+
+    static func clear(_ palette: CGPoint, of bar: CGRect) -> CGPoint {
+        let frame = CGRect(
+            x: palette.x - paletteSize.width / 2, y: palette.y - paletteSize.height / 2,
+            width: paletteSize.width, height: paletteSize.height)
+        guard frame.intersects(bar.insetBy(dx: -4, dy: -4)) else { return palette }
+        return CGPoint(x: palette.x, y: bar.maxY + 4 + paletteSize.height / 2)
+    }
 
     let palette: WindowTheme.PrimaryColorPalette
     let isSaved: Bool

@@ -38,6 +38,10 @@ window is too narrow for their titles.
   to the action menu, where **Save…** writes a file to a chosen place. A
   capture that is already in the Library is updated.
 
+Done after a save applies the editor's current marks even when undo has
+removed them all, so the Library file matches what the editor showed. A
+mark's colour palette moves below the controls when it would cover them.
+
 Copy and save answer in the button for two seconds and announce the result to
 VoiceOver, since the page's toasts sit under the editor. A failed save shows
 the system's error and changes nothing.

@@ -56,9 +56,7 @@ struct CaptureEditor: View {
                 aspectRatio: pixels, insideRect: CGRect(origin: .zero, size: geometry.size).insetBy(dx: 20, dy: 20))
             let transform = viewport.transform(image: pixels, in: rect.size)
             let scale = transform.a
-            let actionsEnd = min(
-                geometry.size.width - 4, max(rect.maxX - 12, 4 + CaptureEditorActions.titledWidth))
-            let actionsY = max(4, min(rect.minY + 12, rect.maxY - 104))
+            let bar = CaptureEditorActions.frame(in: geometry.size, over: rect)
             ZStack(alignment: .topLeading) {
                 Backdrop(onClick: finish, color: .black.withAlphaComponent(0.72))
                 KeyTrap(onReturn: finish, onEscape: cancel)
@@ -108,21 +106,22 @@ struct CaptureEditor: View {
                 toolbar
                     .fixedSize().offset(
                         x: min(rect.minX + 12, max(4, geometry.size.width - 280)),
-                        y: max(actionsY + 48, rect.maxY - 56))
+                        y: max(bar.maxY + 4, rect.maxY - 56))
                 CaptureEditorActions(
                     palette: palette, isSaved: result.isSaved(in: library), feedback: feedback, cancel: cancel,
                     copy: copyImage, save: saveImage, done: finish
                 )
-                .frame(width: max(CaptureEditorActions.compactWidth, actionsEnd - 4), alignment: .trailing)
-                .offset(x: 4, y: actionsY)
+                .frame(width: bar.width, alignment: .trailing).offset(x: bar.minX, y: bar.minY)
                 if let mark = marks.first(where: { $0.id == selected }), mark.tool != .image, textID == nil, drag == nil
                 {
                     let frame = mark.bounds.applying(transform)
                     if CGRect(origin: .zero, size: rect.size).intersects(frame.insetBy(dx: -1, dy: -1)) {
                         palette(mark: mark)
                             .position(
-                                x: min(max(96, rect.minX + frame.midX), geometry.size.width - 96),
-                                y: max(40, rect.minY + frame.minY - 48))
+                                CaptureEditorActions.clear(
+                                    CGPoint(
+                                        x: min(max(96, rect.minX + frame.midX), geometry.size.width - 96),
+                                        y: max(40, rect.minY + frame.minY - 48)), of: bar))
                     }
                 }
             }
