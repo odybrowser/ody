@@ -56,8 +56,11 @@ of those is one undo step. A click alone is none.
   **Unlock Canvas** in their controls lets a press on a stroke select it.
 - A counter starts at 1 and each new one follows the highest number in the
   capture. Changing one number leaves the others.
-- A pencil stroke is simplified when the pointer lifts and drawn as a curve
-  through what is left, within three quarters of a point of the drawn path.
+- A pencil stroke or a highlight is simplified when the pointer lifts, within
+  three quarters of a point of the drawn path. Its turns are then rounded by
+  at most a quarter of its thickness, so a corner stays a corner.
+- A press is tested against what is drawn: the rounded stroke, an arrow's
+  head and the whole of a tapered arrow.
 
 A press takes the first of these it finds: a handle of the selected mark, a
 mark of the armed kind, then the front mark under the pointer. Redactions
