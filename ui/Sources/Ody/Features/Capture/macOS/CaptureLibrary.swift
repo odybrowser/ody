@@ -96,12 +96,12 @@ final class CaptureLibrary {
             revisions[file] = UUID()
             return
         }
+        let previous = try Data(contentsOf: file)
         let staged = try folder.stage(project)
-        let previous = try? Data(contentsOf: file)
         do {
             try png.write(to: file, options: .atomic)
             do { try folder.adopt(staged) } catch {
-                try? previous?.write(to: file, options: .atomic)
+                try? previous.write(to: file, options: .atomic)
                 throw error
             }
         } catch {
