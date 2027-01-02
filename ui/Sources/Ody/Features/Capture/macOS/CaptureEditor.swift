@@ -280,7 +280,7 @@ struct CaptureEditor: View {
 
     private func finish() {
         endText()
-        guard !history.isEmpty || !marks.isEmpty else { cancel(); return }
+        guard !history.isEmpty || !marks.isEmpty || !result.annotations.isEmpty else { cancel(); return }
         if let image = composite() { apply(marks, image) }
     }
 
