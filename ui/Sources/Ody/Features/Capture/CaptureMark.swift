@@ -2,8 +2,9 @@ import Foundation
 
 package struct CaptureMark: Identifiable, Equatable, Sendable {
     package enum Kind: String, CaseIterable, Sendable {
-        case image = "Image", rectangle = "Rectangle", ellipse = "Ellipse", arrow = "Arrow", text = "Text"
-        case pen = "Pencil", redact = "Redaction", spotlight = "Spotlight"
+        case image = "Image", rectangle = "Rectangle", ellipse = "Ellipse", line = "Line", arrow = "Arrow"
+        case text = "Text", counter = "Counter", pen = "Pencil", highlighter = "Highlight"
+        case redact = "Redaction", spotlight = "Spotlight"
 
         package var layer: Int {
             switch self {
@@ -11,19 +12,6 @@ package struct CaptureMark: Identifiable, Equatable, Sendable {
             case .spotlight: 1
             case .redact: 3
             default: 2
-            }
-        }
-
-        package var tool: CaptureTool {
-            switch self {
-            case .image: .image
-            case .rectangle: .rectangle
-            case .ellipse: .ellipse
-            case .arrow: .arrow
-            case .text: .text
-            case .pen: .pen
-            case .redact: .redact
-            case .spotlight: .spotlight
             }
         }
     }
@@ -47,7 +35,23 @@ package struct CaptureMark: Identifiable, Equatable, Sendable {
         self.asset = asset
     }
 
-    package var tool: CaptureTool { kind.tool }
+    package var tool: CaptureTool {
+        switch kind {
+        case .image: .image
+        case .rectangle: style.isFilled ? .filledRectangle : .rectangle
+        case .ellipse: .ellipse
+        case .line: .line
+        case .arrow: .arrow
+        case .text: .text
+        case .counter: .counter
+        case .pen: .pen
+        case .highlighter: .highlighter
+        case .redact: .redact
+        case .spotlight: .spotlight
+        }
+    }
+
+    package var number: Int { Int(text) ?? 1 }
 
     package func copy() -> CaptureMark {
         CaptureMark(kind: kind, points: points, style: style, text: text, asset: asset)

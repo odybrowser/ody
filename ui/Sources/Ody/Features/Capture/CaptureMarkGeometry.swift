@@ -11,11 +11,11 @@ extension CaptureMark {
     package enum Handle: Hashable, Sendable { case corner(Int), point(Int) }
 
     package var bounds: CGRect {
-        points.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
+        spine.reduce(CGRect.null) { $0.union(CGRect(origin: $1, size: .zero)) }
     }
 
     package var handles: [(handle: Handle, at: CGPoint)] {
-        if kind == .arrow { return points.indices.map { (.point($0), points[$0]) } }
+        if kind == .arrow || kind == .line { return points.indices.map { (.point($0), points[$0]) } }
         let bounds = bounds
         return (0..<4).map { (.corner($0), bounds.corner($0)) }
     }
@@ -43,15 +43,27 @@ extension CaptureMark {
 
     package func resized(
         _ handle: Handle, to point: CGPoint, constrained: Bool, in image: CGSize,
-        measure: (String, CGFloat) -> CGSize
+        measure: (String, CaptureMarkStyle) -> CGSize
     ) -> CaptureMark {
         var next = self
         switch handle {
         case .point(let index):
             guard points.indices.contains(index) else { return self }
-            let target = constrained ? Self.snapped(point, around: points[points.count - 1 - index]) : point
-            next.points[index] = CGPoint(
-                x: min(image.width, max(0, target.x)), y: min(image.height, max(0, target.y)))
+            func inside(_ point: CGPoint) -> CGPoint {
+                CGPoint(x: min(image.width, max(0, point.x)), y: min(image.height, max(0, point.y)))
+            }
+            guard index < 2, points.count > 1 else {
+                next.points[index] = inside(point)
+                return next
+            }
+            let target = inside(constrained ? Self.snapped(point, around: points[1 - index]) : point)
+            if points.count > 2 {
+                next.points[2] = inside(
+                    CGPoint(
+                        x: points[2].x + (target.x - points[index].x) / 2,
+                        y: points[2].y + (target.y - points[index].y) / 2))
+            }
+            next.points[index] = target
         case .corner(let corner):
             let bounds = bounds
             let anchor = bounds.corner((corner + 2) % 4)
@@ -81,20 +93,21 @@ extension CaptureMark {
             case .rectangle, .ellipse, .redact, .spotlight:
                 let edge = max(abs(reach.width), abs(reach.height))
                 next.points = constrained ? placed(CGSize(width: edge, height: edge)) : [anchor, point]
-            case .image:
+            case .image, .counter:
                 guard bounds.width > 0, bounds.height > 0 else { return self }
                 let factor = max(abs(reach.width) / bounds.width, abs(reach.height) / bounds.height, 8 / bounds.width)
                 next.points = placed(CGSize(width: bounds.width * factor, height: bounds.height * factor))
+                if kind == .counter { next.style.fontSize = next.bounds.width / CaptureMarkStyle.badgeRatio }
             case .text:
                 guard bounds.height > 0 else { return self }
                 next.style.fontSize = max(4, style.fontSize * abs(reach.height) / bounds.height)
-                var size = Self.textSize(text, next.style.fontSize, measure)
+                var size = Self.textSize(text, next.style, measure)
                 for _ in 0..<3 where size.width > room.width && room.width > 0 {
                     next.style.fontSize = max(4, next.style.fontSize * room.width / size.width)
-                    size = Self.textSize(text, next.style.fontSize, measure)
+                    size = Self.textSize(text, next.style, measure)
                 }
                 next.points = placed(size, fitting: false)
-            case .pen:
+            case .pen, .highlighter:
                 var x = grabbed.x == anchor.x ? 1 : reach.width / (grabbed.x - anchor.x)
                 var y = grabbed.y == anchor.y ? 1 : reach.height / (grabbed.y - anchor.y)
                 if constrained {
@@ -107,16 +120,22 @@ extension CaptureMark {
                 next.points = points.map {
                     CGPoint(x: anchor.x + ($0.x - anchor.x) * x, y: anchor.y + ($0.y - anchor.y) * y)
                 }
-            case .arrow: break
+            case .arrow, .line: break
             }
         }
         return next
     }
 
-    package static func textSize(_ text: String, _ fontSize: CGFloat, _ measure: (String, CGFloat) -> CGSize) -> CGSize
-    {
-        let size = measure(text, fontSize)
-        return CGSize(width: max(fontSize * 0.66, size.width.rounded(.up)), height: size.height.rounded(.up))
+    package static func textSize(
+        _ text: String, _ style: CaptureMarkStyle, _ measure: (String, CaptureMarkStyle) -> CGSize
+    ) -> CGSize {
+        let size = measure(text, style)
+        return CGSize(width: max(style.fontSize * 0.66, size.width.rounded(.up)), height: size.height.rounded(.up))
+    }
+
+    package static func badge(at center: CGPoint, fontSize: CGFloat) -> [CGPoint] {
+        let half = fontSize * CaptureMarkStyle.badgeRatio / 2
+        return [CGPoint(x: center.x - half, y: center.y - half), CGPoint(x: center.x + half, y: center.y + half)]
     }
 
     package static func snapped(_ point: CGPoint, around origin: CGPoint) -> CGPoint {
