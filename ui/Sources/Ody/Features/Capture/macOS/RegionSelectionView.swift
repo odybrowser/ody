@@ -155,7 +155,7 @@ final class RegionSelectionView: NSView {
             CGAffineTransform(scaleX: CGFloat(image.width) / bounds.width, y: CGFloat(image.height) / bounds.height)
         ).integral
         guard let cropped = image.cropping(to: pixels) else { finish(); return }
-        let result = CapturedRegion(image: cropped)
+        let result = CapturedRegion(image: cropped, unit: CGFloat(image.width) / bounds.width)
         self.result = result
         window?.invalidateCursorRects(for: self)
         onSelect(result, self)
@@ -189,13 +189,11 @@ final class RegionSelectionView: NSView {
         }
         editor.show(over: window, onClose: dismiss) {
             CaptureEditor(
-                result: result, palette: palette, library: library, cancel: dismiss,
+                result: result, memory: capture.tools, palette: palette, library: library, cancel: dismiss,
                 copy: { [weak capture] image in (try? result.png(image)).flatMap { capture?.write($0) } ?? false },
-                save: { [weak self] annotations, image in
+                save: { [weak self] edit in
                     do {
-                        try result.store(image, in: library, from: source)
-                        result.annotations = annotations
-                        result.image = image
+                        try result.save(edit, in: library, from: source)
                         self?.needsDisplay = true
                         return true
                     } catch {
@@ -203,9 +201,9 @@ final class RegionSelectionView: NSView {
                         return false
                     }
                 }
-            ) { [weak self] annotations, image in
+            ) { [weak self] edit in
                 do {
-                    try result.apply(annotations, image, in: library)
+                    try result.apply(edit, in: library)
                     self?.needsDisplay = true
                     dismiss()
                 } catch { window.presentError(error) }
