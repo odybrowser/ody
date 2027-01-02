@@ -137,12 +137,13 @@ compilation.
 
 ### Exceptions
 
-Two portable files import a module outside the list. `PLATFORM_IMPORTS` in
+Three portable files import a module outside the list. `PLATFORM_IMPORTS` in
 [rules.py][rules] names each file with its reason, and the check fails when
 an exception no longer matches an import.
 
 | File | Module | Why |
 | --- | --- | --- |
+| `Features/Capture/CaptureMarkGeometry.swift` | CoreGraphics | A mark's geometry reads `CGRect`'s edges and compares `CGPoint`s. On a Mac those belong to CoreGraphics, and Foundation has them on other platforms |
 | `Features/LittleOdy/LittleSession.swift` | CoreGraphics | `WindowFrame` is `Codable` through `CGPoint` and `CGSize`. On a Mac those conformances belong to CoreGraphics, and Foundation has them on other platforms |
 | `OdyPersistence/Backups/BackupManifest.swift` | CryptoKit | SHA-256 of a backup file. Foundation has none, and swift-crypto offers the same call on other platforms |
 

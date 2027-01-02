@@ -9,21 +9,108 @@ flow: select, then copy, save, edit or send from the action menu.
 ## Where it lives
 
 - `Features/Capture/` holds `CaptureCommand`, the `CaptureSession` rule for
-  when a capture is still valid, `CaptureNotice` and `CaptureFileName`.
+  when a capture is still valid, `CaptureNotice` and `CaptureFileName`. It
+  also holds the region editor's rules: `CaptureMark`, `CaptureDocument` and
+  `CaptureEditing`, which name no AppKit or SwiftUI type.
 - `Features/Capture/macOS/` holds `CaptureController`, a window's owner of
   the selection, the popover and the editor, and `CaptureLibrary`, the
-  application's saved captures.
+  application's saved captures. `CaptureRenderer` draws the marks,
+  `CaptureEditor` and its views show them.
 - A capture ends when its page stops being the one in front.
 
-## Saving an edited region capture
+## Editing a region capture
 
-Ody's own. Arc's editor was not traced for this, and Dia 1.63.0 has no
-comparable markup editor.
+Ody's own, after CleanShot X 5.0.5's editor where the plan names it. Arc's
+editor was not traced for this, and Dia 1.63.0 has no comparable markup
+editor.
 
-The editor shows four controls at the top right of the capture, apart from the
-drawing tools at the bottom left. They are views of the editor, never part of
-the image, and collapse to icons with the same labels and tooltips when the
-window is too narrow for their titles.
+### Marks
+
+Everything drawn in **Edit** is a mark: a placed image, rectangle, ellipse,
+arrow, text, pencil stroke, redaction or spotlight. A mark keeps its own
+geometry and style until the editor closes, so it can be clicked again after
+others are drawn, then moved, resized, restyled, duplicated or deleted. Each
+of those is one undo step. A click alone is none.
+
+- A drawing tool stays armed after a mark is made. Dragging on empty canvas
+  draws another, and dragging a mark of the armed kind moves it.
+- **Select** picks any mark. A plain click on a mark of another kind while a
+  shape tool is armed switches to Select and picks it.
+- A selected mark shows its handles, which stay 16 points across at any
+  zoom. Dragging one resizes from the opposite corner or end. Text resizes
+  its font, and a placed image keeps its proportions.
+- Shift constrains a new or resized shape to a square, snaps an arrow to 45°
+  and keeps a move on one axis. Option-drag leaves a copy behind. ⌘D
+  duplicates and Delete removes the selected mark.
+- ⌘Z and ⇧⌘Z step through every change, a style or an effect change too.
+- A mark never leaves the capture. A move stops at the edge and a resize is
+  clipped to it.
+- **Pencil** draws over other marks by default. **Unlock Canvas** in its
+  controls lets a press on a stroke select it.
+
+A press takes the first of these it finds: a handle of the selected mark, a
+mark of the armed kind, then the front mark under the pointer. Redactions
+are in front, then shapes, text and strokes in the order drawn, then
+spotlights, then placed images. A hollow shape is picked by its line, a
+spotlight by its window. The chevron beside Select lists every mark from
+front to back. Picking one there selects it and keeps it selected while it
+is dragged, so a covered mark can be moved out.
+
+### Controls
+
+The tool strip sits at the bottom left and shows the controls for the armed
+tool or the selected mark beside the tools. A new mark takes the tool's last
+style, which Ody keeps until it quits.
+
+| Mark | Controls |
+| --- | --- |
+| Rectangle, ellipse | Colour, thickness, fill |
+| Arrow, pencil | Colour, thickness |
+| Text | Colour, size |
+| Image | Opacity, original size |
+| Spotlight | Shape of this window, backdrop of all |
+| Redaction | Style and strength of all |
+
+The strip wraps to a second row and then folds the drawing tools into a menu
+when the window is narrow. Select, Redact and Spotlight stay visible. The
+strip and the save controls move away from a selected mark's handles.
+
+Each mark is an accessibility element with Select, Delete, Duplicate, move
+and resize actions.
+
+### Spotlight and Redact
+
+- Every spotlight shares one backdrop, drawn once over the capture and the
+  placed images and cut out by each spotlight's own window: a rectangle, a
+  rounded rectangle or an ellipse. Overlapping windows do not darken twice.
+  Other marks are drawn above the backdrop.
+- Every redaction shares one style, **Pixelate**, **Blur** or **Black Out**,
+  and one strength. Each keeps its own bounds. Redactions are drawn last,
+  over everything under them, text and images included, and overlapping ones
+  are filtered once.
+- Pixelate and Blur are visual effects. Ody makes no claim that they cannot
+  be reversed, and the style menu says to use Black Out for sensitive text.
+- The first spotlight or redaction takes the last backdrop or style used.
+
+### Output
+
+`CaptureRenderer` draws the preview and the image that is copied, saved or
+applied with the same code, at the capture's own pixel size and colour
+space. Selection frames, handles and hover outlines are views and never part
+of it. A redaction is computed from the full-resolution image and replaces
+the pixels of its region. When a filter fails the region is black, nothing
+is copied or written, and the control that was used reports the failure.
+
+What is copied, saved to the Library or written by **Save…** is a flattened
+image. Marks stay editable only while the capture's menu and editor are
+open: **Done** and then **Edit** reopens them, and closing the capture
+drops them.
+
+### Saving
+
+The editor shows four controls at the top right of the capture. They are
+views of the editor, never part of the image, and collapse to icons with the
+same labels and tooltips when the window is too narrow for their titles.
 
 - **Cancel**, or Escape, closes the editor and drops the changes made since
   it opened or since the last save from it.
@@ -39,8 +126,7 @@ window is too narrow for their titles.
   capture that is already in the Library is updated.
 
 Done after a save applies the editor's current marks even when undo has
-removed them all, so the Library file matches what the editor showed. A
-mark's colour palette moves below the controls when it would cover them.
+removed them all, so the Library file matches what the editor showed.
 
 Copy and save answer in the button for two seconds and announce the result to
 VoiceOver, since the page's toasts sit under the editor. A failed save shows
@@ -54,9 +140,12 @@ empty search field does not. Saving and removing each show a toast.
 the Library still lists it and otherwise saves a new one, so a capture deleted
 from Media while its menu is open is not written back by Done.
 
-The controls and the menu row have not been looked at or clicked in a running
-app. The image, clipboard and Library paths were run against the real code
-outside a window.
+### Not yet checked
+
+The editor has not been used in a running app: pointer gestures, cursors,
+keys, focus, popovers and VoiceOver are unverified. The editing rules, the
+renderer, the clipboard and Library paths and the editor's layout were run
+against the real code outside a window.
 
 ## Decisions that moved with their members
 
@@ -66,9 +155,9 @@ Members that moved are named where they are now. The
 
 ### Capture views and native code
 
-From `CaptureEditor.swift`, now `Features/Capture/macOS/CaptureAnnotation.swift`.
+From `CaptureEditor.swift`. Its drawing is now in `Features/Capture/macOS/CaptureRenderer.swift`.
 
-- **`AnnotatedCapture.composite`**, at `context.draw(original, in: CGRect(origin: .zero, size: size))`: Compositing the overlay in the source profile keeps untouched screenshot pixels intact.
+- **`CaptureRenderer.bitmap`**: Compositing in the source profile keeps untouched screenshot pixels intact.
 
 From `CaptureLibrary.swift`, now `Features/Capture/macOS/CaptureLibrary.swift`.
 
