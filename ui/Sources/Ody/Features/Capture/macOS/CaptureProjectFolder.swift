@@ -28,27 +28,40 @@ struct CaptureProjectFolder {
     }
 
     func write(_ contents: Contents) throws {
+        let staged = try stage(contents)
+        do { try adopt(staged) } catch {
+            try? FileManager.default.removeItem(at: staged)
+            throw error
+        }
+    }
+
+    func adopt(_ staged: URL) throws {
+        if exists {
+            _ = try FileManager.default.replaceItemAt(directory, withItemAt: staged)
+        } else {
+            try FileManager.default.moveItem(at: staged, to: directory)
+        }
+    }
+
+    func stage(_ contents: Contents) throws -> URL {
         let files = FileManager.default
+        let stored = CaptureProject(contents.document, unit: contents.unit)
+        _ = try stored.document()
         let staged = directory.deletingLastPathComponent().appendingPathComponent(
             ".\(UUID().uuidString).\(Self.suffix)", isDirectory: true)
         try files.createDirectory(at: staged, withIntermediateDirectories: true)
         do {
-            try JSONEncoder().encode(CaptureProject(contents.document, unit: contents.unit)).write(
-                to: staged.appendingPathComponent(project.lastPathComponent))
+            try JSONEncoder().encode(stored).write(to: staged.appendingPathComponent(project.lastPathComponent))
             try contents.original.pngData().write(to: Self.image("original", in: staged))
             for id in Set(contents.document.marks.compactMap(\.asset)) {
                 guard let asset = contents.assets[id] else { throw CocoaError(.fileWriteUnknown) }
                 try asset.pngData().write(to: Self.image(id.uuidString, in: staged))
             }
-            if exists {
-                _ = try files.replaceItemAt(directory, withItemAt: staged)
-            } else {
-                try files.moveItem(at: staged, to: directory)
-            }
         } catch {
             try? files.removeItem(at: staged)
             throw error
         }
+        return staged
     }
 
     func read() throws -> Contents {
@@ -58,7 +71,7 @@ struct CaptureProjectFolder {
         }
         guard let data = try? Data(contentsOf: project),
             let stored = try? JSONDecoder().decode(CaptureProject.self, from: data),
-            let document = try? stored.document(), stored.unit.isFinite, stored.unit > 0,
+            let document = try? stored.document(),
             let original = load("original")
         else { throw CaptureProject.Failure.unreadable }
         var assets: [UUID: CGImage] = [:]
