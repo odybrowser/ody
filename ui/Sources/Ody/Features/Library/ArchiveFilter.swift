@@ -6,10 +6,18 @@ package struct ArchiveFilter: Equatable, Sendable {
     package var search = ""
     package var reasons: Set<ArchiveEntry.Reason> = []
     package var sources: Set<Source> = []
+    package var period: HistoryPeriod?
+    package var sort = HistorySort.date
 
     package init() {}
 
-    package var isNarrowed: Bool { !reasons.isEmpty || !sources.isEmpty }
+    package func isNarrowed(showing source: HistorySource) -> Bool {
+        period != nil || sort != .date || (source == .closedTabs && (!reasons.isEmpty || !sources.isEmpty))
+    }
+
+    package mutating func toggle(_ wanted: HistoryPeriod) {
+        period = period == wanted ? nil : wanted
+    }
 
     package mutating func toggle(_ reason: ArchiveEntry.Reason) {
         if reasons.remove(reason) == nil { reasons.insert(reason) }
@@ -34,27 +42,11 @@ package struct ArchiveFilter: Equatable, Sendable {
         }
     }
 
-    package func groups(of entries: [ArchiveEntry], now: Date = .now) -> [ArchiveGroup] {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-        var groups: [ArchiveGroup] = []
-        for entry in entries.reversed() where matches(entry) {
-            let days =
-                calendar.dateComponents([.day], from: calendar.startOfDay(for: entry.archivedAt), to: today).day ?? 0
-            let title = days <= 0 ? "Today" : days == 1 ? "Yesterday" : "\(days) days ago"
-            if groups.last?.title == title {
-                groups[groups.count - 1].entries.append(entry)
-            } else {
-                groups.append(ArchiveGroup(title: title, entries: [entry]))
-            }
+    package func groups(of entries: [ArchiveEntry], now: Date = .now) -> [HistoryGroup<ArchiveEntry>] {
+        let start = period?.start(before: now)
+        let shown = entries.reversed().filter { entry in
+            matches(entry) && (start.map { entry.archivedAt >= $0 } ?? true)
         }
-        return groups
+        return sort.groups(of: shown, date: \.archivedAt, address: \.address, now: now)
     }
-}
-
-package struct ArchiveGroup: Identifiable, Equatable, Sendable {
-    package let title: String
-    package var entries: [ArchiveEntry]
-
-    package var id: String { title }
 }

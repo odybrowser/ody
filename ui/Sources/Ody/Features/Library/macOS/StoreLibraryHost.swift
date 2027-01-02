@@ -30,6 +30,8 @@ final class StoreLibraryHost: LibraryHost {
         case .peekArchived(let id): scope.peekActions.peekArchived(id)
         case .restoreArchived(let id): restore(id, in: scope)
         case .deleteArchived(let id): scope.archive.delete(id)
+        case .setHistorySource(let source): show(source)
+        case .openVisit(let url): open(url)
         }
     }
 

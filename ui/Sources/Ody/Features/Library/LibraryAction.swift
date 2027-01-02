@@ -20,4 +20,6 @@ package enum LibraryWindowAction: Sendable {
     case peekArchived(UUID)
     case restoreArchived(UUID)
     case deleteArchived(UUID)
+    case setHistorySource(HistorySource)
+    case openVisit(URL)
 }

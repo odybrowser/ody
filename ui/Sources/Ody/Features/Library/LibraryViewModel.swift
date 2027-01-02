@@ -12,6 +12,7 @@ package final class LibraryViewModel {
     @ObservationIgnored package let downloads: DownloadsController
     @ObservationIgnored package let captures: any LibraryCaptures
     @ObservationIgnored private let archive: any ArchiveReader
+    @ObservationIgnored package let visits: VisitHistory
     @ObservationIgnored private let host: any LibraryHost
     @ObservationIgnored private(set) var hasEnded = false
     @ObservationIgnored var followsPrivateOrigin = false
@@ -20,17 +21,23 @@ package final class LibraryViewModel {
         downloads = dependencies.downloads
         captures = dependencies.captures
         archive = dependencies.archive
+        visits = VisitHistory(history: dependencies.history)
         host = dependencies.host
     }
 
     package var sections: [LibrarySection] { host.sections }
     package var profiles: [LibraryProfile] { host.profiles }
     package var flyoutSources: Set<FlyoutSource> { host.flyoutSources }
+    package var historySource: HistorySource { host.historySource }
     package var archiveSpaces: [ArchiveSpace] { archive.spaces }
     package var previewedDownload: DownloadItem? { previewedDownloadID.flatMap(downloads.item) }
     package var isPreviewing: Bool { previewedMedia != nil || previewedDownload != nil }
 
-    package func archiveGroups(matching filter: ArchiveFilter, now: Date = .now) -> [ArchiveGroup] {
+    package func title(of section: LibrarySection) -> String {
+        section == .archive ? historySource.title : section.title
+    }
+
+    package func archiveGroups(matching filter: ArchiveFilter, now: Date = .now) -> [HistoryGroup<ArchiveEntry>] {
         filter.groups(of: archive.entries, now: now)
     }
 
@@ -45,11 +52,13 @@ package final class LibraryViewModel {
 
     package func sectionChanged(to section: LibrarySection?) {
         if section != .media, previewedMedia != nil { closePreview() }
+        if section != .archive { visits.end() }
     }
 
     package func end() {
         guard !hasEnded else { return }
         hasEnded = true
+        visits.end()
         clearPreview()
     }
 

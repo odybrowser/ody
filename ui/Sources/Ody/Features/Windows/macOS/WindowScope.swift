@@ -145,7 +145,8 @@ final class WindowScope {
         let libraryHost = StoreLibraryHost()
         libraryModel = LibraryViewModel(
             dependencies: LibraryDependencies(
-                downloads: app.downloads, captures: app.features.captures, archive: archive, host: libraryHost))
+                downloads: app.downloads, captures: app.features.captures, archive: archive, history: libraryHost,
+                host: libraryHost))
         restored = RestoredPages()
         hosts.library = libraryHost
         hosts.attach(self)

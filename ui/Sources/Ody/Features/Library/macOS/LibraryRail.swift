@@ -27,7 +27,7 @@ struct LibraryRail: View {
                                 .foregroundStyle(theme.maxContrast.opacity(isPageSelected ? 1 : 0.7))
                         }
                         .font(.system(size: 20))
-                        Text(item.title)
+                        Text(library.title(of: item))
                             .font(.system(size: 11, weight: .semibold))
                     }
                 }

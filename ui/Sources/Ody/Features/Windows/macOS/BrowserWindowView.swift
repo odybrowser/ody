@@ -45,7 +45,8 @@ struct BrowserWindowView: View {
             if progress > 0 {
                 LibraryView(
                     library: scope.libraryModel, section: section, width: libraryWidth,
-                    favicon: { [favicons = scope.app.favicons] in favicons.image(for: ContentID($0)) }
+                    favicon: { [favicons = scope.app.favicons] in favicons.image(for: ContentID($0)) },
+                    visitIcon: { [history = scope.hosts.library] in await history?.icon(forVisitTo: $0) }
                 ) {
                     SpaceManagementSpacesPage(
                         features: features, sidebar: scope.sidebar, chrome: scope.rowChrome, layout: layout,
