@@ -580,7 +580,8 @@ picks one.
 ### The dock's + menu
 
 The dock's "+" opens Arc's menu above it, inside the sidebar: New Space, New
-Folder, New Easel, New Boost, New Split and New Tab, with what Ody lacks greyed.
+Folder, New Boost, New Split and New Tab, with what Ody lacks greyed. Arc's
+New Easel is left out.
 
 Like the command bar, it goes by the app's light or dark, not the theme's
 content, and takes that side of the window's palette: the card is

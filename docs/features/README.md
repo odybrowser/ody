@@ -393,7 +393,7 @@ Sources: Arc native Settings → Profiles; [2022][arc22], [2023][arc23],
 | --- | :---: | :---: |
 | Library | ✅ | ✅ |
 | Screenshot of the visible page | ✅ | ☐ |
-| Region capture and capture editing | ✅ | Click the developer toolbar camera or use ⇧⌘2, then drag to select a region. The Send To… menu offers Copy, Save, iMessage, editing, Retake, and Save to Library (Media). New Easel is disabled. |
+| Region capture and capture editing | ✅ | Click the developer toolbar camera or use ⇧⌘2, then drag to select a region. The Send To… menu offers Copy, Save, iMessage, editing, Retake, and Save to Library (Media). |
 | Capture annotations | ✅ | Select and move annotations, insert an image or text, draw ellipses, rectangles, arrows, and freehand strokes, and change their color. Pinch or use the mouse wheel to zoom around the pointer, and scroll with two fingers to pan. Click outside the editor to apply. |
 | Media gallery | ✅ | Hover over Library for the four most recent downloads and saved captures, newest at the bottom. Click a capture for a framed preview with its source address. Search Media by filename or capture address, or use the context menu to copy, share, reveal, or hide a file. |
 | Capture Full Page | ✅ | File ▸ Capture Full Page copies the whole page as a JPEG, cut at the GPU's largest texture as Arc's is. The toast's Save moves it to the profile's downloads and shows it in Finder. |

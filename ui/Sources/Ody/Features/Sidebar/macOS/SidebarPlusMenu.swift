@@ -63,10 +63,7 @@ private struct SidebarPlusMenu: View {
                         features.commands.perform(.outline(.newFolderIn(features.spacePages.shownSpace)))
                     } : Row(title: "New Folder", symbol: "folder"),
             ],
-            [
-                Row(title: "New Easel", symbol: "scribble", shortcut: "⌃⇧E"),
-                Row(title: "New Boost", symbol: "wand.and.sparkles"),
-            ],
+            [Row(title: "New Boost", symbol: "wand.and.sparkles")],
             [
                 features.panes.canAdd
                     ? Row(title: "New Split", symbol: "rectangle.split.2x1", shortcut: "⌃⇧=") {
