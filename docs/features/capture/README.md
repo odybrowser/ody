@@ -185,11 +185,13 @@ styles are stored by their Swift case, so a changed title does not break a
 stored copy. Undo history is not stored. The folder is plain files, not
 encrypted, and is backed up wherever the Library's folder is.
 
-- **Update in Library** and **Done** write the new copy beside the old one,
-  then the PNG, then swap the copy in. A failure at any of the three leaves
-  the copy and the PNG as they were: the new copy is discarded, and a failed
-  swap puts the previous PNG back. A copy whose folder was deleted outside
-  Ody is not written again.
+- **Update in Library** and **Done** read the current PNG, write the new copy
+  beside the old one, then the PNG, then swap the copy in. An update that
+  cannot read the current PNG writes nothing. A failure at any later step
+  leaves the copy and the PNG as they were: the new copy is discarded, and a
+  failed swap puts the PNG that was read back. If that write fails too, the
+  PNG and the copy can differ. A copy whose folder was deleted outside Ody is
+  not written again.
 - Media offers **Edit Original** and **Remove Editable Copy** on a capture
   that has a copy and on no other item. Edit Original closes the preview and
   opens the editor over the window with the original and its marks, with an
