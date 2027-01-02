@@ -26,7 +26,7 @@ package enum CaptureBadgeStyle: String, CaseIterable, Sendable {
 package struct CaptureMarkStyle: Equatable, Sendable {
     package static let widths: [CGFloat] = [1, 2, 3, 5, 8, 12]
     package static let fontSizes: [CGFloat] = [12, 14, 18, 24, 32, 48, 64]
-    package static let badgeSizes: [CGFloat] = [10, 12, 14, 18, 24, 32]
+    package static let badgeSizes: [CGFloat] = [4.5, 6.5, 10, 14, 21, 32]
     package static let badgeRatio: CGFloat = 1.8
 
     package var color = CaptureColor.orange

@@ -43,6 +43,12 @@ of those is one undo step. A click alone is none.
   its font, and a placed image and a counter keep their proportions. A line
   and an arrow have a handle at each end, and a curved arrow a third that
   bends it.
+- A counter's handles stay at least 28 points apart on screen, so a small
+  badge can still be pressed and dragged between them. Beside an edge of the
+  capture the handles shift inward so all four stay on the canvas, and a
+  press on the badge itself always moves it. A resize moves the
+  corner by as much as the pointer moves, wherever on the handle the press
+  landed.
 - Shift constrains a new or resized shape to a square, snaps a line or an
   arrow to 45°, draws a straight highlight and keeps a move on one axis.
   Option-drag leaves a copy behind. ⌘D duplicates and Delete removes the
@@ -77,6 +83,18 @@ is dragged, so a covered mark can be moved out.
 The tool strip sits at the bottom left and shows the controls for the armed
 tool or the selected mark beside the tools. A new mark takes the tool's last
 style, which Ody keeps until it quits.
+
+Colour, thickness and a counter's size are compact controls, as in
+CleanShot's toolbar: each shows the current choice with a chevron and opens
+its choices in a popover. Thickness shows a line and lists six, a counter's
+size shows a dot and lists six, and colour shows the swatch and opens the
+palette. Picking a choice closes the popover.
+
+A counter's six sizes are 8, 12, 18, 25, 38 and 58 points across, measured in
+the capture's own points, and a new counter starts at 25. The editor fits the
+capture to the window, so a small capture and every mark on it look larger
+on screen than in the saved image. A counter saved at an earlier size keeps
+its geometry, and the control shows the nearest size for it.
 
 | Mark | Controls |
 | --- | --- |
@@ -221,6 +239,11 @@ keys, focus, popovers and VoiceOver are unverified. The editing rules, the
 renderer, the clipboard and Library paths and the editor's layout were run
 against the real code outside a window.
 
+The compact colour, thickness and size controls, the smaller counter sizes and
+a counter's spread handles were checked the same way: the editor's pointer
+path, the renderer and the strip's layout ran against the real code outside
+a window. Their popovers have not been opened in a running app.
+
 The same holds for editable copies: the confirmation, the action menu's row,
 Media's menu items and Edit Original from Media have not been used in a
 running app. The format,
@@ -238,6 +261,13 @@ Members that moved are named where they are now. The
 From `CaptureEditor.swift`. Its drawing is now in `Features/Capture/macOS/CaptureRenderer.swift`.
 
 - **`CaptureRenderer.bitmap`**: Compositing in the source profile keeps untouched screenshot pixels intact.
+
+Decided with the compact controls, Ody's own:
+
+- **`CaptureMarkStyle.badgeSizes`**: The smallest counter is 8 points across, under half of the 18 it was, and the largest stays 58. Three of the earlier sizes, 18, 25 and 58 points, are still on the list.
+- **`CaptureMark.gripSpread`**: Only a counter spreads its handles. Other marks keep theirs on their corners.
+- **`CaptureGesture.resizing`**: The press keeps its distance from the corner it grabbed as `pull`, so a handle drawn away from a small counter's corner does not make the counter jump to the pointer.
+- **`CaptureSettingSlider.set`** and **`CaptureStyleMenu.choose`**: Main-actor callbacks, as `CaptureEditorModel` is, because SwiftUI's `Binding` takes a sendable setter.
 
 From `CaptureLibrary.swift`, now `Features/Capture/macOS/CaptureLibrary.swift`.
 

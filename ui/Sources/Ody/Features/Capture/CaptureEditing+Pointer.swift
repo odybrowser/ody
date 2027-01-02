@@ -19,7 +19,7 @@ package enum CaptureCursor: Equatable, Sendable { case arrow, crosshair, move, r
 enum CaptureGesture {
     case pending(start: CGPoint, move: UUID?, pick: UUID?)
     case moving(CaptureMark, from: CGPoint)
-    case resizing(CaptureMark, CaptureMark.Handle)
+    case resizing(CaptureMark, CaptureMark.Handle, pull: CGSize)
     case creating(UUID, from: CGPoint)
 }
 
@@ -30,7 +30,9 @@ extension CaptureEditing {
     }
 
     package func cursor(at point: CGPoint, scale: CGFloat) -> CaptureCursor {
-        if let handle = selected?.handle(at: point, radius: 9 / scale) { return .resize(handle) }
+        if let grip = selected?.grip(at: point, radius: 9 / scale, spread: CaptureMark.gripSpread / scale, in: size) {
+            return .resize(grip.handle)
+        }
         guard let kind = tool.kind else {
             return document.mark(at: point, tolerance: 6 / scale) == nil ? .arrow : .move
         }
@@ -42,8 +44,11 @@ extension CaptureEditing {
         history.begin(document)
         let point = pointer.point
         let reach = 6 / pointer.scale
-        if let mark = selected, let handle = mark.handle(at: point, radius: 9 / pointer.scale) {
-            gesture = .resizing(mark, handle)
+        if let mark = selected,
+            let grip = mark.grip(
+                at: point, radius: 9 / pointer.scale, spread: CaptureMark.gripSpread / pointer.scale, in: size)
+        {
+            gesture = .resizing(mark, grip.handle, pull: grip.pull)
             return true
         }
         let front = document.mark(at: point, tolerance: reach)
@@ -95,9 +100,10 @@ extension CaptureEditing {
                 if abs(delta.width) > abs(delta.height) { delta.height = 0 } else { delta.width = 0 }
             }
             document[original.id] = original.moved(by: delta, in: size)
-        case .resizing(let original, let handle):
+        case .resizing(let original, let handle, let pull):
+            let target = CGPoint(x: point.x + pull.width, y: point.y + pull.height)
             document[original.id] = original.resized(
-                handle, to: clamped(point), constrained: pointer.constrains, in: size, measure: measure)
+                handle, to: clamped(target), constrained: pointer.constrains, in: size, measure: measure)
         case .creating(let id, let start):
             guard var mark = document[id] else { return }
             let end = clamped(point)

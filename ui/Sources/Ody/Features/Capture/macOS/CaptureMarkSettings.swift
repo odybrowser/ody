@@ -54,8 +54,8 @@ struct CaptureMarkSettings: View {
             case .counter:
                 if let mark = editing.selected { CaptureNumberStepper(model: model, mark: mark, palette: palette) }
                 color(style)
-                CaptureThicknessPicker(
-                    width: style.fontSize, values: CaptureMarkStyle.badgeSizes, title: "Size", palette: palette
+                CaptureSizeButton(
+                    size: style.fontSize, values: CaptureMarkStyle.badgeSizes, title: "Size", sample: .dot
                 ) { size in restyle { $0.fontSize = size } }
                 CaptureStyleMenu(title: "Badge Style", symbol: style.badge.symbol, value: style.badge) { badge in
                     restyle { $0.badge = badge }
@@ -92,7 +92,7 @@ struct CaptureMarkSettings: View {
     }
 
     private func thickness(_ style: CaptureMarkStyle) -> some View {
-        CaptureThicknessPicker(width: style.width, palette: palette) { width in restyle { $0.width = width } }
+        CaptureSizeButton(size: style.width) { width in restyle { $0.width = width } }
     }
 
     private func opacity(_ style: CaptureMarkStyle) -> some View {

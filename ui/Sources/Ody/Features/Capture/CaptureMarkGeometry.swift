@@ -20,9 +20,28 @@ extension CaptureMark {
         return (0..<4).map { (.corner($0), bounds.corner($0)) }
     }
 
-    package func handle(at point: CGPoint, radius: CGFloat) -> Handle? {
-        handles.map { ($0.handle, hypot($0.at.x - point.x, $0.at.y - point.y)) }
-            .filter { $0.1 <= radius }.min { $0.1 < $1.1 }?.0
+    package static let gripSpread: CGFloat = 28
+
+    package func grips(spread: CGFloat, in image: CGSize) -> [(handle: Handle, at: CGPoint)] {
+        guard kind == .counter else { return handles }
+        let bounds = bounds
+        var wide = bounds.insetBy(dx: min(0, (bounds.width - spread) / 2), dy: min(0, (bounds.height - spread) / 2))
+        wide.origin.x += max(0, -wide.minX) + min(0, image.width - wide.maxX)
+        wide.origin.y += max(0, -wide.minY) + min(0, image.height - wide.maxY)
+        return (0..<4).map { (.corner($0), wide.corner($0)) }
+    }
+
+    package func grip(
+        at point: CGPoint, radius: CGFloat, spread: CGFloat, in image: CGSize
+    ) -> (handle: Handle, pull: CGSize)? {
+        if kind == .counter, bounds.width < spread, contains(point, tolerance: 0) { return nil }
+        return zip(grips(spread: spread, in: image), handles).map { grip, handle in
+            (
+                handle.handle, CGSize(width: handle.at.x - point.x, height: handle.at.y - point.y),
+                hypot(grip.at.x - point.x, grip.at.y - point.y)
+            )
+        }
+        .filter { $0.2 <= radius }.min { $0.2 < $1.2 }.map { ($0.0, $0.1) }
     }
 
     package var isEmpty: Bool {
