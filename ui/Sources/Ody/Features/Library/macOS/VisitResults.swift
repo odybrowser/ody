@@ -6,6 +6,11 @@ struct VisitResults: View {
     let filter: ArchiveFilter
     let icon: (URL) async -> NSImage?
 
+    private struct Reading: Equatable {
+        let query: VisitHistory.Query
+        let opening: Int
+    }
+
     var body: some View {
         let history = library.visits
         let query = VisitHistory.Query(profile: history.profile, search: filter.search, period: filter.period)
@@ -45,6 +50,6 @@ struct VisitResults: View {
             .padding(.horizontal, 8)
             .padding(.bottom, 12)
         }
-        .task(id: query) { await history.show(query) }
+        .task(id: Reading(query: query, opening: history.openings)) { await history.show(query) }
     }
 }

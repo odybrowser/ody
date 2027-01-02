@@ -52,7 +52,7 @@ package final class LibraryViewModel {
 
     package func sectionChanged(to section: LibrarySection?) {
         if section != .media, previewedMedia != nil { closePreview() }
-        if section != .archive { visits.end() }
+        if section == .archive { visits.opened() } else { visits.end() }
     }
 
     package func end() {
