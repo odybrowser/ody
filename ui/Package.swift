@@ -27,8 +27,8 @@ let sharedFeatureSources: [String: [String]] = [
         "CaptureEditing+Objects.swift",
         "CaptureEditing+Pointer.swift", "CaptureEditing+Text.swift", "CaptureEditing.swift", "CaptureFileName.swift",
         "CaptureHistory.swift", "CaptureHitTesting.swift", "CaptureMark.swift", "CaptureMarkGeometry.swift",
-        "CaptureMarkStyle.swift", "CaptureNotice.swift", "CaptureSession.swift", "CaptureStroke.swift",
-        "CaptureTool.swift",
+        "CaptureMarkStyle.swift", "CaptureNotice.swift", "CaptureProject.swift", "CaptureProjectPrompt.swift",
+        "CaptureSession.swift", "CaptureStroke.swift", "CaptureTool.swift",
     ],
     "CommandBar": [
         "CommandBarCommand.swift", "CommandBarPick.swift", "CommandBarPicks.swift", "CommandBarQuery.swift",
