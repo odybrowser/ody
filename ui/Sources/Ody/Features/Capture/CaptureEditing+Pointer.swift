@@ -71,6 +71,8 @@ extension CaptureEditing {
                 }
                 select(mark.id, holding: holdsSelection && !pointer.duplicates)
                 gesture = .moving(mark, from: start)
+            } else if tool == .text {
+                return
             } else if let kind = tool.kind {
                 let origin = clamped(start)
                 let mark = CaptureMark(kind: kind, points: [origin, origin], style: newStyle)
