@@ -117,7 +117,8 @@ only, and keep what was chosen while History shows.
 
 History comes from the engine's text search, newest first, with one row for
 each address. The list asks for 100 rows and for 100 more each time its end
-scrolls into view. It reads again when the section opens, when the shown
+scrolls into view. It reads again each time the section opens, also when
+the Library comes back before its closing motion has ended, when the shown
 Space has another Profile, and when the search or the period changes; a
 visit made while the list shows does not appear until then. A row shows the
 title, the address and the time of the visit. A click, the Reopen button or

@@ -39,6 +39,7 @@ package final class VisitHistory {
     package static let pageSize = 100
 
     package private(set) var visits: [VisitEntry]?
+    package private(set) var openings = 0
     @ObservationIgnored private let history: any LibraryHistory
     @ObservationIgnored private var query: Query?
     @ObservationIgnored private var limit = VisitHistory.pageSize
@@ -62,6 +63,8 @@ package final class VisitHistory {
         limit += Self.pageSize
         await read()
     }
+
+    package func opened() { openings += 1 }
 
     package func end() {
         generation += 1
