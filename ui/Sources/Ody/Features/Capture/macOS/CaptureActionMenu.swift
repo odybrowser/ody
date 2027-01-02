@@ -1,26 +1,6 @@
 import AppKit
-import Observation
 import SwiftUI
 import UniformTypeIdentifiers
-
-@MainActor
-@Observable
-final class CapturedRegion {
-    let original: CGImage
-    var annotations: [CaptureAnnotation] = []
-    var image: CGImage
-    var savedFile: URL?
-
-    init(image: CGImage) { original = image; self.image = image }
-
-    func png(_ replacement: CGImage? = nil) throws -> Data {
-        guard let data = NSBitmapImageRep(cgImage: replacement ?? image).representation(using: .png, properties: [:])
-        else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        return data
-    }
-}
 
 struct CaptureActionMenu: View {
     let result: CapturedRegion
@@ -51,8 +31,17 @@ struct CaptureActionMenu: View {
     @State private var hovered: Action?
     @FocusState private var searching: Bool
 
+    private var isSaved: Bool { result.isSaved(in: capture.library) }
+
+    private func title(_ action: Action) -> String {
+        action == .library && isSaved ? "Saved to Library" : action.rawValue
+    }
+
     private var matches: [Action] {
-        Action.allCases.filter { query.isEmpty || $0.rawValue.localizedCaseInsensitiveContains(query) }
+        Action.allCases.filter { action in
+            query.isEmpty || title(action).localizedCaseInsensitiveContains(query)
+                || (action == .library && isSaved && "Remove from Library".localizedCaseInsensitiveContains(query))
+        }
     }
 
     var body: some View {
@@ -60,7 +49,14 @@ struct CaptureActionMenu: View {
             TextField("Send To…", text: $query)
                 .textFieldStyle(.plain)
                 .focused($searching)
-                .onSubmit { if let action = matches.first { perform(action) } }
+                .onSubmit {
+                    guard let action = matches.first else { return }
+                    if action == .library && isSaved && query.isEmpty {
+                        capture.host?.show(.savedToLibrary, on: pageID)
+                    } else {
+                        perform(action)
+                    }
+                }
                 .padding(.horizontal, 9).frame(height: 30)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
                 .padding(.bottom, 5)
@@ -73,12 +69,15 @@ struct CaptureActionMenu: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(
-                            systemName: action == .library && result.savedFile != nil
-                                ? "checkmark.circle.fill" : action.symbol
+                            systemName: action == .library && isSaved ? "checkmark.circle.fill" : action.symbol
                         )
                         .foregroundStyle(.white.opacity(0.45)).frame(width: 18)
-                        Text(action.rawValue)
+                        Text(title(action))
                         Spacer(minLength: 0)
+                        if action == .library && isSaved {
+                            Text("Remove").font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.45))
+                        }
                     }
                     .padding(.horizontal, 8).frame(height: 33)
                     .background(
@@ -88,6 +87,8 @@ struct CaptureActionMenu: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(action == .library && isSaved ? "Remove from Library" : action.rawValue)
+                .accessibilityValue(action == .library && isSaved ? "Saved to Library" : "")
                 .disabled(action == .easel)
                 .onHover { inside in
                     if inside { hovered = action } else if hovered == action { hovered = nil }
@@ -106,11 +107,12 @@ struct CaptureActionMenu: View {
         do {
             switch action {
             case .library:
-                if let file = result.savedFile {
-                    try capture.library.remove(file)
-                    result.savedFile = nil
+                if isSaved {
+                    try result.remove(from: capture.library)
+                    capture.host?.show(.removedFromLibrary, on: pageID)
                 } else {
-                    result.savedFile = try capture.library.save(result.png(), from: source)
+                    try result.store(result.image, in: capture.library, from: source)
+                    capture.host?.show(.savedToLibrary, on: pageID)
                 }
             case .copy: capture.copy(try result.png(), for: pageID)
             case .save:

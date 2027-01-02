@@ -6,8 +6,13 @@ import UniformTypeIdentifiers
 struct CaptureEditor: View {
     let result: CapturedRegion
     let palette: WindowTheme.PrimaryColorPalette
+    let library: CaptureLibrary
     let cancel: () -> Void
+    let copy: (CGImage) -> Bool
+    let save: ([CaptureAnnotation], CGImage) -> Bool
     let apply: ([CaptureAnnotation], CGImage) -> Void
+    @State private var feedback: CaptureEditorActions.Feedback?
+    @State private var feedbackCount = 0
     @State private var marks: [CaptureAnnotation]
     @State private var history: [[CaptureAnnotation]] = []
     @State private var tool = CaptureTool.select
@@ -21,12 +26,17 @@ struct CaptureEditor: View {
     @State private var panStart: CaptureViewport?
 
     init(
-        result: CapturedRegion, palette: WindowTheme.PrimaryColorPalette, cancel: @escaping () -> Void,
+        result: CapturedRegion, palette: WindowTheme.PrimaryColorPalette, library: CaptureLibrary,
+        cancel: @escaping () -> Void, copy: @escaping (CGImage) -> Bool,
+        save: @escaping ([CaptureAnnotation], CGImage) -> Bool,
         apply: @escaping ([CaptureAnnotation], CGImage) -> Void
     ) {
         self.result = result
         self.palette = palette
+        self.library = library
         self.cancel = cancel
+        self.copy = copy
+        self.save = save
         self.apply = apply
         _marks = State(initialValue: result.annotations)
     }
@@ -46,6 +56,9 @@ struct CaptureEditor: View {
                 aspectRatio: pixels, insideRect: CGRect(origin: .zero, size: geometry.size).insetBy(dx: 20, dy: 20))
             let transform = viewport.transform(image: pixels, in: rect.size)
             let scale = transform.a
+            let actionsEnd = min(
+                geometry.size.width - 4, max(rect.maxX - 12, 4 + CaptureEditorActions.titledWidth))
+            let actionsY = max(4, min(rect.minY + 12, rect.maxY - 104))
             ZStack(alignment: .topLeading) {
                 Backdrop(onClick: finish, color: .black.withAlphaComponent(0.72))
                 KeyTrap(onReturn: finish, onEscape: cancel)
@@ -94,7 +107,14 @@ struct CaptureEditor: View {
                 .position(x: rect.midX, y: rect.midY)
                 toolbar
                     .fixedSize().offset(
-                        x: min(rect.minX + 12, max(4, geometry.size.width - 280)), y: max(4, rect.maxY - 56))
+                        x: min(rect.minX + 12, max(4, geometry.size.width - 280)),
+                        y: max(actionsY + 48, rect.maxY - 56))
+                CaptureEditorActions(
+                    palette: palette, isSaved: result.isSaved(in: library), feedback: feedback, cancel: cancel,
+                    copy: copyImage, save: saveImage, done: finish
+                )
+                .frame(width: max(CaptureEditorActions.compactWidth, actionsEnd - 4), alignment: .trailing)
+                .offset(x: 4, y: actionsY)
                 if let mark = marks.first(where: { $0.id == selected }), mark.tool != .image, textID == nil, drag == nil
                 {
                     let frame = mark.bounds.applying(transform)
@@ -130,6 +150,10 @@ struct CaptureEditor: View {
                 .disabled(history.isEmpty || typing).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
         }
         .accessibilityAction(named: "Finish Editing", finish)
+        .task(id: feedbackCount) {
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { feedback = nil }
+        }
     }
 
     private var toolbar: some View {
@@ -249,24 +273,27 @@ struct CaptureEditor: View {
         marks = previous
     }
 
+    private func composite() -> CGImage? {
+        endText()
+        return AnnotatedCapture.composite(result.original, with: marks)
+    }
+
     private func finish() {
         endText()
         guard !history.isEmpty || !marks.isEmpty else { cancel(); return }
-        if marks.isEmpty { apply([], result.original); return }
-        let original = result.original
-        let rect = CGRect(origin: .zero, size: pixels)
-        let colorSpace =
-            original.colorSpace?.model == .rgb ? original.colorSpace : CGColorSpace(name: CGColorSpace.sRGB)
-        guard let colorSpace,
-            let context = CGContext(
-                data: nil, width: original.width, height: original.height,
-                bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return }
-        context.draw(original, in: rect)
-        let overlay = AnnotatedCapture(image: original, showsOriginal: false, annotations: marks)
-            .frame(width: pixels.width, height: pixels.height)
-        ImageRenderer(content: overlay).render { _, draw in draw(context) }
-        if let image = context.makeImage() { apply(marks, image) }
+        if let image = composite() { apply(marks, image) }
+    }
+
+    private func copyImage() { show(composite().map(copy) ?? false ? .copied : .copyFailed) }
+
+    private func saveImage() {
+        guard let image = composite() else { return }
+        if save(marks, image) { show(.saved) }
+    }
+
+    private func show(_ next: CaptureEditorActions.Feedback) {
+        feedback = next
+        AccessibilityNotification.Announcement(next.text).post()
+        feedbackCount += 1
     }
 }

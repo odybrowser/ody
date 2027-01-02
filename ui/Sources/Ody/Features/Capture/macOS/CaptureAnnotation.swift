@@ -93,6 +93,25 @@ struct AnnotatedCapture: View {
     var selected: UUID?
     var editingText: UUID?
 
+    @MainActor
+    static func composite(_ original: CGImage, with marks: [CaptureAnnotation]) -> CGImage? {
+        if marks.isEmpty { return original }
+        let size = CGSize(width: original.width, height: original.height)
+        let colorSpace =
+            original.colorSpace?.model == .rgb ? original.colorSpace : CGColorSpace(name: CGColorSpace.sRGB)
+        guard let colorSpace,
+            let context = CGContext(
+                data: nil, width: original.width, height: original.height,
+                bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.draw(original, in: CGRect(origin: .zero, size: size))
+        let overlay = AnnotatedCapture(image: original, showsOriginal: false, annotations: marks)
+            .frame(width: size.width, height: size.height)
+        ImageRenderer(content: overlay).render { _, draw in draw(context) }
+        return context.makeImage()
+    }
+
     var body: some View {
         Canvas { context, size in
             let transform = viewport.transform(image: CGSize(width: image.width, height: image.height), in: size)
