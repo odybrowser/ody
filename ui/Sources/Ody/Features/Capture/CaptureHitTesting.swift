@@ -17,9 +17,14 @@ extension CaptureMark {
         case .spotlight:
             let outer = bounds.insetBy(dx: -tolerance, dy: -tolerance)
             return style.shape == .ellipse ? Self.ellipse(outer, contains: point) : outer.contains(point)
-        case .arrow, .pen:
-            let reach = style.width / 2 + tolerance
-            return zip(points, points.dropFirst()).contains { Self.distance(from: point, to: $0, $1) <= reach }
+        case .counter:
+            let outer = bounds.insetBy(dx: -tolerance, dy: -tolerance)
+            return style.badge == .square ? outer.contains(point) : Self.ellipse(outer, contains: point)
+        case .line, .arrow, .pen, .highlighter:
+            let reach = strokeWidth / 2 + tolerance
+            let spine = spine
+            if spine.count == 1 { return hypot(point.x - spine[0].x, point.y - spine[0].y) <= reach }
+            return zip(spine, spine.dropFirst()).contains { Self.distance(from: point, to: $0, $1) <= reach }
         }
     }
 
@@ -32,13 +37,5 @@ extension CaptureMark {
         let x = (point.x - rect.midX) / (rect.width / 2)
         let y = (point.y - rect.midY) / (rect.height / 2)
         return x * x + y * y <= 1
-    }
-
-    private static func distance(from point: CGPoint, to start: CGPoint, _ end: CGPoint) -> CGFloat {
-        let dx = end.x - start.x
-        let dy = end.y - start.y
-        let length = dx * dx + dy * dy
-        let along = length == 0 ? 0 : min(1, max(0, ((point.x - start.x) * dx + (point.y - start.y) * dy) / length))
-        return hypot(point.x - start.x - along * dx, point.y - start.y - along * dy)
     }
 }

@@ -5,6 +5,12 @@ package struct CaptureDefaults: Sendable {
     package var effects = CaptureEffects()
 
     package init() {}
+
+    package func style(for tool: CaptureTool) -> CaptureMarkStyle {
+        var style = styles[tool] ?? CaptureMarkStyle(for: tool)
+        if tool.kind == .rectangle { style.isFilled = tool == .filledRectangle }
+        return style
+    }
 }
 
 package struct CaptureEditing {
@@ -17,13 +23,15 @@ package struct CaptureEditing {
     package var defaults: CaptureDefaults
     package let size: CGSize
     package let unit: CGFloat
-    let measure: (String, CGFloat) -> CGSize
+    let measure: (String, CaptureMarkStyle) -> CGSize
     var history = CaptureHistory()
     var gesture: CaptureGesture?
+    var copied: CaptureMark?
+    var pastes = 0
 
     package init(
         document: CaptureDocument, size: CGSize, unit: CGFloat, defaults: CaptureDefaults,
-        measure: @escaping (String, CGFloat) -> CGSize
+        measure: @escaping (String, CaptureMarkStyle) -> CGSize
     ) {
         self.document = document
         self.size = size
@@ -36,10 +44,10 @@ package struct CaptureEditing {
     package var context: CaptureMark.Kind? { selected?.kind ?? tool.kind }
     package var canUndo: Bool { history.canUndo }
     package var canRedo: Bool { history.canRedo }
-    package var locksCanvas: Bool { tool == .pen && isCanvasLocked }
+    package var locksCanvas: Bool { tool.drawsFreehand && isCanvasLocked }
 
     package var style: CaptureMarkStyle {
-        selected?.style.scaled(by: 1 / unit) ?? defaults.styles[tool] ?? CaptureMarkStyle()
+        selected?.style.scaled(by: 1 / unit) ?? defaults.style(for: tool)
     }
 
     package var effects: CaptureEffects {
@@ -91,9 +99,16 @@ package struct CaptureEditing {
         if let tool = selected?.tool ?? (tool.kind == nil ? nil : tool) { defaults.styles[tool] = next }
         guard var mark = selected else { return }
         mark.style = next.scaled(by: unit)
-        if mark.kind == .text {
+        switch mark.kind {
+        case .text:
             mark.points = textPoints(mark)
             mark = mark.moved(by: .zero, in: size)
+        case .arrow: mark = mark.bent(in: size)
+        case .counter:
+            let center = CGPoint(x: mark.bounds.midX, y: mark.bounds.midY)
+            mark.points = CaptureMark.badge(at: center, fontSize: mark.style.fontSize)
+            mark = mark.moved(by: .zero, in: size)
+        default: break
         }
         edit { $0[mark.id] = mark }
     }
@@ -111,61 +126,6 @@ package struct CaptureEditing {
                 document.effects.strength = next.strength
             }
         }
-    }
-
-    package mutating func place(_ asset: UUID, in frame: CGRect) {
-        endText()
-        var style = defaults.styles[.image] ?? CaptureMarkStyle()
-        style.isFilled = false
-        let mark = CaptureMark(
-            kind: .image, points: [frame.origin, CGPoint(x: frame.maxX, y: frame.maxY)], style: style, asset: asset)
-        let effects = defaults.effects
-        edit { $0.insert(mark, inheriting: effects) }
-        tool = .select
-        select(mark.id)
-    }
-
-    package mutating func reset(_ id: UUID, to size: CGSize) {
-        guard var mark = document[id] else { return }
-        let center = CGPoint(x: mark.bounds.midX, y: mark.bounds.midY)
-        let scale = min(1, self.size.width / size.width, self.size.height / size.height)
-        let half = CGSize(width: size.width * scale / 2, height: size.height * scale / 2)
-        mark.points = [
-            CGPoint(x: center.x - half.width, y: center.y - half.height),
-            CGPoint(x: center.x + half.width, y: center.y + half.height),
-        ]
-        let image = self.size
-        edit { $0[id] = mark.moved(by: .zero, in: image) }
-    }
-
-    package mutating func delete(_ id: UUID) {
-        if textEditing == id { textEditing = nil }
-        edit { $0[id] = nil }
-        if selection == id { select(nil) }
-    }
-
-    package mutating func duplicate(_ id: UUID) {
-        guard let mark = document[id] else { return }
-        endText()
-        let copy = mark.copy().moved(by: CGSize(width: 12 * unit, height: 12 * unit), in: size)
-        let effects = defaults.effects
-        edit { $0.insert(copy, inheriting: effects) }
-        select(copy.id)
-    }
-
-    package mutating func move(_ id: UUID, by delta: CGSize) {
-        guard let moved = document[id]?.moved(by: delta, in: size) else { return }
-        edit { $0[id] = moved }
-    }
-
-    package mutating func scale(_ id: UUID, by factor: CGFloat) {
-        guard let mark = document[id], mark.handles.count > 1 else { return }
-        let grip = mark.handles[mark.handles.count == 4 ? 2 : 1]
-        let anchor = mark.handles[0].at
-        let point = CGPoint(
-            x: anchor.x + (grip.at.x - anchor.x) * factor, y: anchor.y + (grip.at.y - anchor.y) * factor)
-        let scaled = mark.resized(grip.handle, to: clamped(point), constrained: false, in: size, measure: measure)
-        edit { $0[id] = scaled }
     }
 
     package mutating func undo() {
@@ -194,7 +154,7 @@ package struct CaptureEditing {
 
     func textPoints(_ mark: CaptureMark) -> [CGPoint] {
         let origin = mark.bounds.origin
-        let size = CaptureMark.textSize(mark.text, mark.style.fontSize, measure)
+        let size = CaptureMark.textSize(mark.text, mark.style, measure)
         return [origin, CGPoint(x: origin.x + size.width, y: origin.y + size.height)]
     }
 }

@@ -73,6 +73,11 @@ extension CaptureEditing {
                 gesture = .moving(mark, from: start)
             } else if tool == .text {
                 return
+            } else if tool == .counter {
+                let mark = badge(at: start)
+                document.insert(mark, inheriting: defaults.effects)
+                select(mark.id)
+                gesture = .moving(mark, from: start)
             } else if let kind = tool.kind {
                 let origin = clamped(start)
                 let mark = CaptureMark(kind: kind, points: [origin, origin], style: newStyle)
@@ -98,8 +103,10 @@ extension CaptureEditing {
             let end = clamped(point)
             switch mark.kind {
             case .pen: mark.points.append(end)
-            case .arrow:
+            case .highlighter where !pointer.constrains: mark.points.append(end)
+            case .arrow, .line, .highlighter:
                 mark.points = [start, pointer.constrains ? clamped(CaptureMark.snapped(end, around: start)) : end]
+                mark = mark.bent(in: size)
             default:
                 mark.points = [start, start]
                 mark = mark.resized(.corner(2), to: end, constrained: pointer.constrains, in: size, measure: measure)
@@ -125,10 +132,16 @@ extension CaptureEditing {
                     mark.points = textPoints(mark)
                     document.insert(mark, inheriting: defaults.effects)
                     editing = mark.id
-                case .pen:
-                    let mark = CaptureMark(kind: .pen, points: [origin, origin], style: newStyle)
+                case .pen, .highlighter:
+                    let mark = CaptureMark(
+                        kind: tool == .pen ? .pen : .highlighter, points: [origin, origin],
+                        style: newStyle)
                     document.insert(mark, inheriting: defaults.effects)
                     select(locksCanvas ? nil : mark.id)
+                case .counter:
+                    let mark = badge(at: start)
+                    document.insert(mark, inheriting: defaults.effects)
+                    select(mark.id)
                 default:
                     if pick != nil { tool = .select }
                     select(pick)
@@ -136,6 +149,9 @@ extension CaptureEditing {
             }
         case .creating(let id, _):
             if document[id]?.isEmpty == true { document[id] = nil }
+            if let mark = document[id], mark.kind == .pen || mark.kind == .highlighter {
+                document[id] = mark.simplified(tolerance: 0.75 * unit)
+            }
             select(locksCanvas ? nil : id)
         default: break
         }
@@ -143,5 +159,14 @@ extension CaptureEditing {
         return editing
     }
 
-    private var newStyle: CaptureMarkStyle { (defaults.styles[tool] ?? CaptureMarkStyle()).scaled(by: unit) }
+    private var newStyle: CaptureMarkStyle { defaults.style(for: tool).scaled(by: unit) }
+
+    private func badge(at point: CGPoint) -> CaptureMark {
+        let style = newStyle
+        let next = (document.marks(of: .counter).map(\.number).max() ?? 0) + 1
+        return CaptureMark(
+            kind: .counter, points: CaptureMark.badge(at: clamped(point), fontSize: style.fontSize), style: style,
+            text: "\(next)"
+        ).moved(by: .zero, in: size)
+    }
 }
