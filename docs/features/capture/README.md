@@ -44,7 +44,9 @@ of those is one undo step. A click alone is none.
   and an arrow have a handle at each end, and a curved arrow a third that
   bends it.
 - A counter's handles stay at least 28 points apart on screen, so a small
-  badge can still be pressed and dragged between them. A resize moves the
+  badge can still be pressed and dragged between them. Beside an edge of the
+  capture the handles shift inward so all four stay on the canvas, and a
+  press on the badge itself always moves it. A resize moves the
   corner by as much as the pointer moves, wherever on the handle the press
   landed.
 - Shift constrains a new or resized shape to a square, snaps a line or an

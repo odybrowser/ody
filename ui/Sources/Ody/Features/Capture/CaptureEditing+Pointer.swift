@@ -30,7 +30,7 @@ extension CaptureEditing {
     }
 
     package func cursor(at point: CGPoint, scale: CGFloat) -> CaptureCursor {
-        if let grip = selected?.grip(at: point, radius: 9 / scale, spread: CaptureMark.gripSpread / scale) {
+        if let grip = selected?.grip(at: point, radius: 9 / scale, spread: CaptureMark.gripSpread / scale, in: size) {
             return .resize(grip.handle)
         }
         guard let kind = tool.kind else {
@@ -46,7 +46,7 @@ extension CaptureEditing {
         let reach = 6 / pointer.scale
         if let mark = selected,
             let grip = mark.grip(
-                at: point, radius: 9 / pointer.scale, spread: CaptureMark.gripSpread / pointer.scale)
+                at: point, radius: 9 / pointer.scale, spread: CaptureMark.gripSpread / pointer.scale, in: size)
         {
             gesture = .resizing(mark, grip.handle, pull: grip.pull)
             return true
