@@ -68,8 +68,8 @@ struct CaptureSettingSlider: View {
             Slider(value: Binding(get: { value }, set: set), in: range, onEditingChanged: editing)
                 .controlSize(.small).frame(width: 96)
                 .accessibilityLabel(title).accessibilityValue(reading)
-            Text(reading).font(.system(size: 11, weight: .medium).monospacedDigit())
-                .frame(width: 30, alignment: .trailing).accessibilityHidden(true)
+            Text(reading).font(.system(size: 11, weight: .medium).monospacedDigit()).lineLimit(1)
+                .frame(width: 36, alignment: .trailing).accessibilityHidden(true)
         }
         .padding(.horizontal, 6).frame(height: 36)
     }
