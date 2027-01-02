@@ -85,6 +85,11 @@ RULES = {
 
 PLATFORM_IMPORTS = (
     PlatformImport(
+        "ui/Sources/Ody/Features/Capture/CaptureMarkGeometry.swift",
+        "CoreGraphics",
+        "CGRect's edges and CGPoint's equality are CoreGraphics members on a Mac, and Foundation's on other platforms.",
+    ),
+    PlatformImport(
         "ui/Sources/Ody/Features/LittleOdy/LittleSession.swift",
         "CoreGraphics",
         "CGPoint and CGSize are Codable through CoreGraphics on a Mac, and through Foundation on other platforms.",
