@@ -156,7 +156,8 @@ package struct CaptureEditing {
     }
 
     package mutating func scale(_ id: UUID, by factor: CGFloat) {
-        guard let mark = document[id], let grip = mark.handles.last else { return }
+        guard let mark = document[id], mark.handles.count > 1 else { return }
+        let grip = mark.handles[mark.handles.count == 4 ? 2 : 1]
         let anchor = mark.handles[0].at
         let point = CGPoint(
             x: anchor.x + (grip.at.x - anchor.x) * factor, y: anchor.y + (grip.at.y - anchor.y) * factor)
