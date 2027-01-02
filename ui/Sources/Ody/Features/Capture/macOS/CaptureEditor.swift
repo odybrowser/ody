@@ -41,7 +41,8 @@ struct CaptureEditor: View {
             let transform = model.transform(in: rect.size)
             let editing = model.editing
             let typed = editing.document[editing.textEditing]
-            let handles = (editing.selected?.handles ?? []).map { handle -> CGPoint in
+            let grips = editing.selected?.grips(spread: CaptureMark.gripSpread / transform.a) ?? []
+            let handles = grips.map { handle -> CGPoint in
                 let point = handle.at.applying(transform)
                 return CGPoint(x: rect.minX + point.x, y: rect.minY + point.y)
             }

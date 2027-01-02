@@ -32,7 +32,7 @@ struct CaptureCanvas: View {
                 style: StrokeStyle(
                     lineWidth: (mark.tracesStroke ? mark.strokeWidth : 0) + 2 / scale, lineCap: .round,
                     lineJoin: .round))
-            for handle in mark.handles {
+            for handle in mark.grips(spread: CaptureMark.gripSpread / scale) {
                 let dot = Path(
                     ellipseIn: CGRect(origin: handle.at, size: .zero).insetBy(dx: -7 / scale, dy: -7 / scale))
                 context.fill(dot, with: .color(Self.ink))
