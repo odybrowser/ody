@@ -185,9 +185,11 @@ styles are stored by their Swift case, so a changed title does not break a
 stored copy. Undo history is not stored. The folder is plain files, not
 encrypted, and is backed up wherever the Library's folder is.
 
-- **Update in Library** and **Done** rewrite the copy before the PNG. The new
-  folder is written beside the old one and swapped in, so a write that fails
-  leaves the copy and the PNG as they were.
+- **Update in Library** and **Done** write the new copy beside the old one,
+  then the PNG, then swap the copy in. A failure at any of the three leaves
+  the copy and the PNG as they were: the new copy is discarded, and a failed
+  swap puts the previous PNG back. A copy whose folder was deleted outside
+  Ody is not written again.
 - Media offers **Edit Original** and **Remove Editable Copy** on a capture
   that has a copy and on no other item. Edit Original closes the preview and
   opens the editor over the window with the original and its marks, with an
@@ -199,9 +201,10 @@ encrypted, and is backed up wherever the Library's folder is.
   write that was interrupted are deleted when the Library loads.
 - Copy, **Save…**, iMessage, AirDrop, a drag and the preview read the
   flattened PNG. The copy is never on the clipboard or in a shared file.
-- A copy that is missing or cannot be read, one from a newer version
-  included, says so and offers the flattened image as it is. An unreadable
-  copy is left in place.
+- A copy that is missing or cannot be read says so and offers the flattened
+  image as it is. Unreadable covers a newer version and any number outside
+  what the editor can produce, such as a Redact strength past its slider. An
+  unreadable copy is left in place.
 - **Hide from Ody** leaves a capture's files where they are, its copy
   included.
 
