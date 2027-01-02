@@ -22,6 +22,7 @@ final class CaptureController: CommandHandling {
     let region = RegionCapture()
     let portrait = PortraitCaptureController()
     let tools = CaptureToolMemory()
+    let projectEditor = WindowPreviewPanel()
     weak var host: (any CaptureHost)?
     var pasteboard = NSPasteboard.general
     var fullPage: (file: URL, page: UUID, unwritten: Data?)?
@@ -54,6 +55,7 @@ final class CaptureController: CommandHandling {
     func cancel() {
         portrait.cancel()
         region.cancel()
+        projectEditor.close()
     }
 
     func copy(_ png: Data?, for page: UUID) {

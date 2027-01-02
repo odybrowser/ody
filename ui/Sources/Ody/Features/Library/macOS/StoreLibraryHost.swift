@@ -32,6 +32,8 @@ final class StoreLibraryHost: LibraryHost {
         case .deleteArchived(let id): scope.archive.delete(id)
         case .setHistorySource(let source): show(source)
         case .openVisit(let url): open(url)
+        case .editCapture(let file): scope.features.capture.editOriginal(of: file)
+        case .removeEditableCopy(let file): scope.features.capture.removeEditableCopy(of: file)
         }
     }
 

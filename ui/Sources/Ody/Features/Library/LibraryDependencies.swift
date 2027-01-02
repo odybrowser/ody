@@ -15,6 +15,7 @@ package protocol LibraryCaptures: AnyObject {
     var items: [MediaItem] { get }
     var hidden: Set<URL> { get }
     var revisions: [URL: UUID] { get }
+    var editable: Set<URL> { get }
     func hide(_ file: URL) throws
     func remove(_ file: URL) throws
 }

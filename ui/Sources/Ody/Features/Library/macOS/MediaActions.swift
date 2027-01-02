@@ -1,5 +1,6 @@
 import AppKit
 import OdyApplication
+import OdyCapture
 import SwiftUI
 
 struct MediaActions: View {
@@ -17,6 +18,11 @@ struct MediaActions: View {
         Button("Send via iMessage") { NSSharingService(named: .composeMessage)?.perform(withItems: [item.file]) }
         Button("AirDrop") { NSSharingService(named: .sendViaAirDrop)?.perform(withItems: [item.file]) }
         Divider()
+        if library.captures.editable.contains(item.file) {
+            Button(CaptureProjectPrompt.editTitle) { library.perform(.editCapture(item)) }
+            Button(CaptureProjectPrompt.removeTitle) { library.perform(.removeEditableCopy(item)) }
+            Divider()
+        }
         if inFlyout {
             if let source = item.sourceURL {
                 Button("Open Source URL") { library.perform(.window(.openSource(source))) }

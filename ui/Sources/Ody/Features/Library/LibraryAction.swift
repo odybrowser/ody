@@ -9,6 +9,8 @@ package enum LibraryAction {
     case download(DownloadCommand, DownloadItem.ID)
     case hideMedia(MediaItem)
     case deleteCapture(MediaItem)
+    case editCapture(MediaItem)
+    case removeEditableCopy(MediaItem)
     case window(LibraryWindowAction)
 }
 
@@ -22,4 +24,6 @@ package enum LibraryWindowAction: Sendable {
     case deleteArchived(UUID)
     case setHistorySource(HistorySource)
     case openVisit(URL)
+    case editCapture(URL)
+    case removeEditableCopy(URL)
 }
