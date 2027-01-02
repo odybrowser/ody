@@ -46,6 +46,7 @@ struct SpaceCreationView: View {
             guard focusesName, !hasFocusedName else { return }
             (hasFocusedName, nameFocused) = (true, true)
         }
+        .onChange(of: nameFocused) { hasFocusedName = true }
         .task(id: editing) {
             guard !editing else { return }
             let clicked = ContinuousClock.now
