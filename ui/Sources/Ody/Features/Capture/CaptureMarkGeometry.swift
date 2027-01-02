@@ -49,7 +49,9 @@ extension CaptureMark {
         switch handle {
         case .point(let index):
             guard points.indices.contains(index) else { return self }
-            next.points[index] = constrained ? Self.snapped(point, around: points[points.count - 1 - index]) : point
+            let target = constrained ? Self.snapped(point, around: points[points.count - 1 - index]) : point
+            next.points[index] = CGPoint(
+                x: min(image.width, max(0, target.x)), y: min(image.height, max(0, target.y)))
         case .corner(let corner):
             let bounds = bounds
             let anchor = bounds.corner((corner + 2) % 4)
@@ -58,10 +60,10 @@ extension CaptureMark {
             let side = CGSize(
                 width: reach.width == 0 ? grabbed.x - anchor.x : reach.width,
                 height: reach.height == 0 ? grabbed.y - anchor.y : reach.height)
+            let room = CGSize(
+                width: side.width < 0 ? anchor.x : image.width - anchor.x,
+                height: side.height < 0 ? anchor.y : image.height - anchor.y)
             func placed(_ wanted: CGSize, fitting: Bool = true) -> [CGPoint] {
-                let room = CGSize(
-                    width: side.width < 0 ? anchor.x : image.width - anchor.x,
-                    height: side.height < 0 ? anchor.y : image.height - anchor.y)
                 let fit =
                     fitting && wanted.width > 0 && wanted.height > 0
                     ? min(1, room.width / wanted.width, room.height / wanted.height) : 1
@@ -86,12 +88,19 @@ extension CaptureMark {
             case .text:
                 guard bounds.height > 0 else { return self }
                 next.style.fontSize = max(4, style.fontSize * abs(reach.height) / bounds.height)
-                next.points = placed(Self.textSize(text, next.style.fontSize, measure), fitting: false)
+                var size = Self.textSize(text, next.style.fontSize, measure)
+                for _ in 0..<3 where size.width > room.width && room.width > 0 {
+                    next.style.fontSize = max(4, next.style.fontSize * room.width / size.width)
+                    size = Self.textSize(text, next.style.fontSize, measure)
+                }
+                next.points = placed(size, fitting: false)
             case .pen:
                 var x = grabbed.x == anchor.x ? 1 : reach.width / (grabbed.x - anchor.x)
                 var y = grabbed.y == anchor.y ? 1 : reach.height / (grabbed.y - anchor.y)
                 if constrained {
-                    let size = max(abs(x), abs(y))
+                    var size = max(abs(x), abs(y))
+                    if bounds.width > 0 { size = min(size, room.width / bounds.width) }
+                    if bounds.height > 0 { size = min(size, room.height / bounds.height) }
                     x = x < 0 ? -size : size
                     y = y < 0 ? -size : size
                 }
