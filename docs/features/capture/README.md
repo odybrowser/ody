@@ -42,8 +42,9 @@ of those is one undo step. A click alone is none.
   and keeps a move on one axis. Option-drag leaves a copy behind. ⌘D
   duplicates and Delete removes the selected mark.
 - ⌘Z and ⇧⌘Z step through every change, a style or an effect change too.
-- A mark never leaves the capture. A move stops at the edge and a resize is
-  clipped to it.
+- A mark stays inside the capture. A move stops at the edge and a resize is
+  fitted to it. Only a text typed longer than the capture is wide runs past
+  the edge, where it is cut.
 - **Pencil** draws over other marks by default. **Unlock Canvas** in its
   controls lets a press on a stroke select it.
 
