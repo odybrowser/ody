@@ -83,7 +83,8 @@ extension CaptureEditing {
 
     package mutating func renumber(_ id: UUID, by step: Int) {
         guard var mark = document[id], mark.kind == .counter else { return }
-        mark.text = "\(min(999, max(0, mark.number + step)))"
+        let range = CaptureMark.numbers
+        mark.text = "\(min(range.upperBound, max(range.lowerBound, mark.number + step)))"
         edit { $0[id] = mark }
     }
 }

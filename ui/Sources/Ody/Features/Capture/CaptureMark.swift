@@ -51,6 +51,8 @@ package struct CaptureMark: Identifiable, Equatable, Sendable {
         }
     }
 
+    package static let numbers = 0...999
+
     package var number: Int { Int(text) ?? 1 }
 
     package func copy() -> CaptureMark {
