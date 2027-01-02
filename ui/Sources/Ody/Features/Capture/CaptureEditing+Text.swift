@@ -15,6 +15,7 @@ extension CaptureEditing {
 
     package mutating func setText(_ value: String) {
         guard var mark = document[textEditing] else { return }
+        history.begin(document)
         mark.text = value
         mark.points = textPoints(mark)
         document[mark.id] = mark
