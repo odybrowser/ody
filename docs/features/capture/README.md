@@ -128,9 +128,10 @@ the pixels of its region. When a filter fails the region is black, nothing
 is copied or written, and the control that was used reports the failure.
 
 What is copied, saved to the Library or written by **Save…** is a flattened
-image. Marks stay editable only while the capture's menu and editor are
-open: **Done** and then **Edit** reopens them, and closing the capture
-drops them unless it keeps an [editable copy](#editable-copies).
+image. **Done** and then **Edit** reopens the marks while the capture's menu
+and editor are open. Closing a capture that was never saved to the Library
+drops them. A capture in the Library keeps them in its
+[editable copy](#editable-copies).
 
 ### Saving
 
@@ -168,14 +169,13 @@ from Media while its menu is open is not written back by Done.
 
 ### Editable copies
 
-Ody's own. A capture is flattened unless **Keep Editable Copy** in its action
-menu is chosen and confirmed. The row saves the capture to the Library first
-when it is not there. No setting turns it on for every capture.
-
-The confirmation says what is stored and who can read it: the original
-screenshot, every mark and any placed image, on this Mac, and that anyone who
-can open that copy can remove a redaction and see what it covers.
-`CaptureProjectPrompt` holds the wording.
+Ody's own: a redaction can always be reopened and changed later. Saving a
+capture to the Library stores its editable copy with it, without asking, and
+no setting turns that off. The copy holds the original
+screenshot, every mark and any placed image, so anyone who can open it can
+take a redaction off and see what it covers. A save whose copy cannot be
+written fails as a whole and leaves nothing in the Library. A capture saved
+before copies existed has none and stays flattened.
 
 The copy is a folder beside the capture's PNG, named after it with
 `.editable`. It holds `project.json`, `original.png` and one PNG for each
@@ -196,8 +196,12 @@ encrypted, and is backed up wherever the Library's folder is.
   that has a copy and on no other item. Edit Original closes the preview and
   opens the editor over the window with the original and its marks, with an
   empty undo history.
-- **Remove Editable Copy**, in Media or the action menu, asks first and then
-  deletes the folder, not through the Trash. The flattened PNG stays.
+- **Remove Editable Copy**, in Media or the action menu, is how a redaction
+  is made final on this Mac. It asks first, in the words
+  `CaptureProjectPrompt` holds, and then deletes the folder, not through the
+  Trash. The flattened PNG stays and later edits of that capture write no
+  copy again. The action menu lists the row at all times and dims it while
+  the capture has no copy, because the list is sized once.
 - Deleting the capture, with Delete in the captures flyout or **Remove** in
   the action menu, deletes its copy first. A copy whose capture is gone and a
   write that was interrupted are deleted when the Library loads.
@@ -217,8 +221,9 @@ keys, focus, popovers and VoiceOver are unverified. The editing rules, the
 renderer, the clipboard and Library paths and the editor's layout were run
 against the real code outside a window.
 
-The same holds for editable copies: the two confirmations, Media's menu items
-and Edit Original from Media have not been used in a running app. The format,
+The same holds for editable copies: the confirmation, the action menu's row,
+Media's menu items and Edit Original from Media have not been used in a
+running app. The format,
 the folder, a new Library reading it, an update, removal and what is copied
 were run against the real code outside a window.
 
