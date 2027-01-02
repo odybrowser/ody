@@ -44,8 +44,13 @@ package struct CaptureProject: Codable, Equatable, Sendable {
         }
     }
 
+    private static let sizes: ClosedRange<CGFloat> = 0.01...100_000
+    private static let reach: CGFloat = 1_000_000
+
     package func document() throws -> CaptureDocument {
-        guard version <= Self.current else { throw Failure.unreadable }
+        guard version <= Self.current, (0.01...100).contains(unit), CaptureEffects.backdropRange.contains(backdrop),
+            CaptureEffects.strengthRange.contains(strength)
+        else { throw Failure.unreadable }
         var document = CaptureDocument()
         document.effects.backdrop = backdrop
         document.effects.redaction = try Self.value(redaction)
@@ -63,7 +68,9 @@ package struct CaptureProject: Codable, Equatable, Sendable {
             style.badge = try Self.value(stored.badge)
             let kind: CaptureMark.Kind = try Self.value(stored.kind)
             guard stored.points.count >= (kind == .pen || kind == .highlighter ? 1 : 2),
-                stored.points.allSatisfy({ $0.x.isFinite && $0.y.isFinite })
+                stored.points.allSatisfy({ abs($0.x) <= Self.reach && abs($0.y) <= Self.reach }),
+                Self.sizes.contains(stored.width), Self.sizes.contains(stored.fontSize),
+                (0...1).contains(stored.opacity)
             else { throw Failure.unreadable }
             return CaptureMark(
                 id: stored.id, kind: kind, points: stored.points, style: style, text: stored.text,
