@@ -26,11 +26,13 @@ struct CaptureColorButton: View {
 
 struct CaptureThicknessPicker: View {
     let width: CGFloat
+    var values = CaptureMarkStyle.widths
+    var title = "Thickness"
     let palette: WindowTheme.PrimaryColorPalette
     let choose: (CGFloat) -> Void
 
     var body: some View {
-        let widths = CaptureMarkStyle.widths
+        let widths = values
         let current = widths.indices.min { abs(widths[$0] - width) < abs(widths[$1] - width) }
         HStack(spacing: 0) {
             ForEach(widths.indices, id: \.self) { index in
@@ -44,11 +46,11 @@ struct CaptureThicknessPicker: View {
                         )
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityLabel("Thickness \(index + 1) of \(widths.count)")
+                .buttonStyle(.plain).accessibilityLabel("\(title) \(index + 1) of \(widths.count)")
                 .accessibilityAddTraits(current == index ? .isSelected : [])
             }
         }
-        .odyToolTip("Thickness")
+        .odyToolTip(title)
     }
 }
 

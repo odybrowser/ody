@@ -18,9 +18,16 @@ struct CaptureTextEditor: View {
                         field(mark).font(.system(size: 14)).frame(width: 220).padding(10)
                     }
             } else {
-                field(mark).font(.system(size: mark.style.fontSize * transform.a, weight: .semibold))
-                    .foregroundStyle(mark.style.color.color)
-                    .frame(width: max(90, frame.width + 16), alignment: .leading)
+                let style = mark.style.scaled(by: transform.a)
+                let padding = CaptureMark.padding(style)
+                let isBoxed = style.text.isBoxed
+                field(mark).font(Font(CaptureMark.font(style)))
+                    .foregroundStyle(isBoxed ? Color(cgColor: style.color.ink) : style.color.color)
+                    .frame(width: max(90, frame.width + 16 - padding.width * 2), alignment: .leading)
+                    .padding(.horizontal, padding.width).padding(.vertical, padding.height)
+                    .background(
+                        isBoxed ? style.color.color : .clear, in: RoundedRectangle(cornerRadius: style.fontSize * 0.3)
+                    )
                     .offset(x: frame.minX, y: frame.minY)
             }
         }
