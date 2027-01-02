@@ -15,6 +15,45 @@ flow: select, then copy, save, edit or send from the action menu.
   application's saved captures.
 - A capture ends when its page stops being the one in front.
 
+## Saving an edited region capture
+
+Ody's own. Arc's editor was not traced for this, and Dia 1.63.0 has no
+comparable markup editor.
+
+The editor shows four controls at the top right of the capture, apart from the
+drawing tools at the bottom left. They are views of the editor, never part of
+the image, and collapse to icons with the same labels and tooltips when the
+window is too narrow for their titles.
+
+- **Cancel**, or Escape, closes the editor and drops the changes made since
+  it opened or since the last save from it.
+- **Copy** puts the capture with its current marks on the clipboard and keeps
+  the editor open.
+- **Save to Library** writes the capture with its current marks to
+  Library ▸ Media and keeps the editor open. The button reads
+  **Update in Library** once the capture is there, and each further save
+  replaces that one file. A save also keeps the marks on the capture, so a
+  later Cancel does not undo what was saved.
+- **Done**, Return or a click outside the capture keeps the marks and returns
+  to the action menu, where **Save…** writes a file to a chosen place. A
+  capture that is already in the Library is updated.
+
+Copy and save answer in the button for two seconds and announce the result to
+VoiceOver, since the page's toasts sit under the editor. A failed save shows
+the system's error and changes nothing.
+
+In the action menu a saved capture reads **Saved to Library** with **Remove**
+beside it. Clicking the row removes it from the Library, and Return on an
+empty search field does not. Saving and removing each show a toast.
+
+`CapturedRegion` holds these rules: `store` updates the capture's file while
+the Library still lists it and otherwise saves a new one, so a capture deleted
+from Media while its menu is open is not written back by Done.
+
+The controls and the menu row have not been looked at or clicked in a running
+app. The image, clipboard and Library paths were run against the real code
+outside a window.
+
 ## Decisions that moved with their members
 
 Kept from the files briefs 25–38 moved, split or rewrote, where they stood as comments.
@@ -23,9 +62,9 @@ Members that moved are named where they are now. The
 
 ### Capture views and native code
 
-From `CaptureEditor.swift`, now `Features/Capture/macOS/CaptureEditor.swift`.
+From `CaptureEditor.swift`, now `Features/Capture/macOS/CaptureAnnotation.swift`.
 
-- **`CaptureEditor.finish`**, at `context.draw(original, in: rect)`: Compositing the overlay in the source profile keeps untouched screenshot pixels intact.
+- **`AnnotatedCapture.composite`**, at `context.draw(original, in: CGRect(origin: .zero, size: size))`: Compositing the overlay in the source profile keeps untouched screenshot pixels intact.
 
 From `CaptureLibrary.swift`, now `Features/Capture/macOS/CaptureLibrary.swift`.
 
