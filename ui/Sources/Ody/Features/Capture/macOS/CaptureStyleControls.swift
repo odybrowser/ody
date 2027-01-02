@@ -6,7 +6,7 @@ struct CaptureStyleMenu<Value: Hashable & CaseIterable & RawRepresentable<String
     let title: String
     let symbol: String
     let value: Value
-    let choose: (Value) -> Void
+    let choose: @MainActor (Value) -> Void
 
     var body: some View {
         Menu {

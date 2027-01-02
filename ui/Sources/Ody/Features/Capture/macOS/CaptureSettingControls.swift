@@ -60,7 +60,7 @@ struct CaptureSettingSlider: View {
     let range: ClosedRange<CGFloat>
     var isPercent = false
     let editing: (Bool) -> Void
-    let set: (CGFloat) -> Void
+    let set: @MainActor (CGFloat) -> Void
 
     private var reading: String { isPercent ? "\(Int((value * 100).rounded()))%" : "\(Int(value.rounded()))" }
 
