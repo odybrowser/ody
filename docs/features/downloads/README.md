@@ -128,7 +128,8 @@ another Profile. A visit and a closed tab stay different records: nothing
 here writes to the engine's history.
 
 Closed tabs are the Archive as before, from every Profile, with peek,
-Restore and Delete. Changing the source closes an archived tab's peek.
+Restore and Delete. Changing the source closes an archived tab's peek in
+every window, since the choice is the app's.
 An Incognito window's Library has neither source.
 
 View Archive… opens the section on Closed tabs and keeps that choice. It

@@ -24,7 +24,7 @@ extension StoreLibraryHost: LibraryHistory {
 
     func show(_ source: HistorySource) {
         guard let scope, scope.app.home.historySource != source else { return }
-        scope.peeks.closeArchived()
+        for window in scope.app.windows.all { window.peeks.closeArchived() }
         scope.app.home.historySource = source
     }
 
