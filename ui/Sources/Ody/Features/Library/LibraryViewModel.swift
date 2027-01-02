@@ -78,6 +78,10 @@ package final class LibraryViewModel {
             guard hideFromMedia(item.file, isPrivate: item.privateDownload != nil) else { return }
             if shownMedia?.file == item.file { closePreview() }
         case .deleteCapture(let item): _ = attempt { try captures.remove(item.file) }
+        case .editCapture(let item):
+            if isPreviewing { closePreview() }
+            host.perform(.editCapture(item.file))
+        case .removeEditableCopy(let item): host.perform(.removeEditableCopy(item.file))
         case .window(let action): host.perform(action)
         }
     }

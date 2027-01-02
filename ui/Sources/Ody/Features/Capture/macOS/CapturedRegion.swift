@@ -29,19 +29,38 @@ final class CapturedRegion {
         self.unit = unit
     }
 
-    func png(_ replacement: CGImage? = nil) throws -> Data {
-        guard let data = NSBitmapImageRep(cgImage: replacement ?? image).representation(using: .png, properties: [:])
-        else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-        return data
+    init(project: CaptureProjectFolder.Contents, image: CGImage, file: URL) {
+        original = project.original
+        unit = project.unit
+        document = project.document
+        assets = project.assets
+        self.image = image
+        savedFile = file
     }
+
+    func png(_ replacement: CGImage? = nil) throws -> Data { try (replacement ?? image).pngData() }
 
     func isSaved(in library: CaptureLibrary) -> Bool { savedFile.map(library.holds) ?? false }
 
+    func isEditable(in library: CaptureLibrary) -> Bool { savedFile.map(library.editable.contains) ?? false }
+
+    func keepEditable(in library: CaptureLibrary) throws {
+        guard let file = savedFile else { throw CocoaError(.fileNoSuchFile) }
+        try library.keep(project(document, assets), for: file)
+    }
+
+    private func project(_ document: CaptureDocument, _ assets: [UUID: CGImage]) -> CaptureProjectFolder.Contents {
+        CaptureProjectFolder.Contents(document: document, unit: unit, original: original, assets: assets)
+    }
+
     func store(_ image: CGImage, in library: CaptureLibrary, from source: URL?) throws {
-        let data = try png(image)
+        try store(CaptureEdit(document: document, assets: assets, image: image), in: library, from: source)
+    }
+
+    private func store(_ edit: CaptureEdit, in library: CaptureLibrary, from source: URL?) throws {
+        let data = try png(edit.image)
         if let file = savedFile, library.holds(file) {
+            if library.editable.contains(file) { try library.keep(project(edit.document, edit.assets), for: file) }
             try library.update(file, with: data)
         } else {
             savedFile = try library.save(data, from: source)
@@ -49,12 +68,12 @@ final class CapturedRegion {
     }
 
     func save(_ edit: CaptureEdit, in library: CaptureLibrary, from source: URL?) throws {
-        try store(edit.image, in: library, from: source)
+        try store(edit, in: library, from: source)
         checkpoint(edit)
     }
 
     func apply(_ edit: CaptureEdit, in library: CaptureLibrary) throws {
-        if isSaved(in: library) { try store(edit.image, in: library, from: nil) }
+        if isSaved(in: library) { try store(edit, in: library, from: nil) }
         checkpoint(edit)
     }
 

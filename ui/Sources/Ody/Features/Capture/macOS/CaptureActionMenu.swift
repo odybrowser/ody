@@ -1,4 +1,5 @@
 import AppKit
+import OdyCapture
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -11,12 +12,13 @@ struct CaptureActionMenu: View {
     let edit: () -> Void
 
     private enum Action: String, CaseIterable {
-        case library = "Save to Library", copy = "Copy", save = "Save…", message = "Send via iMessage…"
-        case edit = "Edit", retake = "Retake"
+        case library = "Save to Library", keep = "Keep Editable Copy", copy = "Copy", save = "Save…"
+        case message = "Send via iMessage…", edit = "Edit", retake = "Retake"
 
         var symbol: String {
             switch self {
             case .library: "circle"
+            case .keep: "square.stack.3d.up"
             case .copy: "doc.on.doc"
             case .save: "square.and.arrow.down.fill"
             case .message: "message.fill"
@@ -32,8 +34,14 @@ struct CaptureActionMenu: View {
 
     private var isSaved: Bool { result.isSaved(in: capture.library) }
 
+    private var isEditable: Bool { result.isEditable(in: capture.library) }
+
     private func title(_ action: Action) -> String {
-        action == .library && isSaved ? "Saved to Library" : action.rawValue
+        switch action {
+        case .library where isSaved: "Saved to Library"
+        case .keep: isEditable ? CaptureProjectPrompt.removeTitle : CaptureProjectPrompt.keepTitle
+        default: action.rawValue
+        }
     }
 
     private var matches: [Action] {
@@ -68,7 +76,9 @@ struct CaptureActionMenu: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(
-                            systemName: action == .library && isSaved ? "checkmark.circle.fill" : action.symbol
+                            systemName: action == .library && isSaved
+                                ? "checkmark.circle.fill"
+                                : action == .keep && isEditable ? "square.stack.3d.up.fill" : action.symbol
                         )
                         .foregroundStyle(.white.opacity(0.45)).frame(width: 18)
                         Text(title(action))
@@ -86,7 +96,7 @@ struct CaptureActionMenu: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(action == .library && isSaved ? "Remove from Library" : action.rawValue)
+                .accessibilityLabel(action == .library && isSaved ? "Remove from Library" : title(action))
                 .accessibilityValue(action == .library && isSaved ? "Saved to Library" : "")
                 .onHover { inside in
                     if inside { hovered = action } else if hovered == action { hovered = nil }
@@ -111,6 +121,12 @@ struct CaptureActionMenu: View {
                 } else {
                     try result.store(result.image, in: capture.library, from: source)
                     capture.host?.show(.savedToLibrary, on: pageID)
+                }
+            case .keep:
+                if let file = result.savedFile, isEditable {
+                    capture.removeEditableCopy(of: file)
+                } else {
+                    capture.keepEditableCopy(of: result, from: source)
                 }
             case .copy: capture.copy(try result.png(), for: pageID)
             case .save:

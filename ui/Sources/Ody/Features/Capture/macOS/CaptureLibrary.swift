@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import OdyApplication
+import OdyCapture
 
 @MainActor
 @Observable
@@ -15,6 +16,7 @@ final class CaptureLibrary {
     }
 
     private(set) var revisions: [URL: UUID] = [:]
+    private(set) var editable: Set<URL> = []
 
     private let hiddenFile: URL
     private(set) var hidden: Set<URL>
@@ -46,6 +48,15 @@ final class CaptureLibrary {
                 file: file, date: metadata?.date ?? values.creationDate ?? .distantPast, isMovie: false,
                 captureTitle: metadata?.address ?? file.lastPathComponent, sourceURL: metadata?.sourceURL)
         }.sorted(by: MediaItem.newestFirst)
+        for folder in files where folder.pathExtension == CaptureProjectFolder.suffix {
+            let capture = MediaItem.canonicalFile(
+                self.directory.appendingPathComponent(folder.deletingPathExtension().lastPathComponent))
+            if holds(capture) {
+                editable.insert(capture)
+            } else if !FileManager.default.fileExists(atPath: capture.path) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
     }
 
     func save(_ png: Data, from source: URL?) throws -> URL {
@@ -82,8 +93,26 @@ final class CaptureLibrary {
         revisions[file] = UUID()
     }
 
+    func keep(_ project: CaptureProjectFolder.Contents, for file: URL) throws {
+        guard holds(file) else { throw CocoaError(.fileNoSuchFile) }
+        try CaptureProjectFolder(beside: file).write(project)
+        editable.insert(file)
+    }
+
+    func project(of file: URL) throws -> CaptureProjectFolder.Contents {
+        let folder = CaptureProjectFolder(beside: file)
+        if !folder.exists { editable.remove(file) }
+        return try folder.read()
+    }
+
+    func removeProject(of file: URL) throws {
+        try CaptureProjectFolder(beside: file).remove()
+        editable.remove(file)
+    }
+
     func remove(_ file: URL) throws {
         guard items.contains(where: { $0.file == file }) else { return }
+        try removeProject(of: file)
         try FileManager.default.removeItem(at: file)
         revisions[file] = nil
         items.removeAll { $0.file == file }
