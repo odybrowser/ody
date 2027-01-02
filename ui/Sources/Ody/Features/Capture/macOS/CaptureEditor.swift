@@ -1,4 +1,5 @@
 import AVFoundation
+import OdyCapture
 import OdyDomain
 import SwiftUI
 import UniformTypeIdentifiers
@@ -9,27 +10,18 @@ struct CaptureEditor: View {
     let library: CaptureLibrary
     let cancel: () -> Void
     let copy: (CGImage) -> Bool
-    let save: ([CaptureAnnotation], CGImage) -> Bool
-    let apply: ([CaptureAnnotation], CGImage) -> Void
+    let save: (CaptureEdit) -> Bool
+    let apply: (CaptureEdit) -> Void
+    @State private var model: CaptureEditorModel
     @State private var feedback: CaptureEditorActions.Feedback?
     @State private var feedbackCount = 0
-    @State private var marks: [CaptureAnnotation]
-    @State private var history: [[CaptureAnnotation]] = []
-    @State private var tool = CaptureTool.select
-    @State private var selected: UUID?
-    @State private var color = CaptureColorPalette.orange
-    @State private var drag: Drag?
-    @State private var textID: UUID?
-    @FocusState private var typing: Bool
     @State private var importing = false
-    @State private var viewport = CaptureViewport()
-    @State private var panStart: CaptureViewport?
+    @State private var strip = CGSize(width: 280, height: 44)
 
     init(
-        result: CapturedRegion, palette: WindowTheme.PrimaryColorPalette, library: CaptureLibrary,
-        cancel: @escaping () -> Void, copy: @escaping (CGImage) -> Bool,
-        save: @escaping ([CaptureAnnotation], CGImage) -> Bool,
-        apply: @escaping ([CaptureAnnotation], CGImage) -> Void
+        result: CapturedRegion, memory: CaptureToolMemory, palette: WindowTheme.PrimaryColorPalette,
+        library: CaptureLibrary, cancel: @escaping () -> Void, copy: @escaping (CGImage) -> Bool,
+        save: @escaping (CaptureEdit) -> Bool, apply: @escaping (CaptureEdit) -> Void
     ) {
         self.result = result
         self.palette = palette
@@ -38,115 +30,62 @@ struct CaptureEditor: View {
         self.copy = copy
         self.save = save
         self.apply = apply
-        _marks = State(initialValue: result.annotations)
+        _model = State(initialValue: CaptureEditorModel(result: result, memory: memory))
     }
-
-    private struct Drag {
-        let index: Int
-        let original: [CGPoint]
-        var endpoint: Int?
-        var creating = false
-    }
-
-    private var pixels: CGSize { CGSize(width: result.original.width, height: result.original.height) }
 
     var body: some View {
         GeometryReader { geometry in
             let rect = AVMakeRect(
-                aspectRatio: pixels, insideRect: CGRect(origin: .zero, size: geometry.size).insetBy(dx: 20, dy: 20))
-            let transform = viewport.transform(image: pixels, in: rect.size)
-            let scale = transform.a
-            let bar = CaptureEditorActions.frame(in: geometry.size, over: rect)
+                aspectRatio: model.renderer.size,
+                insideRect: CGRect(origin: .zero, size: geometry.size).insetBy(dx: 20, dy: 20))
+            let transform = model.transform(in: rect.size)
+            let editing = model.editing
+            let typed = editing.document[editing.textEditing]
+            let handles = (editing.selected?.handles ?? []).map { handle -> CGPoint in
+                let point = handle.at.applying(transform)
+                return CGPoint(x: rect.minX + point.x, y: rect.minY + point.y)
+            }
+            let bar = CaptureEditorActions.frame(in: geometry.size, over: rect, avoiding: handles)
+            let corner = CaptureToolStrip.origin(
+                of: strip, in: geometry.size, over: rect, clearOf: bar, avoiding: handles)
             ZStack(alignment: .topLeading) {
                 Backdrop(onClick: finish, color: .black.withAlphaComponent(0.72))
-                KeyTrap(onReturn: finish, onEscape: cancel)
                 ZStack(alignment: .topLeading) {
-                    AnnotatedCapture(
-                        image: result.original, annotations: marks, viewport: viewport, selected: selected,
-                        editingText: textID
-                    )
-                    .contentShape(Rectangle()).gesture(gesture(transform: transform, size: rect.size))
-                    .simultaneousGesture(
-                        SpatialTapGesture(count: 2).onEnded { tap in
-                            let point = tap.location.applying(transform.inverted())
-                            if let mark = marks.last(where: {
-                                $0.tool == .text && $0.contains(point, tolerance: 3 / scale)
-                            }) {
-                                remember()
-                                selected = mark.id
-                                textID = mark.id
-                            }
-                        })
-                    if let i = marks.firstIndex(where: { $0.id == textID }) {
-                        let mark = marks[i]
-                        let frame = mark.bounds.applying(transform)
-                        TextField(
-                            "Text",
-                            text: Binding(
-                                get: { marks.first { $0.id == mark.id }?.text ?? "" },
-                                set: { value in
-                                    if let i = marks.firstIndex(where: { $0.id == mark.id }) {
-                                        marks[i].updateText(value)
-                                    }
-                                })
-                        )
-                        .textFieldStyle(.plain).font(.system(size: mark.width * 6 * scale, weight: .semibold))
-                        .foregroundStyle(mark.color).focused($typing)
-                        .frame(width: max(90, frame.width + 16), alignment: .leading)
-                        .offset(x: frame.minX, y: frame.minY)
-                        .onAppear { typing = true }.onSubmit { endText() }
-                    }
+                    CaptureCanvas(
+                        renderer: model.renderer, document: editing.document, assets: model.assets,
+                        viewport: model.viewport, selected: editing.selection,
+                        highlighted: model.highlighted,
+                        hidden: typed.flatMap { editing.document.redacts($0) ? nil : $0.id })
+                    CaptureCanvasInput(
+                        focus: model.focus, events: model.events(in: rect.size, finish: finish, cancel: cancel))
+                    CaptureMarkAccessibility(model: model, transform: transform)
+                    CaptureTextEditor(model: model, transform: transform)
                 }
                 .frame(width: rect.width, height: rect.height)
-                .scaleEffect(viewport.pinchScale)
+                .scaleEffect(model.viewport.pinchScale)
                 .background(.white)
-                .background { CaptureViewportGestures(viewport: $viewport, enabled: drag == nil && panStart == nil) }
+                .background { CaptureViewportGestures(viewport: Bindable(model).viewport, enabled: !model.isBusy) }
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .position(x: rect.midX, y: rect.midY)
-                toolbar
-                    .fixedSize().offset(
-                        x: min(rect.minX + 12, max(4, geometry.size.width - 280)),
-                        y: max(bar.maxY + 4, rect.maxY - 56))
+                CaptureToolStrip(model: model, palette: palette) { importing = true }
+                    .onGeometryChange(for: CGSize.self, of: \.size) { strip = $0 }
+                    .frame(width: max(0, geometry.size.width - 8), alignment: .leading)
+                    .offset(x: corner.x, y: corner.y)
                 CaptureEditorActions(
                     palette: palette, isSaved: result.isSaved(in: library), feedback: feedback, cancel: cancel,
                     copy: copyImage, save: saveImage, done: finish
                 )
                 .frame(width: bar.width, alignment: .trailing).offset(x: bar.minX, y: bar.minY)
-                if let mark = marks.first(where: { $0.id == selected }), mark.tool != .image, textID == nil, drag == nil
-                {
-                    let frame = mark.bounds.applying(transform)
-                    if CGRect(origin: .zero, size: rect.size).intersects(frame.insetBy(dx: -1, dy: -1)) {
-                        palette(mark: mark)
-                            .position(
-                                CaptureEditorActions.clear(
-                                    CGPoint(
-                                        x: min(max(96, rect.minX + frame.midX), geometry.size.width - 96),
-                                        y: max(40, rect.minY + frame.minY - 48)), of: bar))
-                    }
-                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.image]) { response in
-                guard case .success(let file) = response else { tool = .select; return }
+                defer { model.focus.take() }
+                guard case .success(let file) = response else { return model.edit { $0.choose(.select) } }
                 let scoped = file.startAccessingSecurityScopedResource()
                 defer { if scoped { file.stopAccessingSecurityScopedResource() } }
                 guard let image = NSImage(contentsOf: file)?.cgImage(forProposedRect: nil, context: nil, hints: nil)
-                else { tool = .select; return }
-                let visible = CGRect(origin: .zero, size: rect.size).applying(transform.inverted())
-                let frame = AVMakeRect(
-                    aspectRatio: CGSize(width: image.width, height: image.height),
-                    insideRect: visible.insetBy(dx: visible.width * 0.2, dy: visible.height * 0.2))
-                remember()
-                let mark = CaptureAnnotation(
-                    tool: .image, points: [frame.origin, CGPoint(x: frame.maxX, y: frame.maxY)], color: color,
-                    width: 4 / scale, image: image)
-                marks.append(mark)
-                selected = mark.id
-                tool = .select
+                else { return model.edit { $0.choose(.select) } }
+                model.place(image, in: rect.size)
             }
-        }
-        .background {
-            Button("Undo") { undo() }.keyboardShortcut("z")
-                .disabled(history.isEmpty || typing).opacity(0).allowsHitTesting(false).accessibilityHidden(true)
         }
         .accessibilityAction(named: "Finish Editing", finish)
         .task(id: feedbackCount) {
@@ -155,139 +94,16 @@ struct CaptureEditor: View {
         }
     }
 
-    private var toolbar: some View {
-        let active = palette.midTone.opacity(0.53).over(palette.shadedDark).opacity(0.69).over(.black).color
-        return HStack(spacing: 2) {
-            ForEach(CaptureTool.allCases, id: \.self) { item in
-                Button {
-                    endText()
-                    tool = item
-                    selected = nil
-                    if item == .image { importing = true }
-                } label: {
-                    Image(systemName: item.symbol).font(.system(size: 17, weight: .medium))
-                        .frame(width: 36, height: 36)
-                        .background(tool == item ? active : .clear, in: RoundedRectangle(cornerRadius: 6))
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(item.rawValue).odyToolTip(item.rawValue)
-            }
-        }
-        .foregroundStyle(palette.tintedLight.color).padding(4)
-        .background(palette.shadedDark.opacity(0.15).over(.black).color, in: RoundedRectangle(cornerRadius: 8))
-    }
-
-    private func palette(mark: CaptureAnnotation) -> some View {
-        CaptureColorPalette(selected: mark.color) { swatch in
-            guard let i = marks.firstIndex(where: { $0.id == mark.id }) else { return }
-            remember()
-            marks[i].color = swatch
-            color = swatch
-        }
-    }
-
-    private func gesture(transform: CGAffineTransform, size: CGSize) -> some Gesture {
-        let pixels = self.pixels
-        let scale = transform.a
-        return DragGesture(minimumDistance: 0).onChanged { value in
-            func point(_ p: CGPoint) -> CGPoint {
-                let imagePoint = p.applying(transform.inverted())
-                return CGPoint(x: min(pixels.width, max(0, imagePoint.x)), y: min(pixels.height, max(0, imagePoint.y)))
-            }
-            if var start = panStart {
-                start.pan(by: value.translation, in: size)
-                viewport = start
-                return
-            }
-            let start = point(value.startLocation), current = point(value.location)
-            if drag == nil {
-                endText()
-                if tool == .select {
-                    let arrow = marks.firstIndex { $0.id == selected && $0.tool == .arrow }
-                    if let arrow,
-                        let handle = marks[arrow].points.firstIndex(where: {
-                            hypot($0.x - start.x, $0.y - start.y) <= 9 / scale
-                        })
-                    {
-                        remember()
-                        drag = Drag(index: arrow, original: marks[arrow].points, endpoint: handle)
-                    } else {
-                        guard let i = marks.lastIndex(where: { $0.contains(start, tolerance: 6 / scale) }) else {
-                            selected = nil
-                            if viewport.zoom > 1 {
-                                panStart = viewport
-                                viewport.pan(by: value.translation, in: size)
-                            }
-                            return
-                        }
-                        selected = marks[i].id
-                        remember()
-                        drag = Drag(index: i, original: marks[i].points)
-                    }
-                } else {
-                    let mark = CaptureAnnotation(tool: tool, points: [start, start], color: color, width: 3 / scale)
-                    remember()
-                    marks.append(mark)
-                    selected = nil
-                    drag = Drag(index: marks.count - 1, original: mark.points, creating: true)
-                }
-            }
-            guard let drag else { return }
-            if drag.creating {
-                if tool == .pen {
-                    marks[drag.index].points.append(current)
-                } else {
-                    marks[drag.index].points[1] = current
-                }
-            } else if let endpoint = drag.endpoint {
-                marks[drag.index].points[endpoint] = current
-            } else {
-                marks[drag.index].points = drag.original.map {
-                    CGPoint(x: $0.x + current.x - start.x, y: $0.y + current.y - start.y)
-                }
-            }
-        }.onEnded { _ in
-            panStart = nil
-            guard let drag else { return }
-            if drag.creating {
-                selected = marks[drag.index].id
-                if tool == .text { marks[drag.index].updateText(""); textID = selected }
-                tool = .select
-            }
-            if !drag.creating && marks[drag.index].points == drag.original { _ = history.popLast() }
-            self.drag = nil
-        }
-    }
-
-    private func endText() {
-        if let textID { marks.removeAll { $0.id == textID && $0.text.isEmpty } }
-        textID = nil
-        typing = false
-    }
-
-    private func remember() { history.append(marks) }
-    private func undo() {
-        guard let previous = history.popLast() else { return }
-        textID = nil
-        selected = nil
-        marks = previous
-    }
-
-    private func composite() -> CGImage? {
-        endText()
-        return AnnotatedCapture.composite(result.original, with: marks)
-    }
-
     private func finish() {
-        endText()
-        guard !history.isEmpty || !marks.isEmpty || !result.annotations.isEmpty else { cancel(); return }
-        if let image = composite() { apply(marks, image) }
+        guard model.settled() != result.document else { return cancel() }
+        if let edit = model.composite() { apply(edit) } else { show(.renderFailed) }
     }
 
-    private func copyImage() { show(composite().map(copy) ?? false ? .copied : .copyFailed) }
+    private func copyImage() { show(model.composite().map { copy($0.image) } ?? false ? .copied : .copyFailed) }
 
     private func saveImage() {
-        guard let image = composite() else { return }
-        if save(marks, image) { show(.saved) }
+        guard let edit = model.composite() else { return show(.renderFailed) }
+        if save(edit) { show(.saved) }
     }
 
     private func show(_ next: CaptureEditorActions.Feedback) {

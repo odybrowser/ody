@@ -21,6 +21,7 @@ final class CaptureController: CommandHandling {
     let library: CaptureLibrary
     let region = RegionCapture()
     let portrait = PortraitCaptureController()
+    let tools = CaptureToolMemory()
     weak var host: (any CaptureHost)?
     var pasteboard = NSPasteboard.general
     var fullPage: (file: URL, page: UUID, unwritten: Data?)?
