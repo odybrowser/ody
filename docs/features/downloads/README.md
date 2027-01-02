@@ -52,7 +52,9 @@ in Ody, wherever the download is saved. Both sources start enabled. The selectio
 applies across windows and persists across launches.
 Right-click a saved capture to copy the image, send it via iMessage or AirDrop,
 or delete it. Captures saved with a full source URL also offer Open Source URL
-and Copy Source URL.
+and Copy Source URL. A capture that keeps an
+[editable copy](../capture/README.md#editable-copies) also offers Edit Original
+and Remove Editable Copy, here and in Media.
 
 A click on the button, or Window ▸ View Downloads…, opens the Library over the
 sidebar with the page still showing beside it; the menu item then reads Hide

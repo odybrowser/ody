@@ -11,11 +11,13 @@ flow: select, then copy, save, edit or send from the action menu.
 - `Features/Capture/` holds `CaptureCommand`, the `CaptureSession` rule for
   when a capture is still valid, `CaptureNotice` and `CaptureFileName`. It
   also holds the region editor's rules: `CaptureMark`, `CaptureDocument` and
-  `CaptureEditing`, which name no AppKit or SwiftUI type.
+  `CaptureEditing`, which name no AppKit or SwiftUI type, and
+  `CaptureProject`, the stored form of an editable copy.
 - `Features/Capture/macOS/` holds `CaptureController`, a window's owner of
   the selection, the popover and the editor, and `CaptureLibrary`, the
   application's saved captures. `CaptureRenderer` draws the marks,
-  `CaptureEditor` and its views show them.
+  `CaptureEditor` and its views show them. `CaptureProjectFolder` reads and
+  writes an editable copy.
 - A capture ends when its page stops being the one in front.
 
 ## Editing a region capture
@@ -128,7 +130,7 @@ is copied or written, and the control that was used reports the failure.
 What is copied, saved to the Library or written by **Save…** is a flattened
 image. Marks stay editable only while the capture's menu and editor are
 open: **Done** and then **Edit** reopens them, and closing the capture
-drops them.
+drops them unless it keeps an [editable copy](#editable-copies).
 
 ### Saving
 
@@ -164,12 +166,56 @@ empty search field does not. Saving and removing each show a toast.
 the Library still lists it and otherwise saves a new one, so a capture deleted
 from Media while its menu is open is not written back by Done.
 
+### Editable copies
+
+Ody's own. A capture is flattened unless **Keep Editable Copy** in its action
+menu is chosen and confirmed. The row saves the capture to the Library first
+when it is not there. No setting turns it on for every capture.
+
+The confirmation says what is stored and who can read it: the original
+screenshot, every mark and any placed image, on this Mac, and that anyone who
+can open that copy can remove a redaction and see what it covers.
+`CaptureProjectPrompt` holds the wording.
+
+The copy is a folder beside the capture's PNG, named after it with
+`.editable`. It holds `project.json`, `original.png` and one PNG for each
+placed image. `CaptureProject` is the versioned format: mark IDs, kinds,
+points, styles, order and the shared Spotlight and Redact settings. Kinds and
+styles are stored by their Swift case, so a changed title does not break a
+stored copy. Undo history is not stored. The folder is plain files, not
+encrypted, and is backed up wherever the Library's folder is.
+
+- **Update in Library** and **Done** rewrite the copy before the PNG. The new
+  folder is written beside the old one and swapped in, so a write that fails
+  leaves the copy and the PNG as they were.
+- Media offers **Edit Original** and **Remove Editable Copy** on a capture
+  that has a copy and on no other item. Edit Original closes the preview and
+  opens the editor over the window with the original and its marks, with an
+  empty undo history.
+- **Remove Editable Copy**, in Media or the action menu, asks first and then
+  deletes the folder, not through the Trash. The flattened PNG stays.
+- Deleting the capture, with Delete in the captures flyout or **Remove** in
+  the action menu, deletes its copy first. A copy whose capture is gone and a
+  write that was interrupted are deleted when the Library loads.
+- Copy, **Save…**, iMessage, AirDrop, a drag and the preview read the
+  flattened PNG. The copy is never on the clipboard or in a shared file.
+- A copy that is missing or cannot be read, one from a newer version
+  included, says so and offers the flattened image as it is. An unreadable
+  copy is left in place.
+- **Hide from Ody** leaves a capture's files where they are, its copy
+  included.
+
 ### Not yet checked
 
 The editor has not been used in a running app: pointer gestures, cursors,
 keys, focus, popovers and VoiceOver are unverified. The editing rules, the
 renderer, the clipboard and Library paths and the editor's layout were run
 against the real code outside a window.
+
+The same holds for editable copies: the two confirmations, Media's menu items
+and Edit Original from Media have not been used in a running app. The format,
+the folder, a new Library reading it, an update, removal and what is copied
+were run against the real code outside a window.
 
 ## Decisions that moved with their members
 
