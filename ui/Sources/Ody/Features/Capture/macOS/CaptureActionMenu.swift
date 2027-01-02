@@ -12,7 +12,7 @@ struct CaptureActionMenu: View {
 
     private enum Action: String, CaseIterable {
         case library = "Save to Library", copy = "Copy", save = "Save…", message = "Send via iMessage…"
-        case edit = "Edit", retake = "Retake", easel = "New Easel"
+        case edit = "Edit", retake = "Retake"
 
         var symbol: String {
             switch self {
@@ -22,7 +22,6 @@ struct CaptureActionMenu: View {
             case .message: "message.fill"
             case .edit: "pencil.and.outline"
             case .retake: "arrow.counterclockwise"
-            case .easel: "plus"
             }
         }
     }
@@ -61,7 +60,7 @@ struct CaptureActionMenu: View {
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
                 .padding(.bottom, 5)
             ForEach(matches, id: \.self) { action in
-                if query.isEmpty && (action == .edit || action == .easel) {
+                if query.isEmpty && action == .edit {
                     Divider().overlay(.white.opacity(0.09))
                 }
                 Button {
@@ -89,7 +88,6 @@ struct CaptureActionMenu: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(action == .library && isSaved ? "Remove from Library" : action.rawValue)
                 .accessibilityValue(action == .library && isSaved ? "Saved to Library" : "")
-                .disabled(action == .easel)
                 .onHover { inside in
                     if inside { hovered = action } else if hovered == action { hovered = nil }
                 }
@@ -135,7 +133,6 @@ struct CaptureActionMenu: View {
                 service.perform(withItems: items)
             case .edit: edit()
             case .retake: retake()
-            case .easel: break
             }
         } catch { capture.host?.window?.presentError(error) }
     }
